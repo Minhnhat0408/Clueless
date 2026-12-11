@@ -1,0 +1,129 @@
+import DOMPurify from "dompurify";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useNavigate } from "react-router";
+import { isAllowedImageSrc, isExternalHref, lessonToHtml } from "../lesson";
+
+// Lesson markdown is authored content from git, but it is still sanitised (defence in depth).
+let hooked = false;
+function purifier(): typeof DOMPurify {
+  if (hooked) return DOMPurify;
+  hooked = true;
+  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+    if (node.tagName === "A") {
+      const href = node.getAttribute("href");
+      if (href && isExternalHref(href, window.location.origin)) {
+        node.setAttribute("target", "_blank");
+        node.setAttribute("rel", "noopener noreferrer");
+      } else {
+        node.removeAttribute("target");
+      }
+    } else if (node.tagName === "IMG") {
+      const src = node.getAttribute("src") ?? "";
+      if (!isAllowedImageSrc(src)) {
+        node.remove();
+        return;
+      }
+      node.setAttribute("loading", "lazy");
+      node.setAttribute("decoding", "async");
+    }
+  });
+  return DOMPurify;
+}
+
+function sanitize(html: string): string {
+  return purifier().sanitize(html, { ADD_ATTR: ["target"], FORBID_TAGS: ["style", "form", "input", "button"] });
+}
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+function useDarkMode(): boolean {
+  const [dark, setDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(DARK_QUERY);
+    const onChange = () => setDark(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return dark;
+}
+
+let renderSeq = 0;
+
+/**
+ * Render every `.mermaid-block` placeholder inside `root`. mermaid is imported lazily (its own chunks), only
+ * when a diagram exists. On failure the raw source stays visible instead of crashing the page.
+ */
+async function renderMermaid(root: HTMLElement, dark: boolean, cancelled: () => boolean): Promise<void> {
+  const blocks = Array.from(root.querySelectorAll<HTMLElement>(".mermaid-block"));
+  if (blocks.length === 0) return;
+  let mermaid: (typeof import("mermaid"))["default"];
+  try {
+    mermaid = (await import("mermaid")).default;
+  } catch {
+    return; // chunk failed to load (offline): source stays visible
+  }
+  if (cancelled()) return;
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: "strict",
+    theme: dark ? "dark" : "default",
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Hiragino Sans', 'Noto Sans JP', sans-serif",
+  });
+  for (const block of blocks) {
+    const pre = block.querySelector("pre");
+    const source = pre?.textContent ?? "";
+    if (!pre || !source.trim()) continue;
+    const id = `mmd-${++renderSeq}`;
+    try {
+      const { svg } = await mermaid.render(id, source);
+      if (cancelled()) return;
+      let out = block.querySelector<HTMLElement>(".mermaid-svg");
+      if (!out) {
+        out = document.createElement("div");
+        out.className = "mermaid-svg";
+        out.setAttribute("role", "img");
+        out.setAttribute("aria-label", "Sơ đồ");
+        block.append(out);
+      }
+      out.innerHTML = svg;
+      pre.hidden = true;
+      block.dataset.state = "ok";
+    } catch {
+      document.getElementById(`d${id}`)?.remove(); // mermaid's temporary render container
+      block.querySelector(".mermaid-svg")?.remove();
+      pre.hidden = false;
+      block.dataset.state = "error";
+    }
+  }
+}
+
+/** Sanitised lesson markdown with mermaid diagrams, scrollable code blocks/tables, external links in new tabs. */
+export function Markdown({ source, className = "" }: { source: string; className?: string }) {
+  const html = useMemo(() => sanitize(lessonToHtml(source)), [source]);
+  const ref = useRef<HTMLDivElement>(null);
+  const dark = useDarkMode();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    let stop = false;
+    void renderMermaid(root, dark, () => stop);
+    return () => {
+      stop = true;
+    };
+  }, [html, dark]);
+
+  // In-app links (e.g. /topic/…) use the router instead of a full page load.
+  function onClick(e: MouseEvent<HTMLDivElement>) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as HTMLElement).closest("a");
+    const href = a?.getAttribute("href");
+    if (!a || !href || a.target === "_blank" || !href.startsWith("/") || href.startsWith("//")) return;
+    if (href.startsWith("/api/") || href.startsWith("/content-assets/")) return;
+    e.preventDefault();
+    void navigate(href);
+  }
+
+  return <div ref={ref} className={`lesson-prose ${className}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+}

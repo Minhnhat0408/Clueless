@@ -4,7 +4,22 @@ import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 
+/**
+ * Lazily imported vendor code (mermaid and its diagram/layout chunks, several MB) goes to assets/lazy/ so the
+ * service worker does not precache it: it is fetched on demand when a lesson with a diagram is opened.
+ * workbox-window stays precached (the app loads it on every start).
+ */
+function chunkFileNames(chunk: { moduleIds: string[] }): string {
+  const ids = chunk.moduleIds.filter((id) => !id.startsWith("\0"));
+  const lazyVendor =
+    ids.length > 0 && ids.every((id) => id.includes("/node_modules/")) && !ids.some((id) => id.includes("/workbox-"));
+  return lazyVendor ? "assets/lazy/[name]-[hash].js" : "assets/[name]-[hash].js";
+}
+
 export default defineConfig({
+  environments: {
+    client: { build: { rolldownOptions: { output: { chunkFileNames } } } },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -20,8 +35,9 @@ export default defineConfig({
       useCredentials: true,
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
-        // Lesson images can grow without bound (network on demand); the manifest is added by the plugin itself.
-        globIgnores: ["content-assets/**", "manifest.webmanifest"],
+        // Lesson images can grow without bound and lazy vendor chunks are large (both network on demand); the
+        // manifest is added by the plugin itself.
+        globIgnores: ["content-assets/**", "manifest.webmanifest", "assets/lazy/**"],
       },
       // Icons are already matched by globPatterns; avoid duplicate precache entries.
       includeManifestIcons: false,

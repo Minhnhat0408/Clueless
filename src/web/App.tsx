@@ -3,6 +3,7 @@ import { RouterProvider } from "react-router/dom";
 import { Toaster } from "sonner";
 import { Layout } from "./components/Layout";
 import { ReloginBanner } from "./components/ReloginBanner";
+import { Lesson } from "./pages/Lesson";
 import { NotFound, Placeholder } from "./pages/Placeholder";
 import { Today } from "./pages/Today";
 
@@ -12,7 +13,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <Today /> },
-      { path: "topic/:id", element: <Placeholder title="Bài học" /> },
+      { path: "topic/:id", element: <Lesson /> },
       { path: "review", element: <Placeholder title="Ôn thẻ" /> },
       { path: "test", element: <Placeholder title="Test hằng ngày" /> },
       { path: "progress", element: <Placeholder title="Tiến độ" /> },
