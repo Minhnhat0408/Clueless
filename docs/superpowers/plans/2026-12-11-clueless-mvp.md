@@ -1,6 +1,6 @@
-# Mijuku (未熟) MVP Implementation Plan
+# Clueless MVP Implementation Plan
 
-> Name chosen by the user's request: a daily reminder of "I'm still bad at this, keep learning" (未熟 = còn non, chưa thành thạo).
+> Name chosen by the user (2026-12-11): a daily reminder of "I'm still clueless, keep learning".
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -20,8 +20,8 @@
 After ~1 year of leaning on AI, the user has lost grip on fundamentals (e.g. how a B-tree index works, what a clustered index is). The app exists to force **retrieval without AI help**, daily. Anti-goal: anything that turns into passive reading.
 
 ### Functional requirements
-- FR1 **Domains are data, not code.** `content/domains.yaml` lists tracks and domains. MVP data: tracks `tech` (domains `be`, `sd`) and `jp` (domains `jp-biz`, `jp-daily`). Adding guitar/chess = add a domain (and optionally a track) + a content folder; zero code change. **Claude does the adding, never the user** (via the `mijuku-content` project skill, Task 14). *(user-confirmed)*
-- FR2 **Topic = lesson + cards + questions.** BE/SD topics follow roadmap.sh nodes; the node's own text may be copied into the lesson as a "Roadmap.sh" section (personal study use) and the lesson expands it. *(user-confirmed)*
+- FR1 **Domains are data, not code.** `content/domains.yaml` lists tracks and domains. MVP data: tracks `tech` (domains `be`, `sd`) and `jp` (domains `jp-biz`, `jp-daily`). Adding guitar/chess = add a domain (and optionally a track) + a content folder; zero code change. **Claude does the adding, never the user** (via the `clueless-content` project skill, Task 14). *(user-confirmed)*
+- FR2 **Topic = lesson + cards + questions.** BE/SD topics follow roadmap.sh nodes (backend + system-design = 303 nodes on GitHub `kamranahmedse/developer-roadmap`, `roadmaps/<id>/content/*.md`). A node only has a 3–4 sentence summary + ~4 free links (the site's video lessons are paid Pro → never used). So: roadmap = **skeleton** (topic list, order, curated links); the **main lesson is Claude's own writing**, deeper and clearer, researched from the node's linked articles + primary docs (YouTube transcripts when available); each lesson ends with a "Roadmap.sh" section quoting the node summary + its links (personal-use license; shown to all logged-in users incl. a future friend — user-confirmed). *(user-confirmed)*
 - FR3 **Answer-first lessons:** 1–2 pre-questions answered (typed) before the lesson body is shown; completing a lesson introduces its cards into FSRS. *(user-confirmed)*
 - FR4 **FSRS card review:** reveal → rate Again/Hard/Good/Easy (keys 1–4, Space reveals; swipe on phone: left = Again, right = Good). Card kinds: `qa`, `cloze`, `produce` (prompt in Vietnamese → user produces target-language sentence). Card faces are markdown (images allowed). *(user-confirmed)*
 - FR5 **Daily test:** spaced questions from completed topics. `mcq` auto-graded; `free` → "Copy prompt chấm bài" → user pastes Claude's `SCORE: n/3 · thiếu: …` line back, or self-grades 0–3. Score ≤ 1 makes related cards due now. *(user-confirmed)*
@@ -96,7 +96,7 @@ drizzle.config.ts            dialect sqlite, driver d1-http not needed (generate
 migrations/                  drizzle-kit generated SQL (wrangler d1 migrations apply)
 content/domains.yaml         tracks + domains (FR1)
 content/<domain>/assets/     optional SVG/PNG for card/lesson images (copied to public/content-assets at build)
-.claude/skills/mijuku-content/  Claude's authoring procedure + quality rules (Task 14)
+.claude/skills/clueless-content/  Claude's authoring procedure + quality rules (Task 14)
 content/<domain>/<NN-slug>/lesson.md   frontmatter + body
 content/<domain>/<NN-slug>/items.yaml  cards + questions
 scripts/content.ts           `validate` | `build` → dist-content/seed.sql
@@ -132,13 +132,13 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 **Interfaces:**
 - Produces: `app` (Hono) default-exported from `src/worker/index.ts`; `Env = { DB: D1Database; ACCESS_AUD: string; ACCESS_TEAM: string; DEV_BYPASS_AUTH?: string; DEV_USER_EMAIL?: string }` in `src/worker/env.ts`.
 
-- [ ] **Step 1:** Install deps at the versions in Tech Stack (vitest `~4.1.11`). `wrangler.jsonc`: `name: "mijuku"`, `compatibility_date` = today, `assets.not_found_handling: "single-page-application"`, `assets.run_worker_first: ["/api/*"]`, `d1_databases: [{ binding: "DB", database_name: "mijuku", database_id: "local-placeholder", migrations_dir: "migrations" }]`. Configure vitest projects per the pool-workers 0.23 README (vitest 4 config API).
+- [ ] **Step 1:** Install deps at the versions in Tech Stack (vitest `~4.1.11`). `wrangler.jsonc`: `name: "clueless"`, `compatibility_date` = today, `assets.not_found_handling: "single-page-application"`, `assets.run_worker_first: ["/api/*"]`, `d1_databases: [{ binding: "DB", database_name: "clueless", database_id: "local-placeholder", migrations_dir: "migrations" }]`. Configure vitest projects per the pool-workers 0.23 README (vitest 4 config API).
 - [ ] **Step 2: Write failing tests** in `test/worker/smoke.test.ts`:
   - `GET /api/health` → `200`, body `{ ok: true }`.
   - inside workerd: `await DefaultScheduler()` then `scheduler.review({ card: scheduler.newCard({ now, cardId: "x" }), grade: Rating.Good, now })` → `result.card.cardId === "x"` and `result.card.dueAt > now`.
 - [ ] **Step 3:** Run `npx vitest run --project worker` → FAIL (no route).
 - [ ] **Step 4:** Implement `/api/health` in Hono.
-- [ ] **Step 5:** Run → PASS. Also `npm run dev` serves a "Mijuku" placeholder page and `/api/health`.
+- [ ] **Step 5:** Run → PASS. Also `npm run dev` serves a "Clueless" placeholder page and `/api/health`.
 - [ ] **Step 6:** Commit `chore: scaffold worker + spa + test harness`.
 
 ### Task 2: Pure core (FSRS wrapper, study day, grading, streak)
@@ -185,7 +185,7 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
   - `loadContent(rootDir: string): Promise<ContentBundle>` (throws `ContentError` with file path + message)
   - `ContentBundle = { tracks: Track[]; domains: Domain[]; topics: Topic[]; cards: Card[]; questions: Question[] }`
   - `toSeedSql(bundle: ContentBundle, seedRev: number): string[]` (one statement per element; `seedRev` = `Date.now()` in the build script)
-  - npm scripts: `content:validate`, `content:build` (writes `dist-content/seed.sql`), `seed:local`, `seed:remote` (`wrangler d1 execute mijuku --file dist-content/seed.sql [--local|--remote]`), `db:migrate:local|remote`.
+  - npm scripts: `content:validate`, `content:build` (writes `dist-content/seed.sql`), `seed:local`, `seed:remote` (`wrangler d1 execute clueless --file dist-content/seed.sql [--local|--remote]`), `db:migrate:local|remote`.
 - Content format:
   - `domains.yaml`: `tracks: [{id, name, lessonsPerDay}]`, `domains: [{id, track, name, order}]`.
   - `lesson.md` frontmatter: `id, domain, title, order, roadmap?, sources: string[], preQuestions: string[] (1–2)`; body = markdown.
@@ -346,21 +346,21 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 **Files:**
 - Modify: `wrangler.jsonc` (real `database_id`), `README.md` (runbook)
 - [ ] **Step 1 (user):** `! npx wrangler login`.
-- [ ] **Step 2:** `npx wrangler d1 create mijuku` → put id in `wrangler.jsonc`; `npm run db:migrate:remote`; `npm run content:build && npm run seed:remote`; `npx wrangler deploy`.
-- [ ] **Step 3 (user, dashboard):** Worker `mijuku` → Settings → Domains & Routes / Access: "Protect this Worker behind Access" → All traffic; policy = Include → Emails: the user's personal Gmail (given in chat 2026-12-11; enter it in the dashboard only, never commit it); a friend's email can be added to the same policy later; session duration **1 month**; copy AUD tag + team name → `npx wrangler secret put ACCESS_AUD`, set `ACCESS_TEAM` var. Redeploy.
-- [ ] **Step 4:** Verify: unauthenticated `curl -s -o /dev/null -w "%{http_code}" https://mijuku.<sub>.workers.dev/api/today` is not 200; logged-in browser loads Today; iPhone Safari "Add to Home Screen" works; after clearing the `CF_Authorization` cookie the app shows "Đăng nhập lại" and recovers.
+- [ ] **Step 2:** `npx wrangler d1 create clueless` → put id in `wrangler.jsonc`; `npm run db:migrate:remote`; `npm run content:build && npm run seed:remote`; `npx wrangler deploy`.
+- [ ] **Step 3 (user, dashboard):** Worker `clueless` → Settings → Domains & Routes / Access: "Protect this Worker behind Access" → All traffic; policy = Include → Emails: the user's personal Gmail (given in chat 2026-12-11; enter it in the dashboard only, never commit it); a friend's email can be added to the same policy later; session duration **1 month**; copy AUD tag + team name → `npx wrangler secret put ACCESS_AUD`, set `ACCESS_TEAM` var. Redeploy.
+- [ ] **Step 4:** Verify: unauthenticated `curl -s -o /dev/null -w "%{http_code}" https://clueless.<sub>.workers.dev/api/today` is not 200; logged-in browser loads Today; iPhone Safari "Add to Home Screen" works; after clearing the `CF_Authorization` cookie the app shows "Đăng nhập lại" and recovers.
 - [ ] **Step 5:** README runbook (deploy, migrate, seed commands; content authoring points to the Task 14 skill). Commit `chore: deploy config + runbook`.
 
 ---
 
-### Task 14: `mijuku-content` project skill (how Claude adds content)
+### Task 14: `clueless-content` project skill (how Claude adds content)
 
 **Files:**
-- Create: `.claude/skills/mijuku-content/SKILL.md`, `.claude/skills/mijuku-content/authoring-rules.md`
+- Create: `.claude/skills/clueless-content/SKILL.md`, `.claude/skills/clueless-content/authoring-rules.md`
 - [ ] **Step 1:** Write the skill. Trigger: user asks to add a batch, a topic, or a new domain (any subject, e.g. guitar, chess). Procedure: (1) read `content/domains.yaml` and existing topics of that domain to continue `order`; (2) new domain → add track/domain entries; (3) per topic write `lesson.md` + `items.yaml` per the content format in this plan; (4) `npm run content:validate`; (5) report to the user: topics added, card/question counts, 2–3 sample cards; (6) after the user's OK: commit, `content:build`, `seed:remote`.
 - [ ] **Step 2:** `authoring-rules.md` pins quality rules: mechanism-first lessons (how it works inside, diagrams via mermaid without `;`), "why / what happens if" cards over definitions, ≤ 10 cards and 3–6 questions per topic, every free question has a rubric of 3–4 checkable points, cite primary docs in `sources`, verify numbers against docs before writing, roadmap.sh = link only (personal-use license, never copy text), JP: real sentences from Gmail transcripts (via chrome-live) / Slack / Anki decks with nuance explanation in Vietnamese and `produce` cards; non-tech domains may use SVG images under `content/<domain>/assets/` (served at `/content-assets/<domain>/…`).
 - [ ] **Step 3:** Dry run: use the skill to add a tiny `chess` domain with 1 topic (2 cards, 1 mcq) in a scratch branch → `content:validate` passes and Today shows a 3rd track locally; then discard the branch.
-- [ ] **Step 4:** Commit `docs: mijuku-content authoring skill`.
+- [ ] **Step 4:** Commit `docs: clueless-content authoring skill`.
 
 ---
 
