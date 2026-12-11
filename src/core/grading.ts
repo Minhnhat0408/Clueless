@@ -1,7 +1,5 @@
 import type { Score } from "./types";
 
-export { scoreToRating } from "./fsrs";
-
 export const SCORE_FORMAT_LINE = 'SCORE: <0-3>/3 · thiếu: <ý còn thiếu hoặc "không">';
 
 export function buildGradingPrompt(
@@ -37,7 +35,7 @@ export function parseScoreLine(text: string): { score: Score; note: string } | n
     .replace(/[*`]/g, "")
     .replace(/：/g, ":")
     .replace(/／/g, "/");
-  const re = /SCORE\s*:\s*(\d)\s*\/\s*(\d)(?:[ \t]*[·・|\-][ \t]*(?:thiếu[ \t]*:[ \t]*)?(.*))?/gi;
+  const re = /SCORE\s*:\s*(\d)\s*\/\s*(\d)(?!\d)(?:[ \t]*[·・|\-—–,:][ \t]*(?:thiếu[ \t]*:[ \t]*)?(.*))?/gi;
   let last: RegExpExecArray | null = null;
   for (const m of cleaned.matchAll(re)) last = m;
   if (!last) return null;

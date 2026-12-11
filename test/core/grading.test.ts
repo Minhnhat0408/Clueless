@@ -12,7 +12,14 @@ describe("parseScoreLine", () => {
     expect(parseScoreLine(text)).toEqual(expected);
   });
 
-  it.each(["SCORE: 4/3", "SCORE: 2/5", "no score here"])("returns null for %j", (text) => {
+  it.each(["SCORE: 2/3 — thiếu: x", "SCORE: 2/3 – thiếu: x", "SCORE: 2/3, thiếu: x", "SCORE: 2/3: thiếu: x"])(
+    "accepts alternative separator %j",
+    (text) => {
+      expect(parseScoreLine(text)).toEqual({ score: 2, note: "x" });
+    },
+  );
+
+  it.each(["SCORE: 4/3", "SCORE: 2/5", "SCORE: 2/30", "no score here"])("returns null for %j", (text) => {
     expect(parseScoreLine(text)).toBeNull();
   });
 

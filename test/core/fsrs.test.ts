@@ -39,7 +39,27 @@ describe("fsrs wrapper", () => {
     const c = await newState("c1", now);
     const first = await applyReview(c, 3, now);
     const plain = JSON.parse(JSON.stringify(first.card));
-    await expect(applyReview(plain, 3, now)).rejects.toThrow();
+    await expect(applyReview(plain, 3, now)).rejects.toThrow(/valid Date/);
+  });
+
+  it("newState card has exactly the keys FsrsCard declares", async () => {
+    const c = await newState("k", now);
+    expect(Object.keys(c).sort()).toEqual(
+      [
+        "cardId",
+        "difficulty",
+        "dueAt",
+        "lapses",
+        "lastReviewAt",
+        "learningStep",
+        "reps",
+        "scheduleStatus",
+        "scheduledDays",
+        "stability",
+        "stabilityFast",
+        "state",
+      ].sort(),
+    );
   });
 
   it("applyReview does not mutate the input card", async () => {
