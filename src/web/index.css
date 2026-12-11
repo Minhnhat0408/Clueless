@@ -13,6 +13,11 @@
   --accent-soft: #e2eee7;
   --warn: #8f5508;
   --warn-soft: #fbefd9;
+  --danger: #b03a2e;
+  --danger-soft: #f8e3df;
+  --info: #2f5f9e;
+  --info-soft: #e1eaf6;
+  --mark: #fbe7a1;
   color-scheme: light;
 }
 
@@ -29,6 +34,11 @@
     --accent-soft: #1c2e25;
     --warn: #e9b45c;
     --warn-soft: #2d2517;
+    --danger: #f08a7e;
+    --danger-soft: #35201d;
+    --info: #8ab4ea;
+    --info-soft: #1b2636;
+    --mark: #5a4a17;
     color-scheme: dark;
   }
 }
@@ -45,6 +55,10 @@
   --color-accent-soft: var(--accent-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
 }
 
 html,
@@ -235,4 +249,41 @@ body {
   display: inline-block;
   max-width: 100%;
   height: auto;
+}
+
+/* ---------------------------------------------------------------------------
+ * Review card faces (pages/Review.tsx): same markdown styling, a little larger, no reading-width cap.
+ * ------------------------------------------------------------------------- */
+.lesson-prose.card-face {
+  max-width: none;
+  font-size: 1.125rem;
+  line-height: 1.65;
+}
+.lesson-prose.card-face > :last-child {
+  margin-bottom: 0;
+}
+.lesson-prose.card-face-small {
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+.lesson-prose .cloze-gap {
+  display: inline-block;
+  min-width: 2.5em;
+  padding: 0 0.35em;
+  border-radius: 0.4em;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+  text-align: center;
+}
+.lesson-prose mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 0.3em;
+  padding: 0.05em 0.25em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.lesson-prose mark.cloze-answer {
+  font-weight: 650;
 }

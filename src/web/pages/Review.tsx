@@ -1,0 +1,704 @@
+import { useCallback, useEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { Link } from "react-router";
+import { toast } from "sonner";
+import { BUSY_REVIEW_CAP, type Rating, type ReviewCard, type Settings, type TodayPlan } from "../../core/types";
+import { api } from "../api";
+import { FlagDialog } from "../components/FlagDialog";
+import { FlagIcon, PencilIcon } from "../components/icons";
+import { Markdown } from "../components/Markdown";
+import { RatingBar } from "../components/RatingBar";
+import { notifyError } from "../errors";
+import { markdownToHtml } from "../lesson";
+import { clozeFrontHtml, clozeRevealedHtml } from "../lib/cloze";
+import {
+  capDuration,
+  classifyReviewError,
+  keyRating,
+  lockAxis,
+  REFILL_BELOW,
+  SWIPE_RATE_PX,
+  swipeRating,
+  takeFresh,
+} from "../lib/review";
+
+const QUEUE_LIMIT = 50;
+const QUEUE_PATH = `/api/review/queue?limit=${QUEUE_LIMIT}`;
+const RETRY_TOAST = "review-retry";
+const TYPE_PREF_KEY = "clueless:review:type-answer";
+
+/** One showing of a card: its idempotency key (reused by every retry) and when it appeared. */
+interface Presentation {
+  id: string;
+  shownAt: number;
+}
+
+function present(): Presentation {
+  return { id: crypto.randomUUID(), shownAt: performance.now() };
+}
+
+interface State {
+  status: "loading" | "error" | "ready";
+  /** `cards[0]` is on screen. */
+  cards: ReviewCard[];
+  pres: Presentation | null;
+  revealed: boolean;
+  typed: string;
+  /** Cards queued this session (initial fetch + refills). */
+  total: number;
+  /** Cards rated or skipped. */
+  done: number;
+  /** Cards rated successfully. */
+  reviewed: number;
+  refilling: boolean;
+  refillFailed: boolean;
+}
+
+type Action =
+  | { type: "loading" }
+  | { type: "loaded"; cards: ReviewCard[]; pres: Presentation }
+  | { type: "loadFailed" }
+  | { type: "reveal" }
+  | { type: "typed"; value: string }
+  | { type: "advance"; reviewed: boolean; pres: Presentation }
+  | { type: "newId"; pres: Presentation }
+  | { type: "refill" }
+  | { type: "refilled"; cards: ReviewCard[]; pres: Presentation }
+  | { type: "refillFailed" };
+
+const INITIAL: State = {
+  status: "loading",
+  cards: [],
+  pres: null,
+  revealed: false,
+  typed: "",
+  total: 0,
+  done: 0,
+  reviewed: 0,
+  refilling: false,
+  refillFailed: false,
+};
+
+function reducer(s: State, a: Action): State {
+  switch (a.type) {
+    case "loading":
+      return { ...INITIAL };
+    case "loaded":
+      return { ...INITIAL, status: "ready", cards: a.cards, pres: a.pres, total: a.cards.length };
+    case "loadFailed":
+      return { ...INITIAL, status: "error" };
+    case "reveal":
+      return s.revealed || s.cards.length === 0 ? s : { ...s, revealed: true };
+    case "typed":
+      return { ...s, typed: a.value };
+    case "advance":
+      return {
+        ...s,
+        cards: s.cards.slice(1),
+        pres: a.pres,
+        revealed: false,
+        typed: "",
+        done: s.done + 1,
+        reviewed: s.reviewed + (a.reviewed ? 1 : 0),
+      };
+    case "newId":
+      return { ...s, pres: a.pres };
+    case "refill":
+      return { ...s, refilling: true, refillFailed: false };
+    case "refilled": {
+      const wasEmpty = s.cards.length === 0;
+      return {
+        ...s,
+        cards: [...s.cards, ...a.cards],
+        // A card that is already on screen keeps its presentation.
+        pres: wasEmpty ? a.pres : s.pres,
+        total: s.total + a.cards.length,
+        refilling: false,
+      };
+    }
+    case "refillFailed":
+      return { ...s, refilling: false, refillFailed: true };
+  }
+}
+
+function readTypePref(): boolean {
+  try {
+    return localStorage.getItem(TYPE_PREF_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeTypePref(open: boolean): void {
+  try {
+    localStorage.setItem(TYPE_PREF_KEY, open ? "1" : "0");
+  } catch {
+    // storage unavailable: the toggle still works for this visit
+  }
+}
+
+function isTextEntry(el: HTMLElement): boolean {
+  return el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.tagName === "SELECT";
+}
+
+function isControl(el: HTMLElement): boolean {
+  return !!el.closest("button, a[href], summary, [role='button']");
+}
+
+/**
+ * FSRS review (FR4). Retrieval first: think (or type) the answer, reveal (Space / Enter / button), then rate
+ * 1–4 by key, button or swipe (left = Again, right = Good). Each card showing gets one clientReviewId that
+ * every retry reuses; input is ignored while that card's POST is in flight.
+ */
+export function Review() {
+  const [state, dispatch] = useReducer(reducer, INITIAL);
+  const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState<Rating | null>(null);
+  const [flagCardId, setFlagCardId] = useState<string | null>(null);
+  const [typeOpen, setTypeOpen] = useState(readTypePref);
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
+  // Event handlers read the latest state through refs; guards are refs so two events in one tick both see them.
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const flagOpenRef = useRef(false);
+  flagOpenRef.current = flagCardId !== null;
+  const inFlight = useRef(false);
+  /** Presentations whose rating landed (or were skipped): a queued key press must not rate them again. */
+  const settled = useRef(new Set<string>());
+  /** Every card id queued this session (dedupe for refills that raced a POST). */
+  const seen = useRef(new Set<string>());
+  const refilling = useRef(false);
+  const exhausted = useRef(false);
+  const lastAttempt = useRef<{ presId: string; durationMs: number } | null>(null);
+  const drag = useRef<{ id: number; x0: number; y0: number; axis: "x" | "y" | null } | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+
+  // Initial load (StrictMode runs this twice: the stale run's result is dropped before touching `seen`).
+  useEffect(() => {
+    let stale = false;
+    dispatch({ type: "loading" });
+    seen.current = new Set();
+    settled.current = new Set();
+    exhausted.current = false;
+    api<ReviewCard[]>(QUEUE_PATH).then(
+      (cards) => {
+        if (stale) return;
+        const fresh = takeFresh(cards, seen.current);
+        exhausted.current = cards.length < QUEUE_LIMIT;
+        dispatch({ type: "loaded", cards: fresh, pres: present() });
+      },
+      (e: unknown) => {
+        if (stale) return;
+        notifyError(e);
+        dispatch({ type: "loadFailed" });
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [attempt]);
+
+  const refill = useCallback(async () => {
+    if (refilling.current || exhausted.current) return;
+    refilling.current = true;
+    dispatch({ type: "refill" });
+    try {
+      const cards = await api<ReviewCard[]>(QUEUE_PATH);
+      const fresh = takeFresh(cards, seen.current);
+      if (cards.length < QUEUE_LIMIT || fresh.length === 0) exhausted.current = true;
+      dispatch({ type: "refilled", cards: fresh, pres: present() });
+    } catch (e) {
+      notifyError(e);
+      dispatch({ type: "refillFailed" });
+    } finally {
+      refilling.current = false;
+    }
+  }, []);
+
+  const advance = useCallback(
+    (reviewed: boolean) => {
+      const left = stateRef.current.cards.length - 1;
+      dispatch({ type: "advance", reviewed, pres: present() });
+      if (left < REFILL_BELOW) void refill();
+    },
+    [refill],
+  );
+
+  const reveal = useCallback(() => {
+    const s = stateRef.current;
+    if (s.status !== "ready" || s.revealed || s.cards.length === 0) return;
+    dispatch({ type: "reveal" });
+    // Leave the textarea so 1–4 rate instead of typing digits.
+    if (document.activeElement === answerRef.current) cardRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const rate = useCallback(
+    async (rating: Rating): Promise<void> => {
+      const s = stateRef.current;
+      const card = s.cards[0];
+      const pres = s.pres;
+      if (s.status !== "ready" || !s.revealed || !card || !pres) return;
+      if (inFlight.current || settled.current.has(pres.id)) return;
+      inFlight.current = true;
+      setPending(rating);
+
+      // A retry of the same showing resends the same body (same id, same duration).
+      const durationMs =
+        lastAttempt.current?.presId === pres.id
+          ? lastAttempt.current.durationMs
+          : capDuration(performance.now() - pres.shownAt);
+      lastAttempt.current = { presId: pres.id, durationMs };
+
+      try {
+        await api<{ nextDueAt: string }>("/api/review", {
+          method: "POST",
+          json: { clientReviewId: pres.id, cardId: card.cardId, rating, durationMs },
+        });
+        settled.current.add(pres.id);
+        toast.dismiss(RETRY_TOAST);
+        advance(true);
+      } catch (e) {
+        switch (classifyReviewError(e)) {
+          case "auth":
+            break; // ReloginBanner; the card stays for after re-login
+          case "gone":
+            settled.current.add(pres.id);
+            toast("Thẻ không còn");
+            advance(false);
+            break;
+          case "suspended":
+            settled.current.add(pres.id);
+            toast("Thẻ đã tạm ẩn (leech)");
+            advance(false);
+            break;
+          case "conflict":
+            lastAttempt.current = null;
+            dispatch({ type: "newId", pres: { id: crypto.randomUUID(), shownAt: pres.shownAt } });
+            toast.error("Chưa lưu được, hãy chấm lại thẻ này");
+            break;
+          case "retry":
+            toast.error("Chưa lưu được đánh giá", {
+              id: RETRY_TOAST,
+              description: e instanceof Error ? e.message : undefined,
+              duration: 10_000,
+              action: {
+                label: "Thử lại",
+                onClick: () => {
+                  if (stateRef.current.pres?.id === pres.id) void rateRef.current(rating);
+                },
+              },
+            });
+            break;
+          case "error":
+            notifyError(e);
+            break;
+        }
+      } finally {
+        inFlight.current = false;
+        setPending(null);
+      }
+    },
+    [advance],
+  );
+  const rateRef = useRef(rate);
+  rateRef.current = rate;
+
+  // Keyboard: Space/Enter reveal, 1–4 rate after reveal. Typing in the answer box is never hijacked.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.defaultPrevented || flagOpenRef.current) return;
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      if (t?.closest("dialog")) return;
+      if (t && isTextEntry(t)) {
+        if (t === answerRef.current && e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          reveal();
+        }
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!stateRef.current.revealed) {
+        // A focused button handles its own Space/Enter.
+        if ((e.key === " " || e.key === "Enter") && !(t && isControl(t))) {
+          e.preventDefault();
+          reveal();
+        }
+        return;
+      }
+      const r = keyRating(e.key);
+      if (r === null) return;
+      e.preventDefault();
+      if (!e.repeat) void rate(r);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [reveal, rate]);
+
+  // New card on screen: back to the top, focus off any button that was just clicked (so Space/Enter cannot
+  // click it again), into the answer box when typing mode is on with a keyboard.
+  const presId = state.pres?.id;
+  useEffect(() => {
+    if (!presId || stateRef.current.cards.length === 0) return;
+    window.scrollTo({ top: 0 });
+    const typing = typeOpen && window.matchMedia("(pointer: fine)").matches;
+    if (typing && answerRef.current) answerRef.current.focus({ preventScroll: true });
+    else cardRef.current?.focus({ preventScroll: true });
+    // Only on a new showing (typeOpen is read, not a trigger: toggling focuses on its own).
+  }, [presId]);
+
+  function toggleType() {
+    const next = !typeOpen;
+    setTypeOpen(next);
+    writeTypePref(next);
+    if (next) requestAnimationFrame(() => answerRef.current?.focus());
+    else cardRef.current?.focus({ preventScroll: true });
+  }
+
+  // Swipe after reveal (touch/pen only: a mouse drag keeps selecting text).
+  function onPointerDown(e: PointerEvent<HTMLElement>) {
+    if (!stateRef.current.revealed || inFlight.current || e.pointerType === "mouse" || !e.isPrimary) return;
+    if ((e.target as Element).closest("textarea, input, button, a, pre, table, .mermaid-svg")) return;
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, axis: null };
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLElement>) {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return;
+    const ddx = e.clientX - d.x0;
+    if (d.axis === null) {
+      d.axis = lockAxis(ddx, e.clientY - d.y0);
+      if (d.axis === null) return;
+      if (d.axis === "y") {
+        drag.current = null; // vertical: leave it to scrolling
+        return;
+      }
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // pointer already gone
+      }
+      setDragging(true);
+    }
+    setDx(ddx);
+  }
+
+  function endDrag(e: PointerEvent<HTMLElement>, commit: boolean) {
+    const d = drag.current;
+    if (!d || e.pointerId !== d.id) return;
+    drag.current = null;
+    setDragging(false);
+    setDx(0);
+    const r = commit && d.axis === "x" ? swipeRating(e.clientX - d.x0) : null;
+    if (r !== null) void rate(r);
+  }
+
+  // ---------------------------------------------------------------------------
+
+  if (state.status === "loading") return <Skeleton />;
+  if (state.status === "error") {
+    return (
+      <Shell>
+        <Panel title="Không tải được thẻ cần ôn.">
+          <PrimaryButton onClick={() => setAttempt((n) => n + 1)}>Thử lại</PrimaryButton>
+        </Panel>
+      </Shell>
+    );
+  }
+
+  const card = state.cards[0];
+  if (!card) {
+    if (state.refilling) {
+      return (
+        <Shell progress={progress(state)}>
+          <Panel title="Đang tải thêm thẻ…" />
+        </Shell>
+      );
+    }
+    if (state.refillFailed) {
+      return (
+        <Shell progress={progress(state)}>
+          <Panel title="Không tải được thêm thẻ.">
+            <PrimaryButton onClick={() => void refill()}>Thử lại</PrimaryButton>
+          </Panel>
+        </Shell>
+      );
+    }
+    return <EndScreen reviewed={state.reviewed} arrivedEmpty={state.total === 0} />;
+  }
+
+  const { revealed } = state;
+  const typed = state.typed.trim();
+  const frontRender = card.kind === "cloze" ? (revealed ? clozeRevealedHtml : clozeFrontHtml) : markdownToHtml;
+  const swipeLabel = dx < 0 ? "Quên" : "Được";
+
+  return (
+    <Shell progress={progress(state)}>
+      <article
+        ref={cardRef}
+        tabIndex={-1}
+        aria-label="Thẻ ôn tập"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={(e) => endDrag(e, true)}
+        onPointerCancel={(e) => endDrag(e, false)}
+        style={dx !== 0 ? { transform: `translateX(${dx}px) rotate(${dx / 40}deg)` } : undefined}
+        className={`relative touch-pan-y rounded-2xl border border-line bg-surface px-4 pb-5 pt-2 shadow-sm outline-none md:px-6 md:pb-6 ${
+          dragging ? "" : "transition-transform duration-200"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <p className="min-w-0 pt-3 text-xs text-muted [overflow-wrap:anywhere]">
+            <span className="font-semibold uppercase tracking-wide text-accent">{card.domainName}</span>
+            <span aria-hidden="true"> · </span>
+            {card.topicTitle}
+          </p>
+          <button
+            type="button"
+            aria-label="Báo lỗi thẻ này"
+            title="Báo lỗi thẻ"
+            onClick={() => setFlagCardId(card.cardId)}
+            className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-danger"
+          >
+            <FlagIcon />
+          </button>
+        </div>
+
+        <Markdown source={card.front} render={frontRender} className="card-face mt-1" />
+
+        {card.kind === "produce" && !revealed && (
+          <p className="mt-4 rounded-xl bg-surface-2 px-3 py-2 text-sm text-muted">Nói to câu tiếng Nhật rồi mới lật</p>
+        )}
+
+        {!revealed &&
+          (typeOpen ? (
+            <div className="mt-5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="review-answer" className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Câu trả lời của bạn
+                </label>
+                <button
+                  type="button"
+                  onClick={toggleType}
+                  className="-mr-2 min-h-11 px-2 text-xs font-medium text-muted hover:text-ink"
+                >
+                  Ẩn ô gõ
+                </button>
+              </div>
+              <textarea
+                id="review-answer"
+                ref={answerRef}
+                value={state.typed}
+                onChange={(e) => dispatch({ type: "typed", value: e.target.value })}
+                rows={3}
+                placeholder="Gõ điều bạn nhớ…"
+                className="block min-h-24 w-full resize-y rounded-xl border border-line bg-bg px-3.5 py-3 text-base leading-relaxed text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+              />
+              <p className="mt-1 hidden text-xs text-muted pointer-fine:block">⌘/Ctrl + Enter để hiện đáp án</p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={toggleType}
+              className="-ml-1 mt-4 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-muted hover:text-ink"
+            >
+              <PencilIcon />
+              Gõ câu trả lời
+            </button>
+          ))}
+
+        {revealed && (
+          <div className="mt-5 border-t border-dashed border-line pt-5">
+            <div className={typed ? "grid gap-4 md:grid-cols-2" : ""}>
+              <div className="min-w-0">
+                {typed && <FaceLabel>Đáp án</FaceLabel>}
+                <Markdown
+                  source={card.back}
+                  render={markdownToHtml}
+                  lang={card.kind === "produce" ? "ja" : undefined}
+                  className="card-face"
+                />
+              </div>
+              {typed && (
+                <div className="min-w-0">
+                  <FaceLabel>Bạn đã gõ</FaceLabel>
+                  <p className="whitespace-pre-wrap rounded-xl border-l-2 border-accent/50 bg-surface-2 px-3 py-2.5 text-base leading-relaxed [overflow-wrap:anywhere]">
+                    {state.typed.trim()}
+                  </p>
+                </div>
+              )}
+            </div>
+            {card.extra && <Markdown source={card.extra} render={markdownToHtml} className="card-face-small mt-4" />}
+          </div>
+        )}
+
+        {dx !== 0 && (
+          <div
+            aria-hidden="true"
+            style={{ opacity: Math.min(1, Math.abs(dx) / SWIPE_RATE_PX) }}
+            className={`pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-lg border-2 bg-surface px-2.5 py-1 text-sm font-bold ${
+              dx < 0 ? "border-danger text-danger" : "border-accent text-accent"
+            }`}
+          >
+            {swipeLabel}
+          </div>
+        )}
+      </article>
+
+      <div className="sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+0.75rem)] z-10 mt-4 md:bottom-6">
+        {revealed ? (
+          <>
+            <RatingBar intervals={card.intervals} pending={pending} onRate={(r) => void rate(r)} />
+            <p className="mt-2 hidden text-center text-xs text-muted pointer-coarse:block">
+              Vuốt thẻ: trái = Quên · phải = Được
+            </p>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={reveal}
+            aria-keyshortcuts="Space Enter"
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-ink shadow-sm"
+          >
+            Hiện đáp án
+            <kbd className="hidden rounded border border-accent-ink/30 px-1.5 font-sans text-[11px] font-medium opacity-80 pointer-fine:inline">
+              Space
+            </kbd>
+          </button>
+        )}
+      </div>
+
+      <FlagDialog cardId={flagCardId} onClose={() => setFlagCardId(null)} />
+    </Shell>
+  );
+}
+
+function progress(s: State): { at: number; total: number } {
+  return { at: Math.min(s.done + (s.cards.length > 0 ? 1 : 0), s.total), total: s.total };
+}
+
+// ---------------------------------------------------------------------------
+
+function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty: boolean }) {
+  const [day, setDay] = useState<{ plan: TodayPlan; settings: Settings }>();
+
+  // Today's total (earlier sessions included), and "nothing due" vs "today's cap reached" (the queue answers []
+  // for both).
+  useEffect(() => {
+    let stale = false;
+    Promise.all([api<TodayPlan>("/api/today"), api<Settings>("/api/settings")]).then(
+      ([plan, settings]) => {
+        if (!stale) setDay({ plan, settings });
+      },
+      () => {
+        // optional hint only
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, []);
+
+  const plan = day?.plan;
+  const capped = plan !== undefined && plan.reviews.remainingCap === 0 && plan.reviews.due > 0;
+  let doneToday = reviewed;
+  if (day) {
+    const max = day.settings.maxReviewsPerDay;
+    const cap = day.plan.busy ? Math.min(BUSY_REVIEW_CAP, max) : max;
+    doneToday = Math.max(reviewed, cap - day.plan.reviews.remainingCap);
+  }
+  const capNote = capped
+    ? `Đã đạt giới hạn ôn hôm nay${plan.busy ? " (chế độ bận: 10 thẻ)" : ""} · còn ${plan.reviews.due} thẻ để mai.`
+    : null;
+
+  return (
+    <Shell>
+      <div role="status" className="rounded-2xl border border-line bg-surface px-5 py-8 text-center">
+        {arrivedEmpty ? (
+          <p className="text-lg font-semibold">Không có thẻ đến hạn</p>
+        ) : (
+          <>
+            <p className="text-2xl font-semibold tracking-tight">Xong!</p>
+            <p className="mt-1 text-[15px] text-muted">
+              <span className="font-semibold tabular-nums text-ink">{doneToday}</span> thẻ hôm nay
+            </p>
+          </>
+        )}
+        {capNote ? (
+          <p className="mx-auto mt-3 max-w-sm rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">{capNote}</p>
+        ) : (
+          arrivedEmpty && <p className="mt-1 text-sm text-muted">Quay lại sau nhé.</p>
+        )}
+        <Link
+          to="/"
+          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-6 text-[15px] font-semibold text-accent-ink"
+        >
+          Về Hôm nay
+        </Link>
+      </div>
+    </Shell>
+  );
+}
+
+function Shell({ progress, children }: { progress?: { at: number; total: number }; children: ReactNode }) {
+  return (
+    <section>
+      <Link to="/" className="-ml-1 mb-1 inline-flex min-h-11 items-center px-1 text-sm font-medium text-muted hover:text-ink">
+        ← Hôm nay
+      </Link>
+      <header className="mb-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="text-[26px] font-semibold leading-tight tracking-tight md:text-3xl">Ôn thẻ</h1>
+          {progress && progress.total > 0 && (
+            <p className="text-sm font-medium tabular-nums text-muted">
+              <span className="sr-only">Thẻ </span>
+              {progress.at} / {progress.total}
+            </p>
+          )}
+        </div>
+        {progress && progress.total > 0 && (
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+            <div
+              className="h-full rounded-full bg-accent transition-[width] duration-300"
+              style={{ width: `${(progress.at / progress.total) * 100}%` }}
+            />
+          </div>
+        )}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Panel({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-line bg-surface px-4 py-6 text-center">
+      <p className="text-sm text-muted">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function PrimaryButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="mt-3 min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-ink">
+      {children}
+    </button>
+  );
+}
+
+function FaceLabel({ children }: { children: ReactNode }) {
+  return <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{children}</p>;
+}
+
+function Skeleton() {
+  return (
+    <div aria-busy="true" aria-label="Đang tải">
+      <div className="mb-1 h-11 w-24" />
+      <div className="mb-5 h-8 w-32 animate-pulse rounded-lg bg-surface-2" />
+      <div className="h-56 animate-pulse rounded-2xl border border-line bg-surface" />
+      <div className="mt-4 h-14 animate-pulse rounded-xl bg-surface-2" />
+    </div>
+  );
+}

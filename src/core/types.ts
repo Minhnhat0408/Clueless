@@ -119,6 +119,23 @@ export interface CompleteResult {
 }
 
 // ---------------------------------------------------------------------------
+// FSRS review (FR4).
+// ---------------------------------------------------------------------------
+
+/** GET /api/review/queue item. */
+export interface ReviewCard {
+  cardId: string;
+  kind: "qa" | "cloze" | "produce";
+  front: string;
+  back: string;
+  extra?: string;
+  topicTitle: string;
+  domainName: string;
+  /** Interval preview per rating, e.g. `{ 1: "10m", 3: "4d" }`. */
+  intervals: Record<Rating, string>;
+}
+
+// ---------------------------------------------------------------------------
 // Daily test (Task 7, FR5).
 // ---------------------------------------------------------------------------
 

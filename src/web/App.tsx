@@ -5,6 +5,7 @@ import { Layout } from "./components/Layout";
 import { ReloginBanner } from "./components/ReloginBanner";
 import { Lesson } from "./pages/Lesson";
 import { NotFound, Placeholder } from "./pages/Placeholder";
+import { Review } from "./pages/Review";
 import { Today } from "./pages/Today";
 
 const router = createBrowserRouter([
@@ -14,7 +15,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Today /> },
       { path: "topic/:id", element: <Lesson /> },
-      { path: "review", element: <Placeholder title="Ôn thẻ" /> },
+      { path: "review", element: <Review /> },
       { path: "test", element: <Placeholder title="Test hằng ngày" /> },
       { path: "progress", element: <Placeholder title="Tiến độ" /> },
       { path: "settings", element: <Placeholder title="Cài đặt" /> },

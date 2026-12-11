@@ -3,7 +3,7 @@ import { and, asc, eq, lte } from "drizzle-orm";
 import { studyDay } from "../../core/day";
 import { applyReview, previewIntervals, reviveCard, serializeCard } from "../../core/fsrs";
 import { remainingReviewCap } from "../../core/planner";
-import type { Rating } from "../../core/types";
+import type { Rating, ReviewCard } from "../../core/types";
 import { cardFlags, cards, cardState, domains, reviewLog, topics } from "../db/schema";
 import { conflict, isUniqueViolation, notFound } from "./errors";
 import { getSettings } from "./settings";
@@ -12,17 +12,7 @@ import { countReviewsOn, isBusy } from "./today";
 /** FR12: a card whose lapses reach this count is suspended (leech) until its content is rewritten. */
 export const LEECH_LAPSES = 6;
 
-export interface ReviewCard {
-  cardId: string;
-  kind: "qa" | "cloze" | "produce";
-  front: string;
-  back: string;
-  extra?: string;
-  topicTitle: string;
-  domainName: string;
-  /** Interval preview per rating, e.g. `{ 1: "10m", 3: "4d" }`. */
-  intervals: Record<Rating, string>;
-}
+export type { ReviewCard } from "../../core/types";
 
 export interface ReviewInput {
   clientReviewId: string;

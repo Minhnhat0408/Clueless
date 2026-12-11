@@ -30,9 +30,14 @@ export function stripLeadingH1(markdown: string): string {
   return markdown.replace(/^\s*#[ \t]+[^\n]*(\n|$)/, "");
 }
 
+/** Markdown → unsanitised HTML string (mermaid placeholders included). Callers must sanitise it. */
+export function markdownToHtml(markdown: string): string {
+  return md.parse(markdown) as string;
+}
+
 /** Lesson markdown → unsanitised HTML string. Callers must sanitise before inserting it into the DOM. */
 export function lessonToHtml(markdown: string): string {
-  return md.parse(stripLeadingH1(markdown)) as string;
+  return markdownToHtml(stripLeadingH1(markdown));
 }
 
 /** Only same-origin images under /content-assets/ are allowed (no remote trackers, no data: blobs). */

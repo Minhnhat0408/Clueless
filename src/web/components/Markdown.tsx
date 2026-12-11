@@ -97,9 +97,17 @@ async function renderMermaid(root: HTMLElement, dark: boolean, cancelled: () => 
   }
 }
 
+interface MarkdownProps {
+  source: string;
+  className?: string;
+  /** Markdown → unsanitised HTML (default: lesson rendering). Pass a module-level function (stable identity). */
+  render?: (source: string) => string;
+  lang?: string;
+}
+
 /** Sanitised lesson markdown with mermaid diagrams, scrollable code blocks/tables, external links in new tabs. */
-export function Markdown({ source, className = "" }: { source: string; className?: string }) {
-  const html = useMemo(() => sanitize(lessonToHtml(source)), [source]);
+export function Markdown({ source, className = "", render = lessonToHtml, lang }: MarkdownProps) {
+  const html = useMemo(() => sanitize(render(source)), [source, render]);
   const ref = useRef<HTMLDivElement>(null);
   const dark = useDarkMode();
   const navigate = useNavigate();
@@ -125,5 +133,7 @@ export function Markdown({ source, className = "" }: { source: string; className
     void navigate(href);
   }
 
-  return <div ref={ref} className={`lesson-prose ${className}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <div ref={ref} lang={lang} className={`lesson-prose ${className}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+  );
 }
