@@ -29,7 +29,7 @@
   // Secrets (never here, they survive deploys): `npx wrangler secret put ACCESS_AUD`,
   // `npx wrangler secret put VAPID_PRIVATE_KEY`, `npx wrangler secret put VAPID_SUBJECT` (mailto:…).
   "vars": {
-    "ACCESS_TEAM": "<set-at-deploy>",
+    "ACCESS_TEAM": "raspy-credit-fd79",
     "VAPID_PUBLIC_KEY": "BIGr-waQ7C7IxwYNDoBILduQdT-apInqkrZ6namMuHhIEsS-yNoFl-YU2AhsYkEav_hTGEQyj4c8YdLm9GoHm00"
   },
   // UTC; must equal the keys of CRON_JOBS in src/worker/cron-jobs.ts (test/core/cron-config.test.ts).
