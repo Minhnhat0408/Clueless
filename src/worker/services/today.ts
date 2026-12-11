@@ -5,6 +5,7 @@ import { planToday } from "../../core/planner";
 import { computeStreak } from "../../core/streak";
 import type { TodayPlan, TopicSummary, TrackPlanInput } from "../../core/types";
 import { cards, cardState, dayFlags, domains, reviewLog, topicProgress, topics, tracks } from "../db/schema";
+import { isBusy } from "./days";
 import { countPendingNewCards, introduceNewCards } from "./lessons";
 import { getSettings } from "./settings";
 
@@ -12,7 +13,9 @@ const DAY_MS = 86_400_000;
 /** How far back review days are read for the streak. */
 const STREAK_LOOKBACK_DAYS = 120;
 
-/** GET /api/today: tops up new cards first, then gathers counts and plans. */
+export { isBusy };
+
+/** GET /api/today: tops up new cards first (none on a busy day), then gathers counts and plans. */
 export async function getToday(db: D1Database, userId: number, now: Date): Promise<TodayPlan> {
   await introduceNewCards(db, userId, now);
   const today = studyDay(now);
@@ -53,18 +56,20 @@ export async function countTestRemaining(_db: D1Database, _userId: number, _now:
   return 0;
 }
 
-/** Due now, not suspended (leech), card not retired. */
+/** Due now, not suspended (leech), card and its topic not retired (same rule as the review queue). */
 export async function countDue(db: D1Database, userId: number, now: Date): Promise<number> {
   const [row] = await drizzle(db)
     .select({ n: count() })
     .from(cardState)
     .innerJoin(cards, eq(cards.id, cardState.cardId))
+    .innerJoin(topics, eq(topics.id, cards.topicId))
     .where(
       and(
         eq(cardState.userId, userId),
         eq(cardState.suspended, 0),
         lte(cardState.dueAt, now.toISOString()),
         eq(cards.retired, 0),
+        eq(topics.retired, 0),
       ),
     );
   return row?.n ?? 0;
@@ -76,14 +81,6 @@ export async function countReviewsOn(db: D1Database, userId: number, day: string
     .from(reviewLog)
     .where(and(eq(reviewLog.userId, userId), eq(reviewLog.studyDay, day)));
   return row?.n ?? 0;
-}
-
-export async function isBusy(db: D1Database, userId: number, day: string): Promise<boolean> {
-  const [row] = await drizzle(db)
-    .select({ busy: dayFlags.busy })
-    .from(dayFlags)
-    .where(and(eq(dayFlags.userId, userId), eq(dayFlags.studyDay, day)));
-  return row?.busy === 1;
 }
 
 async function loadStreak(db: D1Database, userId: number, today: string): Promise<number> {

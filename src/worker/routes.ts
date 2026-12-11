@@ -14,9 +14,14 @@ api.use("*", accessAuth());
 
 api.get("/me", (c) => c.json({ userId: c.var.userId, email: c.var.email }));
 
-const Count = z.int().min(0);
+const upTo = (max: number) => z.int().min(0).max(max);
 const SettingsPatch = z
-  .strictObject({ newCardsPerDay: Count, maxReviewsPerDay: Count, testSize: Count, backlogPause: Count })
+  .strictObject({
+    newCardsPerDay: upTo(100),
+    maxReviewsPerDay: upTo(1000),
+    testSize: upTo(50),
+    backlogPause: upTo(5000),
+  })
   .partial();
 const StartBody = z.strictObject({ preAnswers: z.array(z.string().max(5000)).max(10) });
 const QueueQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) });

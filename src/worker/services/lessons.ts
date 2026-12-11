@@ -5,6 +5,7 @@ import { newState, serializeCard } from "../../core/fsrs";
 import type { CompleteResult, TopicDetail, TopicProgress } from "../../core/types";
 import { cards, cardState, domains, topicProgress, topics, tracks } from "../db/schema";
 import { badRequest, notFound } from "./errors";
+import { isBusy } from "./days";
 import { getSettings } from "./settings";
 
 /** A live (non-retired, in a live domain and track) topic, or 404. */
@@ -61,7 +62,11 @@ export async function getTopic(db: D1Database, userId: number, topicId: string):
   };
 }
 
-/** Idempotent: keeps the first `started_at`; stores answers only if none were stored before. */
+/**
+ * Requires exactly one non-empty (trimmed) answer per pre-question, else 400 `pre_answers_required`
+ * (FR3: the lesson body only unlocks after a real attempt). Idempotent: the first `started_at` and
+ * the first answers are kept.
+ */
 export async function startTopic(
   db: D1Database,
   userId: number,
@@ -69,15 +74,18 @@ export async function startTopic(
   preAnswers: string[],
   now: Date,
 ): Promise<TopicDetail> {
-  await loadTopic(db, topicId);
+  const t = await loadTopic(db, topicId);
+  const questions = JSON.parse(t.preQuestionsJson) as string[];
+  const answers = preAnswers.map((a) => a.trim());
+  if (answers.length !== questions.length || answers.some((a) => a === "")) throw badRequest("pre_answers_required");
   await drizzle(db)
     .insert(topicProgress)
-    .values({ userId, topicId, startedAt: now.toISOString(), preAnswersJson: JSON.stringify(preAnswers) })
+    .values({ userId, topicId, startedAt: now.toISOString(), preAnswersJson: JSON.stringify(answers) })
     .onConflictDoUpdate({
       target: [topicProgress.userId, topicProgress.topicId],
       set: {
         startedAt: sql`coalesce(${topicProgress.startedAt}, excluded.started_at)`,
-        preAnswersJson: sql`coalesce(nullif(${topicProgress.preAnswersJson}, '[]'), excluded.pre_answers_json)`,
+        preAnswersJson: sql`coalesce(${topicProgress.preAnswersJson}, excluded.pre_answers_json)`,
       },
     });
   return getTopic(db, userId, topicId);
@@ -125,17 +133,21 @@ export async function countPendingNewCards(db: D1Database, userId: number, topic
   return row?.n ?? 0;
 }
 
-const INSERT_CARD_STATE =
-  "INSERT OR IGNORE INTO card_state (user_id, card_id, fsrs_json, due_at, introduced_day) VALUES (?, ?, ?, ?, ?)";
+// Each row is inserted only while today's introduced count is still under the cap. A D1 batch runs as
+// one transaction and writes are serialized, so the guard sees every row committed before it (including
+// a concurrent request's) and the daily cap can never be exceeded. OR IGNORE skips duplicate cards.
+const INSERT_CARD_STATE_UNDER_CAP = `INSERT OR IGNORE INTO card_state (user_id, card_id, fsrs_json, due_at, introduced_day)
+  SELECT ?, ?, ?, ?, ?
+  WHERE (SELECT count(*) FROM card_state WHERE user_id = ? AND introduced_day = ?) < ?`;
 
 /**
  * Tops up today's new cards: up to `newCardsPerDay` minus cards already introduced this study day,
- * oldest completed topic first, then card id. Returns how many card_state rows were created.
- * One 5-param statement per card, all in one batch; INSERT OR IGNORE makes concurrent calls safe
- * against duplicates (a concurrent call could still overshoot the cap by a few cards — acceptable).
+ * oldest completed topic first, then card id. None on a busy day (FR14). Returns how many card_state
+ * rows were created. One 8-param statement per card, all in one batch (see INSERT_CARD_STATE_UNDER_CAP).
  */
 export async function introduceNewCards(db: D1Database, userId: number, now: Date): Promise<number> {
   const today = studyDay(now);
+  if (await isBusy(db, userId, today)) return 0;
   const { newCardsPerDay } = await getSettings(db, userId);
   const orm = drizzle(db);
   const [done] = await orm
@@ -158,7 +170,9 @@ export async function introduceNewCards(db: D1Database, userId: number, now: Dat
   const dueAt = now.toISOString();
   const stmts = await Promise.all(
     pending.map(async ({ id }) =>
-      db.prepare(INSERT_CARD_STATE).bind(userId, id, serializeCard(await newState(id, now)), dueAt, today),
+      db
+        .prepare(INSERT_CARD_STATE_UNDER_CAP)
+        .bind(userId, id, serializeCard(await newState(id, now)), dueAt, today, userId, today, newCardsPerDay),
     ),
   );
   const results = await db.batch(stmts);

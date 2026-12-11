@@ -7,7 +7,7 @@ import { reviveCard } from "../../src/core/fsrs";
 import type { CompleteResult, Settings, TodayPlan, TopicDetail } from "../../src/core/types";
 import app from "../../src/worker/index";
 import { completeTopic, introduceNewCards, startTopic } from "../../src/worker/services/lessons";
-import { getToday } from "../../src/worker/services/today";
+import { getToday, setBusy } from "../../src/worker/services/today";
 
 // ---------------------------------------------------------------------------
 // Fixture content
@@ -94,9 +94,12 @@ async function count(sql: string, ...binds: unknown[]): Promise<number> {
   return row!.n;
 }
 
+/** One answer per pre-question (fixture topics have two). */
+const ANSWERS = ["đoán 1", "đoán 2"];
+
 /** Start + complete through the services with a fixed clock. */
 async function learn(uid: number, topicId: string, at: string): Promise<CompleteResult> {
-  await startTopic(env.DB, uid, topicId, ["?"], new Date(at));
+  await startTopic(env.DB, uid, topicId, ANSWERS, new Date(at));
   return completeTopic(env.DB, uid, topicId, new Date(at));
 }
 
@@ -147,10 +150,21 @@ describe("settings", () => {
     [{ newCardsPerDay: "5" }],
     [{ bogus: 1 }],
     [[1, 2]],
+    [{ newCardsPerDay: 101 }],
+    [{ maxReviewsPerDay: 1001 }],
+    [{ testSize: 51 }],
+    [{ backlogPause: 5001 }],
   ])("PUT rejects %j with 400 JSON", async (body) => {
     const res = await put("/api/settings", body);
     expect(res.status).toBe(400);
     expect(await res.json()).toHaveProperty("error");
+  });
+
+  it("PUT accepts the upper bounds", async () => {
+    const max: Settings = { newCardsPerDay: 100, maxReviewsPerDay: 1000, testSize: 50, backlogPause: 5000 };
+    const res = await put("/api/settings", max);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(max);
   });
 
   it("PUT rejects a non-JSON body with 400", async () => {
@@ -200,6 +214,24 @@ describe("lessons", () => {
     expect((await post("/api/topics/nope/complete")).status).toBe(404);
   });
 
+  it.each([[[]], [["", ""]], [["a", "   "]], [["only one"]], [["a", "b", "c"]]])(
+    "start with preAnswers %j → 400 pre_answers_required, lesson stays locked",
+    async (preAnswers) => {
+      const res = await post("/api/topics/ta/start", { preAnswers });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "pre_answers_required" });
+      const detail = (await (await call("/api/topics/ta")).json()) as TopicDetail;
+      expect(detail.lessonMd).toBeNull();
+      expect(detail.progress).toBeNull();
+    },
+  );
+
+  it("start stores trimmed answers", async () => {
+    await post("/api/topics/ta/start", { preAnswers: ["  vì nhanh ", "x"] });
+    const detail = (await (await call("/api/topics/ta")).json()) as TopicDetail;
+    expect(detail.progress?.preAnswers).toEqual(["vì nhanh", "x"]);
+  });
+
   it("start validates its body", async () => {
     expect((await post("/api/topics/ta/start", { preAnswers: "x" })).status).toBe(400);
     expect((await post("/api/topics/ta/start", {})).status).toBe(400);
@@ -208,12 +240,12 @@ describe("lessons", () => {
 
   it("start is idempotent: started_at and the first answers are kept", async () => {
     const uid = await userId(A);
-    await startTopic(env.DB, uid, "ta", ["first"], new Date("2026-12-12T01:00:00Z"));
-    await startTopic(env.DB, uid, "ta", ["second"], new Date("2026-12-12T02:00:00Z"));
+    await startTopic(env.DB, uid, "ta", ["first", "x"], new Date("2026-12-12T01:00:00Z"));
+    await startTopic(env.DB, uid, "ta", ["second", "y"], new Date("2026-12-12T02:00:00Z"));
     const row = await env.DB.prepare("SELECT started_at, pre_answers_json FROM topic_progress WHERE user_id = ? AND topic_id = 'ta'")
       .bind(uid)
       .first();
-    expect(row).toEqual({ started_at: "2026-12-12T01:00:00.000Z", pre_answers_json: '["first"]' });
+    expect(row).toEqual({ started_at: "2026-12-12T01:00:00.000Z", pre_answers_json: '["first","x"]' });
   });
 
   it("complete requires start first", async () => {
@@ -223,7 +255,7 @@ describe("lessons", () => {
   });
 
   it("complete introduces 15 of 20 cards, queues 5; repeat is idempotent", async () => {
-    await post("/api/topics/ta/start", { preAnswers: ["?"] });
+    await post("/api/topics/ta/start", { preAnswers: ANSWERS });
     const res = await post("/api/topics/ta/complete");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ introduced: 15, queued: 5 });
@@ -232,7 +264,11 @@ describe("lessons", () => {
     expect(await again.json()).toEqual({ introduced: 0, queued: 5 });
 
     const uid = await userId(A);
-    const today = studyDay(new Date());
+    // introduced_day and completed_day come from the same `now` inside complete (no wall-clock race here)
+    const today = await env.DB.prepare("SELECT completed_day FROM topic_progress WHERE user_id = ? AND topic_id = 'ta'")
+      .bind(uid)
+      .first<string>("completed_day");
+    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(await count("SELECT count(*) AS n FROM card_state WHERE user_id = ? AND introduced_day = ?", uid, today)).toBe(15);
     // lowest card ids first within a topic
     const ids = await env.DB.prepare("SELECT card_id, fsrs_json, due_at FROM card_state WHERE user_id = ? ORDER BY card_id")
@@ -242,16 +278,11 @@ describe("lessons", () => {
     const first = ids.results[0];
     expect(first.due_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     expect(reviveCard(first.fsrs_json)).toMatchObject({ cardId: "ta-c01", state: 0 });
-
-    const progress = await env.DB.prepare("SELECT completed_day FROM topic_progress WHERE user_id = ? AND topic_id = 'ta'")
-      .bind(uid)
-      .first("completed_day");
-    expect(progress).toBe(today);
   });
 
   it("respects a lowered newCardsPerDay", async () => {
     await put("/api/settings", { newCardsPerDay: 4 });
-    await post("/api/topics/ta/start", { preAnswers: ["?"] });
+    await post("/api/topics/ta/start", { preAnswers: ANSWERS });
     expect(await (await post("/api/topics/ta/complete")).json()).toEqual({ introduced: 4, queued: 16 });
   });
 
@@ -295,6 +326,59 @@ describe("lessons", () => {
     expect(await learn(uid, "tb", "2026-12-12T18:59:00Z")).toEqual({ introduced: 0, queued: 20 });
   });
 
+  it("daily cap is strict even if another intro commits between read and write", async () => {
+    const uid = await userId(A);
+    const now = new Date("2026-12-14T10:00:00Z");
+    await env.DB.batch(
+      ["ta", "tb"].map((t, i) =>
+        env.DB.prepare(
+          "INSERT INTO topic_progress (user_id, topic_id, started_at, completed_at, completed_day) VALUES (?, ?, ?, ?, '2026-12-13')",
+        ).bind(uid, t, `2026-12-13T0${i}:00:00.000Z`, `2026-12-13T0${i}:30:00.000Z`),
+      ),
+    );
+    // Simulate a concurrent request that introduces tb's 15 cards right before our batch runs:
+    // this call already read "0 introduced today" and picked ta's 15 cards.
+    const rival = cardsFor("tb", 15).map((c) =>
+      env.DB.prepare(
+        "INSERT INTO card_state (user_id, card_id, fsrs_json, due_at, introduced_day) VALUES (?, ?, '{}', ?, '2026-12-14')",
+      ).bind(uid, c.id, now.toISOString()),
+    );
+    let raced = false;
+    const racing = new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "batch") {
+          return async (stmts: D1PreparedStatement[]) => {
+            if (!raced) {
+              raced = true;
+              await target.batch(rival);
+            }
+            return target.batch(stmts);
+          };
+        }
+        const v = Reflect.get(target, prop, target);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    expect(await introduceNewCards(racing, uid, now)).toBe(0);
+    expect(raced).toBe(true);
+    expect(await count("SELECT count(*) AS n FROM card_state WHERE user_id = ? AND introduced_day = '2026-12-14'", uid)).toBe(15);
+  });
+
+  it("concurrent introduce calls never exceed newCardsPerDay", async () => {
+    const uid = await userId(A);
+    const now = new Date("2026-12-14T10:00:00Z");
+    await env.DB.batch(
+      ["ta", "tb"].map((t) =>
+        env.DB.prepare(
+          "INSERT INTO topic_progress (user_id, topic_id, started_at, completed_at, completed_day) VALUES (?, ?, '2026-12-13T00:00:00.000Z', '2026-12-13T01:00:00.000Z', '2026-12-13')",
+        ).bind(uid, t),
+      ),
+    );
+    const results = await Promise.all([1, 2, 3, 4].map(() => introduceNewCards(env.DB, uid, now)));
+    expect(results.reduce((a, b) => a + b, 0)).toBe(15);
+    expect(await count("SELECT count(*) AS n FROM card_state WHERE user_id = ?", uid)).toBe(15);
+  });
+
   it("introduceNewCards skips retired cards and returns 0 when nothing is pending", async () => {
     const uid = await userId(A);
     await env.DB.prepare("UPDATE cards SET retired = 1 WHERE id IN ('da-c01', 'da-c02')").run();
@@ -309,10 +393,12 @@ describe("lessons", () => {
 
 describe("today", () => {
   it("GET /api/today returns a plan with one lesson per track", async () => {
+    const before = studyDay(new Date());
     const res = await call("/api/today");
+    const after = studyDay(new Date());
     expect(res.status).toBe(200);
     const plan = (await res.json()) as TodayPlan;
-    expect(plan.studyDay).toBe(studyDay(new Date()));
+    expect([before, after]).toContain(plan.studyDay);
     expect(plan.reviews).toEqual({ due: 0, remainingCap: 150 });
     expect(plan.test).toEqual({ remaining: 0 });
     expect(plan.lessons).toEqual([
@@ -371,7 +457,7 @@ describe("today", () => {
     expect(plan.lowRunway).toContainEqual({ trackId: "tech", remainingTopics: 3 });
 
     // a started-but-incomplete topic wins over the lowest order
-    await startTopic(env.DB, uid, "tc", ["?"], day2);
+    await startTopic(env.DB, uid, "tc", ANSWERS, day2);
     plan = await getToday(env.DB, uid, day2);
     expect(plan.lessons[0].topic?.id).toBe("tc");
   });
@@ -393,12 +479,14 @@ describe("today", () => {
         "INSERT INTO review_log (user_id, client_review_id, card_id, rating, reviewed_at, study_day) VALUES (?, ?, 'ta-c01', 3, '2026-12-16T00:00:00.000Z', ?)",
       ).bind(uid, id, day);
     await env.DB.prepare("UPDATE cards SET retired = 1 WHERE id = 'ta-c04'").run();
+    await env.DB.prepare("UPDATE topics SET retired = 1 WHERE id = 'tb'").run();
     await env.DB.batch([
       st("ta-c01", past),
       st("ta-c02", past),
       st("ta-c03", past, 1), // suspended leech
       st("ta-c04", past), // retired card
       st("ta-c05", future),
+      st("tb-c01", past), // live card of a retired topic
       log("r1", "2026-12-14"),
       log("r2", "2026-12-15"),
       log("r3", "2026-12-16"),
@@ -419,24 +507,52 @@ describe("today", () => {
     expect(plan.lessons.every((l) => l.topic === null)).toBe(true);
   });
 
-  it("POST /api/today/busy flags today; twice is harmless", async () => {
-    for (let i = 0; i < 2; i++) {
-      const res = await post("/api/today/busy");
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ ok: true });
-    }
+  it("POST /api/today/busy → { ok: true } and flags the current study day", async () => {
+    const before = studyDay(new Date());
+    const res = await post("/api/today/busy");
+    const after = studyDay(new Date());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
     const uid = await userId(A);
-    const rows = await env.DB.prepare("SELECT study_day, busy FROM day_flags WHERE user_id = ?").bind(uid).all();
-    expect(rows.results).toEqual([{ study_day: studyDay(new Date()), busy: 1 }]);
+    const rows = await env.DB.prepare("SELECT study_day, busy FROM day_flags WHERE user_id = ?")
+      .bind(uid)
+      .all<{ study_day: string; busy: number }>();
+    expect(rows.results).toHaveLength(1);
+    expect(rows.results[0].busy).toBe(1);
+    expect([before, after]).toContain(rows.results[0].study_day);
+  });
 
-    const plan = (await (await call("/api/today")).json()) as TodayPlan;
+  it("busy is idempotent, reflected by today, and per user", async () => {
+    const [ua, ub] = [await userId(A), await userId(B)];
+    const now = new Date("2026-12-14T10:00:00Z");
+    await setBusy(env.DB, ua, now);
+    await setBusy(env.DB, ua, now);
+    const rows = await env.DB.prepare("SELECT study_day, busy FROM day_flags WHERE user_id = ?").bind(ua).all();
+    expect(rows.results).toEqual([{ study_day: "2026-12-14", busy: 1 }]);
+
+    const plan = await getToday(env.DB, ua, now);
     expect(plan.busy).toBe(true);
     expect(plan.pauseReason).toBe("busy");
     expect(plan.reviews.remainingCap).toBe(10);
     expect(plan.lessons.every((l) => l.topic === null)).toBe(true);
 
-    // other user is not busy
-    expect(((await (await call("/api/today", {}, B)).json()) as TodayPlan).busy).toBe(false);
+    expect((await getToday(env.DB, ub, now)).busy).toBe(false);
+    // next study day is not busy
+    expect((await getToday(env.DB, ua, new Date("2026-12-14T19:00:00Z"))).busy).toBe(false);
+  });
+
+  it("busy day introduces no new cards (complete and today); the next day tops up", async () => {
+    const uid = await userId(A);
+    const now = new Date("2026-12-14T10:00:00Z");
+    await setBusy(env.DB, uid, now);
+    expect(await learn(uid, "ta", now.toISOString())).toEqual({ introduced: 0, queued: 20 });
+    await getToday(env.DB, uid, now);
+    expect(await count("SELECT count(*) AS n FROM card_state WHERE user_id = ?", uid)).toBe(0);
+    expect(await introduceNewCards(env.DB, uid, now)).toBe(0);
+
+    const next = await getToday(env.DB, uid, new Date("2026-12-15T10:00:00Z"));
+    expect(next.busy).toBe(false);
+    expect(await count("SELECT count(*) AS n FROM card_state WHERE user_id = ?", uid)).toBe(15);
   });
 });
 
@@ -446,7 +562,7 @@ describe("today", () => {
 
 describe("isolation", () => {
   it("one user's lessons and cards never leak into another's", async () => {
-    await post("/api/topics/ta/start", { preAnswers: ["a"] }, A);
+    await post("/api/topics/ta/start", { preAnswers: ["a", "a2"] }, A);
     expect(await (await post("/api/topics/ta/complete", undefined, A)).json()).toEqual({ introduced: 15, queued: 5 });
 
     const planB = (await (await call("/api/today", {}, B)).json()) as TodayPlan;
@@ -459,7 +575,7 @@ describe("isolation", () => {
     expect(detailB.lessonMd).toBeNull();
     expect((await post("/api/topics/ta/complete", undefined, B)).status).toBe(400);
 
-    await post("/api/topics/ta/start", { preAnswers: ["b"] }, B);
+    await post("/api/topics/ta/start", { preAnswers: ["b", "b2"] }, B);
     expect(await (await post("/api/topics/ta/complete", undefined, B)).json()).toEqual({ introduced: 15, queued: 5 });
 
     const [ua, ub] = [await userId(A), await userId(B)];
