@@ -67,6 +67,8 @@ export const McqInput = z
     choices: z.array(Text).min(2).max(6),
     answerIndex: z.int().min(0),
     explanation: Text,
+    /** Cards made due now when the learner answers wrong (same rule as free questions scoring ≤ 1). */
+    relatedCards: z.array(Id).optional(),
   })
   .refine((q) => q.answerIndex < q.choices.length, {
     message: "answerIndex is out of range of choices",

@@ -122,7 +122,7 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       for (const q of items.questions) {
         claim(q.id, itemsPath);
         questions.push({ ...q, topic: fm.id });
-        if (q.kind === "free" && q.relatedCards) related.push({ file: itemsPath, qid: q.id, ids: q.relatedCards });
+        if (q.relatedCards) related.push({ file: itemsPath, qid: q.id, ids: q.relatedCards });
       }
     }
   }

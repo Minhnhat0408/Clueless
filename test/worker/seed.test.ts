@@ -82,6 +82,21 @@ describe("seed", () => {
     );
   });
 
+  it("writes relatedCards of free and mcq questions to related_card_ids_json", async () => {
+    const bundle = bundleWith([card("c1"), card("c2")]);
+    bundle.questions.push(
+      { id: "q2", topic: "t1", kind: "mcq", prompt: "Pick", choices: ["a", "b"], answerIndex: 0, explanation: "a", relatedCards: ["c2"] },
+      { id: "q3", topic: "t1", kind: "mcq", prompt: "Pick", choices: ["a", "b"], answerIndex: 1, explanation: "b" },
+    );
+    await seed(bundle, 1);
+    const { results } = await env.DB.prepare("SELECT id, related_card_ids_json AS r FROM questions ORDER BY id").all();
+    expect(results).toEqual([
+      { id: "q1", r: '["c1"]' },
+      { id: "q2", r: '["c2"]' },
+      { id: "q3", r: null },
+    ]);
+  });
+
   it("retire is exact at scale", async () => {
     const all = Array.from({ length: 120 }, (_, i) => card(`k${String(i + 1).padStart(3, "0")}`));
     const without57 = all.filter((c) => c.id !== "k057");

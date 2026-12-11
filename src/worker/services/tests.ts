@@ -1,9 +1,9 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { studyDay } from "../../core/day";
 import { applyReview, newState, reviveCard, scoreToRating, serializeCard } from "../../core/fsrs";
 import { buildGradingPrompt } from "../../core/grading";
-import { pickTestQuestions } from "../../core/test-picker";
+import { isDueForTest, pickTestQuestions } from "../../core/test-picker";
 import type { AnswerResult, Rating, Score, TestQuestion } from "../../core/types";
 import { cardState, domains, questions, questionState, testAttempts, topicProgress, topics } from "../db/schema";
 import { isBusy } from "./days";
@@ -67,6 +67,12 @@ const parseStrings = (json: string | null): string[] => {
   const v: unknown = json == null ? [] : JSON.parse(json);
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 };
+
+/** A drizzle query as a D1 statement, for a raw `db.batch` mixing it with hand-written SQL. */
+function prepare(db: D1Database, query: { toSQL(): { sql: string; params: unknown[] } }): D1PreparedStatement {
+  const { sql: text, params } = query.toSQL();
+  return db.prepare(text).bind(...params);
+}
 
 function chunks<T>(xs: T[], size = IN_CHUNK): T[][] {
   const out: T[][] = [];
@@ -167,20 +173,32 @@ function selectQuestion(orm: Db) {
     .innerJoin(domains, eq(domains.id, topics.domainId));
 }
 
-/** A live question of a topic this user has completed, else 404. */
-async function loadAnswerable(orm: Db, userId: number, questionId: string): Promise<QuestionRow> {
-  const [row] = await selectQuestion(orm)
+/**
+ * A live question of a topic this user has completed (else 404), with what the picker's eligibility
+ * rule needs: the topic's completed day and this user's question_state due time (null = never graded).
+ */
+async function loadAnswerable(
+  orm: Db,
+  userId: number,
+  questionId: string,
+): Promise<QuestionRow & { topicCompletedDay: string; dueAt: string | null }> {
+  const [row] = await orm
+    .select({ ...questionFields, topicCompletedDay: topicProgress.completedDay, dueAt: questionState.dueAt })
+    .from(questions)
+    .innerJoin(topics, eq(topics.id, questions.topicId))
+    .innerJoin(domains, eq(domains.id, topics.domainId))
     .innerJoin(
       topicProgress,
       and(
         eq(topicProgress.topicId, questions.topicId),
         eq(topicProgress.userId, userId),
-        isNotNull(topicProgress.completedAt),
+        isNotNull(topicProgress.completedDay),
       ),
     )
+    .leftJoin(questionState, and(eq(questionState.questionId, questions.id), eq(questionState.userId, userId)))
     .where(and(eq(questions.id, questionId), liveQuestion));
   if (!row) throw notFound("question");
-  return row;
+  return { ...row, topicCompletedDay: row.topicCompletedDay! };
 }
 
 interface AttemptRow {
@@ -229,32 +247,37 @@ async function replay(orm: Db, a: AttemptRow): Promise<AnswerResult> {
   return toResult(q, a);
 }
 
+interface NextState {
+  fsrsJson: string;
+  dueAt: string;
+}
+
 /**
- * Upsert of the user's question_state after one graded attempt (created lazily on the first). The
- * query is wrapped because a drizzle query is thenable: returning it bare from an async function
- * would execute it instead of leaving it for the batch.
+ * The user's question_state after one graded attempt (a new FSRS card on the first). Pure computation
+ * plus one read: callers run it BEFORE any write so a failure here (e.g. unreadable fsrs_json) leaves
+ * nothing half-applied.
  */
-async function scheduleQuestion(orm: Db, userId: number, questionId: string, rating: Rating, now: Date) {
+async function nextQuestionState(
+  orm: Db,
+  userId: number,
+  questionId: string,
+  rating: Rating,
+  now: Date,
+): Promise<NextState> {
   const [prev] = await orm
     .select({ fsrsJson: questionState.fsrsJson })
     .from(questionState)
     .where(and(eq(questionState.userId, userId), eq(questionState.questionId, questionId)));
   const before = prev ? reviveCard(prev.fsrsJson) : await newState(questionId, now);
   const { card } = await applyReview(before, rating, now);
-  const values = { fsrsJson: serializeCard(card), dueAt: card.dueAt.toISOString() };
-  return {
-    query: orm
-      .insert(questionState)
-      .values({ userId, questionId, ...values })
-      .onConflictDoUpdate({ target: [questionState.userId, questionState.questionId], set: values }),
-  };
+  return { fsrsJson: serializeCard(card), dueAt: card.dueAt.toISOString() };
 }
 
 /**
  * FR5 weakness push: the related cards this user has (not suspended) become due now. Only `due_at`
  * changes (FSRS state untouched, no review logged); cards already due keep their earlier due time.
  */
-function relatedDueNow(orm: Db, userId: number, relatedJson: string | null, now: Date) {
+function relatedDueNow(orm: Db, userId: number, relatedJson: string | null, now: Date, guard?: SQL) {
   const nowIso = now.toISOString();
   return chunks(parseStrings(relatedJson)).map((ids) =>
     orm
@@ -266,6 +289,7 @@ function relatedDueNow(orm: Db, userId: number, relatedJson: string | null, now:
           eq(cardState.suspended, 0),
           inArray(cardState.cardId, ids),
           gt(cardState.dueAt, nowIso),
+          guard,
         ),
       ),
   );
@@ -274,8 +298,9 @@ function relatedDueNow(orm: Db, userId: number, relatedJson: string | null, now:
 /**
  * POST /api/test/answer (FR5). Idempotent on `clientAttemptId` (same pattern as reviews): a replay
  * returns the first response; the attempt insert runs first in one batch so a concurrent duplicate
- * aborts before any state change; another user's client id → 409 conflict. A question already answered
- * today (different client id) → 409 already_answered.
+ * aborts before any state change; another user's client id → 409 conflict.
+ * Eligibility is the picker's (`isDueForTest`): not live / topic not completed → 404; answered today
+ * under another client id → 409 already_answered; topic completed today or question not due → 409 not_due.
  * mcq: graded now (correct → Good, wrong → Again + related cards due now). free: stored ungraded, the
  * response carries the copy-paste grading prompt; question_state is only touched by the grade.
  */
@@ -306,6 +331,7 @@ export async function submitAnswer(db: D1Database, userId: number, input: Answer
     )
     .limit(1);
   if (answered) throw conflict("already_answered");
+  if (!isDueForTest(q, today, now.toISOString())) throw conflict("not_due");
 
   const correct = q.kind === "mcq" && choiceIndex === q.answerIndex;
   const insert = orm.insert(testAttempts).values({
@@ -320,9 +346,13 @@ export async function submitAnswer(db: D1Database, userId: number, input: Answer
   });
   try {
     if (q.kind === "mcq") {
-      const schedule = await scheduleQuestion(orm, userId, q.id, correct ? 3 : 1, now);
+      const next = await nextQuestionState(orm, userId, q.id, correct ? 3 : 1, now);
+      const schedule = orm
+        .insert(questionState)
+        .values({ userId, questionId: q.id, ...next })
+        .onConflictDoUpdate({ target: [questionState.userId, questionState.questionId], set: next });
       const related = correct ? [] : relatedDueNow(orm, userId, q.relatedCardIdsJson, now);
-      await orm.batch([insert, schedule.query, ...related]);
+      await orm.batch([insert, schedule, ...related]);
     } else {
       await insert;
     }
@@ -339,9 +369,13 @@ export async function submitAnswer(db: D1Database, userId: number, input: Answer
 
 /**
  * POST /api/test/grade (FR5): the learner's (or Claude's) 0..3 score for a free attempt of theirs.
- * The attempt row is claimed first (`score IS NULL` guard) so a concurrent second grade can't
- * schedule twice; then question_state gets `scoreToRating(score)` and a score ≤ 1 makes the related
- * cards due now. Not this user's / not free → 404; already graded → 409 already_graded.
+ * Not this user's / not free → 404; already graded → 409 already_graded.
+ * Atomic: the next FSRS state is computed first (nothing written yet), then ONE batch (one
+ * transaction) runs the question_state upsert and the related-card pushes (score ≤ 1), each guarded by
+ * "this attempt is still ungraded", and finally claims the attempt (`score IS NULL` guard). Batches are
+ * serialized, so of two concurrent grades only the first applies anything; the second's guards see the
+ * claimed row, its claim changes 0 rows → 409. Any failure rolls the whole batch back, leaving the
+ * attempt ungraded and re-gradable.
  */
 export async function gradeAttempt(db: D1Database, userId: number, input: GradeInput, now: Date): Promise<{ ok: true }> {
   const orm = drizzle(db);
@@ -358,15 +392,23 @@ export async function gradeAttempt(db: D1Database, userId: number, input: GradeI
   if (!row || row.kind !== "free") throw notFound("attempt");
   if (row.score !== null) throw conflict("already_graded");
 
-  const claimed = await orm
+  const next = await nextQuestionState(orm, userId, row.questionId, scoreToRating(input.score), now);
+  const ungraded = sql`exists (select 1 from test_attempts where id = ${input.attemptId} and user_id = ${userId} and score is null)`;
+  // INSERT … SELECT so the guard can apply; its WHERE also keeps SQLite's ON CONFLICT parse unambiguous.
+  const schedule = db
+    .prepare(
+      `INSERT INTO question_state (user_id, question_id, fsrs_json, due_at)
+       SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM test_attempts WHERE id = ? AND user_id = ? AND score IS NULL)
+       ON CONFLICT (user_id, question_id) DO UPDATE SET fsrs_json = excluded.fsrs_json, due_at = excluded.due_at`,
+    )
+    .bind(userId, row.questionId, next.fsrsJson, next.dueAt, input.attemptId, userId);
+  const related = input.score <= 1 ? relatedDueNow(orm, userId, row.relatedCardIdsJson, now, ungraded) : [];
+  const claim = orm
     .update(testAttempts)
     .set({ score: input.score, grader: input.grader, note: input.note ?? null })
-    .where(and(eq(testAttempts.id, input.attemptId), eq(testAttempts.userId, userId), isNull(testAttempts.score)))
-    .run();
-  if (claimed.meta.changes === 0) throw conflict("already_graded");
-
-  const schedule = await scheduleQuestion(orm, userId, row.questionId, scoreToRating(input.score), now);
-  const related = input.score <= 1 ? relatedDueNow(orm, userId, row.relatedCardIdsJson, now) : [];
-  await orm.batch([schedule.query, ...related]);
+    .where(and(eq(testAttempts.id, input.attemptId), eq(testAttempts.userId, userId), isNull(testAttempts.score)));
+  // Raw D1 batch: drizzle's batch can't carry the guarded INSERT … SELECT, so its queries go in as SQL.
+  const results = await db.batch([schedule, ...[...related, claim].map((q) => prepare(db, q))]);
+  if (results.at(-1)!.meta.changes === 0) throw conflict("already_graded");
   return { ok: true };
 }

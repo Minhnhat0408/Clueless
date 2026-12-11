@@ -37,7 +37,7 @@ const cardsFor = (topic: string, n: number): Card[] =>
     back: `back ${topic} ${i}`,
   }));
 
-const mcq = (id: string, topic: string): Question => ({
+const mcq = (id: string, topic: string, relatedCards?: string[]): Question => ({
   id,
   topic,
   kind: "mcq",
@@ -45,6 +45,7 @@ const mcq = (id: string, topic: string): Question => ({
   choices: ["choice A", "choice B", "choice C"],
   answerIndex: 1,
   explanation: `SECRET-EXPLANATION ${id}`,
+  ...(relatedCards ? { relatedCards } : {}),
 });
 
 const free = (id: string, topic: string, relatedCards?: string[]): Question => ({
@@ -67,7 +68,7 @@ function fixture(retireQuestion?: string): ContentBundle {
     topics: [topicOf("ta", "be", 1), topicOf("tb", "be", 2), topicOf("tj", "jpb", 1), topicOf("tx", "be", 3)],
     cards: [...cardsFor("ta", 4), ...cardsFor("tb", 1), ...cardsFor("tj", 1), ...cardsFor("tx", 1)],
     questions: [
-      mcq("ta-m1", "ta"),
+      mcq("ta-m1", "ta", ["ta-c01", "ta-c02", "ta-c03", "ta-c04"]), // relatedCards seeded from content
       free("ta-f1", "ta", ["ta-c01", "ta-c02", "ta-c03", "ta-c04"]),
       mcq("tb-m1", "tb"),
       free("tj-f1", "tj"),
@@ -297,9 +298,6 @@ describe("POST /api/test/answer (mcq)", () => {
   it("correct → Good: graded and scheduled immediately, related cards untouched", async () => {
     const uid = await userId(A);
     await completeTopics(uid);
-    await env.DB.prepare("UPDATE questions SET related_card_ids_json = ? WHERE id = 'ta-m1'")
-      .bind(JSON.stringify(["ta-c01"]))
-      .run();
     await introduce(uid, ["ta-c01"]);
 
     const res = (await submitAnswer(
@@ -330,13 +328,13 @@ describe("POST /api/test/answer (mcq)", () => {
     expect((await cardRow(uid, "ta-c01"))!.due_at).toBe(FUTURE);
   });
 
-  it("wrong → Again, and each related card the user has (not suspended) becomes due now", async () => {
+  it("wrong → Again, and each related card (seeded mcq relatedCards) the user has, not suspended, becomes due now", async () => {
     const uid = await userId(A);
     const uidB = await userId(B);
     await completeTopics(uid);
-    await env.DB.prepare("UPDATE questions SET related_card_ids_json = ? WHERE id = 'ta-m1'")
-      .bind(JSON.stringify(["ta-c01", "ta-c02", "ta-c03", "ta-c04"]))
-      .run();
+    expect(await env.DB.prepare("SELECT related_card_ids_json AS j FROM questions WHERE id = 'ta-m1'").first("j")).toBe(
+      JSON.stringify(["ta-c01", "ta-c02", "ta-c03", "ta-c04"]),
+    );
     await introduce(uid, ["ta-c01", "ta-c02"]);
     await introduce(uid, ["ta-c03"], 1); // suspended leech: stays out
     await introduce(uidB, ["ta-c01"]); // other user's state: untouched
@@ -412,6 +410,56 @@ describe("POST /api/test/answer (mcq)", () => {
   it.each([["short"], ["x".repeat(65)]])("rejects clientAttemptId %j", async (clientAttemptId) => {
     await completeTopics(await userId(A));
     expect((await post("/api/test/answer", { clientAttemptId, questionId: "ta-m1", choiceIndex: 1 })).status).toBe(400);
+  });
+
+  it("409 not_due for a topic completed today (same eligibility as the picker)", async () => {
+    const uid = await userId(A);
+    await env.DB.prepare(
+      "INSERT INTO topic_progress (user_id, topic_id, started_at, completed_at, completed_day) VALUES (?, 'ta', ?, ?, ?)",
+    )
+      .bind(uid, NOW.toISOString(), NOW.toISOString(), TODAY)
+      .run();
+    await expect(
+      submitAnswer(env.DB, uid, { clientAttemptId: cid(), questionId: "ta-m1", choiceIndex: 1 }, NOW),
+    ).rejects.toMatchObject({ status: 409, message: "not_due" });
+    // the next study day it is eligible
+    const tomorrow = new Date(NOW.getTime() + 86_400_000);
+    await submitAnswer(env.DB, uid, { clientAttemptId: cid(), questionId: "ta-m1", choiceIndex: 1 }, tomorrow);
+  });
+
+  it("409 not_due for a question whose question_state is not due yet; due exactly now is fine", async () => {
+    const uid = await userId(A);
+    await completeTopics(uid);
+    const st = serializeCard(await newState("x", NOW));
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO question_state (user_id, question_id, fsrs_json, due_at) VALUES (?, 'ta-m1', ?, ?)").bind(
+        uid,
+        st,
+        new Date(NOW.getTime() + 1).toISOString(),
+      ),
+      env.DB.prepare("INSERT INTO question_state (user_id, question_id, fsrs_json, due_at) VALUES (?, 'tb-m1', ?, ?)").bind(
+        uid,
+        st,
+        NOW.toISOString(),
+      ),
+    ]);
+    await expect(
+      submitAnswer(env.DB, uid, { clientAttemptId: cid(), questionId: "ta-m1", choiceIndex: 1 }, NOW),
+    ).rejects.toMatchObject({ status: 409, message: "not_due" });
+    expect(await count("SELECT COUNT(*) AS n FROM test_attempts")).toBe(0);
+    await submitAnswer(env.DB, uid, { clientAttemptId: cid(), questionId: "tb-m1", choiceIndex: 1 }, NOW);
+    expect(await count("SELECT COUNT(*) AS n FROM test_attempts")).toBe(1);
+  });
+
+  it("over HTTP: not-due answer → 409 { error: not_due }", async () => {
+    const uid = await userId(A);
+    await completeTopics(uid);
+    await env.DB.prepare("INSERT INTO question_state (user_id, question_id, fsrs_json, due_at) VALUES (?, 'ta-m1', ?, ?)")
+      .bind(uid, serializeCard(await newState("x", NOW)), FUTURE)
+      .run();
+    const res = await post("/api/test/answer", { clientAttemptId: cid(), questionId: "ta-m1", choiceIndex: 1 });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "not_due" });
   });
 
   it("404 for a retired question", async () => {
@@ -545,6 +593,70 @@ describe("POST /api/test/grade", () => {
     expect(await g2.json()).toEqual({ error: "already_graded" });
     expect(await questionRow(uid, "ta-f1")).toEqual(state);
     expect(await attemptRow(ans.attemptId)).toMatchObject({ score: 2, grader: "claude", note: "ok" });
+  });
+
+  it("a scheduling failure (corrupt question_state) leaves the attempt ungraded and re-gradable", async () => {
+    const uid = await userId(A);
+    await completeTopics(uid);
+    await introduce(uid, ["ta-c01"]);
+    const attemptId = await answerFree(uid);
+    await env.DB.prepare("INSERT INTO question_state (user_id, question_id, fsrs_json, due_at) VALUES (?, 'ta-f1', ?, ?)")
+      .bind(uid, "{not json", FUTURE)
+      .run();
+
+    await expect(gradeAttempt(env.DB, uid, { attemptId, score: 0, grader: "self" }, NOW)).rejects.toThrow();
+    expect(await attemptRow(attemptId)).toMatchObject({ score: null, grader: null, note: null });
+    expect((await cardRow(uid, "ta-c01"))!.due_at).toBe(FUTURE);
+
+    await env.DB.prepare("DELETE FROM question_state WHERE user_id = ?").bind(uid).run();
+    expect(await gradeAttempt(env.DB, uid, { attemptId, score: 0, grader: "self" }, NOW)).toEqual({ ok: true });
+    expect(await attemptRow(attemptId)).toMatchObject({ score: 0, grader: "self" });
+    expect((await questionRow(uid, "ta-f1"))!.due_at).toBe(await expectedDue("ta-f1", 1));
+    expect((await cardRow(uid, "ta-c01"))!.due_at).toBe(NOW.toISOString());
+  });
+
+  it("a failing write inside the grade batch rolls everything back; a retry succeeds", async () => {
+    const uid = await userId(A);
+    await completeTopics(uid);
+    await introduce(uid, ["ta-c01"]);
+    const attemptId = await answerFree(uid);
+    await env.DB.prepare(
+      "CREATE TRIGGER fail_card_state BEFORE UPDATE ON card_state BEGIN SELECT RAISE(ABORT, 'injected failure'); END",
+    ).run();
+    try {
+      await expect(gradeAttempt(env.DB, uid, { attemptId, score: 1, grader: "claude", note: "n" }, NOW)).rejects.toThrow();
+    } finally {
+      await env.DB.prepare("DROP TRIGGER IF EXISTS fail_card_state").run();
+    }
+    expect(await attemptRow(attemptId)).toMatchObject({ score: null, grader: null, note: null });
+    expect(await questionRow(uid, "ta-f1")).toBeNull();
+    expect((await cardRow(uid, "ta-c01"))!.due_at).toBe(FUTURE);
+
+    expect(await gradeAttempt(env.DB, uid, { attemptId, score: 1, grader: "claude", note: "n" }, NOW)).toEqual({ ok: true });
+    expect(await attemptRow(attemptId)).toMatchObject({ score: 1, grader: "claude", note: "n" });
+    expect((await questionRow(uid, "ta-f1"))!.due_at).toBe(await expectedDue("ta-f1", 2));
+    expect((await cardRow(uid, "ta-c01"))!.due_at).toBe(NOW.toISOString());
+  });
+
+  it("two concurrent grades → exactly one succeeds, question_state advanced once", async () => {
+    const uid = await userId(A);
+    await completeTopics(uid);
+    await introduce(uid, ["ta-c01"]);
+    const attemptId = await answerFree(uid);
+    const [g1, g2] = await Promise.all([
+      post("/api/test/grade", { attemptId, score: 3, grader: "self" }),
+      post("/api/test/grade", { attemptId, score: 0, grader: "claude" }),
+    ]);
+    expect([g1.status, g2.status].sort()).toEqual([200, 409]);
+    const loser = g1.status === 409 ? g1 : g2;
+    expect(await loser.json()).toEqual({ error: "already_graded" });
+    const winnerScore = g1.status === 200 ? 3 : 0;
+
+    expect(await attemptRow(attemptId)).toMatchObject({ score: winnerScore });
+    const qs = await questionRow(uid, "ta-f1");
+    expect(reviveCard(qs!.fsrs_json).reps).toBe(1);
+    // related cards follow the winner only
+    expect((await cardRow(uid, "ta-c01"))!.due_at === FUTURE).toBe(winnerScore === 3);
   });
 
   it("404 for an mcq attempt, an unknown attempt, or another user's attempt", async () => {

@@ -91,7 +91,7 @@ export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {
           explanation: mcq?.explanation,
           model_answer: free?.modelAnswer,
           rubric_json: json(free?.rubric),
-          related_card_ids_json: json(free?.relatedCards),
+          related_card_ids_json: json(q.relatedCards),
         },
         seedRev,
       ),

@@ -153,6 +153,21 @@ describe("loadContent", () => {
     await expect(loadContent(root)).resolves.toBeTruthy();
   });
 
+  it("accepts optional relatedCards on an mcq and keeps them in the bundle", async () => {
+    const root = await tree({
+      "be/01-a/items.yaml": ITEMS_A.replace('explanation: "z is right"', 'explanation: "z is right"\n    relatedCards: [a-c2, b-c1]'),
+    });
+    const bundle = await loadContent(root);
+    expect(bundle.questions.find((q) => q.id === "a-q1")).toMatchObject({ kind: "mcq", relatedCards: ["a-c2", "b-c1"] });
+  });
+
+  it("rejects mcq relatedCards pointing at an unknown card", async () => {
+    const root = await tree({
+      "be/01-a/items.yaml": ITEMS_A.replace('explanation: "z is right"', 'explanation: "z is right"\n    relatedCards: [ghost]'),
+    });
+    await expectContentError(root, join("be", "01-a", "items.yaml"), /question "a-q1" relatedCards.*"ghost"/);
+  });
+
   it("rejects a topic whose domain is not in domains.yaml", async () => {
     const root = await tree({
       "zz/01-z/lesson.md": lesson("z", "zz"),

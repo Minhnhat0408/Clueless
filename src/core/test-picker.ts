@@ -18,15 +18,21 @@ export interface PickInput {
 }
 
 /**
- * Daily test (FR5). Eligible = topic completed before today, not answered today, never graded or due
- * by `now`. Order: overdue (oldest `dueAt`) first, then never-seen by oldest `topicCompletedDay`;
+ * Whether a question may be tested now (ignoring whether it was already answered today): its topic was
+ * completed before `today` and it was never graded or is due by `now`. Shared by the picker and
+ * POST /api/test/answer so both apply the same rule.
+ */
+export function isDueForTest(c: TestCandidate, today: string, now: string): boolean {
+  return c.topicCompletedDay < today && (c.dueAt === null || c.dueAt <= now);
+}
+
+/**
+ * Daily test (FR5). Eligible = `isDueForTest` and not answered today. Order: overdue (oldest `dueAt`) first, then never-seen by oldest `topicCompletedDay`;
  * ties by id. At most `size` ids.
  */
 export function pickTestQuestions(input: PickInput): string[] {
   const { today, now, answeredToday } = input;
-  const eligible = input.candidates.filter(
-    (c) => c.topicCompletedDay < today && !answeredToday.has(c.id) && (c.dueAt === null || c.dueAt <= now),
-  );
+  const eligible = input.candidates.filter((c) => isDueForTest(c, today, now) && !answeredToday.has(c.id));
   const overdue = eligible.filter((c) => c.dueAt !== null).sort((a, b) => cmp(a.dueAt!, b.dueAt!) || cmp(a.id, b.id));
   const unseen = eligible
     .filter((c) => c.dueAt === null)
