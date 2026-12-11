@@ -1,13 +1,17 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
+import { accessAuth } from "./auth";
 import type { AppEnv } from "./env";
 import { ApiError, badRequest } from "./services/errors";
 import { completeTopic, getTopic, startTopic } from "./services/lessons";
 import { getSettings, updateSettings } from "./services/settings";
 import { getToday, setBusy } from "./services/today";
 
-/** Authenticated API, mounted at /api after the auth middleware. */
+/** Authenticated API, mounted at /api. Guarded here (exactly once) so every route below requires Access. */
 const api = new Hono<AppEnv>();
+api.use("*", accessAuth());
+
+api.get("/me", (c) => c.json({ userId: c.var.userId, email: c.var.email }));
 
 const Count = z.int().min(0);
 const SettingsPatch = z

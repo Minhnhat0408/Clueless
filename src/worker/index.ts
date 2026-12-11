@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { accessAuth } from "./auth";
 import type { AppEnv } from "./env";
 import api from "./routes";
 
@@ -10,10 +9,8 @@ const app = new Hono<AppEnv>();
 app.get("/api/health", (c) => c.json({ ok: true }));
 app.get("/api/login", (c) => c.redirect("/", 302));
 
-// Everything else under /api requires a valid Cloudflare Access identity.
-app.use("/api/*", accessAuth());
-
-app.get("/api/me", (c) => c.json({ userId: c.var.userId, email: c.var.email }));
+// Every other /api route lives on the `api` sub-app, which installs accessAuth() itself,
+// so auth does not depend on registration order. Add protected routes in routes.ts only.
 app.route("/api", api);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));

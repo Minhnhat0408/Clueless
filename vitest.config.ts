@@ -18,6 +18,8 @@ export default defineConfig({
             wrangler: { configPath: "./wrangler.jsonc" },
             miniflare: {
               bindings: {
+                // Explicit so tests do not depend on the gitignored .dev.vars.
+                DEV_BYPASS_AUTH: "1",
                 TEST_MIGRATIONS: await readD1Migrations(join(import.meta.dirname, "migrations")),
               },
             },

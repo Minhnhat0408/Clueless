@@ -76,6 +76,13 @@ describe("accessAuth middleware", () => {
     expect(res.status).toBe(401);
   });
 
+  it("blank DEV_USER_EMAIL falls back to dev@local", async () => {
+    const res = await app.request("/api/me", {}, bypassEnv({ DEV_USER_EMAIL: "  " }));
+    expect(((await res.json()) as { email: string }).email).toBe("dev@local");
+    expect(await countUsers("dev@local")).toBe(1);
+    expect(await countUsers()).toBe(1);
+  });
+
   it("bypass uses DEV_USER_EMAIL when set", async () => {
     const res = await app.request("/api/me", {}, bypassEnv({ DEV_USER_EMAIL: "me@example.com" }));
     expect(((await res.json()) as { email: string }).email).toBe("me@example.com");
@@ -97,6 +104,27 @@ describe("accessAuth middleware", () => {
     const rb = (await b.json()) as { userId: number; email: string };
     expect(ra.userId).toBe(rb.userId);
     expect(ra.email).toBe("foo@example.com");
+    expect(await countUsers()).toBe(1);
+  });
+
+  it("every registered /api route except health and login returns 401 without auth", async () => {
+    const open = new Set(["/api/health", "/api/login"]);
+    const routes = app.routes
+      .filter((r) => r.method !== "ALL" && r.path.startsWith("/api/") && !open.has(r.path))
+      .map((r) => ({ method: r.method, path: r.path.replace(/:[^/]+/g, "x") }));
+    expect(routes.length).toBeGreaterThan(5); // guards against the enumeration silently going empty
+    for (const { method, path } of routes) {
+      const res = await app.request(path, { method }, realAuthEnv());
+      expect(res.status, `${method} ${path}`).toBe(401);
+    }
+    // unknown /api paths are guarded too, not leaked as a public 404
+    expect((await app.request("/api/nope", {}, realAuthEnv())).status).toBe(401);
+    expect(await countUsers()).toBe(0);
+  });
+
+  it("runs the middleware once per request (single user upsert, no duplicates)", async () => {
+    await app.request("/api/me", {}, bypassEnv());
+    await app.request("/api/me", {}, bypassEnv());
     expect(await countUsers()).toBe(1);
   });
 

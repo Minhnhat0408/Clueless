@@ -12,6 +12,7 @@ export async function verifyAccessJwt(
   const { payload } = await jwtVerify(token, opts.jwks, {
     audience: opts.aud,
     issuer: opts.issuer,
+    algorithms: ["RS256"],
   });
   if (typeof payload.email !== "string" || payload.email.trim() === "") {
     throw new Error("missing email claim");
@@ -47,7 +48,7 @@ export function accessAuth(): MiddlewareHandler<AppEnv> {
     let rawEmail: string;
 
     if (c.env.DEV_BYPASS_AUTH === "1") {
-      rawEmail = c.env.DEV_USER_EMAIL ?? "dev@local";
+      rawEmail = c.env.DEV_USER_EMAIL?.trim() || "dev@local";
     } else {
       const { ACCESS_AUD: aud, ACCESS_TEAM: team } = c.env;
       if (!aud || !team) {
