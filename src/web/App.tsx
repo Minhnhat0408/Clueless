@@ -35,7 +35,7 @@ export function App() {
       <Toaster
         theme="system"
         position="top-center"
-        richColors
+        toastOptions={{ className: "cl-toast" }}
         offset={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
         mobileOffset={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
       />

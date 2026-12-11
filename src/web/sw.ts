@@ -28,6 +28,25 @@ registerRoute(
   }),
 );
 
+// Japanese font (Zen Maru Gothic): ~120 unicode-range files per weight are too many to precache, so the ones the
+// browser actually requests are kept cache-first (file names are content-hashed, so a cached copy never goes
+// stale). Offline before first use, Japanese text falls back to the system font.
+const JA_FONT_CACHE = "clueless-fonts-ja";
+registerRoute(
+  ({ url, request }) =>
+    url.origin === self.location.origin &&
+    request.destination === "font" &&
+    url.pathname.startsWith("/assets/zen-maru-gothic-"),
+  async ({ request }) => {
+    const cache = await caches.open(JA_FONT_CACHE);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+    const res = await fetch(request);
+    if (res.ok) await cache.put(request, res.clone());
+    return res;
+  },
+);
+
 // ---------------------------------------------------------------------------------------------------------
 // Web Push (FR11). Payload = JSON { kind, title, body, url } from src/worker/services/push.ts.
 // Every push MUST show a notification (Safari revokes subscriptions that receive silent pushes), so a

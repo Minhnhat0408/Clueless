@@ -54,24 +54,20 @@ export function Progress() {
   const { data, failed, reload } = useProgressData();
   return (
     <section>
-      <h1 className="mb-5 text-[28px] font-semibold leading-tight tracking-tight">Tiến độ</h1>
+      <h1 className="mb-6 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Tiến độ</h1>
       {data ? (
         <ProgressBody data={data} />
       ) : failed ? (
-        <div className="rounded-2xl border border-line bg-surface px-4 py-6 text-center">
+        <div className="slab px-4 py-6 text-center">
           <p className="text-sm text-muted">Không tải được tiến độ.</p>
-          <button
-            type="button"
-            onClick={() => void reload()}
-            className="mt-3 min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-ink"
-          >
+          <button type="button" onClick={() => void reload()} className="btn-primary mt-3">
             Thử lại
           </button>
         </div>
       ) : (
         <div className="flex flex-col gap-4" aria-busy="true" aria-label="Đang tải">
-          <div className="h-24 animate-pulse rounded-2xl border border-line bg-surface" />
-          <div className="h-48 animate-pulse rounded-2xl border border-line bg-surface" />
+          <div className="h-20 animate-pulse rounded-2xl bg-surface-2/60" />
+          <div className="h-56 animate-pulse rounded-[24px_30px_26px_22px] bg-[var(--pond)] opacity-60" />
         </div>
       )}
     </section>
@@ -81,8 +77,8 @@ export function Progress() {
 function ProgressBody({ data }: { data: ProgressData }) {
   const { summary } = data;
   return (
-    <div className="flex flex-col gap-6">
-      <dl className="grid grid-cols-3 gap-2">
+    <div className="flex flex-col gap-9">
+      <dl className="grid grid-cols-3">
         <Stat label="Chuỗi ngày" value={String(summary.streak)} sub="ngày liên tiếp" />
         <Stat
           label="Ghi nhớ 30 ngày"
@@ -92,59 +88,66 @@ function ProgressBody({ data }: { data: ProgressData }) {
         <Stat label="Lượt ôn 30 ngày" value={String(summary.reviews30d)} sub="lượt" />
       </dl>
 
-      <Card title="Lịch học 26 tuần" subtitle="Số thẻ ôn mỗi ngày">
+      <Section title="Lịch học 26 tuần" subtitle="Mỗi lá sen là một ngày. Lá càng sáng, càng nhiều thẻ ôn.">
         <Heatmap days={data.heatmap} />
-      </Card>
+      </Section>
 
-      <Card title="Bài đã học" subtitle="Theo domain">
-        <ul className="flex flex-col gap-3">
+      <Section title="Bài đã học" subtitle="Theo domain">
+        <ul className="flex flex-col gap-4">
           {summary.domains.map((d) => (
             <li key={d.id}>
-              <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="min-w-0">
-                  <span className="font-medium">{d.name}</span> <span className="text-muted">· {d.trackName}</span>
+              <div className="flex items-end justify-between gap-3">
+                <span className="min-w-0 leading-snug">
+                  <span className="block text-[15px] font-semibold">{d.name}</span>
+                  <span className="block text-[13px] text-muted">{d.trackName}</span>
                 </span>
-                <span className="shrink-0 tabular-nums text-muted">
-                  {d.done}/{d.total}
+                <span className="shrink-0 font-display text-base font-bold tabular-nums">
+                  {d.done}
+                  <span className="font-medium text-muted"> / {d.total}</span>
                 </span>
               </div>
               <div
-                className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2"
+                className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"
                 role="img"
                 aria-label={`${d.name}: đã học ${d.done} trên ${d.total} bài`}
               >
                 <div
-                  className="h-full rounded-full bg-accent"
+                  className="h-full rounded-full bg-done"
                   style={{ width: `${d.total === 0 ? 0 : (d.done / d.total) * 100}%` }}
                 />
               </div>
             </li>
           ))}
         </ul>
-      </Card>
+      </Section>
 
-      <Card title="Mức nắm vững" subtitle="Độ chính xác 5 lần test gần nhất mỗi topic · chạm để mở bài">
+      <Section
+        title="Mức nắm vững"
+        subtitle="Độ chính xác 5 lần test gần nhất của mỗi topic. Chạm một viên đá để mở bài."
+      >
         <MasteryGrid summary={summary} topics={data.mastery} />
-      </Card>
+      </Section>
     </div>
   );
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-line bg-surface px-3 py-3">
-      <dt className="text-xs font-medium leading-tight text-muted">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</dd>
-      <dd className="text-xs text-muted">{sub}</dd>
+    <div className="min-w-0 px-3 first:pl-0 last:pr-0 [&+&]:border-l [&+&]:border-line">
+      <dt className="text-[13px] font-medium leading-tight text-muted">{label}</dt>
+      <dd className="mt-1 font-display text-[32px] font-extrabold leading-none tracking-[-0.03em] tabular-nums">
+        {value}
+      </dd>
+      <dd className="mt-1 text-xs text-muted">{sub}</dd>
     </div>
   );
 }
 
-function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface px-3 py-4 sm:px-5">
-      <h2 className="text-base font-semibold">{title}</h2>
-      {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+    <section>
+      <h2 className="text-xl font-bold tracking-[-0.01em]">{title}</h2>
+      {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -166,9 +169,21 @@ const ROW_LABELS: [number, string][] = [
   [6, "CN"],
 ];
 
-function cellStyle(c: HeatCell): CSSProperties {
-  if (c.kind === "rest") return { fill: "url(#heat-rest)" };
-  return { fill: `var(--heat-${c.kind === "active" ? c.level : 0})` };
+/** A lily pad: a disc with a notch cut to its centre, the notch turned a little differently per day. */
+function padPath(cx: number, cy: number, r: number, seed: number): string {
+  const a = (((seed * 137) % 360) * Math.PI) / 180;
+  const a1 = a - 0.3;
+  const a2 = a + 0.3;
+  const p = (t: number) => `${(cx + r * Math.cos(t)).toFixed(2)} ${(cy + r * Math.sin(t)).toFixed(2)}`;
+  return `M${cx} ${cy}L${p(a1)}A${r} ${r} 0 1 0 ${p(a2)}Z`;
+}
+
+function Mark({ c, x, y, seed }: { c: HeatCell; x: number; y: number; seed: number }) {
+  const cx = x + CELL / 2;
+  const cy = y + CELL / 2;
+  if (c.kind === "active") return <path d={padPath(cx, cy, CELL / 2, seed)} style={{ fill: `var(--heat-${c.level})` }} />;
+  if (c.kind === "rest") return <circle cx={cx} cy={cy} r={1.7} style={{ fill: "var(--heat-rest)" }} />;
+  return <circle cx={cx} cy={cy} r={CELL / 2 - 1.5} style={{ fill: "none", stroke: "var(--heat-0)", strokeWidth: 1.2 }} />;
 }
 
 function Heatmap({ days }: { days: HeatmapDay[] }) {
@@ -190,33 +205,22 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
   }
 
   return (
-    <div>
+    <div className="pond px-3 pb-4 pt-4 sm:px-5">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="block h-auto w-full max-w-[560px] rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="relative block h-auto w-full max-w-[560px] rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--frog-eye)]"
         role="group"
         aria-label={`Lịch học ${grid.weeks} tuần: ${grid.activeDays} ngày có học. Dùng phím mũi tên để xem từng ngày.`}
         tabIndex={0}
         onKeyDown={onKeyDown}
       >
-        <defs>
-          <pattern id="heat-rest" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="4" height="4" style={{ fill: "var(--surface)" }} />
-            <line x1="0" y1="0" x2="0" y2="4" style={{ stroke: "var(--heat-rest)", strokeWidth: 2 }} />
-          </pattern>
-        </defs>
         {grid.monthLabels.map((m) => (
-          <text key={m.col} x={LEFT + m.col * PITCH} y={10} style={{ fill: "var(--muted)", fontSize: 10 }}>
+          <text key={m.col} x={LEFT + m.col * PITCH} y={10} style={{ fill: "var(--pond-muted)", fontSize: 10 }}>
             {m.label}
           </text>
         ))}
         {ROW_LABELS.map(([row, label]) => (
-          <text
-            key={row}
-            x={0}
-            y={TOP + row * PITCH + CELL - 2}
-            style={{ fill: "var(--muted)", fontSize: 10 }}
-          >
+          <text key={row} x={0} y={TOP + row * PITCH + CELL - 2} style={{ fill: "var(--pond-muted)", fontSize: 10 }}>
             {label}
           </text>
         ))}
@@ -230,60 +234,63 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
               <title>{describeCell(c)}</title>
               {/* hit area covers the gap too */}
               <rect x={x - GAP / 2} y={y - GAP / 2} width={PITCH} height={PITCH} style={{ fill: "transparent" }} />
-              <rect
-                x={x}
-                y={y}
-                width={CELL}
-                height={CELL}
-                rx={2.5}
-                style={{
-                  ...cellStyle(c),
-                  stroke: isSel ? "var(--accent)" : c.isToday ? "var(--ink)" : "none",
-                  strokeWidth: isSel ? 2 : 1.5,
-                }}
-              />
+              <Mark c={c} x={x} y={y} seed={i} />
+              {(isSel || c.isToday) && (
+                <circle
+                  cx={x + CELL / 2}
+                  cy={y + CELL / 2}
+                  r={CELL / 2 + 0.9}
+                  style={{
+                    fill: "none",
+                    stroke: isSel ? "var(--frog-eye)" : "var(--pond-ink)",
+                    strokeWidth: isSel ? 2 : 1.4,
+                  }}
+                />
+              )}
             </g>
           );
         })}
       </svg>
 
-      <p aria-live="polite" className="mt-2 min-h-11 rounded-xl bg-surface-2 px-3 py-2 text-sm leading-snug">
+      <p
+        aria-live="polite"
+        className="relative mt-3 min-h-11 rounded-[12px_14px_12px_10px] bg-white/8 px-3 py-2 text-sm leading-snug text-[var(--pond-ink)]"
+      >
         {sel ? (
           describeCell(sel)
         ) : (
-          <span className="text-muted">
-            {grid.activeDays} ngày có học. Chạm vào một ô để xem số thẻ ôn, câu test.
+          <span className="text-[var(--pond-muted)]">
+            {grid.activeDays} ngày có học. Chạm vào một lá để xem số thẻ ôn, câu test.
           </span>
         )}
       </p>
 
-      <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted" aria-label="Chú thích lịch học">
-        <li className="flex items-center gap-1.5">
-          <span>Thẻ ôn/ngày:</span>
-        </li>
+      <ul
+        className="relative mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--pond-muted)]"
+        aria-label="Chú thích lịch học"
+      >
+        <li>Thẻ ôn mỗi ngày:</li>
         {HEAT_LEGEND.map((l) => (
           <li key={l.level} className="flex items-center gap-1.5">
             <svg width="12" height="12" aria-hidden="true">
-              <rect width="12" height="12" rx="2.5" style={{ fill: `var(--heat-${l.level})` }} />
+              {l.level === 0 ? (
+                <circle cx="6" cy="6" r="4.5" style={{ fill: "none", stroke: "var(--heat-0)", strokeWidth: 1.2 }} />
+              ) : (
+                <path d={padPath(6, 6, 6, 3)} style={{ fill: `var(--heat-${l.level})` }} />
+              )}
             </svg>
             {l.label}
           </li>
         ))}
         <li className="flex items-center gap-1.5">
           <svg width="12" height="12" aria-hidden="true">
-            <defs>
-              <pattern id="heat-rest-legend" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="4" height="4" style={{ fill: "var(--surface)" }} />
-                <line x1="0" y1="0" x2="0" y2="4" style={{ stroke: "var(--heat-rest)", strokeWidth: 2 }} />
-              </pattern>
-            </defs>
-            <rect width="12" height="12" rx="2.5" style={{ fill: "url(#heat-rest-legend)" }} />
+            <circle cx="6" cy="6" r="1.7" style={{ fill: "var(--heat-rest)" }} />
           </svg>
           Nghỉ cuối tuần
         </li>
         <li className="flex items-center gap-1.5">
-          <svg width="12" height="12" aria-hidden="true">
-            <rect x="0.75" y="0.75" width="10.5" height="10.5" rx="2.5" style={{ fill: "var(--heat-0)", stroke: "var(--ink)", strokeWidth: 1.5 }} />
+          <svg width="14" height="14" aria-hidden="true">
+            <circle cx="7" cy="7" r="5.8" style={{ fill: "none", stroke: "var(--pond-ink)", strokeWidth: 1.4 }} />
           </svg>
           Hôm nay
         </li>
@@ -295,6 +302,14 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
 // ---------------------------------------------------------------------------
 // Mastery grid: one cell per topic, grouped by domain; colour + printed % (never colour alone).
 // ---------------------------------------------------------------------------
+
+/** Hand-cut stone outlines, cycled so neighbours differ. */
+const STONE_RADII = [
+  "42% 58% 46% 54% / 52% 44% 56% 48%",
+  "56% 44% 52% 48% / 44% 56% 46% 54%",
+  "48% 52% 58% 42% / 58% 48% 52% 42%",
+  "54% 46% 44% 56% / 46% 54% 44% 56%",
+];
 
 function masteryStyle(level: MasteryLevel): CSSProperties {
   if (level === "none") return {};
@@ -319,14 +334,15 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
 
   if (groups.length === 0) return <p className="text-sm text-muted">Chưa có topic nào.</p>;
 
+
   return (
     <>
       <div className="flex flex-col gap-4">
         {groups.map((g) => (
           <div key={g.id}>
-            <h3 className="text-sm font-medium">{g.name}</h3>
-            <ul className="mt-1.5 grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1.5">
-              {g.topics.map((t) => {
+            <h3 className="font-sans text-sm font-semibold">{g.name}</h3>
+            <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(52px,1fr))] gap-2">
+              {g.topics.map((t, i) => {
                 const level = masteryLevel(t.accuracy);
                 const label =
                   t.accuracy === null
@@ -338,9 +354,9 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
                       to={`/topic/${encodeURIComponent(t.topicId)}`}
                       aria-label={label}
                       title={label}
-                      style={masteryStyle(level)}
-                      className={`flex aspect-square min-h-11 items-center justify-center rounded-lg text-[13px] font-semibold tabular-nums transition-opacity hover:opacity-85 ${
-                        level === "none" ? "border border-dashed border-muted/60 bg-surface-2 text-muted" : ""
+                      style={{ ...masteryStyle(level), borderRadius: STONE_RADII[i % STONE_RADII.length] }}
+                      className={`flex aspect-[1.15] min-h-11 items-center justify-center font-display text-[14px] font-bold tabular-nums shadow-[inset_0_-3px_0_rgba(0,0,0,0.12),0_6px_10px_-8px_var(--stone-shadow)] transition-transform hover:-translate-y-0.5 ${
+                        level === "none" ? "border-[1.5px] border-dashed border-muted/70 bg-surface-2/60 text-muted shadow-none" : ""
                       }`}
                     >
                       {t.accuracy === null ? "—" : percent(t.accuracy)}
@@ -358,12 +374,12 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
             <span
               aria-hidden="true"
               style={masteryStyle(l.level)}
-              className={`inline-block size-3 rounded-[3px] ${l.level === "none" ? "border border-dashed border-muted/60 bg-surface-2" : ""}`}
+              className={`inline-block h-3 w-3.5 rounded-[45%_55%_50%_50%] ${l.level === "none" ? "border border-dashed border-muted/70 bg-surface-2" : ""}`}
             />
             {l.label}
           </li>
         ))}
-        <li>Số trong ô = % đúng</li>
+        <li>Số trên đá là % đúng</li>
       </ul>
     </>
   );

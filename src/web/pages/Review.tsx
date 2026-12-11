@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { BUSY_REVIEW_CAP, type Rating, type ReviewCard, type TodayPlan } from "../../core/types";
+import { prefersReducedMotion } from "../ambient";
 import { api } from "../api";
 import { FlagDialog } from "../components/FlagDialog";
-import { FlagIcon, PencilIcon } from "../components/icons";
+import { BackLink } from "../components/BackLink";
+import { FlagIcon, Frog, PencilIcon } from "../components/icons";
 import { Markdown } from "../components/Markdown";
 import { RatingBar } from "../components/RatingBar";
 import { notifyError } from "../errors";
@@ -191,6 +193,12 @@ export function Review() {
   const drag = useRef<{ id: number; x0: number; y0: number; axis: "x" | "y" | null } | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const answerRef = useRef<HTMLTextAreaElement>(null);
+  /** Card flip on reveal: the outer wrapper turns edge-on, the answer is swapped in, it turns back. */
+  const flipRef = useRef<HTMLDivElement>(null);
+  const flipOut = useRef<Animation | null>(null);
+  const flipIn = useRef<"flip" | "fade" | null>(null);
+  const flipping = useRef(false);
+  const stickyRef = useRef<HTMLDivElement>(null);
 
   // Initial load (StrictMode runs this twice: the stale run's result is dropped before touching `session`).
   useEffect(() => {
@@ -252,10 +260,80 @@ export function Review() {
 
   const reveal = useCallback(() => {
     const s = stateRef.current;
-    if (s.status !== "ready" || s.revealed || s.cards.length === 0) return;
-    dispatch({ type: "reveal" });
-    // Leave the textarea so 1–4 rate instead of typing digits.
-    if (document.activeElement === answerRef.current) cardRef.current?.focus({ preventScroll: true });
+    if (s.status !== "ready" || s.revealed || s.cards.length === 0 || flipping.current) return;
+    const show = (mode: "flip" | "fade") => {
+      flipIn.current = mode;
+      dispatch({ type: "reveal" });
+      // Leave the textarea so 1–4 rate instead of typing digits.
+      if (document.activeElement === answerRef.current) cardRef.current?.focus({ preventScroll: true });
+    };
+    const el = flipRef.current;
+    if (!el || typeof el.animate !== "function" || prefersReducedMotion()) {
+      show("fade");
+      return;
+    }
+    flipping.current = true;
+    const out = el.animate(
+      [{ transform: "perspective(1400px) rotateY(0deg)" }, { transform: "perspective(1400px) rotateY(90deg)" }],
+      { duration: 150, easing: "cubic-bezier(.55,0,1,.45)", fill: "forwards" },
+    );
+    flipOut.current = out;
+    out.onfinish = () => {
+      flipping.current = false;
+      show("flip");
+    };
+    out.oncancel = () => {
+      flipping.current = false;
+    };
+  }, []);
+
+  // Second half of the flip, once the answer is rendered.
+  useLayoutEffect(() => {
+    if (!state.revealed) return;
+    const mode = flipIn.current;
+    flipIn.current = null;
+    const el = flipRef.current;
+    flipOut.current?.cancel();
+    flipOut.current = null;
+    if (!el || !mode) return;
+    if (mode === "flip") {
+      el.animate(
+        [{ transform: "perspective(1400px) rotateY(-90deg)" }, { transform: "perspective(1400px) rotateY(0deg)" }],
+        { duration: 300, easing: "cubic-bezier(.2,.9,.3,1.04)" },
+      );
+    } else {
+      el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+    }
+  }, [state.revealed]);
+
+  /** Water rings from the pressed rating (click, key 1–4 or swipe alike). Drawn on <body> (fixed) so they
+   * outlast the card advancing or the end screen replacing the page. */
+  const ripple = useCallback((rating: Rating) => {
+    const btn = stickyRef.current?.querySelector<HTMLElement>(`[data-rating="${rating}"]`);
+    if (!btn || typeof btn.animate !== "function") return;
+    const b = btn.getBoundingClientRect();
+    const size = Math.max(b.width, b.height);
+    const reduced = prefersReducedMotion();
+    for (const delay of reduced ? [0] : [0, 120]) {
+      const ring = document.createElement("span");
+      ring.className = "ripple-ring";
+      ring.setAttribute("aria-hidden", "true");
+      ring.style.cssText = `width:${size}px;height:${size}px;left:${b.left + b.width / 2 - size / 2}px;top:${
+        b.top + b.height / 2 - size / 2
+      }px;--ripple:var(--rate-${rating})`;
+      document.body.append(ring);
+      const anim = reduced
+        ? ring.animate([{ opacity: 0.7 }, { opacity: 0 }], { duration: 420, easing: "ease-out" })
+        : ring.animate(
+            [
+              { transform: "scale(0.35)", opacity: 0.9 },
+              { transform: "scale(2.7)", opacity: 0 },
+            ],
+            { duration: 700, delay, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" },
+          );
+      anim.onfinish = () => ring.remove();
+      anim.oncancel = () => ring.remove();
+    }
   }, []);
 
   const rate = useCallback(
@@ -267,6 +345,7 @@ export function Review() {
       if (inFlight.current || settled.current.has(pres.id)) return;
       inFlight.current = true;
       setPending(rating);
+      ripple(rating);
 
       // A retry of the same showing resends the same body (same id, same duration).
       const durationMs =
@@ -331,7 +410,7 @@ export function Review() {
         setPending(null);
       }
     },
-    [advance],
+    [advance, ripple],
   );
   const rateRef = useRef(rate);
   rateRef.current = rate;
@@ -459,14 +538,10 @@ export function Review() {
     if (waiting && wakeAt !== null && !state.refillFailed) {
       return (
         <Shell progress={progress(state)}>
-          <div role="status" className="rounded-2xl border border-line bg-surface px-5 py-8 text-center">
-            <p className="text-[15px] font-semibold">Thẻ học lại sẽ quay lại sau ~{minutesUntil(wakeAt, now)} phút</p>
+          <div role="status" className="slab px-5 py-8 text-center">
+            <p className="font-display text-lg font-bold">Thẻ học lại sẽ quay lại sau khoảng {minutesUntil(wakeAt, now)} phút</p>
             <p className="mt-1 text-sm text-muted">Cứ để trang mở, thẻ sẽ tự hiện.</p>
-            <button
-              type="button"
-              onClick={() => dispatch({ type: "finish" })}
-              className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl border border-line px-6 text-[15px] font-medium text-muted hover:text-ink"
-            >
+            <button type="button" onClick={() => dispatch({ type: "finish" })} className="btn-quiet mt-5 px-6">
               Kết thúc
             </button>
           </div>
@@ -499,123 +574,135 @@ export function Review() {
 
   return (
     <Shell progress={progress(state)}>
-      <article
-        ref={cardRef}
-        tabIndex={-1}
-        aria-label="Thẻ ôn tập"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={(e) => endDrag(e, true)}
-        onPointerCancel={(e) => endDrag(e, false)}
-        style={dx !== 0 ? { transform: `translateX(${dx}px) rotate(${dx / 40}deg)` } : undefined}
-        className={`relative touch-pan-y touch-pinch-zoom rounded-2xl border border-line bg-surface px-4 pb-5 pt-2 shadow-sm outline-none md:px-6 md:pb-6 ${
-          dragging ? "" : "transition-transform duration-200"
-        }`}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 pt-3 text-xs text-muted [overflow-wrap:anywhere]">
-            <span className="font-semibold uppercase tracking-wide text-accent">{card.domainName}</span>
-            <span aria-hidden="true"> · </span>
-            {card.topicTitle}
-          </p>
-          <button
-            type="button"
-            aria-label="Báo lỗi thẻ này"
-            title="Báo lỗi thẻ"
-            onClick={() => setFlagCardId(card.cardId)}
-            className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-danger"
-          >
-            <FlagIcon />
-          </button>
-        </div>
-
-        <Markdown source={card.front} render={frontRender} className="card-face mt-1" />
-
-        {card.kind === "produce" && !revealed && (
-          <p className="mt-4 rounded-xl bg-surface-2 px-3 py-2 text-sm text-muted">Nói to câu tiếng Nhật rồi mới lật</p>
-        )}
-
-        {!revealed &&
-          (typeOpen ? (
-            <div className="mt-5">
-              <div className="flex items-center justify-between">
-                <label htmlFor="review-answer" className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Câu trả lời của bạn
-                </label>
-                <button
-                  type="button"
-                  onClick={toggleType}
-                  className="-mr-2 min-h-11 px-2 text-xs font-medium text-muted hover:text-ink"
-                >
-                  Ẩn ô gõ
-                </button>
-              </div>
-              <textarea
-                id="review-answer"
-                ref={answerRef}
-                value={state.typed}
-                onChange={(e) => dispatch({ type: "typed", value: e.target.value })}
-                rows={3}
-                placeholder="Gõ điều bạn nhớ…"
-                className="block min-h-24 w-full resize-y rounded-xl border border-line bg-bg px-3.5 py-3 text-base leading-relaxed text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-              />
-              <p className="mt-1 hidden text-xs text-muted pointer-fine:block">⌘/Ctrl + Enter để hiện đáp án</p>
+      <div ref={flipRef} className="[transform-origin:50%_40%]">
+        <article
+          ref={cardRef}
+          tabIndex={-1}
+          aria-label="Thẻ ôn tập"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(e) => endDrag(e, true)}
+          onPointerCancel={(e) => endDrag(e, false)}
+          style={dx !== 0 ? { transform: `translateX(${dx}px) rotate(${dx / 40}deg)` } : undefined}
+          className={`slab grain relative touch-pan-y touch-pinch-zoom px-4 pb-5 pt-2 outline-none md:px-7 md:pb-7 ${
+            dragging ? "" : "transition-transform duration-200"
+          }`}
+        >
+          <div className="relative flex items-start justify-between gap-2">
+            <div className="min-w-0 pt-3 text-[13px] leading-snug [overflow-wrap:anywhere]">
+              <p className="font-semibold text-done-text">{card.domainName}</p>
+              <p className="text-muted">{card.topicTitle}</p>
             </div>
-          ) : (
             <button
               type="button"
-              onClick={toggleType}
-              className="-ml-1 mt-4 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-muted hover:text-ink"
+              aria-label="Báo lỗi thẻ này"
+              title="Báo lỗi thẻ"
+              onClick={() => setFlagCardId(card.cardId)}
+              className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-danger"
             >
-              <PencilIcon />
-              Gõ câu trả lời
+              <FlagIcon />
             </button>
-          ))}
+          </div>
 
-        {revealed && (
-          <div className="mt-5 border-t border-dashed border-line pt-5">
-            <div className={typed ? "grid gap-4 md:grid-cols-2" : ""}>
-              <div className="min-w-0">
-                {typed && <FaceLabel>Đáp án</FaceLabel>}
-                <Markdown
-                  source={card.back}
-                  render={markdownToHtml}
-                  lang={card.kind === "produce" ? "ja" : undefined}
-                  className="card-face"
-                />
-              </div>
-              {typed && (
-                <div className="min-w-0">
-                  <FaceLabel>Bạn đã gõ</FaceLabel>
-                  <p className="whitespace-pre-wrap rounded-xl border-l-2 border-accent/50 bg-surface-2 px-3 py-2.5 text-base leading-relaxed [overflow-wrap:anywhere]">
-                    {state.typed.trim()}
-                  </p>
+          <Markdown source={card.front} render={frontRender} className="card-face relative mt-2" />
+
+          {card.kind === "produce" && !revealed && (
+            <p className="slab-recess relative mt-4 px-3 py-2 text-sm text-muted">Nói to câu tiếng Nhật rồi mới lật</p>
+          )}
+
+          {!revealed &&
+            (typeOpen ? (
+              <div className="relative mt-5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="review-answer" className="text-[13px] font-semibold text-muted">
+                    Câu trả lời của bạn
+                  </label>
+                  <button
+                    type="button"
+                    onClick={toggleType}
+                    className="-mr-2 min-h-11 px-2 text-[13px] font-medium text-muted hover:text-ink"
+                  >
+                    Ẩn ô gõ
+                  </button>
                 </div>
-              )}
+                <textarea
+                  id="review-answer"
+                  ref={answerRef}
+                  value={state.typed}
+                  onChange={(e) => dispatch({ type: "typed", value: e.target.value })}
+                  rows={3}
+                  placeholder="Gõ điều bạn nhớ…"
+                  className="field min-h-24 resize-y px-3.5 py-3 text-base leading-relaxed"
+                />
+                <p className="mt-1 hidden text-xs text-muted pointer-fine:block">⌘/Ctrl + Enter để hiện đáp án</p>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={toggleType}
+                className="relative -ml-1 mt-4 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-muted hover:text-ink"
+              >
+                <PencilIcon />
+                Gõ câu trả lời
+              </button>
+            ))}
+
+          {revealed && (
+            <div className="relative mt-5 pt-5">
+              <svg
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-2 w-full text-line"
+                viewBox="0 0 300 8"
+                preserveAspectRatio="none"
+              >
+                <path d="M0 4 Q 37 0 75 4 T 150 4 T 225 4 T 300 4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+              <div className={typed ? "grid gap-4 md:grid-cols-2" : ""}>
+                <div className="min-w-0">
+                  {typed && <FaceLabel>Đáp án</FaceLabel>}
+                  <Markdown
+                    source={card.back}
+                    render={markdownToHtml}
+                    lang={card.kind === "produce" ? "ja" : undefined}
+                    className="card-face"
+                  />
+                </div>
+                {typed && (
+                  <div className="min-w-0">
+                    <FaceLabel>Bạn đã gõ</FaceLabel>
+                    <p className="slab-recess whitespace-pre-wrap px-3 py-2.5 text-base leading-relaxed [overflow-wrap:anywhere]">
+                      {state.typed.trim()}
+                    </p>
+                  </div>
+                )}
+              </div>
+              {card.extra && <Markdown source={card.extra} render={markdownToHtml} className="card-face-small mt-4" />}
             </div>
-            {card.extra && <Markdown source={card.extra} render={markdownToHtml} className="card-face-small mt-4" />}
-          </div>
-        )}
+          )}
 
-        {dx !== 0 && (
-          <div
-            aria-hidden="true"
-            style={{ opacity: Math.min(1, Math.abs(dx) / SWIPE_RATE_PX) }}
-            className={`pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-lg border-2 bg-surface px-2.5 py-1 text-sm font-bold ${
-              dx < 0 ? "border-danger text-danger" : "border-accent text-accent"
-            }`}
-          >
-            {swipeLabel}
-          </div>
-        )}
-      </article>
+          {dx !== 0 && (
+            <div
+              aria-hidden="true"
+              style={{ opacity: Math.min(1, Math.abs(dx) / SWIPE_RATE_PX) }}
+              className={`pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-[10px_12px_10px_12px] border-2 bg-surface px-2.5 py-1 font-display text-sm font-bold ${
+                dx < 0 ? "border-danger text-danger" : "border-done text-done-text"
+              }`}
+            >
+              {swipeLabel}
+            </div>
+          )}
+        </article>
+      </div>
 
-      <div className="sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+0.75rem)] z-10 mt-4 md:bottom-6">
+      <div
+        ref={stickyRef}
+        className="sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+0.75rem)] z-10 mt-4 md:bottom-6"
+      >
         {revealed ? (
           <>
             <RatingBar intervals={card.intervals} pending={pending} onRate={(r) => void rate(r)} />
             <p className="mt-2 hidden text-center text-xs text-muted pointer-coarse:block">
-              Vuốt thẻ: trái = Quên · phải = Được
+              Vuốt trái để chọn Quên, vuốt phải để chọn Được
             </p>
           </>
         ) : (
@@ -623,10 +710,10 @@ export function Review() {
             type="button"
             onClick={reveal}
             aria-keyshortcuts="Space Enter"
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-ink shadow-sm"
+            className="btn-primary min-h-14 w-full text-base"
           >
             Hiện đáp án
-            <kbd className="hidden rounded border border-accent-ink/30 px-1.5 font-sans text-[11px] font-medium opacity-80 pointer-fine:inline">
+            <kbd className="hidden rounded-md border border-accent-ink/30 px-1.5 font-sans text-[11px] font-medium opacity-80 pointer-fine:inline">
               Space
             </kbd>
           </button>
@@ -676,17 +763,18 @@ function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty:
   const capped = plan !== undefined && plan.reviews.remainingCap === 0 && plan.reviews.due > 0;
   const doneToday = serverDone ?? reviewed;
   const capNote = capped
-    ? `Đã đạt giới hạn ôn hôm nay${plan.busy ? ` (chế độ bận: ${BUSY_REVIEW_CAP} thẻ)` : ""} · còn ${plan.reviews.due} thẻ để mai.`
+    ? `Đã đạt giới hạn ôn hôm nay${plan.busy ? ` (chế độ bận: ${BUSY_REVIEW_CAP} thẻ)` : ""}. Còn ${plan.reviews.due} thẻ để mai.`
     : null;
 
   return (
     <Shell>
-      <div role="status" className="rounded-2xl border border-line bg-surface px-5 py-8 text-center">
+      <div role="status" className="slab px-5 pb-8 pt-6 text-center">
+        <Frog className="mx-auto" width={64} height={56} />
         {arrivedEmpty ? (
-          <p className="text-lg font-semibold">Không có thẻ đến hạn</p>
+          <p className="mt-3 font-display text-xl font-bold">Không có thẻ đến hạn</p>
         ) : (
           <>
-            <p className="text-2xl font-semibold tracking-tight">Xong!</p>
+            <p className="mt-3 font-display text-3xl font-extrabold tracking-tight">Xong!</p>
             <p className="mt-1 text-[15px] text-muted">
               <span className="font-semibold tabular-nums text-ink">{doneToday}</span> thẻ hôm nay
             </p>
@@ -697,10 +785,7 @@ function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty:
         ) : (
           arrivedEmpty && <p className="mt-1 text-sm text-muted">Quay lại sau nhé.</p>
         )}
-        <Link
-          to="/"
-          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-6 text-[15px] font-semibold text-accent-ink"
-        >
+        <Link to="/" className="btn-primary mt-6 px-6">
           Về Hôm nay
         </Link>
       </div>
@@ -711,23 +796,22 @@ function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty:
 function Shell({ progress, children }: { progress?: { at: number; total: number }; children: ReactNode }) {
   return (
     <section>
-      <Link to="/" className="-ml-1 mb-1 inline-flex min-h-11 items-center px-1 text-sm font-medium text-muted hover:text-ink">
-        ← Hôm nay
-      </Link>
+      <BackLink />
       <header className="mb-4">
         <div className="flex items-baseline justify-between gap-3">
-          <h1 className="text-[26px] font-semibold leading-tight tracking-tight md:text-3xl">Ôn thẻ</h1>
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Ôn thẻ</h1>
           {progress && progress.total > 0 && (
-            <p className="text-sm font-medium tabular-nums text-muted">
+            <p className="font-display text-base font-bold tabular-nums text-muted">
               <span className="sr-only">Thẻ </span>
-              {progress.at} / {progress.total}
+              {progress.at}
+              <span className="font-medium"> / {progress.total}</span>
             </p>
           )}
         </div>
         {progress && progress.total > 0 && (
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
             <div
-              className="h-full rounded-full bg-accent transition-[width] duration-300"
+              className="h-full rounded-full bg-done transition-[width] duration-300"
               style={{ width: `${(progress.at / progress.total) * 100}%` }}
             />
           </div>
@@ -740,7 +824,7 @@ function Shell({ progress, children }: { progress?: { at: number; total: number 
 
 function Panel({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface px-4 py-6 text-center">
+    <div className="slab px-4 py-6 text-center">
       <p className="text-sm text-muted">{title}</p>
       {children}
     </div>
@@ -749,14 +833,14 @@ function Panel({ title, children }: { title: string; children?: ReactNode }) {
 
 function PrimaryButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="mt-3 min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-ink">
+    <button type="button" onClick={onClick} className="btn-primary mt-3">
       {children}
     </button>
   );
 }
 
 function FaceLabel({ children }: { children: ReactNode }) {
-  return <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{children}</p>;
+  return <p className="mb-1.5 text-[13px] font-semibold text-muted">{children}</p>;
 }
 
 function Skeleton() {
@@ -764,8 +848,8 @@ function Skeleton() {
     <div aria-busy="true" aria-label="Đang tải">
       <div className="mb-1 h-11 w-24" />
       <div className="mb-5 h-8 w-32 animate-pulse rounded-lg bg-surface-2" />
-      <div className="h-56 animate-pulse rounded-2xl border border-line bg-surface" />
-      <div className="mt-4 h-14 animate-pulse rounded-xl bg-surface-2" />
+      <div className="slab h-56 animate-pulse" />
+      <div className="mt-4 h-14 animate-pulse rounded-2xl bg-surface-2" />
     </div>
   );
 }

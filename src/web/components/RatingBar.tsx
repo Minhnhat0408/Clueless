@@ -1,11 +1,12 @@
 import type { Rating } from "../../core/types";
 import { RATINGS } from "../lib/review";
 
+/** Quên reddish, Khó amber, Được lily, Dễ clear water. Each pebble is cut a little differently. */
 const TONE: Record<Rating, string> = {
-  1: "border-danger/30 bg-danger-soft text-danger",
-  2: "border-warn/30 bg-warn-soft text-warn",
-  3: "border-accent/30 bg-accent-soft text-accent",
-  4: "border-info/30 bg-info-soft text-info",
+  1: "bg-danger-soft text-danger rounded-[16px_12px_14px_18px]",
+  2: "bg-accent-soft text-accent-text rounded-[12px_16px_18px_13px]",
+  3: "bg-done-soft text-done-text rounded-[17px_13px_12px_16px]",
+  4: "bg-info-soft text-info rounded-[13px_18px_15px_12px]",
 };
 
 interface RatingBarProps {
@@ -24,14 +25,15 @@ export function RatingBar({ intervals, pending, onRate }: RatingBarProps) {
           key={rating}
           type="button"
           disabled={pending !== null}
+          data-rating={rating}
           aria-keyshortcuts={String(rating)}
           aria-busy={pending === rating || undefined}
           onClick={() => onRate(rating)}
-          className={`relative flex min-h-14 flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition-[opacity,transform] active:scale-[0.97] disabled:cursor-default ${TONE[rating]} ${
+          className={`relative flex min-h-14 flex-col items-center justify-center px-1 py-1.5 shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,currentColor_28%,transparent),0_10px_18px_-14px_var(--stone-shadow)] transition-[opacity,transform] active:scale-[0.97] disabled:cursor-default ${TONE[rating]} ${
             pending !== null && pending !== rating ? "opacity-40" : ""
           } ${pending === rating ? "animate-pulse" : ""}`}
         >
-          <span className="text-[15px] font-semibold leading-tight">{label}</span>
+          <span className="font-display text-base font-bold leading-tight">{label}</span>
           <span className="mt-0.5 text-xs tabular-nums opacity-80">{intervals[rating] ?? "—"}</span>
           <kbd
             aria-hidden="true"

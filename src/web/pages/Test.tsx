@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import type { AnswerResult, FreeAnswerResult, GradeInput, McqAnswerResult, Score, TestQuestion } from "../../core/types";
 import { api } from "../api";
-import { CheckIcon } from "../components/icons";
+import { CheckIcon, LilyPad } from "../components/icons";
 import { InlineMarkdown, Markdown } from "../components/Markdown";
 import { markdownToHtml } from "../lesson";
 import { gradeChoice, MAX_ANSWER, pastePreview, shuffledOrder, testErrorAction } from "../lib/test";
@@ -22,7 +22,7 @@ export function Test() {
 
   return (
     <section>
-      <h1 className="mb-4 text-[28px] font-semibold leading-tight tracking-tight">Test hằng ngày</h1>
+      <h1 className="mb-4 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Test hằng ngày</h1>
       {questions ? (
         questions.length === 0 ? (
           <EndScreen title="Không còn câu test nào hôm nay" note="Câu hỏi đến từ các bài đã học xong từ hôm trước." />
@@ -30,15 +30,11 @@ export function Test() {
           <Runner questions={questions} />
         )
       ) : loading ? (
-        <div className="h-64 animate-pulse rounded-2xl border border-line bg-surface" aria-busy="true" aria-label="Đang tải" />
+        <div className="slab h-64 animate-pulse" aria-busy="true" aria-label="Đang tải" />
       ) : error ? (
-        <div className="rounded-2xl border border-line bg-surface px-4 py-6 text-center">
+        <div className="slab px-4 py-6 text-center">
           <p className="text-sm text-muted">Không tải được câu test.</p>
-          <button
-            type="button"
-            onClick={() => void reload()}
-            className="mt-3 min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-ink"
-          >
+          <button type="button" onClick={() => void reload()} className="btn-primary mt-3">
             Thử lại
           </button>
         </div>
@@ -60,13 +56,14 @@ function Runner({ questions }: { questions: TestQuestion[] }) {
       <div className="mb-4">
         <div className="flex items-baseline justify-between gap-3 text-sm">
           <span className="min-w-0 truncate text-muted">{q.topicTitle}</span>
-          <span className="shrink-0 font-semibold tabular-nums">
+          <span className="shrink-0 font-display text-base font-bold tabular-nums">
             <span className="sr-only">Câu </span>
-            {index + 1}/{questions.length}
+            {index + 1}
+            <span className="font-medium text-muted"> / {questions.length}</span>
           </span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-          <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${(index / questions.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-done transition-[width]" style={{ width: `${(index / questions.length) * 100}%` }} />
         </div>
       </div>
       {/* key: a fresh presentation (shuffle + attempt id) per question */}
@@ -85,16 +82,11 @@ function Runner({ questions }: { questions: TestQuestion[] }) {
 
 function EndScreen({ title, note }: { title: string; note?: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface px-5 py-8 text-center">
-      <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent" aria-hidden="true">
-        <CheckIcon width={26} height={26} />
-      </span>
-      <p className="mt-3 text-lg font-semibold">{title}</p>
+    <div className="slab px-5 py-8 text-center">
+      <LilyPad flower width={56} height={56} className="bloom mx-auto" />
+      <p className="mt-3 font-display text-xl font-bold">{title}</p>
       {note && <p className="mt-1 text-sm text-muted">{note}</p>}
-      <Link
-        to="/"
-        className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-6 text-sm font-semibold text-accent-ink"
-      >
+      <Link to="/" className="btn-primary mt-5 px-6">
         Về Hôm nay
       </Link>
     </div>
@@ -147,9 +139,9 @@ function QuestionView({ q, last, onNext }: { q: TestQuestion; last: boolean; onN
   }
 
   return (
-    <article className="rounded-2xl border border-line bg-surface px-4 py-5 md:px-6">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">{q.kind === "mcq" ? "Trắc nghiệm" : "Tự luận"}</p>
-      <Markdown source={q.prompt} render={markdownToHtml} className="card-face mt-1" />
+    <article className="slab grain px-4 py-5 md:px-7 md:py-6">
+      <p className="relative text-[13px] font-semibold text-done-text">{q.kind === "mcq" ? "Trắc nghiệm" : "Tự luận"}</p>
+      <Markdown source={q.prompt} render={markdownToHtml} className="card-face relative mt-1" />
       {q.kind === "mcq" ? (
         <Mcq
           q={q}
@@ -173,7 +165,7 @@ function NextButton({ last, onClick }: { last: boolean; onClick: () => void }) {
       type="button"
       autoFocus
       onClick={onClick}
-      className="mt-5 min-h-12 w-full rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink active:opacity-80"
+      className="btn-primary relative mt-5 min-h-12 w-full text-base"
     >
       {last ? "Xong" : "Câu tiếp"}
     </button>
@@ -181,6 +173,7 @@ function NextButton({ last, onClick }: { last: boolean; onClick: () => void }) {
 }
 
 const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+const SCORE_HINT: Record<Score, string> = { 0: "Sai", 1: "Đúng ít", 2: "Thiếu ý", 3: "Đủ ý" };
 
 function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | null; onChoose: (original: number) => void }) {
   const { q, busy, result, onChoose } = props;
@@ -190,17 +183,17 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
 
   return (
     <>
-      <ul className="mt-4 flex flex-col gap-2" aria-label="Các lựa chọn">
+      <ul className="relative mt-4 flex flex-col gap-2" aria-label="Các lựa chọn">
         {order.map((original, pos) => {
           const isAnswer = result !== null && original === result.answerIndex;
           const isWrongPick = result !== null && original === chosen && !result.correct;
           const state = isAnswer ? "answer" : isWrongPick ? "wrong" : result ? "dim" : chosen === original ? "pending" : "idle";
           const cls: Record<typeof state, string> = {
-            idle: "border-line bg-surface hover:border-accent/50 active:bg-surface-2",
-            pending: "border-accent bg-accent-soft",
-            answer: "border-accent bg-accent-soft",
-            wrong: "border-danger bg-danger-soft",
-            dim: "border-line bg-surface opacity-70",
+            idle: "bg-surface-2/60 shadow-[inset_0_0_0_1.5px_var(--line)] hover:shadow-[inset_0_0_0_1.5px_var(--muted)] active:bg-surface-2",
+            pending: "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent)]",
+            answer: "bg-done-soft shadow-[inset_0_0_0_2px_var(--done)]",
+            wrong: "bg-danger-soft shadow-[inset_0_0_0_2px_var(--danger)] shake",
+            dim: "bg-surface-2/40 opacity-75",
           };
           return (
             <li key={original}>
@@ -212,20 +205,23 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
                   setChosen(original);
                   onChoose(original);
                 }}
-                className={`flex min-h-12 w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left text-[15px] leading-snug transition-colors disabled:cursor-default ${cls[state]}`}
+                className={`flex min-h-12 w-full items-start gap-3 rounded-[14px_16px_14px_12px] px-3 py-2.5 text-left text-[15px] leading-snug transition-[background-color,box-shadow] disabled:cursor-default ${cls[state]}`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`mt-px flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                    state === "answer"
-                      ? "bg-accent text-accent-ink"
-                      : state === "wrong"
-                        ? "bg-danger text-white"
-                        : "bg-surface-2 text-muted"
-                  }`}
-                >
-                  {state === "answer" ? <CheckIcon width={14} height={14} /> : state === "wrong" ? "✕" : LETTERS[pos]}
-                </span>
+                {state === "answer" ? (
+                  <span aria-hidden="true" className="relative -my-0.5 flex size-7 shrink-0 items-center justify-center">
+                    <LilyPad flower={result?.correct} width={28} height={28} className={result?.correct ? "bloom" : ""} />
+                    <CheckIcon width={13} height={13} strokeWidth={3} className="absolute left-[5px] top-[9px] text-done-ink" />
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className={`mt-px flex size-6 shrink-0 items-center justify-center rounded-full font-display text-xs font-bold ${
+                      state === "wrong" ? "bg-danger text-surface" : "bg-surface text-muted"
+                    }`}
+                  >
+                    {state === "wrong" ? "✕" : LETTERS[pos]}
+                  </span>
+                )}
                 <span className="min-w-0 flex-1">
                   <InlineMarkdown source={choices[original] ?? ""} />
                   {state === "answer" && <span className="sr-only"> (đáp án đúng)</span>}
@@ -239,9 +235,11 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
       {result && (
         <div
           role="status"
-          className={`mt-4 rounded-xl border px-4 py-3 ${result.correct ? "border-accent/40 bg-accent-soft" : "border-danger/40 bg-danger-soft"}`}
+          className={`fade-in relative mt-4 rounded-[14px_18px_16px_12px] px-4 py-3 ${result.correct ? "bg-done-soft" : "bg-danger-soft"}`}
         >
-          <p className={`font-semibold ${result.correct ? "text-accent" : "text-danger"}`}>{result.correct ? "Đúng" : "Sai"}</p>
+          <p className={`font-display text-lg font-bold ${result.correct ? "text-done-text" : "text-danger"}`}>
+            {result.correct ? "Đúng" : "Sai"}
+          </p>
           {result.explanation && <Markdown source={result.explanation} render={markdownToHtml} className="card-face card-face-small mt-1 text-ink!" />}
         </div>
       )}
@@ -254,7 +252,7 @@ function FreeAnswer({ busy, onSubmit }: { busy: boolean; onSubmit: (answer: stri
   const blank = !answer.trim();
   return (
     <form
-      className="mt-4"
+      className="relative mt-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!blank) onSubmit(answer);
@@ -275,13 +273,13 @@ function FreeAnswer({ busy, onSubmit }: { busy: boolean; onSubmit: (answer: stri
             onSubmit(answer);
           }
         }}
-        className="mt-1.5 block w-full resize-y rounded-xl border border-line bg-bg px-3 py-2.5 text-base leading-relaxed outline-none focus:border-accent"
+        className="field mt-1.5 resize-y px-3 py-2.5 text-base leading-relaxed"
         placeholder="Trả lời bằng lời của bạn trước khi xem đáp án mẫu…"
       />
       <button
         type="submit"
         disabled={busy || blank}
-        className="mt-3 min-h-12 w-full rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink active:opacity-80 disabled:opacity-50"
+        className="btn-primary mt-3 min-h-12 w-full text-base"
       >
         {busy ? "Đang nộp…" : "Nộp bài"}
       </button>
@@ -329,13 +327,13 @@ function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (ans
   }
 
   return (
-    <div className="mt-4 flex flex-col gap-4">
-      <div className="rounded-xl border border-line bg-bg px-4 py-3">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">Đáp án mẫu</p>
+    <div className="relative mt-4 flex flex-col gap-4">
+      <div className="slab-recess px-4 py-3">
+        <p className="text-[13px] font-semibold text-done-text">Đáp án mẫu</p>
         <Markdown source={result.modelAnswer} render={markdownToHtml} className="card-face card-face-small mt-1 text-ink!" />
         {result.rubric.length > 0 && (
           <>
-            <p className="mt-3 text-xs font-medium uppercase tracking-wide text-muted">Rubric</p>
+            <p className="mt-3 text-[13px] font-semibold text-done-text">Rubric</p>
             <ul className="mt-1 list-disc pl-5 text-[15px] leading-relaxed">
               {result.rubric.map((r, i) => (
                 <li key={i}>
@@ -348,12 +346,12 @@ function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (ans
       </div>
 
       <div>
-        <p className="text-sm font-semibold">Chấm bằng Claude</p>
+        <h2 className="text-base font-bold">Chấm bằng Claude</h2>
         <p className="mt-0.5 text-sm text-muted">Copy prompt, dán vào Claude, rồi dán câu trả lời của Claude vào ô dưới.</p>
         <button
           type="button"
           onClick={() => void copyPrompt()}
-          className="mt-2 min-h-11 w-full rounded-xl border border-accent/50 bg-accent-soft px-4 text-sm font-semibold text-accent active:opacity-80"
+          className="btn-quiet mt-2 w-full"
         >
           Copy prompt chấm bài
         </button>
@@ -366,7 +364,7 @@ function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (ans
             autoFocus
             onFocus={(e) => selectAll(e.currentTarget)}
             onClick={(e) => selectAll(e.currentTarget)}
-            className="mt-2 block w-full resize-y rounded-xl border border-line bg-bg px-3 py-2 font-mono text-xs leading-relaxed"
+            className="field mt-2 resize-y px-3 py-2 font-mono text-xs leading-relaxed"
           />
         )}
         <label htmlFor="pasted" className="mt-3 block text-sm font-medium">
@@ -378,17 +376,17 @@ function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (ans
           rows={3}
           onChange={(e) => setPasted(e.target.value)}
           placeholder="…SCORE: 2/3 · thiếu: …"
-          className="mt-1.5 block w-full resize-y rounded-xl border border-line bg-bg px-3 py-2 text-[15px] outline-none focus:border-accent"
+          className="field mt-1.5 resize-y px-3 py-2 text-[15px]"
         />
         {preview && (
-          <p role="status" className={`mt-1.5 text-sm font-medium ${preview.ok ? "text-accent" : "text-warn"}`}>
+          <p role="status" className={`mt-1.5 text-sm font-medium ${preview.ok ? "text-done-text" : "text-warn"}`}>
             {preview.text}
           </p>
         )}
       </div>
 
       <div>
-        <p className="text-sm font-semibold">Hoặc tự chấm</p>
+        <h2 className="text-base font-bold">Hoặc tự chấm</h2>
         <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label="Tự chấm điểm 0 đến 3">
           {([0, 1, 2, 3] as const).map((s) => (
             <button
@@ -396,15 +394,15 @@ function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (ans
               type="button"
               aria-pressed={selfScore === s}
               onClick={() => setSelfScore((cur) => (cur === s ? null : s))}
-              className={`min-h-11 rounded-xl border text-base font-semibold tabular-nums ${
-                selfScore === s ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface hover:border-accent/50"
+              className={`flex min-h-14 flex-col items-center justify-center rounded-[14px_12px_15px_13px] px-1 py-1.5 leading-tight ${
+                selfScore === s ? "bg-accent text-accent-ink" : "bg-surface-2/60 shadow-[inset_0_0_0_1.5px_var(--line)] hover:shadow-[inset_0_0_0_1.5px_var(--muted)]"
               }`}
             >
-              {s}
+              <span className="font-display text-lg font-bold tabular-nums">{s}</span>
+              <span className={`text-[11px] ${selfScore === s ? "" : "text-muted"}`}>{SCORE_HINT[s]}</span>
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-xs text-muted">0 sai · 1 đúng một phần nhỏ · 2 thiếu ý quan trọng · 3 đúng đủ</p>
       </div>
 
       <div>
@@ -412,7 +410,7 @@ function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (ans
           type="button"
           disabled={!choice || busy}
           onClick={save}
-          className="min-h-12 w-full rounded-xl bg-accent px-4 text-base font-semibold text-accent-ink active:opacity-80 disabled:opacity-50"
+          className="btn-primary min-h-12 w-full text-base"
         >
           {busy ? "Đang lưu…" : choice ? `Lưu điểm ${choice.score}/3${choice.grader === "self" ? " (tự chấm)" : ""}` : "Lưu điểm"}
         </button>

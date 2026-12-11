@@ -12,16 +12,16 @@ export function ReloginBanner() {
   return (
     <div
       role="alert"
-      className="fixed inset-x-0 top-0 z-50 border-b border-line bg-warn-soft px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] shadow-sm"
+      className="fixed inset-x-0 top-0 z-50 bg-surface px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] shadow-[inset_0_-3px_0_var(--accent),0_12px_24px_-16px_var(--stone-shadow)]"
     >
       <div className="mx-auto flex max-w-2xl items-center gap-3">
-        <p className="flex-1 text-sm font-medium text-ink">Phiên đăng nhập đã hết hạn</p>
+        <p className="flex-1 text-sm font-semibold text-ink">Phiên đăng nhập đã hết hạn</p>
         <button
           type="button"
           onClick={() => {
             location.href = "/api/login";
           }}
-          className="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink active:opacity-80"
+          className="btn-primary px-4"
         >
           Đăng nhập lại
         </button>

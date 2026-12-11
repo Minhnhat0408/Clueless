@@ -183,9 +183,9 @@ export function PushToggle() {
   const canToggle = status === "on" || status === "off";
 
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">Nhắc học</p>
+    <div className="slab grain flex items-center gap-3 px-4 py-4 sm:px-6">
+      <div className="relative min-w-0 flex-1">
+        <h2 className="text-lg font-bold">Nhắc học</h2>
         <p role="status" className="mt-0.5 text-sm text-muted">
           {text[status]}
         </p>
@@ -195,11 +195,7 @@ export function PushToggle() {
           type="button"
           disabled={busy}
           onClick={() => void (status === "on" ? disable() : enable())}
-          className={
-            status === "on"
-              ? "min-h-11 shrink-0 rounded-xl border border-line bg-surface-2 px-4 text-sm font-semibold text-ink active:opacity-80 disabled:opacity-50"
-              : "min-h-11 shrink-0 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink active:opacity-80 disabled:opacity-50"
-          }
+          className={`relative shrink-0 px-4 ${status === "on" ? "btn-quiet" : "btn-primary"}`}
         >
           {status === "on" ? "Tắt nhắc học" : "Bật nhắc học"}
         </button>

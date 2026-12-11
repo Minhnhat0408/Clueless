@@ -1,0 +1,7 @@
+/*
+ * Zen Maru Gothic for Japanese text. Its ~120 unicode-range @font-face rules per weight are ~40 kB of CSS (gzip),
+ * so this sheet is loaded after first render (main.tsx) instead of blocking it; until then, and offline before a
+ * subset was ever fetched, Japanese falls back to the system font. The font files are cached at runtime (sw.ts).
+ */
+@import "@fontsource/zen-maru-gothic/400.css";
+@import "@fontsource/zen-maru-gothic/700.css";

@@ -1,45 +1,163 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
-/* Calm paper/ink palette; dark mode follows the OS (prefers-color-scheme). */
+/* ===========================================================================================================
+ * "Đáy giếng": the app seen from the bottom of a well (井の中の蛙). Stone walls, still water below, a disc of sky
+ * above. One accent only: the frog's amber eye (frog, streak, primary buttons). Lily green means done.
+ * Light mode is daylight pouring in (sky is the base); dark mode is the stone itself.
+ * Every text pairing below was checked at ≥ 4.5:1 (WCAG 2) against the surface it sits on.
+ * ======================================================================================================== */
 :root {
-  --bg: #f6f5f1;
-  --surface: #ffffff;
-  --surface-2: #efeee8;
-  --ink: #1c1f1d;
-  --muted: #646e68;
-  --line: #e2e0d8;
-  --accent: #2b6e55;
-  --accent-ink: #ffffff;
-  --accent-soft: #e2eee7;
-  --warn: #8f5508;
-  --warn-soft: #fbefd9;
-  --danger: #b03a2e;
-  --danger-soft: #f8e3df;
-  --info: #2f5f9e;
-  --info-soft: #e1eaf6;
-  --mark: #fbe7a1;
+  /* brand constants */
+  --stone: #2f3a34;
+  --water: #1f5c5a;
+  --lily: #8db580;
+  --frog-eye: #e9a23b;
+  --sky: #bfdceb;
+
+  --bg: #dcebf1;
+  --surface: #f7fbfa;
+  --surface-2: #e5eeed;
+  --paper: #fbfdfc;
+  --ink: #1c2924;
+  --muted: #3e5048;
+  --line: #c3d3d0;
+  --accent: #e9a23b;
+  --accent-ink: #2a1a04;
+  --accent-text: #8a5608;
+  --accent-soft: #f6e6c6;
+  --done: #8db580;
+  --done-ink: #17260f;
+  --done-text: #3d6b33;
+  --done-soft: #ddebd5;
+  --warn: #7a5a06;
+  --warn-soft: #f3e8c4;
+  --danger: #a8333a;
+  --danger-soft: #f5dedd;
+  --info: #1f6662;
+  --info-soft: #d5eae7;
+  --mark: #f7e3a3;
+  --focus: #1f5c5a;
+  --code-bg: #e9f0ef;
+
+  /* stones on the well wall (Today, mastery) */
+  --stone-top: #f3f7f4;
+  --stone-bottom: #dfe9e4;
+  --stone-edge: rgba(31, 92, 90, 0.18);
+  --stone-shadow: rgba(24, 58, 56, 0.22);
+  --stone-number: rgba(28, 41, 36, 0.16);
+
+  /* ambient scene */
+  --caustic: rgba(255, 255, 255, 0.42);
+  --grain-opacity: 0.05;
+
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111413;
-    --surface: #1a1e1c;
-    --surface-2: #232825;
-    --ink: #e8ece9;
-    --muted: #9aa49e;
-    --line: #2b312e;
-    --accent: #62c196;
-    --accent-ink: #0d1f17;
-    --accent-soft: #1c2e25;
-    --warn: #e9b45c;
-    --warn-soft: #2d2517;
-    --danger: #f08a7e;
-    --danger-soft: #35201d;
-    --info: #8ab4ea;
-    --info-soft: #1b2636;
-    --mark: #5a4a17;
+    --bg: #2f3a34;
+    --surface: #384640;
+    --surface-2: #27312c;
+    --paper: #333f39;
+    --ink: #eaf0ea;
+    --muted: #b9c5bd;
+    --line: #4c5a52;
+    --accent: #e9a23b;
+    --accent-ink: #2a1a04;
+    --accent-text: #f0b65e;
+    --accent-soft: #4a4130;
+    --done: #8db580;
+    --done-ink: #17260f;
+    --done-text: #a6c99a;
+    --done-soft: #34483a;
+    --warn: #e2cb84;
+    --warn-soft: #44412f;
+    --danger: #f4a19b;
+    --danger-soft: #4a3534;
+    --info: #86cfc7;
+    --info-soft: #24443f;
+    --mark: #5c4c1c;
+    --focus: #e9a23b;
+    --code-bg: #2a3530;
+
+    --stone-top: #415049;
+    --stone-bottom: #36433d;
+    --stone-edge: rgba(234, 240, 234, 0.07);
+    --stone-shadow: rgba(8, 18, 15, 0.55);
+    --stone-number: rgba(234, 240, 234, 0.12);
+
+    --caustic: rgba(191, 220, 235, 0.1);
+    --grain-opacity: 0.07;
+
     color-scheme: dark;
+  }
+}
+
+/* The scene behind every page, full bleed: sky across the top (time of day from the local clock, set on
+ * <html data-tod> by ambient.ts), still water across the bottom. Light mode keeps every sky light enough for dark
+ * ink (night is a lavender dusk); dark mode keeps every sky dark enough for light ink (night is indigo + stars). */
+:root,
+:root[data-tod="day"] {
+  --sky-top: #a9d3e7;
+  --sky-bottom: #d6ebf3;
+  --sky-bright: rgba(255, 251, 228, 0.85);
+  --stars: 0;
+}
+:root[data-tod="morning"] {
+  --sky-top: #efd9a6;
+  --sky-bottom: #dcecee;
+  --sky-bright: rgba(255, 246, 214, 0.9);
+}
+:root[data-tod="afternoon"] {
+  --sky-top: #f3c9a2;
+  --sky-bottom: #f1e3d2;
+  --sky-bright: rgba(255, 238, 210, 0.9);
+}
+:root[data-tod="night"] {
+  --sky-top: #bcc2e8;
+  --sky-bottom: #dbe0f2;
+  --sky-bright: rgba(240, 242, 255, 0.85);
+  --stars: 0.4;
+}
+:root {
+  --mid: #dcebec;
+  --water-top: #bfe0db;
+  --water-bottom: #b2d8d1;
+  --water-line: rgba(255, 255, 255, 0.75);
+  --ring: rgba(31, 92, 90, 0.35);
+  --star: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root,
+  :root[data-tod="day"] {
+    --sky-top: #263f50;
+    --sky-bottom: #2e3d3a;
+    --sky-bright: rgba(140, 190, 215, 0.35);
+    --stars: 0;
+  }
+  :root[data-tod="morning"] {
+    --sky-top: #4a4232;
+    --sky-bottom: #303a33;
+    --sky-bright: rgba(240, 200, 120, 0.28);
+  }
+  :root[data-tod="afternoon"] {
+    --sky-top: #4f3a33;
+    --sky-bottom: #313833;
+    --sky-bright: rgba(240, 170, 120, 0.28);
+  }
+  :root[data-tod="night"] {
+    --sky-top: #151a3e;
+    --sky-bottom: #283055;
+    --sky-bright: rgba(120, 132, 220, 0.4);
+    --stars: 0.55;
+  }
+  :root {
+    --mid: #2b3935;
+    --water-top: #1a5250;
+    --water-bottom: #153f3e;
+    --water-line: rgba(191, 220, 235, 0.45);
+    --ring: rgba(214, 236, 245, 0.5);
   }
 }
 
@@ -47,20 +165,34 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
+  --color-done: var(--done);
+  --color-done-ink: var(--done-ink);
+  --color-done-text: var(--done-text);
+  --color-done-soft: var(--done-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-water: var(--water);
+  --font-sans: "Be Vietnam Pro", "Zen Maru Gothic", system-ui, -apple-system, "Hiragino Sans", "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Be Vietnam Pro", "Zen Maru Gothic", system-ui, sans-serif;
+  --font-jp: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
 }
 
+@layer base {
+/* ---------------------------------------------------------------------------------------------------------
+ * Base
+ * ------------------------------------------------------------------------------------------------------ */
 html,
 body {
   background: var(--bg);
@@ -70,40 +202,649 @@ body {
 }
 
 body {
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+:lang(ja) {
+  font-family: var(--font-jp);
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--frog-eye) 35%, transparent);
+}
+
 }
 
 /* Bottom tab bar height (excluding the home-indicator inset). */
 :root {
-  --tabbar-h: 3.5rem;
+  --tabbar-h: 3.75rem;
 }
 
-/* ---------------------------------------------------------------------------
+/* ---------------------------------------------------------------------------------------------------------
+ * Ambient scene (components/Layout.tsx): fixed, full bleed, behind everything, procedural. Sky gradient on top
+ * (stars at night), still water along the bottom with drifting caustic light and slow ripple rings. Only
+ * transform/opacity animate; the loops pause when the tab is hidden (html[data-hidden]) and stop entirely under
+ * prefers-reduced-motion.
+ * ------------------------------------------------------------------------------------------------------ */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    var(--sky-top) 0%,
+    var(--sky-bottom) 34%,
+    var(--mid) 58%,
+    var(--mid) 70%,
+    var(--water-top) 82%,
+    var(--water-bottom) 100%
+  );
+}
+/* Light pouring in from above; brightens when every step of the day is done. */
+.ambient-glow {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46vh;
+  background: linear-gradient(180deg, var(--sky-bright), transparent);
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+:root[data-sky="bright"] .ambient-glow {
+  opacity: 1;
+}
+/* Stars are tiny four-point sparkles, never round dots (a dot near Vietnamese text reads as a diacritic), and sit
+ * mostly below the heading band at the top of each page; cards and stones cover the rest. */
+.ambient-stars {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 42vh;
+  opacity: var(--stars);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='260' fill='white'><path transform='translate(262 10)' opacity='0.9' d='M0 -3L0.66 -0.66L3 0L0.66 0.66L0 3L-0.66 0.66L-3 0L-0.66 -0.66Z'/><path transform='translate(96 150)' opacity='0.7' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(140 6)' opacity='1' d='M0 -3.2L0.70 -0.70L3.2 0L0.70 0.70L0 3.2L-0.70 0.70L-3.2 0L-0.70 -0.70Z'/><path transform='translate(236 170)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(300 196)' opacity='0.85' d='M0 -3L0.66 -0.66L3 0L0.66 0.66L0 3L-0.66 0.66L-3 0L-0.66 -0.66Z'/><path transform='translate(352 140)' opacity='0.75' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/><path transform='translate(130 232)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(420 138)' opacity='0.9' d='M0 -3.4L0.75 -0.75L3.4 0L0.75 0.75L0 3.4L-0.75 0.75L-3.4 0L-0.75 -0.75Z'/><path transform='translate(470 8)' opacity='0.7' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(520 210)' opacity='0.8' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(590 150)' opacity='0.9' d='M0 -3.2L0.70 -0.70L3.2 0L0.70 0.70L0 3.2L-0.70 0.70L-3.2 0L-0.70 -0.70Z'/></svg>");
+  background-size: 640px 260px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent);
+}
+.ambient-stars::after {
+  /* a second, twinkling field */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='460' height='260' fill='white'><path transform='translate(60 140)' opacity='1' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(210 180)' opacity='1' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(330 8)' opacity='1' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(400 236)' opacity='1' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/></svg>");
+  background-size: 460px 260px;
+  animation: twinkle 7s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+@media (min-width: 768px) {
+  :root[data-tod="night"] .ambient-stars {
+    opacity: calc(var(--stars) * 1.6);
+  }
+}
+/* Still water along the bottom of every page. */
+.ambient-water {
+  position: absolute;
+  inset: auto 0 0;
+  height: 24vh;
+  min-height: 150px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--water-top), var(--water-bottom));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
+}
+.ambient-water::before {
+  /* the surface: a soft line of reflected sky */
+  content: "";
+  position: absolute;
+  inset: 18px 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--water-line) 20%, var(--water-line) 80%, transparent);
+  opacity: 0.8;
+}
+.ambient-caustics {
+  position: absolute;
+  inset: 20px -20% -10%;
+}
+.ambient-caustics > span {
+  position: absolute;
+  inset: 0;
+  background: var(--caustic);
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='c' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='.016 .022' numOctaves='1' seed='3' stitchTiles='stitch'/><feComponentTransfer><feFuncR type='table' tableValues='1 .55 .15 0 0 0 0 0 0 0'/></feComponentTransfer><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0'/></filter><rect width='420' height='420' filter='url(%23c)'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='c' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='.016 .022' numOctaves='1' seed='3' stitchTiles='stitch'/><feComponentTransfer><feFuncR type='table' tableValues='1 .55 .15 0 0 0 0 0 0 0'/></feComponentTransfer><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0'/></filter><rect width='420' height='420' filter='url(%23c)'/></svg>");
+  -webkit-mask-size: 420px 420px;
+  mask-size: 420px 420px;
+  will-change: transform;
+  animation: caustic-a 34s ease-in-out infinite alternate;
+}
+.ambient-caustics > span + span {
+  -webkit-mask-size: 520px 520px;
+  mask-size: 520px 520px;
+  -webkit-mask-position: 130px 60px;
+  mask-position: 130px 60px;
+  animation: caustic-b 47s ease-in-out infinite alternate;
+}
+@keyframes caustic-a {
+  from {
+    transform: translate3d(-4%, 0, 0) scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: translate3d(4%, -3%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+@keyframes caustic-b {
+  from {
+    transform: translate3d(5%, -2%, 0) scale(1.04);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(-5%, 1%, 0) scale(1);
+    opacity: 0.5;
+  }
+}
+.ambient-ring {
+  position: absolute;
+  width: 220px;
+  height: 44px;
+  margin: -22px 0 0 -110px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ring);
+  opacity: 0;
+  animation: water-ring 9s ease-out infinite;
+}
+.ambient-ring:nth-child(1) {
+  left: 22%;
+  top: 46%;
+}
+.ambient-ring:nth-child(2) {
+  left: 22%;
+  top: 46%;
+  animation-delay: 1.4s;
+}
+.ambient-ring:nth-child(3) {
+  left: 74%;
+  top: 64%;
+  animation-delay: 4.5s;
+}
+.ambient-ring:nth-child(4) {
+  left: 74%;
+  top: 64%;
+  animation-delay: 5.9s;
+}
+@keyframes water-ring {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.9;
+  }
+  70%,
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+.ambient-grain,
+.grain::before {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/></filter><rect width='180' height='180' filter='url(%23g)'/></svg>");
+  background-size: 180px 180px;
+  mix-blend-mode: overlay;
+}
+.ambient-grain {
+  position: absolute;
+  inset: 0;
+  opacity: var(--grain-opacity);
+}
+
+/* Ambient loops stop when the tab is hidden. */
+:root[data-hidden] .ambient *,
+:root[data-hidden] .ambient *::after,
+:root[data-hidden] .ambient-anim,
+:root[data-hidden] .ambient-anim * {
+  animation-play-state: paused !important;
+}
+
+@layer components {
+/* ---------------------------------------------------------------------------------------------------------
+ * Surfaces. A "slab" is a stone panel set into the wall; the lesson gets paper. Corner radii differ on purpose:
+ * hand-cut stone, not a component kit.
+ * ------------------------------------------------------------------------------------------------------ */
+.slab {
+  position: relative;
+  background: linear-gradient(180deg, var(--stone-top), var(--stone-bottom));
+  border-radius: 22px 26px 20px 24px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px var(--stone-edge),
+    0 14px 24px -18px var(--stone-shadow);
+}
+.slab-recess {
+  background: var(--surface-2);
+  border-radius: 14px 16px 14px 12px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.paper {
+  position: relative;
+  background: var(--paper);
+  border-radius: 6px 6px 22px 22px;
+  box-shadow:
+    inset 0 0 0 1px var(--stone-edge),
+    0 24px 48px -30px var(--stone-shadow);
+}
+.grain::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: calc(var(--grain-opacity) * 0.9);
+  pointer-events: none;
+}
+
+/* Buttons. Primary = the frog's eye (amber, dark ink); quiet = carved outline. */
+.btn-primary,
+.btn-quiet,
+.btn-done {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 1.25rem;
+  border-radius: 14px 16px 15px 13px;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  transition:
+    transform 120ms ease,
+    opacity 150ms ease,
+    background-color 150ms ease;
+}
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow:
+    inset 0 -2px 0 rgba(90, 50, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #fff);
+}
+.btn-quiet {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.btn-quiet:hover:not(:disabled) {
+  background: var(--surface);
+}
+.btn-done {
+  background: var(--done-soft);
+  color: var(--done-text);
+}
+.btn-primary:active:not(:disabled),
+.btn-quiet:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+.btn-primary:disabled,
+.btn-quiet:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.field {
+  display: block;
+  width: 100%;
+  border-radius: 14px 12px 14px 16px;
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  outline: none;
+  transition: box-shadow 150ms ease;
+}
+.field::placeholder {
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+.field:focus {
+  box-shadow:
+    inset 0 0 0 2px var(--focus),
+    0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent);
+}
+.field[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Today: stepping stones up out of the well (pages/Today.tsx)
+ * ------------------------------------------------------------------------------------------------------ */
+.well {
+  position: relative;
+  isolation: isolate;
+}
+/* The day's header sits straight in the sky. */
+.sky-header {
+  text-align: center;
+  padding: 0.5rem 0 0.25rem;
+}
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.75rem 0.2rem 0.3rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  box-shadow:
+    inset 0 0 0 1px var(--stone-edge),
+    0 8px 16px -12px var(--stone-shadow);
+}
+.streak b {
+  display: inline-flex;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.35rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--frog-eye);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stones: a zig-zag climb. Each stone juts from one wall; the frog perches on the free end. */
+.stones {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 34px;
+}
+.stone-slot {
+  width: 86%;
+}
+.stone-slot:nth-child(odd) {
+  margin-right: auto;
+}
+.stone-slot:nth-child(even) {
+  margin-left: auto;
+}
+.stone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 76px;
+  padding: 0.75rem 1rem 0.85rem 0.85rem;
+  color: var(--ink);
+  border-radius: 20px 30px 26px 16px / 22px 26px 30px 18px;
+  background: linear-gradient(176deg, var(--stone-top) 0%, var(--stone-bottom) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -5px 0 -1px rgba(0, 0, 0, 0.07),
+    inset 0 0 0 1px var(--stone-edge),
+    0 16px 22px -16px var(--stone-shadow);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+.stone-slot:nth-child(even) .stone {
+  border-radius: 28px 18px 18px 30px / 26px 20px 24px 28px;
+}
+.stone-slot:nth-child(3n) .stone {
+  border-radius: 16px 26px 30px 22px / 24px 30px 20px 26px;
+}
+a.stone:hover {
+  transform: translateY(-2px);
+}
+a.stone:active {
+  transform: translateY(1px);
+}
+.stone[data-state="done"] {
+  background: linear-gradient(176deg, color-mix(in srgb, var(--stone-top) 86%, var(--done)), var(--stone-bottom));
+}
+/* moss on a finished stone's top edge */
+.stone[data-state="done"]::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 12%;
+  top: -3px;
+  height: 8px;
+  background:
+    radial-gradient(9% 70% at 6% 80%, var(--done) 50%, transparent 70%),
+    radial-gradient(20% 60% at 30% 85%, var(--done) 50%, transparent 70%),
+    radial-gradient(7% 90% at 52% 70%, var(--done) 50%, transparent 70%),
+    radial-gradient(16% 50% at 70% 90%, var(--done) 50%, transparent 70%),
+    radial-gradient(6% 60% at 92% 85%, var(--done) 50%, transparent 70%);
+  opacity: 0.75;
+  pointer-events: none;
+}
+.stone[data-state="blocked"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.stone-num {
+  flex: none;
+  width: 2.5rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 2.6rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--stone-number);
+  font-variant-numeric: tabular-nums;
+}
+.stone[data-state="current"] .stone-num {
+  color: var(--accent-text);
+}
+.stone[data-state="done"] .stone-num {
+  color: var(--done-text);
+}
+
+/* The frog. Positioned by translate(); hops via the Web Animations API (Today.tsx). */
+.frog {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46px;
+  height: 40px;
+  z-index: 3;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 3px rgba(8, 20, 16, 0.35));
+}
+.frog-lid {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: scaleY(0);
+  animation: frog-blink 7s infinite;
+}
+@keyframes frog-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(0);
+  }
+  94%,
+  96% {
+    transform: scaleY(1);
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Motion answering an action: review flip lives in Review.tsx (WAAPI); ripple, bloom, shake here.
+ * ------------------------------------------------------------------------------------------------------ */
+:root {
+  --rate-1: var(--danger);
+  --rate-2: var(--frog-eye);
+  --rate-3: var(--lily);
+  --rate-4: var(--lily);
+}
+.ripple-ring {
+  position: fixed;
+  z-index: 60;
+  border-radius: 50%;
+  border: 2px solid var(--ripple, var(--done));
+  background: color-mix(in srgb, var(--ripple, var(--done)) 18%, transparent);
+  pointer-events: none;
+}
+
+.bloom {
+  animation: bloom 620ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.bloom-flower {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: bloom-flower 480ms 260ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes bloom {
+  from {
+    transform: scale(0.2) rotate(-40deg);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+@keyframes bloom-flower {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.shake {
+  animation: shake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+.fade-in {
+  animation: fade-in 260ms ease both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient *,
+  .ambient *::after,
+  .ambient-anim,
+  .ambient-anim *,
+  .frog-lid {
+    animation: none !important;
+  }
+  .bloom,
+  .shake {
+    animation: fade-in 240ms ease both;
+  }
+  .bloom-flower {
+    animation: none;
+  }
+  a.stone:hover,
+  .btn-primary:active,
+  .btn-quiet:active {
+    transform: none;
+  }
+}
+
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Toasts (sonner): stone slabs, sentence case, the app's fonts.
+ * ------------------------------------------------------------------------------------------------------ */
+[data-sonner-toaster] [data-sonner-toast].cl-toast {
+  font-family: var(--font-sans);
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-radius: 16px 20px 16px 18px;
+  box-shadow:
+    inset 0 0 0 1px var(--stone-edge),
+    0 18px 30px -18px var(--stone-shadow);
+}
+[data-sonner-toaster] [data-sonner-toast].cl-toast [data-description] {
+  color: var(--muted);
+}
+[data-sonner-toaster] [data-sonner-toast].cl-toast[data-type="success"] {
+  box-shadow:
+    inset 4px 0 0 var(--done),
+    inset 0 0 0 1px var(--stone-edge),
+    0 18px 30px -18px var(--stone-shadow);
+}
+[data-sonner-toaster] [data-sonner-toast].cl-toast[data-type="error"] {
+  box-shadow:
+    inset 4px 0 0 var(--danger),
+    inset 0 0 0 1px var(--stone-edge),
+    0 18px 30px -18px var(--stone-shadow);
+}
+[data-sonner-toaster] [data-sonner-toast].cl-toast [data-icon] {
+  color: var(--done-text);
+}
+[data-sonner-toaster] [data-sonner-toast].cl-toast[data-type="error"] [data-icon] {
+  color: var(--danger);
+}
+[data-sonner-toaster] [data-sonner-toast].cl-toast [data-button] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  border-radius: 10px;
+  height: 2rem;
+}
+
+/* ---------------------------------------------------------------------------------------------------------
  * Lesson long-form reading (components/Markdown.tsx). Hand-rolled instead of a typography plugin.
  * Code blocks and tables scroll inside their own box so the page never scrolls sideways at 390px.
- * ------------------------------------------------------------------------- */
+ * ------------------------------------------------------------------------------------------------------ */
 .lesson-prose {
-  --code-bg: var(--surface-2);
-  max-width: 70ch;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Hiragino Sans",
-    "Hiragino Kaku Gothic ProN",
-    "Noto Sans JP",
-    "Yu Gothic UI",
-    Meiryo,
-    sans-serif;
+  max-width: 68ch;
   font-size: 1.0625rem;
   line-height: 1.75;
   overflow-wrap: break-word;
@@ -126,16 +867,17 @@ body {
 .lesson-prose h2,
 .lesson-prose h3,
 .lesson-prose h4 {
-  font-weight: 650;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
   margin: 2em 0 0.6em;
 }
 .lesson-prose h1 {
   font-size: 1.6rem;
 }
 .lesson-prose h2 {
-  font-size: 1.35rem;
+  font-size: 1.375rem;
 }
 .lesson-prose h3 {
   font-size: 1.15rem;
@@ -143,11 +885,18 @@ body {
 .lesson-prose h4 {
   font-size: 1rem;
 }
+.lesson-prose :lang(ja) h1,
+.lesson-prose :lang(ja) h2,
+.lesson-prose :lang(ja) h3,
+.lesson-prose:lang(ja) h2,
+.lesson-prose:lang(ja) h3 {
+  font-family: var(--font-jp);
+}
 .lesson-prose strong {
-  font-weight: 650;
+  font-weight: 600;
 }
 .lesson-prose a {
-  color: var(--accent);
+  color: var(--info);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
@@ -174,9 +923,9 @@ body {
   color: var(--muted);
 }
 .lesson-prose blockquote {
-  border-left: 3px solid var(--accent);
-  background: var(--surface);
-  border-radius: 0 0.75rem 0.75rem 0;
+  border-left: 3px solid var(--done);
+  background: var(--done-soft);
+  border-radius: 0 14px 16px 0;
   padding: 0.75em 1em;
 }
 .lesson-prose blockquote > :last-child {
@@ -200,7 +949,7 @@ body {
 .lesson-prose pre {
   background: var(--code-bg);
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 12px 14px 12px 10px;
   padding: 0.85em 1em;
   overflow-x: auto;
   max-width: 100%;
@@ -235,12 +984,12 @@ body {
   display: block;
   max-width: 100%;
   height: auto;
-  border-radius: 0.75rem;
+  border-radius: 12px;
 }
 .lesson-prose .mermaid-svg {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: 12px;
   padding: 1em 0.5em;
   overflow-x: auto;
   text-align: center;
@@ -251,9 +1000,7 @@ body {
   height: auto;
 }
 
-/* ---------------------------------------------------------------------------
- * Review card faces (pages/Review.tsx): same markdown styling, a little larger, no reading-width cap.
- * ------------------------------------------------------------------------- */
+/* Review card faces (pages/Review.tsx): same markdown styling, a little larger, no reading-width cap. */
 .lesson-prose.card-face {
   max-width: none;
   font-size: 1.125rem;
@@ -272,8 +1019,8 @@ body {
   padding: 0 0.35em;
   border-radius: 0.4em;
   background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 650;
+  color: var(--accent-text);
+  font-weight: 600;
   text-align: center;
 }
 .lesson-prose mark {
@@ -285,52 +1032,65 @@ body {
   box-decoration-break: clone;
 }
 .lesson-prose mark.cloze-answer {
-  font-weight: 650;
-}
-
-/* ---------------------------------------------------------------------------
- * Progress page data colours (pages/Progress.tsx). Single-hue ordinal ramps, validated with the dataviz
- * palette checker (monotone lightness, visible step gaps, light end ≥ 2:1 against --surface) in both modes.
- * Heatmap = green (reviews/day), mastery = blue (accuracy). Text inside mastery cells uses --mastery-N-ink.
- * ------------------------------------------------------------------------- */
-:root {
-  --heat-0: var(--surface-2);
-  --heat-1: #7cc39e;
-  --heat-2: #3f9a70;
-  --heat-3: #22573f;
-  --heat-rest: #c9c6bb;
-  --mastery-1: #84b9f3;
-  --mastery-2: #338ced;
-  --mastery-3: #1b64be;
-  --mastery-4: #0e3d7e;
-  --mastery-1-ink: #0b1a2e;
-  --mastery-2-ink: #0b1a2e;
-  --mastery-3-ink: #ffffff;
-  --mastery-4-ink: #ffffff;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --heat-1: #255c44;
-    --heat-2: #3b9a6e;
-    --heat-3: #7fd3ab;
-    --heat-rest: #3d4541;
-    --mastery-1: #1757ac;
-    --mastery-2: #338ced;
-    --mastery-3: #6aabf1;
-    --mastery-4: #b6d5f8;
-    --mastery-1-ink: #ffffff;
-    --mastery-2-ink: #08111f;
-    --mastery-3-ink: #08111f;
-    --mastery-4-ink: #08111f;
-  }
+  font-weight: 600;
 }
 
 /* Inline markdown (mcq choices): code spans like the lesson prose. */
 .inline-md code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   font-size: 0.875em;
-  background: var(--surface-2);
+  background: var(--code-bg);
   border-radius: 0.35em;
   padding: 0.1em 0.35em;
   overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Progress page data colours (pages/Progress.tsx). Single-hue ordinal ramps, checked with the dataviz validator
+ * (monotone lightness, visible step gaps) in both modes.
+ * Heatmap = lily pads on well water (pads brighten with more reviews). Mastery = stones in water (teal; deeper
+ * = better known in light mode, brighter = better known in dark mode). Text in mastery stones: --mastery-N-ink.
+ * ------------------------------------------------------------------------------------------------------ */
+:root {
+  --pond: #1d4a48;
+  --pond-ink: #e6f2ee;
+  --pond-muted: #b4d0cb;
+  --heat-0: rgba(191, 220, 235, 0.32);
+  --heat-1: #4e7f49;
+  --heat-2: #80b371;
+  --heat-3: #c4e3b4;
+  --heat-rest: rgba(191, 220, 235, 0.5);
+  --mastery-1: #69b0a6;
+  --mastery-2: #479a90;
+  --mastery-3: #256c65;
+  --mastery-4: #153f3d;
+  --mastery-1-ink: #0e2422;
+  --mastery-2-ink: #0a1c1a;
+  --mastery-3-ink: #ffffff;
+  --mastery-4-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pond: #1a3f3d;
+    --mastery-1: #3b7871;
+    --mastery-2: #55a197;
+    --mastery-3: #86cbc1;
+    --mastery-4: #c0e9e2;
+    --mastery-1-ink: #ffffff;
+    --mastery-2-ink: #0e2422;
+    --mastery-3-ink: #0e2422;
+    --mastery-4-ink: #0e2422;
+  }
+}
+
+.pond {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px 30px 26px 22px / 26px 24px 30px 24px;
+  background:
+    radial-gradient(90% 60% at 30% 0%, rgba(191, 220, 235, 0.16), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--pond) 88%, #5aa3a0), var(--pond) 60%);
+  box-shadow:
+    inset 0 2px 0 rgba(191, 220, 235, 0.25),
+    0 18px 28px -22px var(--stone-shadow);
 }

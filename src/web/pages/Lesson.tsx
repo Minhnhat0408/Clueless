@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import type { CompleteResult, TopicDetail } from "../../core/types";
 import { api, ApiError, AuthExpiredError } from "../api";
+import { BackLink } from "../components/BackLink";
 import { CheckIcon } from "../components/icons";
 import { Markdown } from "../components/Markdown";
 import { notifyError } from "../errors";
 import { completeMessage, draftKey, parseDraft, preAnswersComplete } from "../lesson";
+
+const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 
 type Load = { state: "loading" } | { state: "ok"; detail: TopicDetail } | { state: "missing" } | { state: "error" };
 
@@ -48,11 +51,7 @@ export function Lesson() {
   if (load.state === "error") {
     return (
       <Message text="Không tải được bài học.">
-        <button
-          type="button"
-          onClick={() => setAttempt((n) => n + 1)}
-          className="mt-3 min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-ink"
-        >
+        <button type="button" onClick={() => setAttempt((n) => n + 1)} className="btn-primary mt-3">
           Thử lại
         </button>
       </Message>
@@ -65,18 +64,23 @@ export function Lesson() {
   return (
     <article>
       <BackLink />
-      <header className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-accent">{detail.topic.domainName}</p>
-        <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] md:text-3xl">
-          {detail.topic.title}
-        </h1>
-      </header>
+      <div className="paper -mx-1 px-4 pb-8 pt-6 sm:mx-0 sm:px-8 md:px-12 md:pb-12 md:pt-10">
+        <header className="mb-7">
+          <p className="text-[13px] font-semibold text-done-text">{detail.topic.domainName}</p>
+          <h1
+            lang={JA.test(detail.topic.title) ? "ja" : undefined}
+            className="mt-1 text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[36px]"
+          >
+            {detail.topic.title}
+          </h1>
+        </header>
 
-      {started ? (
-        <Reading detail={detail} />
-      ) : (
-        <PreQuestions key={detail.topic.id} detail={detail} onStarted={(d) => setLoad({ state: "ok", detail: d })} />
-      )}
+        {started ? (
+          <Reading detail={detail} />
+        ) : (
+          <PreQuestions key={detail.topic.id} detail={detail} onStarted={(d) => setLoad({ state: "ok", detail: d })} />
+        )}
+      </div>
     </article>
   );
 }
@@ -150,9 +154,9 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate>
-      <div className="mb-5 rounded-2xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm">
-        <p className="font-semibold text-accent">Trả lời trước, đọc sau</p>
-        <p className="mt-0.5 text-ink/80">
+      <div className="mb-6 rounded-[14px_18px_16px_12px] bg-done-soft px-4 py-3 text-sm">
+        <p className="font-semibold text-done-text">Trả lời trước, đọc sau</p>
+        <p className="mt-0.5 text-ink">
           Tự viết câu trả lời theo hiểu biết hiện tại — sai cũng được. Bài học mở ra sau khi bạn nộp.
         </p>
       </div>
@@ -163,7 +167,7 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
           return (
             <li key={i}>
               <label htmlFor={fieldId} className="mb-2 flex gap-2 text-[15px] font-medium leading-snug">
-                <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold tabular-nums text-muted">
+                <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 font-display text-xs font-bold tabular-nums text-muted">
                   {i + 1}
                 </span>
                 <span className="min-w-0 [overflow-wrap:anywhere]">{q}</span>
@@ -176,7 +180,7 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
                 rows={4}
                 placeholder="Câu trả lời của bạn…"
                 aria-invalid={rejected && !(answers[i] ?? "").trim() ? true : undefined}
-                className="block min-h-28 w-full resize-y rounded-xl border border-line bg-surface px-3.5 py-3 text-base leading-relaxed text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+                className="field min-h-28 resize-y px-3.5 py-3 text-base leading-relaxed"
               />
             </li>
           );
@@ -192,7 +196,7 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
       <button
         type="submit"
         disabled={!ready || pending}
-        className="mt-6 min-h-12 w-full rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-ink transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
+        className="btn-primary mt-7 min-h-12 w-full"
       >
         {pending ? "Đang nộp…" : "Nộp & đọc bài"}
       </button>
@@ -214,20 +218,20 @@ function Reading({ detail }: { detail: TopicDetail }) {
   return (
     <>
       {detail.preQuestions.length > 0 && (
-        <details open className="group mb-8 rounded-2xl border border-line bg-surface">
+        <details open className="group slab-recess mb-8">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
             Câu trả lời của bạn trước khi đọc
             <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-180">
               ▾
             </span>
           </summary>
-          <ol className="flex flex-col gap-4 border-t border-line px-4 py-4">
+          <ol className="flex flex-col gap-4 border-t border-line/70 px-4 py-4">
             {detail.preQuestions.map((q, i) => (
               <li key={i} className="text-sm">
                 <p className="font-medium text-muted [overflow-wrap:anywhere]">
                   {i + 1}. {q}
                 </p>
-                <p className="mt-1.5 whitespace-pre-wrap border-l-2 border-accent/50 pl-3 leading-relaxed [overflow-wrap:anywhere]">
+                <p className="mt-1.5 whitespace-pre-wrap border-l-2 border-done pl-3 leading-relaxed [overflow-wrap:anywhere]">
                   {answers[i] ?? "—"}
                 </p>
               </li>
@@ -240,10 +244,7 @@ function Reading({ detail }: { detail: TopicDetail }) {
 
       <div className="mt-10 border-t border-line pt-6">
         {completed ? (
-          <div
-            role="status"
-            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent-soft px-4 text-[15px] font-semibold text-accent"
-          >
+          <div role="status" className="btn-done min-h-12 w-full">
             <CheckIcon width={18} height={18} />
             Đã hoàn thành
           </div>
@@ -277,7 +278,7 @@ function CompleteButton({ topicId }: { topicId: string }) {
       type="button"
       disabled={pending}
       onClick={() => void complete()}
-      className="min-h-12 w-full rounded-xl bg-accent px-5 text-[15px] font-semibold text-accent-ink disabled:opacity-60"
+      className="btn-primary min-h-12 w-full"
     >
       {pending ? "Đang lưu…" : "Hoàn thành"}
     </button>
@@ -286,19 +287,11 @@ function CompleteButton({ topicId }: { topicId: string }) {
 
 // ---------------------------------------------------------------------------
 
-function BackLink() {
-  return (
-    <Link to="/" className="-ml-1 mb-3 inline-flex min-h-11 items-center px-1 text-sm font-medium text-muted hover:text-ink">
-      ← Hôm nay
-    </Link>
-  );
-}
-
 function Message({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <section>
       <BackLink />
-      <div className="rounded-2xl border border-line bg-surface px-4 py-6 text-center">
+      <div className="slab px-4 py-6 text-center">
         <p className="text-sm text-muted">{text}</p>
         {children}
       </div>
@@ -309,11 +302,11 @@ function Message({ text, children }: { text: string; children?: ReactNode }) {
 function Skeleton() {
   return (
     <div aria-busy="true" aria-label="Đang tải">
-      <div className="mb-3 h-11 w-24" />
-      <div className="mb-2 h-3 w-20 animate-pulse rounded bg-surface-2" />
-      <div className="mb-8 h-8 w-3/4 animate-pulse rounded-lg bg-surface-2" />
-      <div className="mb-4 h-20 animate-pulse rounded-2xl border border-line bg-surface" />
-      <div className="h-32 animate-pulse rounded-2xl border border-line bg-surface" />
+      <div className="mb-1 h-11 w-24" />
+      <div className="paper h-[60vh] animate-pulse px-4 pt-6">
+        <div className="mb-2 h-3 w-20 rounded bg-surface-2" />
+        <div className="h-8 w-3/4 rounded-lg bg-surface-2" />
+      </div>
     </div>
   );
 }

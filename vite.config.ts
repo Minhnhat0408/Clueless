@@ -18,7 +18,13 @@ function chunkFileNames(chunk: { moduleIds: string[] }): string {
 
 export default defineConfig({
   environments: {
-    client: { build: { rolldownOptions: { output: { chunkFileNames } } } },
+    client: {
+      build: {
+        rolldownOptions: { output: { chunkFileNames } },
+        // Fonts stay separate files (never base64 in the CSS): unicode-range then loads only what a page uses.
+        assetsInlineLimit: (file: string) => (/\.woff2?$/.test(file) ? false : undefined),
+      },
+    },
   },
   plugins: [
     react(),
@@ -34,10 +40,11 @@ export default defineConfig({
       // Behind Cloudflare Access the manifest must be fetched with the session cookie.
       useCredentials: true,
       injectManifest: {
-        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,woff2}"],
         // Lesson images can grow without bound and lazy vendor chunks are large (both network on demand); the
-        // manifest is added by the plugin itself.
-        globIgnores: ["content-assets/**", "manifest.webmanifest", "assets/lazy/**"],
+        // manifest is added by the plugin itself. Zen Maru Gothic (Japanese) is ~120 unicode-range files per
+        // weight: the service worker caches the ones actually used at runtime instead (sw.ts).
+        globIgnores: ["content-assets/**", "manifest.webmanifest", "assets/lazy/**", "assets/zen-maru-gothic-*"],
       },
       // Icons are already matched by globPatterns; avoid duplicate precache entries.
       includeManifestIcons: false,
@@ -49,8 +56,8 @@ export default defineConfig({
         start_url: "/",
         scope: "/",
         display: "standalone",
-        background_color: "#f6f5f1",
-        theme_color: "#2b6e55",
+        background_color: "#2f3a34",
+        theme_color: "#2f3a34",
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

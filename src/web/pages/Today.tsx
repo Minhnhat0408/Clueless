@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { studyDay } from "../../core/day";
 import type { PauseReason, TodayPlan } from "../../core/types";
+import { prefersReducedMotion } from "../ambient";
 import { api } from "../api";
-import { CheckIcon, ChevronIcon } from "../components/icons";
+import { CheckIcon, ChevronIcon, Frog } from "../components/icons";
 import { notifyError } from "../errors";
 import { useApiQuery } from "../useApi";
 
@@ -29,180 +31,416 @@ function reviewMinutes(cards: number): number {
   return Math.max(1, Math.round((cards * SECONDS_PER_CARD) / 60));
 }
 
+const CJK = /[぀-ヿ㐀-鿿]/;
+
 export function Today() {
   const { data, error, loading, reload } = useApiQuery<TodayPlan>("/api/today");
 
   return (
     <section>
-      <header className="mb-5 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[28px] font-semibold leading-tight tracking-tight">Hôm nay</h1>
-          <p className="mt-0.5 text-sm text-muted">{data ? formatStudyDay(data.studyDay) : " "}</p>
-        </div>
-        {data && (
-          <div
-            className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-semibold tabular-nums"
-            aria-label={`Chuỗi ${data.streak} ngày học liên tiếp`}
-            title="Chuỗi ngày học liên tiếp"
-          >
-            <span aria-hidden="true">🔥</span>
-            {data.streak}
-          </div>
-        )}
-      </header>
-
       {data ? (
         <TodayBody plan={data} reload={reload} />
       ) : loading ? (
         <Skeleton />
       ) : error ? (
-        <div className="rounded-2xl border border-line bg-surface px-4 py-6 text-center">
-          <p className="text-sm text-muted">Không tải được kế hoạch hôm nay.</p>
-          <button
-            type="button"
-            onClick={() => void reload()}
-            className="mt-3 min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-ink"
-          >
-            Thử lại
-          </button>
-        </div>
+        <>
+          <h1 className="mb-4 text-[28px] font-bold leading-tight tracking-tight">Hôm nay</h1>
+          <div className="slab px-4 py-6 text-center">
+            <p className="text-sm text-muted">Không tải được kế hoạch hôm nay.</p>
+            <button type="button" onClick={() => void reload()} className="btn-primary mt-3">
+              Thử lại
+            </button>
+          </div>
+        </>
       ) : null}
     </section>
   );
 }
 
-function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<void> }) {
-  const reviewCount = Math.min(plan.reviews.due, plan.reviews.remainingCap);
-  const deferred = plan.reviews.due - reviewCount;
-  const trackName = (id: string) => plan.lessons.find((l) => l.trackId === id)?.trackName ?? id;
-  let step = 0;
+// ---------------------------------------------------------------------------
+// Steps: stones on the well wall, bottom → top in the real order (reviews, test, one per track lesson).
+// ---------------------------------------------------------------------------
 
-  return (
-    <>
-      {plan.lowRunway.length > 0 && (
-        <div role="status" className="mb-4 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-ink">
-          {plan.lowRunway.map((r) => (
-            <p key={r.trackId}>
-              <span className="font-semibold text-warn">Sắp hết bài</span> ({trackName(r.trackId)}: còn{" "}
-              {r.remainingTopics}) — bảo Claude soạn đợt mới
-            </p>
-          ))}
-        </div>
-      )}
+type StepState = "done" | "current" | "open" | "blocked";
 
-      {plan.busy && (
-        <div className="mb-4 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm">
-          <p className="font-semibold">Chế độ bận đang bật</p>
-          <p className="mt-0.5 text-muted">Hôm nay chỉ ôn tối đa 10 thẻ, không test, không bài mới. Vẫn tính chuỗi ngày.</p>
-        </div>
-      )}
-
-      <ol className="flex flex-col gap-3">
-        <Row
-          step={++step}
-          to={reviewCount > 0 ? "/review" : undefined}
-          eyebrow="Ôn thẻ đến hạn"
-          title={reviewCount > 0 ? `${reviewCount} thẻ` : deferred > 0 ? "Đã đủ giới hạn hôm nay" : "Không còn thẻ cần ôn"}
-          sub={
-            reviewCount > 0
-              ? `~${reviewMinutes(reviewCount)} phút${deferred > 0 ? ` · ${deferred} thẻ để mai` : ""}`
-              : deferred > 0
-                ? `${deferred} thẻ để mai`
-                : undefined
-          }
-          done={reviewCount === 0}
-        />
-        <Row
-          step={++step}
-          to={plan.test.remaining > 0 ? "/test" : undefined}
-          eyebrow="Test hằng ngày"
-          title={
-            plan.test.remaining > 0
-              ? `${plan.test.remaining} câu`
-              : plan.busy
-                ? "Nghỉ test hôm nay"
-                : "Xong test hôm nay"
-          }
-          done={plan.test.remaining === 0}
-        />
-        {plan.lessons.map((l) => {
-          const n = ++step;
-          if (l.doneForToday) {
-            return <Row key={l.trackId} step={n} eyebrow={`Bài mới · ${l.trackName}`} title="Xong bài hôm nay" done />;
-          }
-          if (l.topic) {
-            return (
-              <Row
-                key={l.trackId}
-                step={n}
-                to={`/topic/${encodeURIComponent(l.topic.id)}`}
-                eyebrow={`Bài mới · ${l.trackName}`}
-                title={l.topic.title}
-                sub={l.topic.domainName}
-              />
-            );
-          }
-          return (
-            <Row
-              key={l.trackId}
-              step={n}
-              eyebrow={`Bài mới · ${l.trackName}`}
-              title={
-                plan.pausedNewLessons
-                  ? `Tạm dừng bài mới${plan.pauseReason ? `: ${PAUSE_REASON[plan.pauseReason]}` : ""}`
-                  : "Hết bài"
-              }
-              sub={plan.pausedNewLessons ? undefined : "Bảo Claude soạn đợt mới"}
-              muted
-            />
-          );
-        })}
-      </ol>
-
-      {!plan.busy && <BusyButton reload={reload} />}
-    </>
-  );
-}
-
-function Row(props: {
-  step: number;
-  eyebrow: string;
+interface Step {
+  key: string;
+  label: string;
   title: string;
   sub?: string;
   to?: string;
-  done?: boolean;
-  muted?: boolean;
+  state: StepState;
+}
+
+function buildSteps(plan: TodayPlan): Step[] {
+  const reviewCount = Math.min(plan.reviews.due, plan.reviews.remainingCap);
+  const deferred = plan.reviews.due - reviewCount;
+  const steps: Omit<Step, "state">[] = [];
+  const states: ("done" | "todo" | "blocked")[] = [];
+
+  steps.push({
+    key: "reviews",
+    label: "Ôn thẻ đến hạn",
+    to: reviewCount > 0 ? "/review" : undefined,
+    title: reviewCount > 0 ? `${reviewCount} thẻ` : deferred > 0 ? "Đã đủ giới hạn hôm nay" : "Không còn thẻ cần ôn",
+    sub:
+      reviewCount > 0
+        ? `Khoảng ${reviewMinutes(reviewCount)} phút${deferred > 0 ? `, ${deferred} thẻ để mai` : ""}`
+        : deferred > 0
+          ? `${deferred} thẻ để mai`
+          : undefined,
+  });
+  states.push(reviewCount === 0 ? "done" : "todo");
+
+  steps.push({
+    key: "test",
+    label: "Test hằng ngày",
+    to: plan.test.remaining > 0 ? "/test" : undefined,
+    title: plan.test.remaining > 0 ? `${plan.test.remaining} câu` : plan.busy ? "Nghỉ test hôm nay" : "Xong test hôm nay",
+  });
+  states.push(plan.test.remaining === 0 ? "done" : "todo");
+
+  for (const l of plan.lessons) {
+    const label = `Bài mới: ${l.trackName}`;
+    if (l.doneForToday) {
+      steps.push({ key: l.trackId, label, title: "Xong bài hôm nay" });
+      states.push("done");
+    } else if (l.topic) {
+      steps.push({
+        key: l.trackId,
+        label,
+        to: `/topic/${encodeURIComponent(l.topic.id)}`,
+        title: l.topic.title,
+        sub: l.topic.domainName,
+      });
+      states.push("todo");
+    } else {
+      steps.push({
+        key: l.trackId,
+        label,
+        title: plan.pausedNewLessons
+          ? `Tạm dừng bài mới${plan.pauseReason ? `: ${PAUSE_REASON[plan.pauseReason]}` : ""}`
+          : "Hết bài",
+        sub: plan.pausedNewLessons ? undefined : "Bảo Claude soạn đợt mới",
+      });
+      // Nothing to do today on this track: the frog climbs past it.
+      states.push("blocked");
+    }
+  }
+
+  const current = states.findIndex((s) => s === "todo");
+  return steps.map((s, i) => ({
+    ...s,
+    state: states[i] === "todo" ? (i === current ? "current" : "open") : (states[i] as "done" | "blocked"),
+  }));
+}
+
+function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<void> }) {
+  const steps = buildSteps(plan);
+  const trackName = (id: string) => plan.lessons.find((l) => l.trackId === id)?.trackName ?? id;
+  const completed = steps.filter((s) => s.state === "done" || s.state === "blocked").length;
+  const pos = completed === steps.length ? steps.length : steps.findIndex((s) => s.state === "current" || s.state === "open");
+
+  return (
+    <Well
+      day={plan.studyDay}
+      streak={plan.streak}
+      steps={steps}
+      completed={completed}
+      pos={pos}
+      notes={
+        <>
+          {plan.lowRunway.length > 0 && (
+            <div role="status" className="slab mb-4 px-4 py-3 text-sm">
+              {plan.lowRunway.map((r) => (
+                <p key={r.trackId}>
+                  <span className="font-semibold text-warn">Sắp hết bài {trackName(r.trackId)}</span>: còn{" "}
+                  {r.remainingTopics}, bảo Claude soạn đợt mới.
+                </p>
+              ))}
+            </div>
+          )}
+          {plan.busy && (
+            <div className="slab mb-4 px-4 py-3 text-sm">
+              <p className="font-semibold">Chế độ bận đang bật</p>
+              <p className="mt-0.5 text-muted">
+                Hôm nay chỉ ôn tối đa 10 thẻ, không test, không bài mới. Vẫn tính chuỗi ngày.
+              </p>
+            </div>
+          )}
+        </>
+      }
+      footer={!plan.busy && <BusyButton reload={reload} />}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The climb + the frog. The frog sits on the lowest unfinished stone (out in the sky beside the streak when all
+// are done) and hops up when the finished count grew since it was last seen (persisted per study day), e.g. on return from a review.
+// ---------------------------------------------------------------------------
+
+const FROG_KEY = "clueless:frog";
+const FROG_W = 46;
+const FROG_H = 40;
+const HOP_MS = 560;
+const HOP_DELAY_MS = 450;
+
+interface FrogSeen {
+  day: string;
+  count: number;
+  pos: number;
+}
+
+function readSeen(): FrogSeen | null {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(FROG_KEY) ?? "null");
+    if (!v || typeof v !== "object") return null;
+    const s = v as Partial<FrogSeen>;
+    return typeof s.day === "string" && typeof s.count === "number" && typeof s.pos === "number"
+      ? { day: s.day, count: s.count, pos: s.pos }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSeen(v: FrogSeen | null): void {
+  try {
+    if (v) localStorage.setItem(FROG_KEY, JSON.stringify(v));
+    else localStorage.removeItem(FROG_KEY);
+  } catch {
+    // storage unavailable: the frog just won't hop
+  }
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+const at = (p: Point, sx = 1, sy = 1, rot = 0) =>
+  `translate(${p.x}px, ${p.y}px) scale(${sx}, ${sy})${rot ? ` rotate(${rot}deg)` : ""}`;
+
+function hopFrames(path: Point[]): Keyframe[] {
+  const hops = path.length - 1;
+  const frames: Keyframe[] = [{ transform: at(path[0]!), offset: 0 }];
+  for (let j = 0; j < hops; j++) {
+    const a = path[j]!;
+    const b = path[j + 1]!;
+    const o = (t: number) => (j + t) / hops;
+    const peak = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 46 };
+    const dir = b.x >= a.x ? 1 : -1;
+    frames.push(
+      { transform: at({ x: a.x, y: a.y + 3 }, 1.14, 0.8), offset: o(0.2), easing: "cubic-bezier(.3,.6,.4,1)" },
+      { transform: at(peak, 0.9, 1.14, dir * 7), offset: o(0.55), easing: "cubic-bezier(.5,0,.8,.6)" },
+      { transform: at({ x: b.x, y: b.y + 3 }, 1.14, 0.84), offset: o(0.86) },
+      { transform: at(b), offset: o(1) },
+    );
+  }
+  return frames;
+}
+
+function Well(props: {
+  day: string;
+  streak: number;
+  steps: Step[];
+  completed: number;
+  pos: number;
+  notes: ReactNode;
+  footer: ReactNode;
 }) {
-  const { step, eyebrow, title, sub, to, done, muted } = props;
+  const { day, streak, steps, completed, pos, notes, footer } = props;
+  const n = steps.length;
+  const allDone = pos >= n;
+  const wellRef = useRef<HTMLDivElement>(null);
+  /** The top: the streak chip in the sky, where the frog ends the day. */
+  const topRef = useRef<HTMLParagraphElement>(null);
+  const stoneRefs = useRef<(HTMLElement | null)[]>([]);
+  const frogRef = useRef<SVGSVGElement>(null);
+  const seenRef = useRef<FrogSeen | null | undefined>(undefined);
+  if (seenRef.current === undefined) seenRef.current = readSeen();
+  const [rest, setRest] = useState<Point | null>(null);
+  const [arrived, setArrived] = useState(false);
+
+  /** Where the frog sits for position `p`: the free end of stone p, or beside the streak at the top. */
+  const point = useCallback(
+    (p: number): Point | null => {
+      const well = wellRef.current;
+      if (!well) return null;
+      const w = well.getBoundingClientRect();
+      if (p >= n) {
+        const m = topRef.current?.getBoundingClientRect();
+        if (!m) return null;
+        return { x: m.right - w.left + 6, y: m.bottom - w.top - FROG_H + 2 };
+      }
+      const r = stoneRefs.current[Math.max(0, p)]?.getBoundingClientRect();
+      if (!r) return null;
+      const leftStone = p % 2 === 0; // odd children sit on the left wall
+      return {
+        x: (leftStone ? r.right - FROG_W + 14 : r.left - 14) - w.left,
+        y: r.top - w.top - FROG_H + 8,
+      };
+    },
+    [n],
+  );
+
+  // Resting place, kept in step with layout (fonts, rotation, resize).
+  useLayoutEffect(() => {
+    const update = () => setRest(point(pos));
+    update();
+    const ro = new ResizeObserver(update);
+    if (wellRef.current) ro.observe(wellRef.current);
+    return () => ro.disconnect();
+  }, [pos, point]);
+
+  // The hop. Cancelled (and the last-seen state restored) if the page goes away before it lands.
+  useLayoutEffect(() => {
+    const frog = frogRef.current;
+    const prev = seenRef.current ?? null;
+    const next: FrogSeen = { day, count: completed, pos };
+    let anim: Animation | null = null;
+    if (frog && prev && prev.day === day && completed > prev.count) {
+      const from = Math.min(Math.max(prev.pos, 0), n);
+      const path: Point[] = [];
+      if (from === pos) {
+        const p = point(pos);
+        if (p) path.push(p, p);
+      } else {
+        const stepDir = pos > from ? 1 : -1;
+        for (let i = from; i !== pos + stepDir; i += stepDir) {
+          const p = point(i);
+          if (p) path.push(p);
+        }
+      }
+      if (path.length >= 2) {
+        const reduced = prefersReducedMotion();
+        const a = path[0]!;
+        const b = path[path.length - 1]!;
+        anim = reduced
+          ? frog.animate(
+              [
+                { transform: at(a), opacity: 1 },
+                { transform: at(a), opacity: 0, offset: 0.45 },
+                { transform: at(b), opacity: 0, offset: 0.55 },
+                { transform: at(b), opacity: 1 },
+              ],
+              { duration: 700, delay: HOP_DELAY_MS, fill: "backwards" },
+            )
+          : frog.animate(hopFrames(path), {
+              duration: HOP_MS * (path.length - 1),
+              delay: HOP_DELAY_MS,
+              fill: "backwards",
+            });
+      }
+    }
+    seenRef.current = next;
+    writeSeen(next);
+    if (anim) {
+      setArrived(false);
+      anim.finished.then(
+        () => setArrived(true),
+        () => {},
+      );
+    } else {
+      setArrived(true);
+    }
+    return () => {
+      if (anim && anim.playState !== "finished") {
+        anim.cancel();
+        seenRef.current = prev;
+        writeSeen(prev);
+      }
+    };
+  }, [day, completed, pos, n, point]);
+
+  const bright = allDone && arrived;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (bright) root.dataset.sky = "bright";
+    else delete root.dataset.sky;
+    return () => {
+      delete root.dataset.sky;
+    };
+  }, [bright]);
+
+  return (
+    <div ref={wellRef} className="well" data-sky={bright ? "bright" : undefined}>
+      <SkyHeader day={day} streak={streak} streakRef={topRef} />
+
+      <p className="sr-only" role="status">
+        {allDone ? "Đã xong mọi bước hôm nay" : `Đã xong ${completed} trên ${n} bước`}
+      </p>
+      {allDone && (
+        <p
+          aria-hidden="true"
+          className={`mt-4 text-center text-sm font-medium text-done-text transition-opacity duration-700 ${
+            bright ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          Ra khỏi giếng rồi. Hẹn mai nhé.
+        </p>
+      )}
+
+      <ol className="stones mt-6">
+        {steps.map((s, i) => (
+          <StoneRow
+            key={s.key}
+            step={s}
+            n={i + 1}
+            ref={(el) => {
+              stoneRefs.current[i] = el;
+            }}
+          />
+        ))}
+      </ol>
+
+      <Frog
+        ref={frogRef}
+        className="frog"
+        style={rest ? { transform: at(rest) } : { visibility: "hidden" }}
+      />
+
+      <div className="mt-10">{notes}</div>
+      {footer}
+    </div>
+  );
+}
+
+function StoneRow({ step, n, ref }: { step: Step; n: number; ref: (el: HTMLElement | null) => void }) {
+  const { label, title, sub, to, state } = step;
+  const ja = CJK.test(title);
   const inner: ReactNode = (
     <>
-      <span
-        aria-hidden="true"
-        className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold tabular-nums ${
-          done ? "bg-accent-soft text-accent" : to ? "bg-accent text-accent-ink" : "bg-surface-2 text-muted"
-        }`}
-      >
-        {done ? <CheckIcon /> : step}
+      <span aria-hidden="true" className="stone-num">
+        {state === "done" ? <CheckIcon width={30} height={30} strokeWidth={2.6} className="mx-auto" /> : n}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium uppercase tracking-wide text-muted">{eyebrow}</span>
-        <span className={`mt-0.5 block text-base font-semibold leading-snug ${done || muted ? "text-muted" : ""}`}>
+        <span className="block text-[13px] font-medium text-muted">{label}</span>
+        <span
+          lang={ja ? "ja" : undefined}
+          className={`mt-0.5 block font-display text-[17px] font-bold leading-snug [overflow-wrap:anywhere] ${
+            state === "done" || state === "blocked" ? "text-muted" : ""
+          }`}
+        >
           {title}
         </span>
         {sub && <span className="mt-0.5 block text-sm text-muted">{sub}</span>}
       </span>
       {to && <ChevronIcon className="shrink-0 text-muted" />}
+      {state === "done" && <span className="sr-only">(đã xong)</span>}
     </>
   );
-  const base = "flex min-h-[72px] items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3";
   return (
-    <li>
+    <li ref={ref} className="stone-slot">
       {to ? (
-        <Link to={to} className={`${base} transition-colors hover:border-accent/50 active:bg-surface-2`}>
+        <Link to={to} className="stone grain" data-state={state}>
           {inner}
         </Link>
       ) : (
-        <div className={base}>{inner}</div>
+        <div className="stone grain" data-state={state}>
+          {inner}
+        </div>
       )}
     </li>
   );
@@ -228,33 +466,21 @@ function BusyButton({ reload }: { reload: () => Promise<void> }) {
 
   if (!confirming) {
     return (
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="mt-6 min-h-11 w-full rounded-xl border border-line bg-surface px-4 text-sm font-medium text-muted hover:text-ink"
-      >
-        Hôm nay bận
-      </button>
+      <div className="flex justify-center">
+        <button type="button" onClick={() => setConfirming(true)} className="btn-quiet px-6 text-muted">
+          Hôm nay bận
+        </button>
+      </div>
     );
   }
   return (
-    <div className="mt-6 rounded-2xl border border-line bg-surface px-4 py-3">
+    <div className="slab px-4 py-4">
       <p className="text-sm">Hôm nay chỉ ôn tối đa 10 thẻ, bỏ test và bài mới. Không hoàn tác được trong ngày.</p>
       <div className="mt-3 flex gap-2">
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => void setBusy()}
-          className="min-h-11 flex-1 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink disabled:opacity-60"
-        >
+        <button type="button" disabled={pending} onClick={() => void setBusy()} className="btn-primary flex-1">
           {pending ? "Đang lưu…" : "Bật chế độ bận"}
         </button>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => setConfirming(false)}
-          className="min-h-11 flex-1 rounded-xl border border-line px-4 text-sm font-medium"
-        >
+        <button type="button" disabled={pending} onClick={() => setConfirming(false)} className="btn-quiet flex-1">
           Thôi
         </button>
       </div>
@@ -262,12 +488,50 @@ function BusyButton({ reload }: { reload: () => Promise<void> }) {
   );
 }
 
+/** The day's header, straight in the sky. `streak` undefined = still loading (space kept, no layout shift). */
+function SkyHeader({
+  day,
+  streak,
+  streakRef,
+}: {
+  day: string;
+  streak?: number;
+  streakRef?: Ref<HTMLParagraphElement>;
+}) {
+  return (
+    <header className="sky-header">
+      <h1 className="text-[15px] font-semibold leading-none text-muted">Hôm nay</h1>
+      <p className="mt-1.5 font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em] md:text-[38px]">
+        {formatStudyDay(day)}
+      </p>
+      {streak === undefined ? (
+        <p className="streak invisible mt-3" aria-hidden="true">
+          <b>0</b>
+          <span>ngày liên tiếp</span>
+        </p>
+      ) : (
+        <p ref={streakRef} className="streak mt-3" title="Chuỗi ngày học liên tiếp">
+          <b aria-hidden="true">{streak}</b>
+          <span aria-hidden="true">ngày liên tiếp</span>
+          <span className="sr-only">Chuỗi {streak} ngày học liên tiếp</span>
+        </p>
+      )}
+    </header>
+  );
+}
+
 function Skeleton() {
   return (
-    <div className="flex flex-col gap-3" aria-busy="true" aria-label="Đang tải">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="h-[72px] animate-pulse rounded-2xl border border-line bg-surface" />
-      ))}
+    <div aria-busy="true" aria-label="Đang tải">
+      {/* The header renders before the plan arrives (the study day is computable locally). */}
+      <SkyHeader day={studyDay(new Date())} />
+      <div className="stones mt-6">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="stone-slot">
+            <div className="stone animate-pulse" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

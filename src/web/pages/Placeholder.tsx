@@ -1,18 +1,19 @@
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
+import { BackLink } from "../components/BackLink";
+import { Frog } from "../components/icons";
 
 /** Stand-in for screens built by later tasks. */
 export function Placeholder({ title, note }: { title: string; note?: string }) {
   const { id } = useParams();
   return (
     <section>
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <BackLink />
+      <h1 className="text-[28px] font-extrabold tracking-[-0.02em]">{title}</h1>
       {id && <p className="mt-1 break-all text-sm text-muted">{id}</p>}
-      <p className="mt-6 rounded-2xl border border-dashed border-line bg-surface px-4 py-6 text-sm text-muted">
-        {note ?? "Màn hình này đang được xây dựng."}
-      </p>
-      <Link to="/" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-accent">
-        ← Về Hôm nay
-      </Link>
+      <div className="slab mt-6 flex items-center gap-4 px-4 py-6 text-sm text-muted">
+        <Frog width={46} height={40} className="shrink-0" />
+        <p>{note ?? "Màn hình này đang được xây dựng."}</p>
+      </div>
     </section>
   );
 }
