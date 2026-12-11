@@ -1,0 +1,38 @@
+cards:
+  - id: jpb-konnen-c01
+    kind: qa
+    front: "「一点、懸念がございまして…」 dùng để làm gì?"
+    back: "Mở đầu mềm khi muốn nêu một lo ngại trong cuộc họp (\"Có một điểm tôi hơi lo…\")."
+  - id: jpb-konnen-c02
+    kind: qa
+    front: "Vì sao nói 「リスクがあるかと思います」 thay vì 「リスクがあります」?"
+    back: "`かと思います` làm khẳng định nhẹ đi, tránh nghe như đang phủ định ý kiến của đối phương."
+  - id: jpb-konnen-c03
+    kind: cloze
+    front: "Kết câu bằng đề xuất: リリースを一週間後ろ倒しにするのは{{c1::いかがでしょうか}}。"
+    back: "いかがでしょうか — \"… thì anh/chị thấy sao ạ?\""
+  - id: jpb-konnen-c04
+    kind: produce
+    front: "Nói bằng tiếng Nhật (lịch sự): \"Điểm về chi phí làm tôi hơi băn khoăn.\""
+    back: "コストの点が少し気になっております。"
+    extra: "Cũng được: 費用面が少し気になっております。"
+
+questions:
+  - id: jpb-konnen-q01
+    kind: mcq
+    prompt: "Câu nào phù hợp nhất để nêu lo ngại với khách hàng trong cuộc họp?"
+    choices:
+      - "そのスケジュールは無理です。"
+      - "一点、懸念がございまして、テスト期間が足りないリスクがあるかと思います。"
+      - "スケジュールが悪いと思います。"
+    answerIndex: 1
+    explanation: "Câu 2 có mở đệm (一点、懸念がございまして), nêu rủi ro thay vì phủ định, và dùng かと思います cho mềm."
+  - id: jpb-konnen-q02
+    kind: free
+    prompt: "Viết một câu tiếng Nhật nêu lo ngại rằng nhân sự không đủ cho sprint tới, kèm một đề xuất."
+    modelAnswer: "一点、懸念がございまして、次のスプリントは人員が足りないリスクがあるかと思います。タスクを一部次回に回すのはいかがでしょうか。"
+    rubric:
+      - "Có câu mở đệm mềm (一点、懸念がございまして / 少し気になっております …)"
+      - "Nêu lo ngại dưới dạng rủi ro, có từ giảm nhẹ (かと思います …)"
+      - "Kết bằng đề xuất dạng hỏi ý kiến (〜はいかがでしょうか …)"
+    relatedCards: [jpb-konnen-c01, jpb-konnen-c03]

@@ -1,0 +1,286 @@
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { ContentError, loadContent, toSeedSql } from "../../src/content/compile";
+import type { ContentBundle } from "../../src/content/schema";
+
+const REPO_CONTENT = resolve(__dirname, "../../content");
+
+const DOMAINS_YAML = `
+tracks:
+  - { id: tech, name: "Kỹ thuật", lessonsPerDay: 1 }
+domains:
+  - { id: be, track: tech, name: Backend, order: 1 }
+`;
+
+const lesson = (id: string, domain = "be", order = 1) => `---
+id: ${id}
+domain: ${domain}
+title: "Bài ${id}"
+order: ${order}
+sources:
+  - https://example.com/${id}
+preQuestions:
+  - "Câu hỏi trước bài?"
+---
+# ${id}
+
+It's a lesson body.
+`;
+
+const ITEMS_A = `
+cards:
+  - { id: a-c1, kind: qa, front: "Q1?", back: "A1" }
+  - { id: a-c2, kind: cloze, front: "B-tree {{c1::cân bằng}}", back: "cân bằng" }
+questions:
+  - id: a-q1
+    kind: mcq
+    prompt: "Pick one"
+    choices: ["x", "y", "z"]
+    answerIndex: 2
+    explanation: "z is right"
+  - id: a-q2
+    kind: free
+    prompt: "Explain"
+    modelAnswer: "Because"
+    rubric: ["p1", "p2", "p3"]
+    relatedCards: [a-c1]
+`;
+
+const ITEMS_B = `
+cards:
+  - { id: b-c1, kind: produce, front: "Nói: tôi lo", back: "懸念があります", extra: "note" }
+questions: []
+`;
+
+const BASE: Record<string, string> = {
+  "domains.yaml": DOMAINS_YAML,
+  "be/01-a/lesson.md": lesson("a"),
+  "be/01-a/items.yaml": ITEMS_A,
+  "be/02-b/lesson.md": lesson("b", "be", 2),
+  "be/02-b/items.yaml": ITEMS_B,
+};
+
+const tmpRoots: string[] = [];
+
+async function tree(overrides: Record<string, string | null> = {}): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "clueless-content-"));
+  tmpRoots.push(root);
+  const files = { ...BASE, ...overrides };
+  for (const [rel, body] of Object.entries(files)) {
+    if (body === null) continue;
+    const p = join(root, rel);
+    await mkdir(dirname(p), { recursive: true });
+    await writeFile(p, body);
+  }
+  return root;
+}
+
+async function expectContentError(root: string, fileSuffix: string, msg: RegExp) {
+  const err = await loadContent(root).then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(err).toBeInstanceOf(ContentError);
+  const ce = err as ContentError;
+  expect(ce.file.endsWith(fileSuffix)).toBe(true);
+  expect(ce.message).toContain(ce.file);
+  expect(ce.message).toMatch(msg);
+}
+
+afterEach(async () => {
+  while (tmpRoots.length) await rm(tmpRoots.pop()!, { recursive: true, force: true });
+});
+
+describe("loadContent", () => {
+  it("loads a valid tree; counts and shapes match", async () => {
+    const b = await loadContent(await tree());
+    expect(b.tracks).toEqual([{ id: "tech", name: "Kỹ thuật", lessonsPerDay: 1, order: 0 }]);
+    expect(b.domains).toEqual([{ id: "be", track: "tech", name: "Backend", order: 1 }]);
+    expect(b.topics.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(b.cards).toHaveLength(3);
+    expect(b.questions).toHaveLength(2);
+    const a = b.topics[0]!;
+    expect(a.lessonMd.startsWith("# a")).toBe(true);
+    expect(a.lessonMd).not.toContain("---");
+    expect(a.preQuestions).toEqual(["Câu hỏi trước bài?"]);
+    expect(b.cards.find((c) => c.id === "b-c1")).toMatchObject({ topic: "b", kind: "produce", extra: "note" });
+    expect(b.questions.find((q) => q.id === "a-q2")).toMatchObject({ topic: "a", kind: "free" });
+  });
+
+  it("loads the repo's real content/ tree (refs consistent)", async () => {
+    const b = await loadContent(REPO_CONTENT);
+    expect(b.tracks.map((t) => t.id)).toEqual(expect.arrayContaining(["tech", "jp"]));
+    expect(b.topics.length).toBeGreaterThan(0);
+    const topicIds = new Set(b.topics.map((t) => t.id));
+    for (const c of b.cards) expect(topicIds.has(c.topic)).toBe(true);
+    for (const q of b.questions) expect(topicIds.has(q.topic)).toBe(true);
+    expect(() => toSeedSql(b, 1)).not.toThrow();
+  });
+
+  it("rejects a duplicate id across items of different topics", async () => {
+    const root = await tree({
+      "be/02-b/items.yaml": `cards:\n  - { id: a-q1, kind: qa, front: f, back: b }\n`,
+    });
+    await expectContentError(root, join("be", "02-b", "items.yaml"), /duplicate id "a-q1"/);
+  });
+
+  it("rejects a duplicate card id inside one file", async () => {
+    const root = await tree({
+      "be/02-b/items.yaml": `cards:\n  - { id: x, kind: qa, front: f, back: b }\n  - { id: x, kind: qa, front: g, back: c }\n`,
+    });
+    await expectContentError(root, join("be", "02-b", "items.yaml"), /duplicate id "x"/);
+  });
+
+  it("rejects a duplicate topic id", async () => {
+    const root = await tree({ "be/02-b/lesson.md": lesson("a", "be", 2) });
+    await expectContentError(root, join("be", "02-b", "lesson.md"), /duplicate id "a"/);
+  });
+
+  it("rejects answerIndex out of range", async () => {
+    const root = await tree({ "be/01-a/items.yaml": ITEMS_A.replace("answerIndex: 2", "answerIndex: 3") });
+    await expectContentError(root, join("be", "01-a", "items.yaml"), /answerIndex/);
+  });
+
+  it("rejects relatedCards pointing at an unknown card", async () => {
+    const root = await tree({ "be/01-a/items.yaml": ITEMS_A.replace("relatedCards: [a-c1]", "relatedCards: [nope]") });
+    await expectContentError(root, join("be", "01-a", "items.yaml"), /relatedCards.*"nope"/);
+  });
+
+  it("accepts relatedCards pointing at a card of another topic", async () => {
+    const root = await tree({ "be/01-a/items.yaml": ITEMS_A.replace("relatedCards: [a-c1]", "relatedCards: [b-c1]") });
+    await expect(loadContent(root)).resolves.toBeTruthy();
+  });
+
+  it("rejects a topic whose domain is not in domains.yaml", async () => {
+    const root = await tree({
+      "zz/01-z/lesson.md": lesson("z", "zz"),
+      "zz/01-z/items.yaml": "cards: []\nquestions: []\n",
+    });
+    await expectContentError(root, join("zz", "01-z", "lesson.md"), /domain "zz"/);
+  });
+
+  it("rejects a domain with an unknown track", async () => {
+    const root = await tree({ "domains.yaml": DOMAINS_YAML.replace("track: tech", "track: music") });
+    await expectContentError(root, "domains.yaml", /track "music"/);
+  });
+
+  it("rejects schema violations with the file path (preQuestions > 2, bad card kind)", async () => {
+    const tooMany = lesson("a").replace(
+      '  - "Câu hỏi trước bài?"',
+      '  - "1?"\n  - "2?"\n  - "3?"',
+    );
+    await expectContentError(await tree({ "be/01-a/lesson.md": tooMany }), join("be", "01-a", "lesson.md"), /preQuestions/);
+    await expectContentError(
+      await tree({ "be/02-b/items.yaml": "cards:\n  - { id: k, kind: essay, front: f, back: b }\n" }),
+      join("be", "02-b", "items.yaml"),
+      /kind/,
+    );
+  });
+
+  it("rejects a lesson.md without frontmatter and a topic without items.yaml", async () => {
+    await expectContentError(await tree({ "be/01-a/lesson.md": "# no frontmatter\n" }), join("be", "01-a", "lesson.md"), /frontmatter/);
+    await expectContentError(await tree({ "be/02-b/items.yaml": null }), join("be", "02-b", "items.yaml"), /missing/);
+  });
+
+  it("ignores <domain>/assets", async () => {
+    const root = await tree({ "be/assets/diagram.svg": "<svg/>" });
+    const b = await loadContent(root);
+    expect(b.topics).toHaveLength(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+const PROGRESS_TABLES = [
+  "users",
+  "topic_progress",
+  "card_state",
+  "review_log",
+  "question_state",
+  "test_attempts",
+  "settings",
+  "card_flags",
+  "day_flags",
+  "push_subscriptions",
+  "notification_log",
+];
+const CONTENT_TABLES = ["tracks", "domains", "topics", "cards", "questions"];
+
+describe("toSeedSql", () => {
+  const N = 1765400000000;
+
+  async function bundle(): Promise<ContentBundle> {
+    return loadContent(await tree());
+  }
+
+  it("emits only upserts (tracks→domains→topics→cards→questions) then one null-safe retire per content table", async () => {
+    const b = await bundle();
+    const stmts = toSeedSql(b, N);
+    const upsertRe = new RegExp(
+      `^INSERT INTO (\\w+) \\([^)]*\\) VALUES \\([\\s\\S]*\\) ON CONFLICT\\(id\\) DO UPDATE SET [\\s\\S]*, retired = 0, seed_rev = ${N}$`,
+    );
+    const retireRe = new RegExp(`^UPDATE (\\w+) SET retired = 1 WHERE seed_rev IS NOT ${N}$`);
+
+    const upserts = stmts.filter((s) => upsertRe.test(s));
+    const retires = stmts.filter((s) => retireRe.test(s));
+    expect(upserts.length + retires.length).toBe(stmts.length);
+    expect(upserts).toHaveLength(
+      b.tracks.length + b.domains.length + b.topics.length + b.cards.length + b.questions.length,
+    );
+    expect(retires.map((s) => retireRe.exec(s)![1])).toEqual(CONTENT_TABLES);
+    // retires come last
+    expect(stmts.slice(-5)).toEqual(retires);
+
+    // table order of upserts
+    const tableSeq = upserts.map((s) => upsertRe.exec(s)![1]);
+    const firstIdx = CONTENT_TABLES.map((t) => tableSeq.indexOf(t));
+    const lastIdx = CONTENT_TABLES.map((t) => tableSeq.lastIndexOf(t));
+    for (let i = 1; i < CONTENT_TABLES.length; i++) expect(firstIdx[i]).toBeGreaterThan(lastIdx[i - 1]!);
+
+    // no upsert ever sets retired/seed_rev to anything but 0 / N
+    for (const s of upserts) {
+      expect(s).toContain(`, 0, ${N})`);
+    }
+  });
+
+  it("never mentions a progress table", async () => {
+    const stmts = toSeedSql(await bundle(), N);
+    for (const s of stmts) {
+      const head = s.slice(0, s.indexOf("(") === -1 ? s.length : s.indexOf("("));
+      for (const t of PROGRESS_TABLES) expect(head).not.toMatch(new RegExp(`\\b${t}\\b`));
+      expect(s).not.toMatch(/\b(DELETE|DROP|ALTER|BEGIN|COMMIT)\b/);
+    }
+  });
+
+  it("escapes quotes by doubling, stores JSON as text, NULL for absent optionals", async () => {
+    const stmts = toSeedSql(await bundle(), N);
+    const topicA = stmts.find((s) => s.startsWith("INSERT INTO topics") && s.includes("'a'"))!;
+    expect(topicA).toContain("It''s a lesson body.");
+    expect(topicA).toContain(`'["Câu hỏi trước bài?"]'`);
+    expect(topicA).toContain(`'["https://example.com/a"]'`);
+    expect(topicA).toMatch(/'Bài a', 1, NULL,/); // roadmap absent → NULL
+    const cardA1 = stmts.find((s) => s.startsWith("INSERT INTO cards") && s.includes("'a-c1'"))!;
+    expect(cardA1).toContain("'Q1?', 'A1', NULL, 0,");
+    const mcq = stmts.find((s) => s.includes("'a-q1'"))!;
+    expect(mcq).toContain(`'["x","y","z"]', 2, 'z is right', NULL, NULL, NULL`);
+    const free = stmts.find((s) => s.includes("'a-q2'"))!;
+    expect(free).toContain(`NULL, NULL, NULL, 'Because', '["p1","p2","p3"]', '["a-c1"]'`);
+  });
+
+  it("throws when a statement would be >= 90,000 bytes", async () => {
+    const b = await bundle();
+    const big: ContentBundle = {
+      ...b,
+      cards: [...b.cards, { id: "huge", topic: "a", kind: "qa", front: "é".repeat(45_000), back: "x" }],
+    };
+    expect(() => toSeedSql(big, N)).toThrow(/90000|90,000/);
+    // ~89 KB of ASCII still fits
+    const ok: ContentBundle = {
+      ...b,
+      cards: [...b.cards, { id: "big", topic: "a", kind: "qa", front: "a".repeat(89_000), back: "x" }],
+    };
+    expect(() => toSeedSql(ok, N)).not.toThrow();
+  });
+});

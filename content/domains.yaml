@@ -1,0 +1,15 @@
+# Tracks and domains (FR1). Adding a subject = add entries here + a content/<domain>/ folder.
+# Track order in the app = order of this list.
+tracks:
+  - id: tech
+    name: "Kỹ thuật"
+    lessonsPerDay: 1
+  - id: jp
+    name: "Tiếng Nhật"
+    lessonsPerDay: 1
+
+domains:
+  - { id: be, track: tech, name: "Backend", order: 1 }
+  - { id: sd, track: tech, name: "System Design", order: 2 }
+  - { id: jp-biz, track: jp, name: "JP Business", order: 1 }
+  - { id: jp-daily, track: jp, name: "JP hằng ngày", order: 2 }

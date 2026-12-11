@@ -1,0 +1,43 @@
+cards:
+  - id: be-idx-c01
+    kind: qa
+    front: "Không có index, database tìm dòng theo điều kiện `WHERE` bằng cách nào?"
+    back: "**Full table scan**: đọc tuần tự mọi page của bảng; chi phí tăng tuyến tính theo số dòng."
+  - id: be-idx-c02
+    kind: cloze
+    front: "B-tree tìm một key bằng cách đi từ root xuống leaf, tốn khoảng {{c1::log(n)}} lần đọc page."
+    back: "log(n) — vì cây luôn cân bằng."
+  - id: be-idx-c03
+    kind: qa
+    front: "Vì sao B-tree index hỗ trợ tốt range scan (`BETWEEN`, `ORDER BY`)?"
+    back: "Key trong leaf đã được sắp xếp và các leaf nối với nhau, nên chỉ cần tìm điểm đầu rồi đi tiếp sang leaf kế bên."
+  - id: be-idx-c04
+    kind: qa
+    front: "Điều gì xảy ra với tốc độ `INSERT` khi bảng có thêm 5 index?"
+    back: "Chậm hơn: mỗi lần ghi phải cập nhật cả 5 cây index, ngoài việc ghi vào bảng."
+  - id: be-idx-c05
+    kind: qa
+    front: "Index `(last_name, first_name)` có giúp `WHERE first_name = 'An'` không? Vì sao?"
+    back: "Gần như không: index sắp xếp theo `last_name` trước (leftmost prefix), nên `first_name` đơn lẻ không xác định được vùng cần đọc."
+    extra: "Ngoại lệ: một số engine có *skip scan*, nhưng không nên dựa vào nó."
+
+questions:
+  - id: be-idx-q01
+    kind: mcq
+    prompt: "Cột nào sau đây là ứng viên **kém nhất** để đặt B-tree index riêng?"
+    choices:
+      - "`email` (gần như unique)"
+      - "`is_active` (chỉ true/false)"
+      - "`created_at` (hay dùng range query)"
+      - "`user_id` trong bảng orders (hay JOIN)"
+    answerIndex: 1
+    explanation: "`is_active` có selectivity thấp: mỗi giá trị khớp khoảng một nửa bảng, planner sẽ chọn scan thay vì dùng index."
+  - id: be-idx-q02
+    kind: free
+    prompt: "Giải thích vì sao thêm index tăng tốc đọc nhưng làm chậm ghi. Khi nào bạn quyết định KHÔNG thêm index?"
+    modelAnswer: "Index là cấu trúc B-tree đã sắp xếp nên tra cứu chỉ tốn log(n) lần đọc page thay vì scan toàn bảng. Đổi lại, mỗi INSERT/UPDATE/DELETE phải cập nhật mọi index, và index tốn thêm dung lượng. Không nên thêm index khi bảng ghi nhiều hơn đọc, khi cột có selectivity thấp, hoặc khi query không dùng cột đó theo leftmost prefix."
+    rubric:
+      - "Nêu được đọc nhanh vì B-tree đã sắp xếp, tra cứu ~log(n) thay vì full scan"
+      - "Nêu được ghi chậm vì mọi index phải được cập nhật (và tốn dung lượng)"
+      - "Đưa ra ít nhất một tình huống không nên thêm index (write-heavy, selectivity thấp, ...)"
+    relatedCards: [be-idx-c01, be-idx-c04]

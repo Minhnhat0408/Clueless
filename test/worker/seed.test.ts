@@ -1,0 +1,113 @@
+import { env } from "cloudflare:test";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Card, ContentBundle } from "../../src/content/schema";
+import { toSeedSql } from "../../src/content/sql";
+
+async function seed(bundle: ContentBundle, seedRev: number) {
+  const stmts = toSeedSql(bundle, seedRev);
+  await env.DB.batch(stmts.map((s) => env.DB.prepare(s)));
+}
+
+function bundleWith(cards: Card[]): ContentBundle {
+  return {
+    tracks: [{ id: "tech", name: "Kỹ thuật", lessonsPerDay: 1, order: 0 }],
+    domains: [{ id: "be", track: "tech", name: "Backend", order: 1 }],
+    topics: [
+      {
+        id: "t1",
+        domain: "be",
+        title: "Indexes",
+        order: 1,
+        sources: ["https://example.com"],
+        preQuestions: ["Why?"],
+        lessonMd: "# Indexes\n\nIt's fast.",
+      },
+    ],
+    cards,
+    questions: [
+      {
+        id: "q1",
+        topic: "t1",
+        kind: "free",
+        prompt: "Explain",
+        modelAnswer: "Because",
+        rubric: ["a", "b", "c"],
+        relatedCards: ["c1"],
+      },
+    ],
+  };
+}
+
+const card = (id: string, front = `front ${id}`): Card => ({ id, topic: "t1", kind: "qa", front, back: `back ${id}` });
+
+async function retiredIds(table: string): Promise<string[]> {
+  const { results } = await env.DB.prepare(`SELECT id FROM ${table} WHERE retired = 1 ORDER BY id`).all<{ id: string }>();
+  return results.map((r) => r.id);
+}
+
+describe("seed", () => {
+  // Don't rely on per-test storage isolation: start every test from empty tables.
+  beforeEach(async () => {
+    const tables = ["tracks", "domains", "topics", "cards", "questions", "users", "card_state", "review_log"];
+    await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  });
+
+  it("reseed preserves progress", async () => {
+    await seed(bundleWith([card("c1"), card("c2")]), 1);
+
+    await env.DB.prepare(
+      "INSERT INTO users (id, email, created_at) VALUES (1, 'me@example.com', '2026-12-11T00:00:00.000Z')",
+    ).run();
+    await env.DB.prepare(
+      "INSERT INTO card_state (user_id, card_id, fsrs_json, due_at, introduced_day) VALUES (1, 'c1', '{\"x\":1}', '2026-12-12T00:00:00.000Z', '2026-12-11')",
+    ).run();
+    await env.DB.prepare(
+      "INSERT INTO review_log (user_id, client_review_id, card_id, rating, reviewed_at, study_day, duration_ms, revlog_json) VALUES (1, 'r1', 'c1', 3, '2026-12-11T01:00:00.000Z', '2026-12-11', 1200, '{}')",
+    ).run();
+    const stateBefore = await env.DB.prepare("SELECT * FROM card_state").all();
+    const logBefore = await env.DB.prepare("SELECT * FROM review_log").all();
+
+    await seed(bundleWith([card("c1", "front c1 (edited)")]), 2);
+
+    const c1 = await env.DB.prepare("SELECT front, retired, seed_rev FROM cards WHERE id = 'c1'").first();
+    expect(c1).toEqual({ front: "front c1 (edited)", retired: 0, seed_rev: 2 });
+    expect(await retiredIds("cards")).toEqual(["c2"]);
+    expect((await env.DB.prepare("SELECT * FROM card_state").all()).results).toEqual(stateBefore.results);
+    expect((await env.DB.prepare("SELECT * FROM review_log").all()).results).toEqual(logBefore.results);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM users").first("n")).toBe(1);
+
+    // topic lesson text with a quote survives the round trip
+    expect(await env.DB.prepare("SELECT lesson_md FROM topics WHERE id = 't1'").first("lesson_md")).toBe(
+      "# Indexes\n\nIt's fast.",
+    );
+  });
+
+  it("retire is exact at scale", async () => {
+    const all = Array.from({ length: 120 }, (_, i) => card(`k${String(i + 1).padStart(3, "0")}`));
+    const without57 = all.filter((c) => c.id !== "k057");
+
+    await seed(bundleWith(all), 10);
+    expect(await retiredIds("cards")).toEqual([]);
+
+    await seed(bundleWith(without57), 11);
+    expect(await retiredIds("cards")).toEqual(["k057"]);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM cards WHERE retired = 0").first("n")).toBe(119);
+
+    await seed(bundleWith(all), 12);
+    expect(await retiredIds("cards")).toEqual([]);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM cards WHERE retired = 0").first("n")).toBe(120);
+  });
+
+  it("retires rows whose seed_rev is NULL (e.g. inserted by hand)", async () => {
+    await env.DB.prepare("INSERT INTO cards (id, topic_id, kind, front, back) VALUES ('manual', 't1', 'qa', 'f', 'b')").run();
+    await env.DB.prepare("INSERT INTO topics (id, domain_id, title, order_index, lesson_md, pre_questions_json, sources_json) VALUES ('orphan', 'be', 'x', 9, '', '[]', '[]')").run();
+
+    await seed(bundleWith([card("c1")]), 20);
+
+    expect(await retiredIds("cards")).toContain("manual");
+    expect(await retiredIds("topics")).toEqual(["orphan"]);
+    expect(await retiredIds("tracks")).toEqual([]);
+    expect(await retiredIds("domains")).toEqual([]);
+    expect(await retiredIds("questions")).toEqual([]);
+  });
+});

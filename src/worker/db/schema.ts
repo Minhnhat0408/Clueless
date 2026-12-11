@@ -1,0 +1,243 @@
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
+
+// ---------------------------------------------------------------------------
+// Content tables — owned by the seed (scripts/content.ts). Upserted by id,
+// never deleted: rows missing from the latest seed get `retired = 1`.
+// No hard FOREIGN KEYs between content tables (keeps upsert/retire ordering
+// simple); lookup columns are indexed instead.
+// ---------------------------------------------------------------------------
+
+const retired = () => integer("retired").notNull().default(0);
+const seedRev = () => integer("seed_rev");
+
+export const tracks = sqliteTable("tracks", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  lessonsPerDay: integer("lessons_per_day").notNull(),
+  orderIndex: integer("order_index").notNull(),
+  retired: retired(),
+  seedRev: seedRev(),
+});
+
+export const domains = sqliteTable(
+  "domains",
+  {
+    id: text("id").primaryKey(),
+    trackId: text("track_id").notNull(),
+    name: text("name").notNull(),
+    orderIndex: integer("order_index").notNull(),
+    retired: retired(),
+    seedRev: seedRev(),
+  },
+  (t) => [index("domains_track_id_idx").on(t.trackId)],
+);
+
+export const topics = sqliteTable(
+  "topics",
+  {
+    id: text("id").primaryKey(),
+    domainId: text("domain_id").notNull(),
+    title: text("title").notNull(),
+    orderIndex: integer("order_index").notNull(),
+    roadmapUrl: text("roadmap_url"),
+    lessonMd: text("lesson_md").notNull(),
+    preQuestionsJson: text("pre_questions_json").notNull(),
+    sourcesJson: text("sources_json").notNull(),
+    retired: retired(),
+    seedRev: seedRev(),
+  },
+  (t) => [index("topics_domain_id_idx").on(t.domainId)],
+);
+
+export const cards = sqliteTable(
+  "cards",
+  {
+    id: text("id").primaryKey(),
+    topicId: text("topic_id").notNull(),
+    kind: text("kind", { enum: ["qa", "cloze", "produce"] }).notNull(),
+    front: text("front").notNull(),
+    back: text("back").notNull(),
+    extra: text("extra"),
+    retired: retired(),
+    seedRev: seedRev(),
+  },
+  (t) => [index("cards_topic_id_idx").on(t.topicId)],
+);
+
+export const questions = sqliteTable(
+  "questions",
+  {
+    id: text("id").primaryKey(),
+    topicId: text("topic_id").notNull(),
+    kind: text("kind", { enum: ["mcq", "free"] }).notNull(),
+    prompt: text("prompt").notNull(),
+    choicesJson: text("choices_json"),
+    answerIndex: integer("answer_index"),
+    explanation: text("explanation"),
+    modelAnswer: text("model_answer"),
+    rubricJson: text("rubric_json"),
+    relatedCardIdsJson: text("related_card_ids_json"),
+    retired: retired(),
+    seedRev: seedRev(),
+  },
+  (t) => [index("questions_topic_id_idx").on(t.topicId)],
+);
+
+export const CONTENT_TABLES = [
+  "tracks",
+  "domains",
+  "topics",
+  "cards",
+  "questions",
+] as const;
+
+// ---------------------------------------------------------------------------
+// Progress tables — owned by the app, per user, NEVER written by the seed.
+// Times are ISO-8601 UTC strings; study days are `YYYY-MM-DD` (JST, 04:00).
+// ---------------------------------------------------------------------------
+
+export const users = sqliteTable("users", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  email: text("email").notNull().unique(),
+  createdAt: text("created_at").notNull(),
+});
+
+export const topicProgress = sqliteTable(
+  "topic_progress",
+  {
+    userId: integer("user_id").notNull(),
+    topicId: text("topic_id").notNull(),
+    startedAt: text("started_at"),
+    completedAt: text("completed_at"),
+    completedDay: text("completed_day"),
+    preAnswersJson: text("pre_answers_json"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.topicId] })],
+);
+
+export const cardState = sqliteTable(
+  "card_state",
+  {
+    userId: integer("user_id").notNull(),
+    cardId: text("card_id").notNull(),
+    fsrsJson: text("fsrs_json").notNull(),
+    dueAt: text("due_at").notNull(),
+    introducedDay: text("introduced_day"),
+    suspended: integer("suspended").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.cardId] }),
+    index("card_state_user_due_idx").on(t.userId, t.dueAt),
+  ],
+);
+
+export const reviewLog = sqliteTable(
+  "review_log",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id").notNull(),
+    clientReviewId: text("client_review_id").notNull().unique(),
+    cardId: text("card_id").notNull(),
+    rating: integer("rating").notNull(),
+    reviewedAt: text("reviewed_at").notNull(),
+    studyDay: text("study_day").notNull(),
+    durationMs: integer("duration_ms"),
+    revlogJson: text("revlog_json"),
+  },
+  (t) => [index("review_log_user_day_idx").on(t.userId, t.studyDay)],
+);
+
+export const questionState = sqliteTable(
+  "question_state",
+  {
+    userId: integer("user_id").notNull(),
+    questionId: text("question_id").notNull(),
+    fsrsJson: text("fsrs_json").notNull(),
+    dueAt: text("due_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.questionId] })],
+);
+
+export const testAttempts = sqliteTable("test_attempts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  clientAttemptId: text("client_attempt_id").notNull().unique(),
+  questionId: text("question_id").notNull(),
+  studyDay: text("study_day").notNull(),
+  answeredAt: text("answered_at").notNull(),
+  userAnswer: text("user_answer"),
+  choiceIndex: integer("choice_index"),
+  score: integer("score"),
+  grader: text("grader"),
+  note: text("note"),
+});
+
+export const settings = sqliteTable(
+  "settings",
+  {
+    userId: integer("user_id").notNull(),
+    key: text("key").notNull(),
+    valueJson: text("value_json").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+export const cardFlags = sqliteTable("card_flags", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  cardId: text("card_id").notNull(),
+  reason: text("reason").notNull(),
+  createdAt: text("created_at").notNull(),
+  resolvedAt: text("resolved_at"),
+});
+
+export const dayFlags = sqliteTable(
+  "day_flags",
+  {
+    userId: integer("user_id").notNull(),
+    studyDay: text("study_day").notNull(),
+    busy: integer("busy").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.studyDay] })],
+);
+
+export const pushSubscriptions = sqliteTable("push_subscriptions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: text("created_at").notNull(),
+  failCount: integer("fail_count").notNull().default(0),
+});
+
+export const notificationLog = sqliteTable(
+  "notification_log",
+  {
+    userId: integer("user_id").notNull(),
+    kind: text("kind").notNull(),
+    studyDay: text("study_day").notNull(),
+    sentAt: text("sent_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.studyDay] })],
+);
+
+export const PROGRESS_TABLES = [
+  "users",
+  "topic_progress",
+  "card_state",
+  "review_log",
+  "question_state",
+  "test_attempts",
+  "settings",
+  "card_flags",
+  "day_flags",
+  "push_subscriptions",
+  "notification_log",
+] as const;

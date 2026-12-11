@@ -1,5 +1,6 @@
+import { join } from "node:path";
 import { defineConfig } from "vitest/config";
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 
 export default defineConfig({
   test: {
@@ -8,18 +9,24 @@ export default defineConfig({
         test: {
           name: "core",
           environment: "node",
-          include: ["test/core/**/*.test.ts"],
+          include: ["test/core/**/*.test.ts", "test/content/**/*.test.ts"],
         },
       },
       {
         plugins: [
-          cloudflareTest({
+          cloudflareTest(async () => ({
             wrangler: { configPath: "./wrangler.jsonc" },
-          }),
+            miniflare: {
+              bindings: {
+                TEST_MIGRATIONS: await readD1Migrations(join(import.meta.dirname, "migrations")),
+              },
+            },
+          })),
         ],
         test: {
           name: "worker",
           include: ["test/worker/**/*.test.ts"],
+          setupFiles: ["./test/worker/apply-migrations.ts"],
         },
       },
     ],

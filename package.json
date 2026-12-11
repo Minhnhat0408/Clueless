@@ -10,27 +10,40 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "content:validate": "tsx scripts/content.ts validate",
+    "content:build": "tsx scripts/content.ts build",
+    "seed:local": "wrangler d1 execute clueless --local --file dist-content/seed.sql",
+    "seed:remote": "wrangler d1 execute clueless --remote --file dist-content/seed.sql",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply clueless --local",
+    "db:migrate:remote": "wrangler d1 migrations apply clueless --remote"
   },
   "dependencies": {
+    "drizzle-orm": "^0.45.4",
     "hono": "^5.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.4",
-    "ts-fsrs": "~6.0.1"
+    "ts-fsrs": "~6.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.72.1",
     "@cloudflare/vitest-plugin": "1.11.3",
     "@cloudflare/workers-types": "^5.20261209.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "drizzle-kit": "^0.31.11",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "~4.1.11",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.173.1",
+    "yaml": "^2.9.1"
   }
 }
