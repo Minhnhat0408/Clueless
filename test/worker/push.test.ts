@@ -69,7 +69,7 @@ async function count(sql: string, ...binds: unknown[]): Promise<number> {
 // Valid-looking base64url key material (shape only; the stub sender never encrypts).
 const P256DH = `B${"A".repeat(86)}`;
 const AUTH = "AAAAAAAAAAAAAAAAAAAAAA";
-const sub = (n: number) => ({ endpoint: `https://push.example.com/send/${n}`, keys: { p256dh: P256DH, auth: AUTH } });
+const sub = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: P256DH, auth: AUTH } });
 
 async function subscribe(email: string, n: number) {
   const res = await send("POST", "/api/push/subscribe", sub(n), email);
@@ -174,6 +174,32 @@ describe("POST /api/push/subscribe", () => {
     ["empty auth", { ...sub(1), keys: { p256dh: P256DH, auth: "" } }],
   ])("rejects %s with 400", async (_label, body) => {
     const res = await send("POST", "/api/push/subscribe", body);
+    expect(res.status).toBe(400);
+    expect(await count("SELECT COUNT(*) AS n FROM push_subscriptions")).toBe(0);
+  });
+});
+
+describe("POST /api/push/subscribe endpoint allowlist", () => {
+  const withEndpoint = (endpoint: string) => send("POST", "/api/push/subscribe", { ...sub(1), endpoint });
+
+  it.each([
+    "https://fcm.googleapis.com/fcm/send/abc",
+    "https://web.push.apple.com/QGx",
+    "https://updates.push.services.mozilla.com/wpush/v2/gAAA",
+    "https://wns2-par02p.notify.windows.com/w/?token=x",
+  ])("accepts a known push service: %s", async (endpoint) => {
+    expect((await withEndpoint(endpoint)).status).toBe(200);
+  });
+
+  it.each([
+    "https://push.example.com/send/1",
+    "https://evilpush.apple.com/x", // suffix without the dot
+    "https://fcm.googleapis.com.evil.example/x",
+    "https://169.254.169.254/latest",
+    "https://fcm.googleapis.com:8443/fcm/send/x",
+    "http://fcm.googleapis.com/fcm/send/x",
+  ])("rejects anything else with 400: %s", async (endpoint) => {
+    const res = await withEndpoint(endpoint);
     expect(res.status).toBe(400);
     expect(await count("SELECT COUNT(*) AS n FROM push_subscriptions")).toBe(0);
   });
@@ -375,6 +401,31 @@ describe("realSend", () => {
     expect(headers.get("authorization")).toMatch(/^vapid t=.+, k=.+$/);
     expect(headers.get("content-encoding")).toBe("aes128gcm");
     expect(Number(headers.get("ttl"))).toBeGreaterThanOrEqual(3600);
+  });
+
+  it("releases the push service's response body", async () => {
+    const vapid = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const client = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+    const response = new Response("push service says hi", { status: 400 });
+    const cancel = vi.spyOn(response.body!, "cancel");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+    const res = await realSend(
+      {
+        ...env,
+        VAPID_PUBLIC_KEY: b64url((await crypto.subtle.exportKey("raw", vapid.publicKey)) as ArrayBuffer),
+        VAPID_PRIVATE_KEY: ((await crypto.subtle.exportKey("jwk", vapid.privateKey)) as JsonWebKey).d!,
+        VAPID_SUBJECT: "mailto:t@example.com",
+      },
+      {
+        id: 1,
+        endpoint: "https://fcm.googleapis.com/fcm/send/1",
+        p256dh: b64url((await crypto.subtle.exportKey("raw", client.publicKey)) as ArrayBuffer),
+        auth: b64url(crypto.getRandomValues(new Uint8Array(16))),
+      },
+      { kind: "evening", title: "T", body: "B", url: "/" },
+    );
+    expect(res.status).toBe(400);
+    expect(cancel).toHaveBeenCalled();
   });
 });
 

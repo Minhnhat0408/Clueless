@@ -168,7 +168,8 @@ describe("settings", () => {
   });
 
   it("PUT rejects a non-JSON body with 400", async () => {
-    const res = await call("/api/settings", { method: "PUT", body: "not json" });
+    // Same-origin (as the app sends it): a text body without that Origin would be refused by CSRF first.
+    const res = await call("/api/settings", { method: "PUT", headers: { Origin: "http://localhost" }, body: "not json" });
     expect(res.status).toBe(400);
     expect(await res.json()).toHaveProperty("error");
   });
@@ -424,7 +425,7 @@ describe("today", () => {
       ["/api/topics/ta/start", "POST"],
       ["/api/topics/ta/complete", "POST"],
     ]) {
-      const res = await app.request(path, { method }, noBypass);
+      const res = await app.request(path, { method, headers: { Origin: "http://localhost" } }, noBypass);
       expect(res.status, `${method} ${path}`).toBe(401);
     }
   });

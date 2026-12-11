@@ -141,7 +141,8 @@ describe("accessAuth middleware", () => {
       .map((r) => ({ method: r.method, path: r.path.replace(/:[^/]+/g, "x") }));
     expect(routes.length).toBeGreaterThan(5); // guards against the enumeration silently going empty
     for (const { method, path } of routes) {
-      const res = await app.request(path, { method }, realAuthEnv());
+      // Same-origin, so the CSRF check (which runs first) lets it through to auth.
+      const res = await app.request(path, { method, headers: { Origin: "http://localhost" } }, realAuthEnv());
       expect(res.status, `${method} ${path}`).toBe(401);
     }
     // unknown /api paths are guarded too, not leaked as a public 404

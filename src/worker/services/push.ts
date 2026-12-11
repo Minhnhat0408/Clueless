@@ -41,6 +41,24 @@ export const MAX_FAIL_COUNT = 5;
 /** How long the push service may hold an undelivered reminder (phone offline / dozing). */
 const TTL_SECONDS: Record<ReminderKind, number> = { morning: 6 * 3600, evening: 3 * 3600 };
 
+/**
+ * Push services a browser subscription may point at (FR11). Anything else is refused at subscribe time, so
+ * the cron never POSTs to an arbitrary host. `.suffix` entries match subdomains only (leading dot).
+ */
+const PUSH_HOSTS = ["fcm.googleapis.com", ".push.apple.com", ".push.services.mozilla.com", ".notify.windows.com"];
+
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.port !== "" || url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.some((h) => (h.startsWith(".") ? host.endsWith(h) && host.length > h.length : host === h));
+}
+
 export function vapidConfigured(env: PushEnv): boolean {
   return isConfigured(env.VAPID_PUBLIC_KEY) && isConfigured(env.VAPID_PRIVATE_KEY) && isConfigured(env.VAPID_SUBJECT);
 }
@@ -88,6 +106,8 @@ export const realSend: PushSender = async (env, sub, payload) => {
     { subject: env.VAPID_SUBJECT, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY },
   );
   const res = await fetch(sub.endpoint, request);
+  // Only the status matters; release the body so the connection is not held until GC.
+  await res.body?.cancel();
   return { status: res.status };
 };
 

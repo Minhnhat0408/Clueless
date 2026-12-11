@@ -1,4 +1,6 @@
 import { Hono, type Context } from "hono";
+import { csrf } from "hono/csrf";
+import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { accessAuth } from "./auth";
 import { type AppEnv, isConfigured } from "./env";
@@ -6,18 +8,26 @@ import { ApiError, badRequest } from "./services/errors";
 import { completeTopic, getTopic, startTopic } from "./services/lessons";
 import { getHeatmap, getMastery, getProgress } from "./services/progress";
 import { flagCard, getReviewQueue, submitReview } from "./services/review";
-import { deletePushSubscription, savePushSubscription } from "./services/push";
+import { deletePushSubscription, isAllowedPushEndpoint, savePushSubscription } from "./services/push";
 import { getSettings, updateSettings } from "./services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
 import { getToday, setBusy } from "./services/today";
 
 /** Authenticated API, mounted at /api. Guarded here (exactly once) so every route below requires Access. */
 const api = new Hono<AppEnv>();
+// CSRF: a state-changing request a browser could send cross-site without a CORS preflight (form-style
+// content type, or none) must come from this origin (Origin or Sec-Fetch-Site). JSON bodies need a preflight,
+// which this API never grants. Runs before auth so a forged request never reaches a handler or upserts a user.
+api.use("*", csrf());
 api.use("*", accessAuth());
 
 api.get("/me", (c) => c.json({ userId: c.var.userId, email: c.var.email }));
 
 const upTo = (max: number) => z.int().min(0).max(max);
+/** User-written text may not carry C0 control characters other than tab, newline and carriage return. */
+const C0_CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/;
+const NO_CONTROL = [(s: string) => !C0_CONTROL.test(s), "control characters are not allowed"] as const;
+const UserText = (max: number) => z.string().max(max).refine(...NO_CONTROL);
 const SettingsPatch = z
   .strictObject({
     newCardsPerDay: upTo(100),
@@ -26,7 +36,7 @@ const SettingsPatch = z
     backlogPause: upTo(5000),
   })
   .partial();
-const StartBody = z.strictObject({ preAnswers: z.array(z.string().max(5000)).max(10) });
+const StartBody = z.strictObject({ preAnswers: z.array(UserText(5000)).max(10) });
 const QueueQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) });
 const ReviewBody = z.strictObject({
   clientReviewId: z.string().min(8).max(64),
@@ -35,24 +45,27 @@ const ReviewBody = z.strictObject({
   durationMs: z.int().min(0).max(3_600_000),
 });
 const HeatmapQuery = z.object({ weeks: z.coerce.number().int().min(1).max(104).default(26) });
-const FlagBody = z.strictObject({ reason: z.string().trim().min(1).max(500) });
+const FlagBody = z.strictObject({ reason: z.string().trim().min(1).max(500).refine(...NO_CONTROL) });
 const AnswerBody = z.strictObject({
   clientAttemptId: z.string().min(8).max(64),
   questionId: z.string().min(1).max(200),
-  userAnswer: z.string().max(5000).optional(),
+  userAnswer: UserText(5000).optional(),
   choiceIndex: z.int().min(0).optional(),
 });
 const GradeBody = z.strictObject({
   attemptId: z.int().min(1),
   score: z.literal([0, 1, 2, 3]),
   grader: z.enum(["self", "claude"]),
-  note: z.string().max(1000).optional(),
+  note: UserText(1000).optional(),
 });
 
 // Web Push subscription (PushSubscription.toJSON() shape); keys are unpadded base64url.
 const Base64Url = z.string().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/, "expected base64url");
 const SubscribeBody = z.object({
-  endpoint: z.url({ protocol: /^https$/ }).max(1000),
+  endpoint: z
+    .url({ protocol: /^https$/ })
+    .max(1000)
+    .refine(isAllowedPushEndpoint, "endpoint is not a known push service"),
   keys: z.object({ p256dh: Base64Url, auth: Base64Url }),
 });
 const UnsubscribeBody = z.object({ endpoint: z.string().min(1).max(1000) });
@@ -156,6 +169,8 @@ api.delete("/push/subscribe", async (c) => {
 
 api.onError((err, c) => {
   if (err instanceof ApiError) return c.json({ error: err.message }, err.status);
+  // csrf() throws a 403 HTTPException; keep the JSON error shape.
+  if (err instanceof HTTPException && err.status === 403) return c.json({ error: "forbidden" }, 403);
   console.error(err);
   return c.json({ error: "Internal error" }, 500);
 });
