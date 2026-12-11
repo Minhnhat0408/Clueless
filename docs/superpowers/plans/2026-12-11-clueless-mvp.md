@@ -20,7 +20,7 @@
 After ~1 year of leaning on AI, the user has lost grip on fundamentals (e.g. how a B-tree index works, what a clustered index is). The app exists to force **retrieval without AI help**, daily. Anti-goal: anything that turns into passive reading.
 
 ### Functional requirements
-- FR1 **Domains are data, not code.** `content/domains.yaml` lists tracks and domains. MVP data: tracks `tech` (domains `be`, `sd`) and `jp` (domains `jp-biz`, `jp-daily`). Adding guitar/chess = add a domain (and optionally a track) + a content folder; zero code change. **Claude does the adding, never the user** (via the `clueless-content` project skill, Task 14). *(user-confirmed)*
+- FR1 **Domains are data, not code.** `content/domains.yaml` lists tracks and domains. MVP data: tracks `tech` (domains `be`, `sd`) and `jp` (domains `jp-biz`, `jp-daily`). Adding guitar/chess = add a domain (and optionally a track) + a content folder; zero code change. **Claude does the adding, never the user** (via the `clueless-content` project skill, Task 17). *(user-confirmed)*
 - FR2 **Topic = lesson + cards + questions.** BE/SD topics follow roadmap.sh nodes (backend + system-design = 303 nodes on GitHub `kamranahmedse/developer-roadmap`, `roadmaps/<id>/content/*.md`). A node only has a 3–4 sentence summary + ~4 free links (the site's video lessons are paid Pro → never used). So: roadmap = **skeleton** (topic list, order, curated links); the **main lesson is Claude's own writing**, deeper and clearer, researched from the node's linked articles + primary docs (YouTube transcripts when available); each lesson ends with a "Roadmap.sh" section quoting the node summary + its links (personal-use license; shown to all logged-in users incl. a future friend — user-confirmed). *(user-confirmed)*
 - FR3 **Answer-first lessons:** 1–2 pre-questions answered (typed) before the lesson body is shown; completing a lesson introduces its cards into FSRS. *(user-confirmed)*
 - FR4 **FSRS card review:** reveal → rate Again/Hard/Good/Easy (keys 1–4, Space reveals; swipe on phone: left = Again, right = Good). Card kinds: `qa`, `cloze`, `produce` (prompt in Vietnamese → user produces target-language sentence). Card faces are markdown (images allowed). *(user-confirmed)*
@@ -30,6 +30,12 @@ After ~1 year of leaning on AI, the user has lost grip on fundamentals (e.g. how
 - FR8 **No AI at runtime.** On the user's request ("soạn đợt tiếp …", "thêm domain cờ vua") Claude Code authors content into `content/`, validates, shows the user a summary to review, then runs `npm run seed:remote`. The user never edits content by hand. *(user-confirmed)*
 - FR9 Works on Mac + iPhone (PWA) behind Cloudflare Access (email OTP allowlist, configured in the dashboard, not in git). Starts with 1 user; a friend may be added later → **progress is per user** (keyed by Access email), content is shared. *(user-confirmed)*
 - FR10 Progress page: per-domain topics done/total, 30-day retention, streak.
+- FR11 **Web Push reminders + weekly backup.** 09:00 JST Mon–Fri: "Hôm nay: N thẻ · M câu test · bài: X". 21:00 JST Mon–Fri only if no review yet today and not busy. Never twice for the same (user, kind, day). Sunday 03:00 JST: export progress tables to R2, keep last 8. *(user-confirmed: Web Push)*
+- FR12 **Weakness loop.** 🚩 flag button on cards (reason text). A card reaching **6 lapses** becomes a *leech*: suspended (out of queues) until Claude rewrites it. `npm run report` produces `reports/latest.md` (per-topic test accuracy, weakest topics, flagged cards, leeches, recent "thiếu:" grading notes, content runway) that Claude reads before authoring each batch. *(user-confirmed)*
+- FR13 **Content runway warning.** When a track has < 5 unlearned topics, Today shows "Sắp hết bài — bảo Claude soạn đợt mới" and the morning push mentions it. *(user-confirmed)*
+- FR14 **Busy mode.** "Hôm nay bận" button: today's queue caps at 10 reviews total, no test, no lesson; still counts for streak. *(user-confirmed)*
+- FR18 **Heatmaps** on Progress: (a) calendar heatmap of last 26 weeks (reviews/day; weekends with no activity styled as rest, not missed; tap a day → reviews, tests, correct); (b) mastery grid, one cell per topic coloured by test accuracy (≥90 / 70–89 / 50–69 / <50 / not learned), tap → topic. *(user-confirmed)*
+- Deferred to the next plan (user-confirmed order): FR15 cluster checkpoint tests (pre/post score per cluster), FR16 weekly scenario challenge (EXPLAIN / design case, rubric-graded), FR17 JP listening & speaking (🔊 `speechSynthesis` ja-JP + "say it aloud" step).
 
 ### Data model (D1)
 Content tables (owned by seed, upserted by id, never deleted — every content table has `retired` and `seed_rev`; each seed run upserts with `seed_rev = N, retired = 0`, then retires rows with `seed_rev <> N`):
@@ -44,7 +50,12 @@ Progress tables (owned by app, never written by seed):
 `review_log(id PK, user_id, client_review_id UNIQUE, card_id, rating, reviewed_at, study_day, duration_ms, revlog_json)` + index on `(user_id, study_day)`,
 `question_state(user_id, question_id, PK(user_id, question_id), fsrs_json, due_at)`,
 `test_attempts(id PK, user_id, client_attempt_id UNIQUE, question_id, study_day, answered_at, user_answer, choice_index, score, grader, note)`,
-`settings(user_id, key, PK(user_id, key), value_json)`.
+`settings(user_id, key, PK(user_id, key), value_json)`,
+`card_state` also has `suspended INT DEFAULT 0` (leech),
+`card_flags(id PK, user_id, card_id, reason, created_at, resolved_at)`,
+`day_flags(user_id, study_day, busy INT, PK(user_id, study_day))`,
+`push_subscriptions(id PK, user_id, endpoint UNIQUE, p256dh, auth, created_at, fail_count)`,
+`notification_log(user_id, kind, study_day, sent_at, PK(user_id, kind, study_day))`.
 Every progress query filters by `user_id` from the auth middleware.
 
 ### Decisions that are Claude's call (user may override)
@@ -52,6 +63,9 @@ Every progress query filters by `user_id` from the auth middleware.
 - Next lesson per track = lowest `order_index` across the track's domains that is not completed and not retired; a started-but-incomplete topic is shown first.
 - 150-review cap counts all `review_log` rows of the study day. New-card intro is separate (15/day).
 - Score → FSRS rating: 0→Again, 1→Hard, 2→Good, 3→Easy. MCQ correct→Good, wrong→Again.
+- Reminder/backup times are fixed in `wrangler.jsonc` crons (UTC): `0 0 * * 1-5` (09:00 JST), `0 12 * * 1-5` (21:00 JST), `0 18 * * 6` (Sun 03:00 JST). Not user-configurable in MVP.
+- Rewriting a leech = Claude gives the rewritten card a **new id** (old one retires) so it starts fresh in FSRS; seed never touches progress.
+- Mastery accuracy = mean of the last 5 attempts per topic (mcq correct = 1, free = score/3).
 - MCQ choices are shuffled per display on the client; the client sends back the original index (authored MCQs tend to put the answer in the same slot).
 - Streak: consecutive study days with ≥ 1 review; Sat/Sun with no activity are skipped, not breaks; today without activity yet doesn't break it.
 - UI copy in Vietnamese. Lesson bodies in Vietnamese with English technical terms; JP content in Japanese with Vietnamese explanation.
@@ -59,7 +73,7 @@ Every progress query filters by `user_id` from the auth middleware.
 - Card id from content is passed to `scheduler.newCard({ now, cardId })` (verified: ts-fsrs 6.0.1 accepts it), so revlogs carry content ids.
 
 ### Out of scope (this plan)
-Writing real content batches (Database cluster, JP from Gmail via chrome-live, Slack, Anki decks) → separate content plan after the app ships. Anki sync. Sign-up/user management UI (users are auto-created on first authenticated request). Runtime LLM calls. Undo.
+FR15–17. Writing real content batches (Database cluster, JP from Gmail via chrome-live, Slack, Anki decks) → separate content plan after the app ships. Anki sync. Sign-up/user management UI (users are auto-created on first authenticated request). Runtime LLM calls. Undo.
 
 ---
 
@@ -96,7 +110,7 @@ drizzle.config.ts            dialect sqlite, driver d1-http not needed (generate
 migrations/                  drizzle-kit generated SQL (wrangler d1 migrations apply)
 content/domains.yaml         tracks + domains (FR1)
 content/<domain>/assets/     optional SVG/PNG for card/lesson images (copied to public/content-assets at build)
-.claude/skills/clueless-content/  Claude's authoring procedure + quality rules (Task 14)
+.claude/skills/clueless-content/  Claude's authoring procedure + quality rules (Task 17)
 content/<domain>/<NN-slug>/lesson.md   frontmatter + body
 content/<domain>/<NN-slug>/items.yaml  cards + questions
 scripts/content.ts           `validate` | `build` → dist-content/seed.sql
@@ -233,16 +247,17 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 - Consumes: Task 2 `newState`, `serializeCard`, `studyDay`; Task 3 tables.
 - Produces:
   - `Settings = { newCardsPerDay: 15; maxReviewsPerDay: 150; testSize: 8; backlogPause: 200 }` (defaults; lessons-per-day comes from `tracks.lessons_per_day`). `GET/PUT /api/settings` (Zod-validated, ints ≥ 0).
-  - `planToday(input: PlanInput): TodayPlan` where `PlanInput = { settings; dueCount; pendingNewCards: number; reviewsDoneToday; tracks: { id; name; lessonsPerDay; completedToday: number; next: TopicSummary | null }[]; testRemaining: number; streak: number }`.
-  - `TodayPlan = { studyDay: string; reviews: { due: number; remainingCap: number }; test: { remaining: number }; lessons: { trackId: string; trackName: string; topic: TopicSummary | null; doneForToday: boolean }[]; pausedNewLessons: boolean; pauseReason: "backlog" | "pending" | null; streak: number }`; `TopicSummary = { id; title; domainName }`.
+  - `planToday(input: PlanInput): TodayPlan` where `PlanInput = { settings; dueCount; pendingNewCards: number; busy: boolean; reviewsDoneToday; tracks: { id; name; lessonsPerDay; completedToday: number; next: TopicSummary | null; remainingTopics: number }[]; testRemaining: number; streak: number }`.
+  - `TodayPlan = { studyDay: string; reviews: { due: number; remainingCap: number }; test: { remaining: number }; lessons: { trackId: string; trackName: string; topic: TopicSummary | null; doneForToday: boolean }[]; pausedNewLessons: boolean; pauseReason: "backlog" | "pending" | "busy" | null; busy: boolean; lowRunway: { trackId: string; remainingTopics: number }[]; streak: number }`; `TopicSummary = { id; title; domainName }`.
   - `GET /api/today` → `TodayPlan`; `GET /api/topics/:id` → `{ topic, lessonMd, preQuestions, progress }`; `POST /api/topics/:id/start { preAnswers: string[] }`; `POST /api/topics/:id/complete` → `{ introduced: number; queued: number }`.
   - `introduceNewCards(db, now): Promise<number>` (top-up from completed topics, oldest completed first, respects `newCardsPerDay` counted by `card_state.introduced_day`). Called by `complete` and by `GET /api/today`.
 - [ ] **Step 1: Write failing tests:**
-  - planner: `dueCount 250 > backlogPause 200` → `pausedNewLessons: true` and every `lessons[].topic === null`; `pendingNewCards 16 > newCardsPerDay 15` → paused too; `pendingNewCards 15` → not paused; `reviewsDoneToday 140` → `remainingCap 10`; track with `completedToday >= lessonsPerDay` → `doneForToday: true, topic: null`; a 3rd track in input (e.g. `guitar`) appears in output (FR1 data-driven).
+  - planner: `dueCount 250 > backlogPause 200` → `pausedNewLessons: true` and every `lessons[].topic === null`; `pendingNewCards 16 > newCardsPerDay 15` → paused too; `pendingNewCards 15` → not paused; `busy: true, reviewsDoneToday 3` → `remainingCap 7`, `test.remaining 0`, lessons null, `pauseReason "busy"`; track with `remainingTopics 4` → listed in `lowRunway`, `5` → not; `reviewsDoneToday 140` → `remainingCap 10`; track with `completedToday >= lessonsPerDay` → `doneForToday: true, topic: null`; a 3rd track in input (e.g. `guitar`) appears in output (FR1 data-driven).
   - lessons (workerd): seed fixture topic with 20 cards; `complete` → `introduced 15, queued 5`; next study day `GET /api/today` tops up remaining 5. Caps around 04:00 JST: completion at `2026-12-12T18:59Z` and `19:01Z` count against different days.
   - next topic per track: lowest `order` not completed, not retired; started-incomplete topic wins.
 - [ ] **Step 2:** Run → FAIL.
-- [ ] **Step 3:** Implement. Lesson body is returned only after `start` was called (anti-peek): `GET /api/topics/:id` returns `lessonMd: null` until `topic_progress.started_at` exists.
+  - `POST /api/today/busy` → `day_flags.busy=1` for today's study day; `GET /api/today` reflects it; calling twice is harmless.
+- [ ] **Step 3:** Implement (also `POST /api/today/busy` → `{ ok: true }`). Lesson body is returned only after `start` was called (anti-peek): `GET /api/topics/:id` returns `lessonMd: null` until `topic_progress.started_at` exists.
 - [ ] **Step 4:** Run → PASS.
 - [ ] **Step 5:** Commit `feat: today planner, lessons, card intro`.
 
@@ -259,6 +274,9 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
   - rating Good moves `due_at` forward and writes one `review_log` with `study_day`.
   - same `clientReviewId` posted twice → one log row, identical `nextDueAt`, FSRS state advanced once.
   - retired card is excluded from the queue even if due.
+  - leech: a card whose post-review `lapses` reaches 6 gets `suspended=1` and leaves the queue; 5 lapses stays.
+  - busy day: queue total for the day capped at 10 reviews.
+  - `POST /api/cards/:id/flag { reason }` (reason 1–500 chars) inserts a `card_flags` row → `{ ok: true }`; unknown card → 404.
   - with `maxReviewsPerDay=2` and 2 reviews done today → queue empty.
   - isolation: user A rates card c1; user B's `GET /api/review/queue` and `/api/today` counts are unaffected (B gets its own `card_state` on lesson completion).
 - [ ] **Step 2:** Run → FAIL.
@@ -298,8 +316,9 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 
 **Interfaces:**
 - Consumes: Task 2 `computeStreak`.
-- Produces: `GET /api/progress` → `{ domains: { id; name; trackName; done: number; total: number }[]; retention30d: number | null; reviews30d: number; streak: number }`. `retention30d` = share of review logs in last 30 study days with rating ≠ 1, among cards whose state was `review` before the log (from `revlog_json.state === 2`); `null` if no such logs.
-- [ ] **Step 1: Write failing test:** fixture with 3 review logs (2 Good, 1 Again, all on review-state cards) → `retention30d ≈ 0.667`; retired topics excluded from `total`.
+- Produces: `GET /api/progress/heatmap?weeks=26` → `{ days: { day: string; reviews: number; tests: number; correct: number }[] }` (only days with activity); `GET /api/progress/mastery` → `{ topics: { topicId; title; domainId; accuracy: number | null; attempts: number }[] }` (accuracy per Design: last 5 attempts; non-retired topics, `null` if never tested).
+- Also: `GET /api/progress` → `{ domains: { id; name; trackName; done: number; total: number }[]; retention30d: number | null; reviews30d: number; streak: number }`. `retention30d` = share of review logs in last 30 study days with rating ≠ 1, among cards whose state was `review` before the log (from `revlog_json.state === 2`); `null` if no such logs.
+- [ ] **Step 1: Write failing test:** fixture with 3 review logs (2 Good, 1 Again, all on review-state cards) → `retention30d ≈ 0.667`; retired topics excluded from `total`. Heatmap: 3 reviews on one day + 2 test attempts (1 correct mcq, 1 free score 3) → `{reviews:3, tests:2, correct:2}` (free counts correct when score ≥ 2). Mastery: 6 attempts on a topic → only the last 5 averaged.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
 - [ ] **Step 5:** Commit `feat: progress stats`.
 
@@ -312,7 +331,7 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 **Interfaces:**
 - Produces: `classifyResponse(r: { type: string; redirected: boolean; status: number; url: string; contentType: string | null }): "ok" | "auth" | "error"`; `api<T>(path, init?): Promise<T>` throwing `AuthExpiredError` on `"auth"`; global `ReloginBanner` shown on `AuthExpiredError`, button sets `location.href = "/api/login"`.
 - [ ] **Step 1: Write failing tests** for `classifyResponse`: `type "opaqueredirect"` → auth; `redirected: true` with url host ending `cloudflareaccess.com` → auth; status 401 → auth; 200 with `text/html` → auth; 200 `application/json` → ok; 500 json → error. `api()` must call fetch with `redirect: "manual"`.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement client, router (`/`, `/topic/:id`, `/review`, `/test`, `/progress`, `/settings`), layout with bottom tab bar on mobile, Today page per the approved sketch (4 rows: reviews, test, one row per track lesson, paused notice). PWA: `registerType: "autoUpdate"`, `workbox.navigateFallbackDenylist: [/^\/api\//]`, no `runtimeCaching` for `/api`.
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement client, router (`/`, `/topic/:id`, `/review`, `/test`, `/progress`, `/settings`), layout with bottom tab bar on mobile, Today page per the approved sketch (4 rows: reviews, test, one row per track lesson, paused notice). Today also shows the **runway banner** (FR13) and a **"Hôm nay bận"** button (FR14). PWA: `strategies: "injectManifest"` with custom `src/web/sw.ts` (precache + SPA navigation fallback that skips `/api/*`; Task 13 adds push handlers there), `registerType: "autoUpdate"`, nothing under `/api` cached.
 - [ ] **Step 4:** Run tests → PASS. Manual: `npm run dev`, open at 390px width via chrome-live, Today renders fixture data, no horizontal scroll.
 - [ ] **Step 4b (SW only exists in prod build):** `npm run build` then serve the built Worker locally (`npx wrangler dev` / `vite preview` per `@cloudflare/vite-plugin` docs). Confirm: `sw.js` is in the assets dir wrangler serves; the precache manifest has no `/api` entry; navigating to `/api/login` hits the network (DevTools → Network shows it not from ServiceWorker).
 - [ ] **Step 5:** Commit `feat(web): shell, api client, today, pwa`.
@@ -329,7 +348,7 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 
 **Files:**
 - Create: `src/web/pages/Review.tsx`, `src/web/components/RatingBar.tsx`
-- [ ] **Step 1:** Implement: fetch queue; front (markdown) + optional "gõ câu trả lời" textarea; Space/click reveals back; `RatingBar` shows 4 buttons with `intervals` labels; keys 1–4; on touch, horizontal swipe ≥ 80px after reveal: left = Again(1), right = Good(3). Each rating POSTs with a `crypto.randomUUID()` `clientReviewId` generated once per card display (retries reuse it). Refetch when local queue < 5. End screen shows count + link back to Today. `cloze` front renders `{{c1::text}}` as `[...]`, back highlights the text.
+- [ ] **Step 1:** Implement (plus a 🚩 button opening a short reason box → `POST /api/cards/:id/flag`): fetch queue; front (markdown) + optional "gõ câu trả lời" textarea; Space/click reveals back; `RatingBar` shows 4 buttons with `intervals` labels; keys 1–4; on touch, horizontal swipe ≥ 80px after reveal: left = Again(1), right = Good(3). Each rating POSTs with a `crypto.randomUUID()` `clientReviewId` generated once per card display (retries reuse it). Refetch when local queue < 5. End screen shows count + link back to Today. `cloze` front renders `{{c1::text}}` as `[...]`, back highlights the text.
 - [ ] **Step 2:** Manual verify: keyboard on desktop, swipe via chrome-live touch emulation at 390px.
 - [ ] **Step 3:** Commit `feat(web): review page`.
 
@@ -337,27 +356,71 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 
 **Files:**
 - Create: `src/web/pages/Test.tsx`, `src/web/pages/Progress.tsx`, `src/web/pages/Settings.tsx`
-- [ ] **Step 1:** Test page: mcq → choices shuffled per display (Fisher–Yates over indices), POST sends the **original** index → immediate feedback with explanation. free → textarea → submit → shows model answer + rubric + **"Copy prompt chấm bài"** (clipboard) + paste box (live `parseScoreLine`, shows parsed score or "không đọc được điểm") + self-grade buttons 0–3; submit grade. Progress: per-domain bars, retention, streak. Settings: form for the 4 numeric settings.
+- [ ] **Step 1:** Test page: mcq → choices shuffled per display (Fisher–Yates over indices), POST sends the **original** index → immediate feedback with explanation. free → textarea → submit → shows model answer + rubric + **"Copy prompt chấm bài"** (clipboard) + paste box (live `parseScoreLine`, shows parsed score or "không đọc được điểm") + self-grade buttons 0–3; submit grade. Progress: per-domain bars, retention, streak, **calendar heatmap** + **mastery grid** (FR18) as hand-written SVG (no chart lib), weekend-rest cells styled differently, tap → day details / topic. Settings also has the "Bật nhắc học" button (Task 13 wires it). Settings: form for the 4 numeric settings.
 - [ ] **Step 2:** Manual verify full day loop on fixture: lesson → (advance day via test helper or wait) → review → test with a free question pasted `**SCORE: 1/3** · thiếu: x` → related card appears in review queue.
 - [ ] **Step 3:** Commit `feat(web): test, progress, settings`.
 
-### Task 13: Deploy (⚠ includes MANUAL user steps)
+### Task 13: Web Push reminders
+
+**Files:**
+- Create: `src/worker/services/push.ts`, `src/worker/cron.ts`, `src/core/reminder.ts`; Modify: `src/web/sw.ts`, `src/web/pages/Settings.tsx`, `src/worker/index.ts` (export `scheduled`), `wrangler.jsonc` (`triggers.crons`)
+- Test: `test/core/reminder.test.ts`, `test/worker/push.test.ts`
+
+**Interfaces:**
+- Consumes: Task 5 `planToday` inputs (reuse the today service to compute counts), Task 2 `studyDay`.
+- Produces: `buildReminder(kind: "morning"|"evening", plan: TodayPlan, isWeekend: boolean): { title: string; body: string; url: string } | null`; `GET /api/push/key` → `{ publicKey }`; `POST /api/push/subscribe { endpoint, keys: { p256dh, auth } }`; `DELETE /api/push/subscribe { endpoint }`; `runReminders(env, kind, now)`. Lib: `@block65/webcrypto-web-push` 2.0.0 (Web Crypto, Workers-compatible; check its README for the call shape). Env adds `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (secret), `VAPID_SUBJECT` (`mailto:` placeholder, real value set at deploy).
+- [ ] **Step 1: Write failing tests:**
+  - `buildReminder("morning", plan)` body contains due count, test count and lesson title(s); with `lowRunway` non-empty adds "Sắp hết bài"; on weekend → `null`.
+  - `buildReminder("evening", …)` → `null` when `reviewsDoneToday > 0` or `busy`; otherwise a nudge.
+  - `runReminders` twice for the same kind/day → one `notification_log` row and one send (send function injected as a stub).
+  - stub send returning 404/410 → subscription deleted; other errors → `fail_count + 1`.
+- [ ] **Step 2:** Run → FAIL.
+- [ ] **Step 3:** Implement. Cron handler maps `controller.cron` to `morning`/`evening`/`backup` (backup = Task 14). SW: `push` event → `showNotification(title, { body, data: { url } })`; `notificationclick` → focus/open `url`. Settings "Bật nhắc học": requests `Notification.requestPermission()` from the click, subscribes with the VAPID public key, POSTs the subscription; shows a hint that on iPhone it only works from the Home-Screen app.
+- [ ] **Step 4:** Run → PASS. Manual: `npx wrangler dev --test-scheduled` + `curl "http://localhost:8787/__scheduled?cron=0+0+*+*+1-5"` with a real subscription from Chrome → notification appears.
+- [ ] **Step 5:** Commit `feat: web push reminders`.
+
+### Task 14: Weekly backup to R2 + restore
+
+**Files:**
+- Create: `src/worker/services/backup.ts`, `scripts/restore.ts`; Modify: `src/worker/cron.ts`, `wrangler.jsonc` (`r2_buckets: [{ binding: "BACKUP", bucket_name: "clueless-backup" }]`)
+- Test: `test/worker/backup.test.ts`
+
+**Interfaces:**
+- Produces: `exportProgress(db): Promise<BackupFile>` where `BackupFile = { version: 1; createdAt: string; tables: Record<string, unknown[]> }` covering every progress table (users, topic_progress, card_state, review_log, question_state, test_attempts, settings, card_flags, day_flags, push_subscriptions, notification_log); `runBackup(env, now)` writes `backups/<studyDay>.json` and deletes all but the newest 8; `toRestoreSql(file: BackupFile): string[]` (same 90 KB statement guard as Task 3); npm script `restore -- <file.json> [--local|--remote]`.
+- [ ] **Step 1: Write failing tests:** export → restore SQL applied to an empty migrated DB → every table's rows deep-equal the original; with 10 existing backup objects `runBackup` leaves exactly 8 (newest kept).
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement (rows read with `LIMIT/OFFSET` pages of 1000). **Step 4:** Run → PASS.
+- [ ] **Step 5:** Commit `feat: weekly r2 backup and restore script`.
+
+### Task 15: `npm run report` (weakness report for Claude)
+
+**Files:**
+- Create: `scripts/report.ts`, `src/core/report.ts`, `scripts/report-queries.sql`; Modify: `.gitignore` (`reports/`)
+- Test: `test/core/report.test.ts`
+
+**Interfaces:**
+- Produces: `renderReport(data: ReportData): string` (markdown) where `ReportData = { generatedAt; user: string; topics: { id; title; domain; accuracy: number | null; attempts: number }[]; flags: { cardId; front; reason; createdAt }[]; leeches: { cardId; front; lapses }[]; gradingNotes: { questionId; prompt; score; note; day }[]; runway: { trackId; remainingTopics }[]; reviews30d: number; retention30d: number | null }`. Script: `npm run report -- [--local|--remote] [--user <email>]` (default: first user) runs the queries via `wrangler d1 execute --json`, writes `reports/latest.md`.
+- [ ] **Step 1: Write failing test:** `renderReport` on a fixture → contains sections `## Weakest topics` (sorted ascending accuracy, max 10, untested excluded), `## Flagged cards`, `## Leeches`, `## Grading notes (last 30 days)` (only notes with score ≤ 1), `## Runway`; empty sections print `_none_`.
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; `npm run report -- --local` writes the file against the dev DB.
+- [ ] **Step 5:** Commit `feat: weakness report for content authoring`.
+
+### Task 16: Deploy (⚠ includes MANUAL user steps)
 
 **Files:**
 - Modify: `wrangler.jsonc` (real `database_id`), `README.md` (runbook)
+- Also: `npx wrangler r2 bucket create clueless-backup`; generate VAPID keys (`npx @block65/webcrypto-web-push`-documented method or `web-push generate-vapid-keys` locally) → `wrangler secret put VAPID_PRIVATE_KEY`, public key + `VAPID_SUBJECT` as vars.
 - [ ] **Step 1 (user):** `! npx wrangler login`.
 - [ ] **Step 2:** `npx wrangler d1 create clueless` → put id in `wrangler.jsonc`; `npm run db:migrate:remote`; `npm run content:build && npm run seed:remote`; `npx wrangler deploy`.
 - [ ] **Step 3 (user, dashboard):** Worker `clueless` → Settings → Domains & Routes / Access: "Protect this Worker behind Access" → All traffic; policy = Include → Emails: the user's personal Gmail (given in chat 2026-12-11; enter it in the dashboard only, never commit it); a friend's email can be added to the same policy later; session duration **1 month**; copy AUD tag + team name → `npx wrangler secret put ACCESS_AUD`, set `ACCESS_TEAM` var. Redeploy.
 - [ ] **Step 4:** Verify: unauthenticated `curl -s -o /dev/null -w "%{http_code}" https://clueless.<sub>.workers.dev/api/today` is not 200; logged-in browser loads Today; iPhone Safari "Add to Home Screen" works; after clearing the `CF_Authorization` cookie the app shows "Đăng nhập lại" and recovers.
-- [ ] **Step 5:** README runbook (deploy, migrate, seed commands; content authoring points to the Task 14 skill). Commit `chore: deploy config + runbook`.
+- [ ] **Step 5:** README runbook (deploy, migrate, seed commands; content authoring points to the Task 17 skill). Commit `chore: deploy config + runbook`.
 
 ---
 
-### Task 14: `clueless-content` project skill (how Claude adds content)
+### Task 17: `clueless-content` project skill (how Claude adds content)
 
 **Files:**
 - Create: `.claude/skills/clueless-content/SKILL.md`, `.claude/skills/clueless-content/authoring-rules.md`
-- [ ] **Step 1:** Write the skill. Trigger: user asks to add a batch, a topic, or a new domain (any subject, e.g. guitar, chess). Procedure: (1) read `content/domains.yaml` and existing topics of that domain to continue `order`; (2) new domain → add track/domain entries; (3) per topic write `lesson.md` + `items.yaml` per the content format in this plan; (4) `npm run content:validate`; (5) report to the user: topics added, card/question counts, 2–3 sample cards; (6) after the user's OK: commit, `content:build`, `seed:remote`.
+- [ ] **Step 1:** Write the skill. Trigger: user asks to add a batch, a topic, or a new domain (any subject, e.g. guitar, chess). Procedure: (0) run `npm run report -- --remote` and read `reports/latest.md` — weakest topics, flagged cards, leeches and "thiếu:" notes drive what this batch adds or rewrites (rewritten cards get new ids); (1) read `content/domains.yaml` and existing topics of that domain to continue `order`; (2) new domain → add track/domain entries; (3) per topic write `lesson.md` + `items.yaml` per the content format in this plan; (4) `npm run content:validate`; (5) report to the user: topics added, card/question counts, 2–3 sample cards; (6) after the user's OK: commit, `content:build`, `seed:remote`.
 - [ ] **Step 2:** `authoring-rules.md` pins quality rules: mechanism-first lessons (how it works inside, diagrams via mermaid without `;`), "why / what happens if" cards over definitions, ≤ 10 cards and 3–6 questions per topic, every free question has a rubric of 3–4 checkable points, cite primary docs in `sources`, verify numbers against docs before writing, roadmap.sh = link only (personal-use license, never copy text), JP: real sentences from Gmail transcripts (via chrome-live) / Slack / Anki decks with nuance explanation in Vietnamese and `produce` cards; non-tech domains may use SVG images under `content/<domain>/assets/` (served at `/content-assets/<domain>/…`).
 - [ ] **Step 3:** Dry run: use the skill to add a tiny `chess` domain with 1 topic (2 cards, 1 mcq) in a scratch branch → `content:validate` passes and Today shows a 3rd track locally; then discard the branch.
 - [ ] **Step 4:** Commit `docs: clueless-content authoring skill`.
