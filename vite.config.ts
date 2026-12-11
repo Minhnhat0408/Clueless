@@ -16,6 +16,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       // Registered from main.tsx via virtual:pwa-register.
       injectRegister: false,
+      // Behind Cloudflare Access the manifest must be fetched with the session cookie.
+      useCredentials: true,
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,svg,png,webmanifest}"],
         // Lesson images can grow without bound (network on demand); the manifest is added by the plugin itself.

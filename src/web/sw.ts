@@ -19,8 +19,14 @@ clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-// SPA deep links (/topic/x, /review …) work offline. /api/* navigations always go to the network.
-registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api(?:\/|$)/] }));
+// SPA deep links (/topic/x, /review …) work offline. /api/* navigations always go to the network, and so does
+// /cdn-cgi/* — Cloudflare Access's login callback (/cdn-cgi/access/authorized) sets the CF_Authorization cookie
+// at the edge; answering it with index.html would break re-login.
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL("index.html"), {
+    denylist: [/^\/api(?:\/|$)/, /^\/cdn-cgi\//],
+  }),
+);
 
 // ---------------------------------------------------------------------------------------------------------
 // Task 13: Web Push handlers go here (self.addEventListener("push", …) / ("notificationclick", …)).
