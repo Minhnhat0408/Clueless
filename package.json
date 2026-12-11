@@ -14,6 +14,7 @@
     "content:validate": "tsx scripts/content.ts validate",
     "content:build": "tsx scripts/content.ts build",
     "seed:local": "wrangler d1 execute clueless --local --file dist-content/seed.sql",
+    "report": "tsx scripts/report.ts",
     "seed:remote": "wrangler d1 execute clueless --remote --file dist-content/seed.sql",
     "restore": "tsx scripts/restore.ts",
     "db:generate": "drizzle-kit generate",

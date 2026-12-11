@@ -1,17 +1,15 @@
 import { and, asc, count, desc, eq, gte, isNotNull, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { addDays, studyDay } from "../../core/day";
+import { masteryFromAttempts, scoresByTopic } from "../../core/mastery";
 import { domains, questions, reviewLog, testAttempts, topicProgress, topics, tracks } from "../db/schema";
 import { loadStreak } from "./today";
 
 const RETENTION_WINDOW_DAYS = 30;
 /** ts-fsrs `State.Review`; revlog_json.state is the card state BEFORE the review. */
 const STATE_REVIEW = 2;
-/** Mastery = mean accuracy of this many most recent graded attempts per topic. */
-const MASTERY_WINDOW = 5;
 /** Graded attempts count as "correct" from this score up (0..3 scale). */
 const CORRECT_MIN_SCORE = 2;
-const MAX_SCORE = 3;
 
 export interface DomainProgress {
   id: string;
@@ -152,18 +150,8 @@ export async function getMastery(db: D1Database, userId: number): Promise<{ topi
       .orderBy(desc(testAttempts.answeredAt), desc(testAttempts.id)),
   ]);
 
-  const scores = new Map<string, number[]>(); // newest first
-  for (const a of attemptRows) {
-    const list = scores.get(a.topicId);
-    if (list) list.push(a.score!);
-    else scores.set(a.topicId, [a.score!]);
-  }
+  const scores = scoresByTopic(attemptRows); // newest first
   return {
-    topics: topicRows.map((t) => {
-      const all = scores.get(t.topicId) ?? [];
-      const recent = all.slice(0, MASTERY_WINDOW);
-      const accuracy = recent.length === 0 ? null : recent.reduce((s, x) => s + x, 0) / (recent.length * MAX_SCORE);
-      return { ...t, accuracy, attempts: all.length };
-    }),
+    topics: topicRows.map((t) => ({ ...t, ...masteryFromAttempts(scores.get(t.topicId) ?? []) })),
   };
 }
