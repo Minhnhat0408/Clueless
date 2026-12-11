@@ -1,4 +1,10 @@
-import { BUSY_REVIEW_CAP, LOW_RUNWAY_BELOW, type PauseReason, type PlanInput, type TodayPlan } from "./types";
+import { BUSY_REVIEW_CAP, LOW_RUNWAY_BELOW, type PauseReason, type PlanInput, type Settings, type TodayPlan } from "./types";
+
+/** Reviews still allowed today (FR7, FR14): busy days cap the whole day at BUSY_REVIEW_CAP. */
+export function remainingReviewCap(settings: Settings, busy: boolean, reviewsDoneToday: number): number {
+  const dayCap = busy ? Math.min(BUSY_REVIEW_CAP, settings.maxReviewsPerDay) : settings.maxReviewsPerDay;
+  return Math.max(0, dayCap - reviewsDoneToday);
+}
 
 /**
  * Today screen plan (FR6, FR7, FR13, FR14). Pure: all counts are gathered by the today service.
@@ -13,11 +19,9 @@ export function planToday(input: PlanInput): TodayPlan {
   else if (input.pendingNewCards > settings.newCardsPerDay) pauseReason = "pending";
   const paused = pauseReason !== null;
 
-  const dayCap = busy ? Math.min(BUSY_REVIEW_CAP, settings.maxReviewsPerDay) : settings.maxReviewsPerDay;
-
   return {
     studyDay: input.studyDay,
-    reviews: { due: input.dueCount, remainingCap: Math.max(0, dayCap - input.reviewsDoneToday) },
+    reviews: { due: input.dueCount, remainingCap: remainingReviewCap(settings, busy, input.reviewsDoneToday) },
     test: { remaining: busy ? 0 : input.testRemaining },
     lessons: input.tracks.map((t) => {
       const doneForToday = t.completedToday >= t.lessonsPerDay;
