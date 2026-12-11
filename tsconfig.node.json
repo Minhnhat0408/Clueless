@@ -1,0 +1,9 @@
+{
+  // Node: content compiler, scripts, node-env vitest project, tool configs.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node"]
+  },
+  "include": ["src/content", "scripts", "test/core", "test/content", "*.ts"]
+}

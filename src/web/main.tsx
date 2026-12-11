@@ -1,14 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { registerSW } from "virtual:pwa-register";
+import { App } from "./App";
 import "./index.css";
 
-function App() {
-  return (
-    <main className="p-6">
-      <h1 className="text-2xl font-bold">Clueless</h1>
-    </main>
-  );
-}
+// Service worker exists only in production builds (devOptions disabled). autoUpdate: a new SW activates and
+// the page reloads on its own.
+if (import.meta.env.PROD) registerSW({ immediate: true });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

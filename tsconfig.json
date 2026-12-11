@@ -1,17 +1,11 @@
 {
-  "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "jsx": "react-jsx",
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "isolatedModules": true,
-    "resolveJsonModule": true,
-    "esModuleInterop": true,
-    "types": ["vite/client", "@cloudflare/workers-types", "@cloudflare/vitest-plugin/types", "node"]
-  },
-  "include": ["src", "test", "scripts", "*.ts"]
+  // Solution file. Each runtime has its own program so DOM, WebWorker, Workers and Node globals never mix.
+  // `npm run typecheck` checks every one of them.
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.web.json" },
+    { "path": "./tsconfig.sw.json" },
+    { "path": "./tsconfig.worker.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
 }

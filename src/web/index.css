@@ -1,1 +1,73 @@
 @import "tailwindcss";
+
+/* Calm paper/ink palette; dark mode follows the OS (prefers-color-scheme). */
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efeee8;
+  --ink: #1c1f1d;
+  --muted: #646e68;
+  --line: #e2e0d8;
+  --accent: #2b6e55;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2eee7;
+  --warn: #8f5508;
+  --warn-soft: #fbefd9;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111413;
+    --surface: #1a1e1c;
+    --surface-2: #232825;
+    --ink: #e8ece9;
+    --muted: #9aa49e;
+    --line: #2b312e;
+    --accent: #62c196;
+    --accent-ink: #0d1f17;
+    --accent-soft: #1c2e25;
+    --warn: #e9b45c;
+    --warn-soft: #2d2517;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  overflow-x: hidden;
+}
+
+/* Bottom tab bar height (excluding the home-indicator inset). */
+:root {
+  --tabbar-h: 3.5rem;
+}
