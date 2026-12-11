@@ -20,16 +20,16 @@ content/<domain>/assets/**                optional images (SVG/PNG)
 - **Ids**: lowercase slug `^[a-z0-9][a-z0-9-]*$`. Topic, card and question ids share ONE global namespace (validate rejects duplicates). Never reuse an id, not even a retired one: the seed would un-retire it and it would inherit the old FSRS history. Retired ids are gone from `content/` but remain in git, so if you are unsure run `git log --oneline -S "<id>" -- content`.
 - **lesson.md frontmatter** (strict, no extra keys): `id`, `domain` (must equal the folder name), `title`, `order` (int), `roadmap` (URL, optional), `sources` (list, may be `[]`), `preQuestions` (1–2 strings). Body must be non-empty.
 - **cards**: `id`, `kind: qa | cloze | produce`, `front`, `back`, optional `extra`. A cloze `front` must contain `{{c1::…}}`. Faces are markdown.
-- **questions**: `kind: mcq` → `prompt`, `choices` (2–6), `answerIndex` (0-based), `explanation`, optional `relatedCards` (they become due now on a wrong answer). `kind: free` → `prompt`, `modelAnswer`, `rubric` (list), optional `relatedCards` (card ids that must exist; they become due now when the user scores ≤ 1).
+- **questions**: `kind: mcq` → `prompt`, `choices` (2–6), `answerIndex` (0-based), `explanation`, optional `relatedCards` (card ids that must exist; they become due now on a wrong answer). `kind: free` → `prompt`, `modelAnswer`, `rubric` (list), optional `relatedCards` (card ids that must exist; they become due now when the user scores ≤ 1).
 - **Id conventions** (follow the existing files):
-  - topic folder `NN-slug` with NN = `order` zero-padded (`01-database-indexes`); topic id = `<domain>-<folder>` (`be-01-database-indexes`, `jp-biz-01-konnen-tsutaeru`).
-  - cards `<prefix>-<topic-short>-cNN`, questions `<prefix>-<topic-short>-qNN` (`be-idx-c01`, `be-idx-q02`, `jpb-konnen-c04`). Domain prefixes: `be`, `sd`, `jpb` (jp-biz), `jpd` (jp-daily); a new domain gets a 2–4 letter prefix.
+  - topic folder `NN-slug` with NN = `order` zero-padded (`01-database-indexes`); topic id = `<domain-id>-<NN>-<slug>`, i.e. the full domain id + `-` + the folder name (`be-01-database-indexes`, `jp-biz-01-konnen-tsutaeru`).
+  - cards `<prefix>-<topic-short>-cNN`, questions `<prefix>-<topic-short>-qNN` (`be-idx-c01`, `be-idx-q02`, `jpb-konnen-c04`). The prefix is a SHORT code, not the domain id (`jpb`, not `jp-biz`), and `<topic-short>` is one short word for the topic (`idx`, `konnen`). Domain prefixes: `be`, `sd`, `jpb` (jp-biz), `jpd` (jp-daily); a new domain gets a 2–4 letter prefix.
   - a rewrite gets `-r2`, then `-r3`, … appended (`be-idx-c04` → `be-idx-c04-r2`).
 - **Order**: the next lesson of a track is the lowest `order` not yet done across ALL domains of that track. So `order` is a track-wide sequence: give every topic in a track a unique `order` and continue from the track's current maximum.
 
 ## Procedure
 
-**(0) Read the weakness report.** If `package.json` has a `report` script (it lands in a later task), run `npm run report -- --remote` and read `reports/latest.md`. Use it to decide this batch: the weakest topics get remedial cards or questions, flagged cards and leeches get rewritten, the "thiếu:" grading notes show the gaps to cover, and the runway shows which track is running out of lessons. `reports/` is gitignored, so never commit it. If the script is missing, say so and continue.
+**(0) Read the weakness report.** Run `npm run report -- --remote` (production data; `npm run report -- --local` reads the local dev DB instead) and read `reports/latest.md`. Its last section says when the newest R2 backup was written. Use it to decide this batch: the weakest topics get remedial cards or questions, flagged cards and leeches get rewritten, the "thiếu:" grading notes show the gaps to cover, and the runway shows which track is running out of lessons. `reports/` is gitignored, so never commit it. If the report fails (not logged in to wrangler, no users yet), say so and continue.
 
 **(1) Read what exists.** Read `content/domains.yaml`, then list `content/<domain>/` for the target domain(s) and read 1–2 existing topics. Note the max `order` per track and the ids already in use: `grep -rhoE "id: [a-z0-9-]+" content | sort`.
 
@@ -48,6 +48,15 @@ npm run content:build        # also checks seed statement size (< 90 KB); output
 ```
 Fix every error and re-run. Then go through the self-check list at the end of `authoring-rules.md`. Validate does NOT enforce the card, question or rubric limits.
 
+**Preview locally** (lesson rendering, mermaid, images, cloze gaps), especially for a new domain or diagrams:
+```
+cp .dev.vars.example .dev.vars     # once: local login bypass (DEV_BYPASS_AUTH=1)
+npm run db:migrate:local           # once per new migration
+npm run content:build && npm run seed:local
+npm run dev                        # open the URL vite prints (its port, usually http://localhost:5173)
+```
+Local progress is separate from production; `npm run report -- --local` reports on it.
+
 **(5) Review gate: show the user, then STOP.** Report:
 - the topics added or changed (id, title, order, track) and the cards rewritten (old id → new id);
 - counts per topic plus the total that validate printed (`N topics, N cards, N questions`);
@@ -62,7 +71,7 @@ git add content/ && git commit -m "content: <what was added>"
 npm run content:build
 npm run seed:remote
 ```
-If the batch added or changed files under `content/*/assets/`, the images ship with the Worker's static assets and `seed:remote` does not deliver them. Redeploy with `npm run build && npx wrangler deploy`, or use the deploy runbook in `README.md` if one exists. Finally, tell the user what is live.
+If the batch added or changed files under `content/*/assets/`, the images ship with the Worker's static assets and `seed:remote` does not deliver them: also run `npm run deploy` (content build + build + `wrangler deploy`; see "Day-2 operations" in `README.md`). Finally, tell the user what is live.
 
 ## Rewriting a leech or flagged card
 

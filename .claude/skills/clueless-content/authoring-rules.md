@@ -13,7 +13,7 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 - Order the body as: the problem → the mechanism → the consequences and trade-offs → when to use it and when not → a short worked example (query, config, dialogue, position).
 - Diagrams: use fenced ```` ```mermaid ```` blocks.
   - Inside mermaid, never use `;`.
-  - In `sequenceDiagram`, keep `(` `)` out of message and participant text; rephrase instead (`A->>B: commit, phase 2 of 2PC`).
+  - In `sequenceDiagram`, no `(` `)` anywhere in its text: messages, participant names/aliases and notes. Rephrase instead (`A->>B: commit, phase 2 of 2PC`).
   - Keep node labels short. In a flowchart, wrap any label that has special characters in quotes (`A["SELECT (cached)"]`).
   - Code blocks (SQL, etc.) may use `;` normally.
 - Images (mostly non-tech domains such as chess boards or guitar chord charts): use SVG or PNG files in `content/<domain>/assets/`, referenced as `/content-assets/<domain>/<file>`. Prefer hand-written SVG and keep it small.
@@ -41,6 +41,7 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 - One fact per card (minimum information principle). If the back has two independent ideas, split it into two cards.
 - The back is short, 1–2 sentences with the key term in **bold**. Put nuance, exceptions and "cũng được: …" alternatives in `extra`.
 - `cloze`: hide one key term or number with `{{c1::…}}`. The surrounding sentence must make it unambiguous. The `back` repeats the answer plus a short reason.
+  - The answer inside `{{c1::…}}` is shown as **plain text**: markdown in it renders literally (`{{c1::**B-tree**}}` shows the asterisks). The one exception is an answer that is entirely one code span, `{{c1::`EXPLAIN`}}`, which renders as code. Put other formatting outside the cloze: `**{{c1::B-tree}}**`.
 - `produce`: the front is a Vietnamese situation or meaning, and the back is the target-language sentence (Japanese for JP, a move or a chord name for other domains, and so on).
 - A card must stand alone. It is reviewed months later, outside the lesson, so name the context ("Trong PostgreSQL, …", "Trong cuộc họp với khách, …").
 
@@ -51,6 +52,7 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
   - 3–4 plausible choices. The distractors are real misconceptions, not jokes.
   - Choices are **shuffled on display**, so never write position-dependent options ("Cả A và B", "Tất cả các ý trên", "Không ý nào").
   - `explanation` says why the answer is right AND why the main distractor is wrong.
+  - Optional `relatedCards`: the 1–3 cards that teach the tested idea. A wrong answer makes them due now.
 - `free`:
   - Ask for an explanation, a trade-off or an application, not recall.
   - `modelAnswer` is a complete answer, 3–6 sentences.
@@ -81,7 +83,7 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 - [ ] Every `relatedCards` id exists in the content, and no id was reused, including ids that were rewritten or deleted.
 - [ ] Every number and limit in the lessons and cards was verified against a primary doc, and the doc is listed in `sources`.
 - [ ] No roadmap.sh text appears outside the final `## Roadmap.sh` section.
-- [ ] Mermaid blocks have no `;`, and sequence diagram text has no `()`.
+- [ ] Mermaid blocks have no `;`, and sequence diagrams have no `(` `)` anywhere in their text (messages, participants, notes).
 - [ ] The pre-questions force a concrete answer, and the lesson answers them.
 - [ ] MCQs have no position-dependent choices, and the explanation covers the main distractor.
 - [ ] JP: the sentences are real or plausible, there are `produce` cards, and the nuance is explained in Vietnamese.
