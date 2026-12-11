@@ -287,3 +287,50 @@ body {
 .lesson-prose mark.cloze-answer {
   font-weight: 650;
 }
+
+/* ---------------------------------------------------------------------------
+ * Progress page data colours (pages/Progress.tsx). Single-hue ordinal ramps, validated with the dataviz
+ * palette checker (monotone lightness, visible step gaps, light end ≥ 2:1 against --surface) in both modes.
+ * Heatmap = green (reviews/day), mastery = blue (accuracy). Text inside mastery cells uses --mastery-N-ink.
+ * ------------------------------------------------------------------------- */
+:root {
+  --heat-0: var(--surface-2);
+  --heat-1: #7cc39e;
+  --heat-2: #3f9a70;
+  --heat-3: #22573f;
+  --heat-rest: #c9c6bb;
+  --mastery-1: #84b9f3;
+  --mastery-2: #338ced;
+  --mastery-3: #1b64be;
+  --mastery-4: #0e3d7e;
+  --mastery-1-ink: #0b1a2e;
+  --mastery-2-ink: #0b1a2e;
+  --mastery-3-ink: #ffffff;
+  --mastery-4-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --heat-1: #255c44;
+    --heat-2: #3b9a6e;
+    --heat-3: #7fd3ab;
+    --heat-rest: #3d4541;
+    --mastery-1: #1757ac;
+    --mastery-2: #338ced;
+    --mastery-3: #6aabf1;
+    --mastery-4: #b6d5f8;
+    --mastery-1-ink: #ffffff;
+    --mastery-2-ink: #08111f;
+    --mastery-3-ink: #08111f;
+    --mastery-4-ink: #08111f;
+  }
+}
+
+/* Inline markdown (mcq choices): code spans like the lesson prose. */
+.inline-md code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.875em;
+  background: var(--surface-2);
+  border-radius: 0.35em;
+  padding: 0.1em 0.35em;
+  overflow-wrap: anywhere;
+}

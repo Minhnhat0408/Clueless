@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router";
-import { isAllowedImageSrc, isExternalHref, lessonToHtml } from "../lesson";
+import { inlineMarkdownToHtml, isAllowedImageSrc, isExternalHref, lessonToHtml } from "../lesson";
 
 // Lesson markdown is authored content from git, but it is still sanitised (defence in depth).
 // A private DOMPurify instance: the hook below must not leak into the global singleton that mermaid uses.
@@ -143,4 +143,10 @@ export function Markdown({ source, className = "", render = lessonToHtml, lang }
   return (
     <div ref={ref} lang={lang} className={`lesson-prose ${className}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
   );
+}
+
+/** Sanitised inline markdown (code spans, emphasis) inside a `<span>`: safe within buttons and labels. */
+export function InlineMarkdown({ source, className = "", lang }: { source: string; className?: string; lang?: string }) {
+  const html = useMemo(() => sanitize(inlineMarkdownToHtml(source)), [source]);
+  return <span lang={lang} className={`inline-md ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }

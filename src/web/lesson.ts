@@ -35,6 +35,11 @@ export function markdownToHtml(markdown: string): string {
   return md.parse(markdown) as string;
 }
 
+/** Inline markdown (no block elements; e.g. an mcq choice) → unsanitised HTML string. Callers must sanitise it. */
+export function inlineMarkdownToHtml(markdown: string): string {
+  return md.parseInline(markdown) as string;
+}
+
 /** Lesson markdown → unsanitised HTML string. Callers must sanitise before inserting it into the DOM. */
 export function lessonToHtml(markdown: string): string {
   return markdownToHtml(stripLeadingH1(markdown));

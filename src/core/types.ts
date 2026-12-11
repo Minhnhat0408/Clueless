@@ -166,3 +166,56 @@ export interface FreeAnswerResult {
 }
 
 export type AnswerResult = McqAnswerResult | FreeAnswerResult;
+
+/** POST /api/test/grade body. */
+export interface GradeInput {
+  attemptId: number;
+  score: Score;
+  grader: "self" | "claude";
+  note?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Progress (FR10, FR18). Mirrors src/worker/services/progress.ts responses.
+// ---------------------------------------------------------------------------
+
+export interface DomainProgress {
+  id: string;
+  name: string;
+  trackName: string;
+  done: number;
+  total: number;
+}
+
+/** GET /api/progress */
+export interface ProgressSummary {
+  domains: DomainProgress[];
+  /** Share of review-state reviews (last 30 study days) not rated Again; null without any. */
+  retention30d: number | null;
+  reviews30d: number;
+  streak: number;
+}
+
+/** GET /api/progress/heatmap item: active study days only. */
+export interface HeatmapDay {
+  day: string;
+  reviews: number;
+  tests: number;
+  correct: number;
+}
+
+/** GET /api/progress/mastery item. */
+export interface TopicMastery {
+  topicId: string;
+  title: string;
+  domainId: string;
+  /** Mean score/3 of the last 5 graded attempts; null when never graded. */
+  accuracy: number | null;
+  attempts: number;
+}
+
+/** GET /api/me */
+export interface Me {
+  userId: number;
+  email: string;
+}
