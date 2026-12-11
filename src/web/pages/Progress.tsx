@@ -372,7 +372,7 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
                       aria-label={label}
                       title={label}
                       style={{ ...masteryStyle(level), borderRadius: STONE_RADII[i % STONE_RADII.length] }}
-                      className={`flex aspect-[1.15] min-h-11 items-center justify-center font-display text-[14px] font-bold tabular-nums shadow-[inset_0_-3px_0_rgba(0,0,0,0.12),0_6px_10px_-8px_var(--stone-shadow)] transition-transform hover:-translate-y-0.5 ${
+                      className={`flex aspect-[1.15] min-h-11 items-center justify-center font-display text-[14px] font-bold tabular-nums shadow-[inset_0_-3px_0_rgba(0,0,0,0.12),0_6px_10px_-8px_var(--stone-shadow)] transition-transform motion-safe:hover:-translate-y-0.5 ${
                         level === "none" ? "border-[1.5px] border-dashed border-muted/70 bg-surface-2/60 text-muted shadow-none" : ""
                       }`}
                     >

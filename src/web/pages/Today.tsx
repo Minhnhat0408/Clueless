@@ -98,7 +98,8 @@ function buildSteps(plan: TodayPlan): Step[] {
     to: plan.test.remaining > 0 ? "/test" : undefined,
     title: plan.test.remaining > 0 ? `${plan.test.remaining} câu` : plan.busy ? "Nghỉ test hôm nay" : "Xong test hôm nay",
   });
-  states.push(plan.test.remaining === 0 ? "done" : "todo");
+  // A busy day skips the test: nothing was done, the frog just climbs past it.
+  states.push(plan.test.remaining > 0 ? "todo" : plan.busy ? "blocked" : "done");
 
   for (const l of plan.lessons) {
     const label = `Bài mới: ${l.trackName}`;
@@ -135,19 +136,71 @@ function buildSteps(plan: TodayPlan): Step[] {
   }));
 }
 
+/** GET /api/progress/heatmap item (only the fields used here). */
+interface DayActivity {
+  day: string;
+  reviews: number;
+  tests: number;
+}
+
+/**
+ * Every stone passed: was anything actually done today, or was there simply nothing to do? A lesson finished today
+ * answers it; otherwise today's review/test counts do (undefined while loading; a failed request counts as done).
+ */
+function useWorkedToday(plan: TodayPlan, allClear: boolean): boolean | undefined {
+  const lessonDone = plan.lessons.some((l) => l.doneForToday);
+  const [worked, setWorked] = useState<boolean>();
+  const needsCheck = allClear && !lessonDone;
+  useEffect(() => {
+    if (!needsCheck) return;
+    let stale = false;
+    api<{ days: DayActivity[] }>("/api/progress/heatmap?weeks=1").then(
+      (r) => {
+        const d = r.days.find((x) => x.day === plan.studyDay);
+        if (!stale) setWorked(!!d && d.reviews + d.tests > 0);
+      },
+      () => {
+        if (!stale) setWorked(true);
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [needsCheck, plan.studyDay]);
+  return needsCheck ? worked : allClear;
+}
+
 function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<void> }) {
   const steps = buildSteps(plan);
   const trackName = (id: string) => plan.lessons.find((l) => l.trackId === id)?.trackName ?? id;
   const completed = steps.filter((s) => s.state === "done" || s.state === "blocked").length;
-  const pos = completed === steps.length ? steps.length : steps.findIndex((s) => s.state === "current" || s.state === "open");
+  const allClear = completed === steps.length;
+  const worked = useWorkedToday(plan, allClear);
+  if (allClear && worked === undefined) return <Skeleton />;
+  // Nothing to do today: no climb, no celebration; the frog rests on the first stone.
+  const restDay = allClear && worked === false;
+  const pos = allClear ? (restDay ? 0 : steps.length) : steps.findIndex((s) => s.state === "current" || s.state === "open");
+  // On a rest day nothing was "done": show the empty steps as such (no ticks).
+  const shown = restDay
+    ? steps.map((s) =>
+        s.state !== "done"
+          ? s
+          : {
+              ...s,
+              state: "blocked" as const,
+              title: s.key === "reviews" && plan.reviews.due === 0 ? "Không có thẻ đến hạn" : s.key === "test" ? "Không có câu test hôm nay" : s.title,
+            },
+      )
+    : steps;
 
   return (
     <Well
       day={plan.studyDay}
       streak={plan.streak}
-      steps={steps}
+      steps={shown}
       completed={completed}
       pos={pos}
+      restDay={restDay}
       notes={
         <>
           {plan.lowRunway.length > 0 && (
@@ -247,10 +300,12 @@ function Well(props: {
   steps: Step[];
   completed: number;
   pos: number;
+  /** Every stone passed without anything to do: no hop, no bright sky. */
+  restDay: boolean;
   notes: ReactNode;
   footer: ReactNode;
 }) {
-  const { day, streak, steps, completed, pos, notes, footer } = props;
+  const { day, streak, steps, completed, pos, restDay, notes, footer } = props;
   const n = steps.length;
   const allDone = pos >= n;
   const wellRef = useRef<HTMLDivElement>(null);
@@ -300,7 +355,7 @@ function Well(props: {
     const prev = seenRef.current ?? null;
     const next: FrogSeen = { day, count: completed, pos };
     let anim: Animation | null = null;
-    if (frog && prev && prev.day === day && completed > prev.count) {
+    if (frog && !restDay && prev && prev.day === day && completed > prev.count) {
       const from = Math.min(Math.max(prev.pos, 0), n);
       const path: Point[] = [];
       if (from === pos) {
@@ -352,7 +407,7 @@ function Well(props: {
         writeSeen(prev);
       }
     };
-  }, [day, completed, pos, n, point]);
+  }, [day, completed, pos, n, point, restDay]);
 
   const bright = allDone && arrived;
   useEffect(() => {
@@ -369,12 +424,17 @@ function Well(props: {
       <SkyHeader day={day} streak={streak} streakRef={topRef} />
 
       <p className="sr-only" role="status">
-        {allDone ? "Đã xong mọi bước hôm nay" : `Đã xong ${completed} trên ${n} bước`}
+        {restDay ? "" : allDone ? "Đã xong mọi bước hôm nay" : `Đã xong ${completed} trên ${n} bước`}
       </p>
+      {restDay && (
+        <p className="mt-4 text-center text-sm font-medium text-muted">
+          Hôm nay không có việc. Nghỉ ngơi, hoặc bảo Claude soạn bài mới.
+        </p>
+      )}
       {allDone && (
         <p
           aria-hidden="true"
-          className={`mt-4 text-center text-sm font-medium text-done-text transition-opacity duration-700 ${
+          className={`mt-4 text-center text-sm font-semibold text-ink transition-opacity duration-700 ${
             bright ? "opacity-100" : "opacity-0"
           }`}
         >

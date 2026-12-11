@@ -62,7 +62,7 @@ describe("gradeChoice / pastePreview", () => {
 
   it("uses the parsed line as grader claude", () => {
     expect(gradeChoice(claude, null)).toEqual({ score: 1, grader: "claude", note: "x" });
-    expect(pastePreview(claude)).toEqual({ ok: true, text: "Điểm: 1/3 · thiếu: x" });
+    expect(pastePreview(claude)).toEqual({ ok: true, text: "Điểm: 1/3. Thiếu: x" });
   });
 
   it("a self-grade button wins over the pasted line", () => {

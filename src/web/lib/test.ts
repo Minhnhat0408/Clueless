@@ -71,6 +71,6 @@ export function pastePreview(pasted: string): { ok: boolean; text: string } | nu
   if (!pasted.trim()) return null;
   const parsed = parseScoreLine(pasted);
   if (!parsed) return { ok: false, text: "Không đọc được điểm — tự chấm bên dưới" };
-  const missing = parsed.note && !/^không\.?$/i.test(parsed.note) ? ` · thiếu: ${parsed.note}` : "";
+  const missing = parsed.note && !/^không\.?$/i.test(parsed.note) ? `. Thiếu: ${parsed.note}` : "";
   return { ok: true, text: `Điểm: ${parsed.score}/3${missing}` };
 }

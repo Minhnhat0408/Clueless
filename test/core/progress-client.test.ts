@@ -109,7 +109,7 @@ describe("describeCell", () => {
   const g = buildHeatGrid([{ day: "2026-12-09", reviews: 25, tests: 3, correct: 2 }], "2026-12-11", 1);
   const at = (day: string) => describeCell(g.cells.find((c) => c.day === day)!);
   it("describes each kind", () => {
-    expect(at("2026-12-09")).toBe("Thứ 4, 9/12/2026: 25 thẻ ôn · 3 câu test (2 đúng)");
+    expect(at("2026-12-09")).toBe("Thứ 4, 9/12/2026: 25 thẻ ôn, 3 câu test (2 đúng)");
     expect(at("2026-12-08")).toBe("Thứ 3, 8/12/2026: không học");
     expect(at("2026-12-11")).toBe("Thứ 6, 11/12/2026: chưa học hôm nay");
     expect(at("2026-12-12")).toBe("Thứ 7, 12/12/2026: chưa tới");

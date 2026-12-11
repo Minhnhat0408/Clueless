@@ -20,6 +20,7 @@ const NAV: NavItem[] = [
 function Ambient() {
   return (
     <div className="ambient" aria-hidden="true">
+      <div className="ambient-grain" />
       <div className="ambient-stars" />
       <div className="ambient-glow" />
       <div className="ambient-water">
@@ -32,7 +33,6 @@ function Ambient() {
         <span className="ambient-ring" />
         <span className="ambient-ring" />
       </div>
-      <div className="ambient-grain" />
     </div>
   );
 }
@@ -84,7 +84,7 @@ export function Layout() {
 
       <nav
         aria-label="Điều hướng chính"
-        className="fixed inset-x-0 bottom-0 z-40 bg-[color-mix(in_srgb,var(--surface)_82%,transparent)] pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--line),0_-12px_24px_-20px_var(--stone-shadow)] backdrop-blur-md md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 bg-[color-mix(in_srgb,var(--surface)_96%,transparent)] pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--line),0_-12px_24px_-20px_var(--stone-shadow)] md:hidden"
       >
         <ul className="mx-auto flex h-[var(--tabbar-h)] max-w-lg pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
           {NAV.map(({ to, label, Icon }) => (

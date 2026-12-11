@@ -121,7 +121,7 @@ export function describeCell(c: HeatCell): string {
   if (c.kind === "empty") return `${date}: ${c.isToday ? "chưa học hôm nay" : "không học"}`;
   const parts = [`${c.reviews} thẻ ôn`];
   if (c.tests > 0) parts.push(`${c.tests} câu test (${c.correct} đúng)`);
-  return `${date}: ${parts.join(" · ")}`;
+  return `${date}: ${parts.join(", ")}`;
 }
 
 // ---------------------------------------------------------------------------

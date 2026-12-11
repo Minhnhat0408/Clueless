@@ -437,6 +437,11 @@ export function Review() {
       if (!stateRef.current.revealed) {
         if (flipping.current) {
           // Mid-flip: finish it now and apply the rating once the answer is on screen.
+          // Space/Enter would otherwise scroll the page or re-press the focused control.
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            return;
+          }
           const q = keyRating(e.key);
           if (q !== null) {
             e.preventDefault();

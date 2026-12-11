@@ -176,7 +176,7 @@ function handleError(e: unknown): boolean {
 function PendingView({ pending, onNext }: { pending: PendingGrade; onNext: (answered: boolean) => void }) {
   return (
     <article className="slab grain px-4 py-5 md:px-7 md:py-6">
-      <p className="relative text-[13px] font-semibold text-done-text">Tự luận · chưa chấm</p>
+      <p className="relative text-[13px] font-semibold text-done-text">Tự luận, chưa chấm</p>
       <Markdown source={pending.prompt} render={markdownToHtml} className="card-face relative mt-1" />
       <p className="relative mt-2 text-sm text-muted">Bạn đã nộp bài này nhưng chưa lưu điểm — chấm xong mới tính.</p>
       <FreeResult

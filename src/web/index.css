@@ -49,7 +49,7 @@
 
   /* ambient scene */
   --caustic: rgba(255, 255, 255, 0.42);
-  --grain-opacity: 0.05;
+  --grain-opacity: 0.035;
 
   color-scheme: light;
 }
@@ -88,7 +88,7 @@
     --stone-number: rgba(234, 240, 234, 0.12);
 
     --caustic: rgba(191, 220, 235, 0.05);
-    --grain-opacity: 0.07;
+    --grain-opacity: 0.045;
 
     color-scheme: dark;
   }
@@ -133,23 +133,23 @@
   :root[data-tod="day"] {
     --sky-top: #263f50;
     --sky-bottom: #2e3d3a;
-    --sky-bright: rgba(140, 190, 215, 0.35);
+    --sky-bright: rgba(140, 190, 215, 0.14);
     --stars: 0;
   }
   :root[data-tod="morning"] {
     --sky-top: #4a4232;
     --sky-bottom: #303a33;
-    --sky-bright: rgba(240, 200, 120, 0.28);
+    --sky-bright: rgba(240, 200, 120, 0.08);
   }
   :root[data-tod="afternoon"] {
     --sky-top: #4f3a33;
     --sky-bottom: #313833;
-    --sky-bright: rgba(240, 170, 120, 0.28);
+    --sky-bright: rgba(240, 170, 120, 0.11);
   }
   :root[data-tod="night"] {
     --sky-top: #151a3e;
     --sky-bottom: #283055;
-    --sky-bright: rgba(120, 132, 220, 0.4);
+    --sky-bright: rgba(120, 132, 220, 0.3);
     --stars: 0.55;
   }
   :root {
@@ -414,7 +414,6 @@ h3,
 .grain::before {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/></filter><rect width='180' height='180' filter='url(%23g)'/></svg>");
   background-size: 180px 180px;
-  mix-blend-mode: overlay;
 }
 .ambient-grain {
   position: absolute;
@@ -836,8 +835,10 @@ a.stone:active {
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
-  border-radius: 10px;
-  height: 2rem;
+  border-radius: 12px;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0 0.9rem;
 }
 
 /* ---------------------------------------------------------------------------------------------------------
