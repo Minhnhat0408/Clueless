@@ -167,6 +167,39 @@ describe("GET /api/progress", () => {
     expect(p.streak).toBe(2); // Thu 12-10, Fri 12-11
   });
 
+  it("streak counts any study day with a review, a test attempt, a completed lesson or busy mode", async () => {
+    const uid = await userId(A);
+    const other = await userId(B);
+    // Today Fri 12-11: review. Thu 12-10: test attempt only. Wed 12-09: completed lesson only.
+    // Tue 12-08: busy only. Mon 12-07: nothing → the streak stops there (4).
+    await env.DB.batch([
+      log(uid, TODAY, 3),
+      attempt(uid, "t1-m", "2026-12-10", 3),
+      env.DB.prepare(
+        "INSERT INTO topic_progress (user_id, topic_id, started_at, completed_at, completed_day) VALUES (?, 't2', ?, ?, '2026-12-09')",
+      ).bind(uid, "2026-12-09T01:00:00.000Z", "2026-12-09T02:00:00.000Z"),
+      env.DB.prepare("INSERT INTO day_flags (user_id, study_day, busy) VALUES (?, '2026-12-08', 1)").bind(uid),
+      // Not activity: a started-but-unfinished lesson, a cleared busy flag, another user's days.
+      env.DB.prepare("INSERT INTO topic_progress (user_id, topic_id, started_at) VALUES (?, 't4', ?)").bind(uid, "2026-12-07T01:00:00.000Z"),
+      env.DB.prepare("INSERT INTO day_flags (user_id, study_day, busy) VALUES (?, '2026-12-07', 0)").bind(uid),
+      log(other, "2026-12-07", 3),
+    ]);
+    expect((await getProgress(env.DB, uid, NOW)).streak).toBe(4);
+    expect((await getProgress(env.DB, other, NOW)).streak).toBe(0);
+  });
+
+  it("streak is not capped by a lookback window (200 consecutive weekdays)", async () => {
+    const uid = await userId(A);
+    const days: string[] = [];
+    for (let d = new Date(`${TODAY}T00:00:00Z`); days.length < 200; d = new Date(d.getTime() - 86_400_000)) {
+      const dow = d.getUTCDay();
+      if (dow !== 0 && dow !== 6) days.push(d.toISOString().slice(0, 10));
+    }
+    const stmts = days.map((day) => log(uid, day, 3));
+    for (let i = 0; i < stmts.length; i += 100) await env.DB.batch(stmts.slice(i, i + 100));
+    expect((await getProgress(env.DB, uid, NOW)).streak).toBe(200);
+  });
+
   it("empty user: nothing but domains", async () => {
     const uid = await userId(A);
     const p = await getProgress(env.DB, uid, NOW);

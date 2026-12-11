@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, asc, count, countDistinct, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, isNull, lte } from "drizzle-orm";
 import { studyDay } from "../../core/day";
 import { planToday } from "../../core/planner";
 import { computeStreak } from "../../core/streak";
@@ -9,10 +9,6 @@ import { isBusy } from "./days";
 import { countPendingNewCards, introduceNewCards } from "./lessons";
 import { getSettings } from "./settings";
 import { countTestRemaining } from "./tests";
-
-const DAY_MS = 86_400_000;
-/** How far back review days are read for the streak. */
-const STREAK_LOOKBACK_DAYS = 120;
 
 export { isBusy };
 
@@ -79,14 +75,23 @@ export async function countReviewsOn(db: D1Database, userId: number, day: string
   return row?.n ?? 0;
 }
 
+/**
+ * Active study days for the streak (FR10, FR14): any day with a review, a test attempt, a completed lesson,
+ * or busy mode on. One UNION over all of the user's days (no lookback cap; a few hundred rows at most).
+ */
+export const STREAK_DAYS_SQL = `
+  SELECT study_day AS day FROM review_log WHERE user_id = ?
+  UNION SELECT study_day FROM test_attempts WHERE user_id = ?
+  UNION SELECT completed_day FROM topic_progress WHERE user_id = ? AND completed_day IS NOT NULL
+  UNION SELECT study_day FROM day_flags WHERE user_id = ? AND busy = 1`;
+
 export async function loadStreak(db: D1Database, userId: number, today: string): Promise<number> {
-  const since = new Date(Date.parse(`${today}T00:00:00Z`) - STREAK_LOOKBACK_DAYS * DAY_MS).toISOString().slice(0, 10);
-  const rows = await drizzle(db)
-    .selectDistinct({ day: reviewLog.studyDay })
-    .from(reviewLog)
-    .where(and(eq(reviewLog.userId, userId), gte(reviewLog.studyDay, since)));
+  const { results } = await db
+    .prepare(STREAK_DAYS_SQL)
+    .bind(userId, userId, userId, userId)
+    .all<{ day: string }>();
   return computeStreak(
-    rows.map((r) => r.day),
+    results.map((r) => r.day),
     today,
   );
 }

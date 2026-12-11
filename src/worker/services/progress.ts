@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gte, isNotNull, lte, sql } from "drizzle-orm
 import { drizzle } from "drizzle-orm/d1";
 import { addDays, studyDay } from "../../core/day";
 import { masteryFromAttempts, scoresByTopic } from "../../core/mastery";
+import type { HeatmapDay, ProgressSummary, TopicMastery } from "../../core/types";
 import { domains, questions, reviewLog, testAttempts, topicProgress, topics, tracks } from "../db/schema";
 import { loadStreak } from "./today";
 
@@ -11,32 +12,7 @@ const STATE_REVIEW = 2;
 /** Graded attempts count as "correct" from this score up (0..3 scale). */
 const CORRECT_MIN_SCORE = 2;
 
-export interface DomainProgress {
-  id: string;
-  name: string;
-  trackName: string;
-  done: number;
-  total: number;
-}
-export interface ProgressSummary {
-  domains: DomainProgress[];
-  retention30d: number | null;
-  reviews30d: number;
-  streak: number;
-}
-export interface HeatmapDay {
-  day: string;
-  reviews: number;
-  tests: number;
-  correct: number;
-}
-export interface TopicMastery {
-  topicId: string;
-  title: string;
-  domainId: string;
-  accuracy: number | null;
-  attempts: number;
-}
+export type { DomainProgress, HeatmapDay, ProgressSummary, TopicMastery } from "../../core/types";
 
 /** GET /api/progress (FR10): per-domain completion, 30-day retention, streak. */
 export async function getProgress(db: D1Database, userId: number, now: Date): Promise<ProgressSummary> {

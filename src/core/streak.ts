@@ -10,7 +10,8 @@ function prevDay(day: string): string {
 }
 
 /**
- * Consecutive active study days ending today. Inactive today does not break the streak yet;
+ * Consecutive active study days ending today. A day is active with ≥ 1 review, test attempt, completed
+ * lesson, or busy mode (the worker's STREAK_DAYS_SQL gathers them). Inactive today does not break the streak yet;
  * inactive weekend days are skipped; any inactive weekday breaks it.
  */
 export function computeStreak(activeDays: string[], today: string): number {

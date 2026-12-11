@@ -176,7 +176,7 @@ export interface GradeInput {
 }
 
 // ---------------------------------------------------------------------------
-// Progress (FR10, FR18). Mirrors src/worker/services/progress.ts responses.
+// Progress (FR10, FR18). The single definition: src/worker/services/progress.ts returns these.
 // ---------------------------------------------------------------------------
 
 export interface DomainProgress {
