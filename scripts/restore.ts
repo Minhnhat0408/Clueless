@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { type BackupFile, toRestoreSql } from "../src/worker/services/backup";
+import { type BackupFile, toRestoreSql } from "../src/worker/db/restore-sql";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT_DIR = join(ROOT, "dist-content");
