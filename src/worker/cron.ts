@@ -1,19 +1,11 @@
-// Cron Triggers (wrangler.jsonc `triggers.crons`, all UTC). JST = UTC+9, no DST:
-//   0 0 * * 1-5   → 09:00 JST Mon–Fri  morning summary
-//   0 12 * * 1-5  → 21:00 JST Mon–Fri  evening nudge
-//   0 18 * * 6    → 03:00 JST Sunday   weekly progress backup to R2
+// Cron Trigger handler. The cron string → job map (and the schedule) lives in ./cron-jobs.ts.
 import type { ReminderKind } from "../core/reminder";
+import { CRON_JOBS } from "./cron-jobs";
 import type { Env } from "./env";
 import { runBackup } from "./services/backup";
 import { runReminders } from "./services/push";
 
-export type CronJob = ReminderKind | "backup";
-
-export const CRON_JOBS: ReadonlyMap<string, CronJob> = new Map<string, CronJob>([
-  ["0 0 * * 1-5", "morning"],
-  ["0 12 * * 1-5", "evening"],
-  ["0 18 * * 6", "backup"],
-]);
+export { CRON_JOBS, type CronJob } from "./cron-jobs";
 
 export interface CronDeps {
   runReminders: (env: Env, kind: ReminderKind, now: Date) => Promise<unknown>;

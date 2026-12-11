@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import type { MiddlewareHandler } from "hono";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { users } from "./db/schema";
-import type { AppEnv } from "./env";
+import { type AppEnv, isConfigured } from "./env";
 
 export async function verifyAccessJwt(
   token: string,
@@ -47,11 +47,14 @@ export function accessAuth(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     let rawEmail: string;
 
-    if (c.env.DEV_BYPASS_AUTH === "1") {
+    const { ACCESS_AUD: aud, ACCESS_TEAM: team } = c.env;
+    // The bypass is for local dev only: any real Access config switches it off, so a stray
+    // DEV_BYPASS_AUTH in production can never open the API.
+    const accessConfigured = isConfigured(aud) || isConfigured(team);
+    if (c.env.DEV_BYPASS_AUTH === "1" && !accessConfigured) {
       rawEmail = c.env.DEV_USER_EMAIL?.trim() || "dev@local";
     } else {
-      const { ACCESS_AUD: aud, ACCESS_TEAM: team } = c.env;
-      if (!aud || !team) {
+      if (!isConfigured(aud) || !isConfigured(team)) {
         console.error("auth: ACCESS_AUD / ACCESS_TEAM not configured");
         return c.json({ error: "auth_config" }, 500);
       }

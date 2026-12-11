@@ -76,6 +76,33 @@ describe("accessAuth middleware", () => {
     expect(res.status).toBe(401);
   });
 
+  it("ignores DEV_BYPASS_AUTH when ACCESS_AUD / ACCESS_TEAM are configured (production safety)", async () => {
+    const res = await app.request("/api/me", {}, realAuthEnv({ DEV_BYPASS_AUTH: "1" }));
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "auth" });
+    // Either one alone is enough to switch the bypass off (then the half config fails closed).
+    const teamOnly = await app.request("/api/me", {}, bypassEnv({ ACCESS_TEAM: TEAM, ACCESS_AUD: "" }));
+    expect(teamOnly.status).toBe(500);
+    expect(await teamOnly.json()).toEqual({ error: "auth_config" });
+    const audOnly = await app.request("/api/me", {}, bypassEnv({ ACCESS_AUD: AUD, ACCESS_TEAM: "" }));
+    expect(audOnly.status).toBe(500);
+    expect(await countUsers()).toBe(0);
+  });
+
+  it("treats the wrangler.jsonc placeholder '<set-at-deploy>' as unset", async () => {
+    // Without the bypass: fails closed with auth_config, never tries the placeholder team's JWKS.
+    const res = await app.request(
+      "/api/me",
+      { headers: { "Cf-Access-Jwt-Assertion": "x" } },
+      realAuthEnv({ ACCESS_TEAM: "<set-at-deploy>" }),
+    );
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "auth_config" });
+    // With the bypass (local dev, where .dev.vars does not override the placeholder): still bypasses.
+    const dev = await app.request("/api/me", {}, bypassEnv({ ACCESS_TEAM: "<set-at-deploy>" }));
+    expect(dev.status).toBe(200);
+  });
+
   it("blank DEV_USER_EMAIL falls back to dev@local", async () => {
     const res = await app.request("/api/me", {}, bypassEnv({ DEV_USER_EMAIL: "  " }));
     expect(((await res.json()) as { email: string }).email).toBe("dev@local");

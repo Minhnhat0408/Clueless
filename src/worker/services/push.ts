@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { studyDay } from "../../core/day";
 import { buildReminder, isWeekendDay, type Reminder, type ReminderKind } from "../../core/reminder";
 import { pushSubscriptions } from "../db/schema";
-import type { Env } from "../env";
+import { type Env, isConfigured } from "../env";
 import { countReviewsOn, getToday } from "./today";
 
 export type PushEnv = Pick<Env, "DB" | "VAPID_PUBLIC_KEY" | "VAPID_PRIVATE_KEY" | "VAPID_SUBJECT">;
@@ -42,7 +42,7 @@ export const MAX_FAIL_COUNT = 5;
 const TTL_SECONDS: Record<ReminderKind, number> = { morning: 6 * 3600, evening: 3 * 3600 };
 
 export function vapidConfigured(env: PushEnv): boolean {
-  return Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT);
+  return isConfigured(env.VAPID_PUBLIC_KEY) && isConfigured(env.VAPID_PRIVATE_KEY) && isConfigured(env.VAPID_SUBJECT);
 }
 
 // ---------------------------------------------------------------------------------------------------------

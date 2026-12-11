@@ -1,12 +1,15 @@
-# Copy to .dev.vars (gitignored) for `wrangler dev` / `vite dev`.
-# Local only: skip Cloudflare Access and run as DEV_USER_EMAIL. Never set in production.
+# Copy to .dev.vars (gitignored) for `npm run dev` (vite) / `wrangler dev`. Values here override
+# wrangler.jsonc "vars" locally.
+# Local only: skip Cloudflare Access and run as DEV_USER_EMAIL. Ignored whenever ACCESS_AUD or
+# ACCESS_TEAM holds a real value (not the "<set-at-deploy>" placeholder), so it can never open production.
 DEV_BYPASS_AUTH=1
 # DEV_USER_EMAIL=dev@local
 
-# Production values are set in wrangler.jsonc vars / the dashboard, not here:
-#   ACCESS_TEAM = <team name>  (https://<team>.cloudflareaccess.com)
-#   ACCESS_AUD  = <Access application AUD tag>
-# Set them here only to test real JWT verification locally (and remove DEV_BYPASS_AUTH).
+# Production config (NOT here):
+#   ACCESS_TEAM       wrangler.jsonc "vars" (team name, https://<team>.cloudflareaccess.com)
+#   ACCESS_AUD        secret: npx wrangler secret put ACCESS_AUD   (Access application AUD tag)
+# Never set vars in the dashboard: every deploy replaces them with wrangler.jsonc "vars".
+# Set both here only to test real JWT verification locally (and remove DEV_BYPASS_AUTH).
 # ACCESS_TEAM=
 # ACCESS_AUD=
 
@@ -14,7 +17,9 @@ DEV_BYPASS_AUTH=1
 # Generate a pair (either works; both print base64url):
 #   npx web-push generate-vapid-keys
 #   node --input-type=module -e 'const k=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]);console.log("VAPID_PUBLIC_KEY="+Buffer.from(await crypto.subtle.exportKey("raw",k.publicKey)).toString("base64url")+"\nVAPID_PRIVATE_KEY="+(await crypto.subtle.exportKey("jwk",k.privateKey)).d)'
-# Production: VAPID_PUBLIC_KEY / VAPID_SUBJECT as vars, VAPID_PRIVATE_KEY via `npx wrangler secret put VAPID_PRIVATE_KEY`.
+# Production: VAPID_PUBLIC_KEY in wrangler.jsonc "vars"; VAPID_PRIVATE_KEY and VAPID_SUBJECT are secrets:
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+#   npx wrangler secret put VAPID_SUBJECT        (a mailto: URL)
 # Changing the key pair invalidates every existing browser subscription (users must re-enable reminders).
 # VAPID_PUBLIC_KEY=
 # VAPID_PRIVATE_KEY=

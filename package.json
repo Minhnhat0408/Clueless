@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "postbuild": "tsx scripts/check-precache.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.web.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
     "content:validate": "tsx scripts/content.ts validate",
@@ -19,7 +20,8 @@
     "restore": "tsx scripts/restore.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply clueless --local",
-    "db:migrate:remote": "wrangler d1 migrations apply clueless --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply clueless --remote",
+    "deploy": "npm run content:build && npm run build && wrangler deploy"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",

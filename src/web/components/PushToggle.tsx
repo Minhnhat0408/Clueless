@@ -177,8 +177,8 @@ export function PushToggle() {
     unsupported: "Trình duyệt này không hỗ trợ thông báo đẩy.",
     "no-sw": "Ứng dụng chưa sẵn sàng (chưa có service worker) — tải lại trang rồi thử lại.",
     denied: "Thông báo đang bị chặn — bật lại trong cài đặt trình duyệt/điện thoại.",
-    off: "Đang tắt. Nhắc lúc 9:00 và 21:00 các ngày trong tuần.",
-    on: "Đang bật trên thiết bị này: 9:00 tóm tắt hôm nay, 21:00 nhắc nếu chưa ôn.",
+    off: "Đang tắt. Nhắc lúc 9:00 và 21:00 (giờ Nhật), thứ Hai–thứ Sáu.",
+    on: "Đang bật trên thiết bị này: thứ Hai–thứ Sáu, 9:00 tóm tắt hôm nay, 21:00 nhắc nếu chưa ôn (giờ Nhật).",
   };
   const canToggle = status === "on" || status === "off";
 

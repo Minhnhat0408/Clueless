@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { accessAuth } from "./auth";
-import type { AppEnv } from "./env";
+import { type AppEnv, isConfigured } from "./env";
 import { ApiError, badRequest } from "./services/errors";
 import { completeTopic, getTopic, startTopic } from "./services/lessons";
 import { getHeatmap, getMastery, getProgress } from "./services/progress";
@@ -135,7 +135,7 @@ api.get("/progress/mastery", async (c) => c.json(await getMastery(c.env.DB, c.va
 
 api.get("/push/key", (c) => {
   const publicKey = c.env.VAPID_PUBLIC_KEY;
-  if (!publicKey) {
+  if (!isConfigured(publicKey)) {
     console.error("push: VAPID_PUBLIC_KEY not configured");
     return c.json({ error: "push_config" }, 500);
   }

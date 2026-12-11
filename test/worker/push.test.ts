@@ -137,6 +137,12 @@ describe("GET /api/push/key", () => {
     expect(await res.json()).toEqual({ error: "push_config" });
   });
 
+  it("treats the wrangler.jsonc placeholder as unconfigured (never hands '<set-at-deploy>' to the browser)", async () => {
+    const res = await call("/api/push/key", {}, A, { VAPID_PUBLIC_KEY: "<set-at-deploy>" });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "push_config" });
+  });
+
   it("requires Access like every other /api route", async () => {
     const res = await app.request("/api/push/key", {}, { ...env, ...VAPID, DEV_BYPASS_AUTH: "", ACCESS_AUD: "a", ACCESS_TEAM: "t" });
     expect(res.status).toBe(401);
@@ -242,6 +248,14 @@ describe("runReminders", () => {
     await subscribe(A, 1);
     const s = stubSender();
     await runReminders(pushEnv({ VAPID_PRIVATE_KEY: "" }), "morning", MORNING, s.fn);
+    expect(s.calls).toHaveLength(0);
+    expect(await count("SELECT COUNT(*) AS n FROM notification_log")).toBe(0);
+  });
+
+  it("sends nothing when a VAPID value is still the wrangler.jsonc placeholder", async () => {
+    await subscribe(A, 1);
+    const s = stubSender();
+    await runReminders(pushEnv({ VAPID_PUBLIC_KEY: "<set-at-deploy>" }), "morning", MORNING, s.fn);
     expect(s.calls).toHaveLength(0);
     expect(await count("SELECT COUNT(*) AS n FROM notification_log")).toBe(0);
   });
@@ -376,8 +390,8 @@ describe("handleScheduled", () => {
   const now = new Date("2026-12-12T18:00:00Z");
 
   it.each([
-    ["0 0 * * 1-5", "morning"],
-    ["0 12 * * 1-5", "evening"],
+    ["0 0 * * mon-fri", "morning"],
+    ["0 12 * * mon-fri", "evening"],
   ] as const)("%s → %s reminders", async (cron, kind) => {
     const j = jobs();
     await handleScheduled(cron, pushEnv(), now, j);
@@ -385,10 +399,10 @@ describe("handleScheduled", () => {
     expect(j.runBackup).not.toHaveBeenCalled();
   });
 
-  it("0 18 * * 6 → weekly backup", async () => {
+  it("0 18 * * sat → weekly backup", async () => {
     const j = jobs();
     const e = pushEnv();
-    await handleScheduled("0 18 * * 6", e, now, j);
+    await handleScheduled("0 18 * * sat", e, now, j);
     expect(j.runBackup).toHaveBeenCalledWith(e, now);
     expect(j.runReminders).not.toHaveBeenCalled();
   });
@@ -398,7 +412,7 @@ describe("handleScheduled", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 201 }));
     const monday = new Date("2026-12-14T00:00:00Z");
     const ctx = createExecutionContext();
-    await app.scheduled(createScheduledController({ cron: "0 0 * * 1-5", scheduledTime: monday }), pushEnv(), ctx);
+    await app.scheduled(createScheduledController({ cron: "0 0 * * mon-fri", scheduledTime: monday }), pushEnv(), ctx);
     await waitOnExecutionContext(ctx);
     // The slot is the trigger's study day (not the wall clock's); the dummy VAPID keys make the real sender
     // fail before any fetch, which is counted on the subscription instead of escaping the cron.
