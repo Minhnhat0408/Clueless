@@ -63,11 +63,12 @@ Every progress query filters by `user_id` from the auth middleware.
 - Next lesson per track = lowest `order_index` across the track's domains that is not completed and not retired; a started-but-incomplete topic is shown first.
 - 150-review cap counts all `review_log` rows of the study day. New-card intro is separate (15/day).
 - Score → FSRS rating: 0→Again, 1→Hard, 2→Good, 3→Easy. MCQ correct→Good, wrong→Again.
-- Reminder/backup times are fixed in `wrangler.jsonc` crons (UTC): `0 0 * * 1-5` (09:00 JST), `0 12 * * 1-5` (21:00 JST), `0 18 * * 6` (Sun 03:00 JST). Not user-configurable in MVP.
+- Reminder/backup times are fixed in `wrangler.jsonc` crons (UTC): `0 0 * * mon-fri` (09:00 JST), `0 12 * * mon-fri` (21:00 JST), `0 18 * * sat` (Sun 03:00 JST) — named days because Cloudflare cron numbers 1=Sunday (final-review fix). Not user-configurable in MVP.
 - Rewriting a leech = Claude gives the rewritten card a **new id** (old one retires) so it starts fresh in FSRS; seed never touches progress.
+- Due dates with an interval ≥ 1 day are stored rounded to the start of their study day (04:00 JST); sub-day learning steps keep the exact time (final-review ruling).
 - Mastery accuracy = mean of the last 5 attempts per topic (mcq correct = 1, free = score/3).
 - MCQ choices are shuffled per display on the client; the client sends back the original index (authored MCQs tend to put the answer in the same slot).
-- Streak: consecutive study days with ≥ 1 review; Sat/Sun with no activity are skipped, not breaks; today without activity yet doesn't break it.
+- Streak: consecutive study days with ≥ 1 review, test attempt, completed lesson or busy flag (final-review ruling); Sat/Sun with no activity are skipped, not breaks; today without activity yet doesn't break it.
 - UI copy in Vietnamese. Lesson bodies in Vietnamese with English technical terms; JP content in Japanese with Vietnamese explanation.
 - roadmap.sh license allows personal use (user-confirmed: copying for own study is fine). Keep the repo **private** (no public remote) and the site behind Access. If a friend is added, that is still private study use; never publish the content.
 - Card id from content is passed to `scheduler.newCard({ now, cardId })` (verified: ts-fsrs 6.0.1 accepts it), so revlogs carry content ids.
@@ -376,7 +377,7 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
   - stub send returning 404/410 → subscription deleted; other errors → `fail_count + 1`.
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement. Cron handler maps `controller.cron` to `morning`/`evening`/`backup` (backup = Task 14). SW: `push` event → `showNotification(title, { body, data: { url } })`; `notificationclick` → focus/open `url`. Settings "Bật nhắc học": requests `Notification.requestPermission()` from the click, subscribes with the VAPID public key, POSTs the subscription; shows a hint that on iPhone it only works from the Home-Screen app.
-- [ ] **Step 4:** Run → PASS. Manual: `npx wrangler dev --test-scheduled` + `curl "http://localhost:8787/__scheduled?cron=0+0+*+*+1-5"` with a real subscription from Chrome → notification appears.
+- [ ] **Step 4:** Run → PASS. Manual: `npx wrangler dev --test-scheduled` + `curl "http://localhost:8787/__scheduled?cron=0+0+*+*+mon-fri"` with a real subscription from Chrome → notification appears.
 - [ ] **Step 5:** Commit `feat: web push reminders`.
 
 ### Task 14: Weekly backup to R2 + restore
