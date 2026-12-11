@@ -11,6 +11,7 @@ const base = (over: Partial<ReportData> = {}): ReportData => ({
   runway: [],
   reviews30d: 0,
   retention30d: null,
+  backup: null,
   ...over,
 });
 
@@ -39,6 +40,18 @@ describe("renderReport", () => {
     }
     expect(md.startsWith("# ")).toBe(true);
     expect(md).toContain("me@example.com");
+  });
+
+  it("backup section: newest backup study day, or unknown", () => {
+    expect(section(renderReport(base()), "Backup")).toContain("unknown");
+    const md = renderReport(
+      base({ backup: { studyDay: "2026-12-13", createdAt: "2026-12-12T18:00:03.000Z", rows: 2512 } }),
+    );
+    expect(section(md, "Backup")).toContain("2026-12-13");
+    expect(section(md, "Backup")).toContain("2512 rows");
+    expect(renderReport(base({ backup: "unknown (local DB: backups live in the remote R2 bucket)" }))).toContain(
+      "unknown (local DB",
+    );
   });
 
   it("weakest topics: ascending accuracy, untested excluded, max 10", () => {

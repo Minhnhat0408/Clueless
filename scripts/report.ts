@@ -60,6 +60,23 @@ const bind = (sql: string, userId: number, since: string): string => {
   return sql.replaceAll(":user_id", String(userId)).replaceAll(":since", `'${since}'`);
 };
 
+/** Newest R2 backup from backups/latest.json (remote only; the local dev R2 has no cron backups). */
+async function newestBackup(target: Target): Promise<ReportData["backup"]> {
+  if (target === "--local") return "unknown (local DB; run with --remote for the production backups)";
+  try {
+    const { stdout } = await run(
+      "npx",
+      ["wrangler", "r2", "object", "get", "clueless-backup/backups/latest.json", "--remote", "--pipe"],
+      { cwd: ROOT, maxBuffer: 1024 * 1024 },
+    );
+    const latest = JSON.parse(stdout.slice(stdout.indexOf("{"))) as { studyDay?: unknown; createdAt?: unknown; rows?: unknown };
+    if (typeof latest.studyDay !== "string") return "unknown (latest.json unreadable)";
+    return { studyDay: latest.studyDay, createdAt: String(latest.createdAt), rows: Number(latest.rows) };
+  } catch {
+    return "unknown (no backups/latest.json yet, or R2 not reachable)";
+  }
+}
+
 async function resolveUser(target: Target, email: string | null): Promise<{ id: number; email: string }> {
   const sql = email
     ? `SELECT id, email FROM users WHERE email = '${email.replaceAll("'", "''")}'`
@@ -89,6 +106,7 @@ async function main() {
   const noteRows = await q("grading_notes");
   const runwayRows = await q("runway");
   const reviewRows = await q("reviews");
+  const backup = await newestBackup(target);
 
   const scores = scoresByTopic(attemptRows.map((r) => ({ topicId: String(r.topic_id), score: Number(r.score) })));
   const data: ReportData = {
@@ -119,6 +137,7 @@ async function main() {
       day: String(n.day),
     })),
     runway: runwayRows.map((r) => ({ trackId: String(r.track_id), remainingTopics: Number(r.remaining_topics) })),
+    backup,
     ...reviewStats(
       reviewRows.map((r) => ({ rating: Number(r.rating), revlogJson: r.revlog_json === null ? null : String(r.revlog_json) })),
     ),
