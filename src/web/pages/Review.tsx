@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { BUSY_REVIEW_CAP, type Rating, type ReviewCard, type Settings, type TodayPlan } from "../../core/types";
+import { BUSY_REVIEW_CAP, type Rating, type ReviewCard, type TodayPlan } from "../../core/types";
 import { api } from "../api";
 import { FlagDialog } from "../components/FlagDialog";
 import { FlagIcon, PencilIcon } from "../components/icons";
@@ -11,14 +11,18 @@ import { notifyError } from "../errors";
 import { markdownToHtml } from "../lesson";
 import { clozeFrontHtml, clozeRevealedHtml } from "../lib/cloze";
 import {
+  acceptFetched,
   capDuration,
   classifyReviewError,
+  dropUnreturned,
   keyRating,
   lockAxis,
+  minutesUntil,
+  newSession,
+  nextWake,
   REFILL_BELOW,
   SWIPE_RATE_PX,
   swipeRating,
-  takeFresh,
 } from "../lib/review";
 
 const QUEUE_LIMIT = 50;
@@ -51,6 +55,10 @@ interface State {
   reviewed: number;
   refilling: boolean;
   refillFailed: boolean;
+  /** Queue drained but a rated card (e.g. Again) comes due at this time (epoch ms): wait, then refetch. */
+  wakeAt: number | null;
+  /** The learner ended the session while waiting. */
+  finished: boolean;
 }
 
 type Action =
@@ -62,8 +70,9 @@ type Action =
   | { type: "advance"; reviewed: boolean; pres: Presentation }
   | { type: "newId"; pres: Presentation }
   | { type: "refill" }
-  | { type: "refilled"; cards: ReviewCard[]; pres: Presentation }
-  | { type: "refillFailed" };
+  | { type: "refilled"; cards: ReviewCard[]; pres: Presentation; wakeAt: number | null }
+  | { type: "refillFailed" }
+  | { type: "finish" };
 
 const INITIAL: State = {
   status: "loading",
@@ -76,6 +85,8 @@ const INITIAL: State = {
   reviewed: 0,
   refilling: false,
   refillFailed: false,
+  wakeAt: null,
+  finished: false,
 };
 
 function reducer(s: State, a: Action): State {
@@ -99,6 +110,8 @@ function reducer(s: State, a: Action): State {
         typed: "",
         done: s.done + 1,
         reviewed: s.reviewed + (a.reviewed ? 1 : 0),
+        // Recomputed by the refill that every advance near the end triggers.
+        wakeAt: s.cards.length <= 1 ? null : s.wakeAt,
       };
     case "newId":
       return { ...s, pres: a.pres };
@@ -113,10 +126,13 @@ function reducer(s: State, a: Action): State {
         pres: wasEmpty ? a.pres : s.pres,
         total: s.total + a.cards.length,
         refilling: false,
+        wakeAt: a.wakeAt,
       };
     }
     case "refillFailed":
       return { ...s, refilling: false, refillFailed: true };
+    case "finish":
+      return { ...s, finished: true };
   }
 }
 
@@ -166,27 +182,26 @@ export function Review() {
   const inFlight = useRef(false);
   /** Presentations whose rating landed (or were skipped): a queued key press must not rate them again. */
   const settled = useRef(new Set<string>());
-  /** Every card id queued this session (dedupe for refills that raced a POST). */
-  const seen = useRef(new Set<string>());
+  /** Queued / rated (with nextDueAt) / skipped card ids: merges refetches safely, lets Again cards return. */
+  const session = useRef(newSession());
   const refilling = useRef(false);
-  const exhausted = useRef(false);
+  /** A refill was requested while one was running: run once more when it ends. */
+  const refillAgain = useRef(false);
   const lastAttempt = useRef<{ presId: string; durationMs: number } | null>(null);
   const drag = useRef<{ id: number; x0: number; y0: number; axis: "x" | "y" | null } | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const answerRef = useRef<HTMLTextAreaElement>(null);
 
-  // Initial load (StrictMode runs this twice: the stale run's result is dropped before touching `seen`).
+  // Initial load (StrictMode runs this twice: the stale run's result is dropped before touching `session`).
   useEffect(() => {
     let stale = false;
     dispatch({ type: "loading" });
-    seen.current = new Set();
+    session.current = newSession();
     settled.current = new Set();
-    exhausted.current = false;
     api<ReviewCard[]>(QUEUE_PATH).then(
       (cards) => {
         if (stale) return;
-        const fresh = takeFresh(cards, seen.current);
-        exhausted.current = cards.length < QUEUE_LIMIT;
+        const fresh = acceptFetched(cards, session.current, Date.now());
         dispatch({ type: "loaded", cards: fresh, pres: present() });
       },
       (e: unknown) => {
@@ -200,15 +215,24 @@ export function Review() {
     };
   }, [attempt]);
 
+  // Refetch the queue. Called when fewer than REFILL_BELOW cards are left and when a waited-for card comes due.
   const refill = useCallback(async () => {
-    if (refilling.current || exhausted.current) return;
+    if (refilling.current) {
+      refillAgain.current = true;
+      return;
+    }
     refilling.current = true;
-    dispatch({ type: "refill" });
     try {
-      const cards = await api<ReviewCard[]>(QUEUE_PATH);
-      const fresh = takeFresh(cards, seen.current);
-      if (cards.length < QUEUE_LIMIT || fresh.length === 0) exhausted.current = true;
-      dispatch({ type: "refilled", cards: fresh, pres: present() });
+      do {
+        refillAgain.current = false;
+        dispatch({ type: "refill" });
+        const startedAt = Date.now();
+        const cards = await api<ReviewCard[]>(QUEUE_PATH);
+        const s = session.current;
+        dropUnreturned(s, new Set(cards.map((c) => c.cardId)), startedAt);
+        const fresh = acceptFetched(cards, s, Date.now());
+        dispatch({ type: "refilled", cards: fresh, pres: present(), wakeAt: nextWake(s, Date.now()) });
+      } while (refillAgain.current);
     } catch (e) {
       notifyError(e);
       dispatch({ type: "refillFailed" });
@@ -252,10 +276,13 @@ export function Review() {
       lastAttempt.current = { presId: pres.id, durationMs };
 
       try {
-        await api<{ nextDueAt: string }>("/api/review", {
+        const { nextDueAt } = await api<{ nextDueAt: string }>("/api/review", {
           method: "POST",
           json: { clientReviewId: pres.id, cardId: card.cardId, rating, durationMs },
         });
+        const due = Date.parse(nextDueAt);
+        session.current.queued.delete(card.cardId);
+        session.current.rated.set(card.cardId, Number.isFinite(due) ? due : Infinity);
         settled.current.add(pres.id);
         toast.dismiss(RETRY_TOAST);
         advance(true);
@@ -264,11 +291,15 @@ export function Review() {
           case "auth":
             break; // ReloginBanner; the card stays for after re-login
           case "gone":
+            session.current.queued.delete(card.cardId);
+            session.current.skipped.add(card.cardId);
             settled.current.add(pres.id);
             toast("Thẻ không còn");
             advance(false);
             break;
           case "suspended":
+            session.current.queued.delete(card.cardId);
+            session.current.skipped.add(card.cardId);
             settled.current.add(pres.id);
             toast("Thẻ đã tạm ẩn (leech)");
             advance(false);
@@ -348,6 +379,21 @@ export function Review() {
     // Only on a new showing (typeOpen is read, not a trigger: toggling focuses on its own).
   }, [presId]);
 
+  // Queue drained while a rated card (Again / short learning step) is due soon: refetch when it comes due.
+  const waiting = state.status === "ready" && state.cards.length === 0 && state.wakeAt !== null && !state.finished;
+  const wakeAt = state.wakeAt;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!waiting || wakeAt === null) return;
+    setNow(Date.now());
+    const timer = setTimeout(() => void refill(), Math.max(0, wakeAt - Date.now()));
+    const tick = setInterval(() => setNow(Date.now()), 15_000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(tick);
+    };
+  }, [waiting, wakeAt, refill]);
+
   function toggleType() {
     const next = !typeOpen;
     setTypeOpen(next);
@@ -409,6 +455,24 @@ export function Review() {
 
   const card = state.cards[0];
   if (!card) {
+    if (state.finished) return <EndScreen reviewed={state.reviewed} arrivedEmpty={state.total === 0} />;
+    if (waiting && wakeAt !== null && !state.refillFailed) {
+      return (
+        <Shell progress={progress(state)}>
+          <div role="status" className="rounded-2xl border border-line bg-surface px-5 py-8 text-center">
+            <p className="text-[15px] font-semibold">Thẻ học lại sẽ quay lại sau ~{minutesUntil(wakeAt, now)} phút</p>
+            <p className="mt-1 text-sm text-muted">Cứ để trang mở, thẻ sẽ tự hiện.</p>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "finish" })}
+              className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl border border-line px-6 text-[15px] font-medium text-muted hover:text-ink"
+            >
+              Kết thúc
+            </button>
+          </div>
+        </Shell>
+      );
+    }
     if (state.refilling) {
       return (
         <Shell progress={progress(state)}>
@@ -444,7 +508,7 @@ export function Review() {
         onPointerUp={(e) => endDrag(e, true)}
         onPointerCancel={(e) => endDrag(e, false)}
         style={dx !== 0 ? { transform: `translateX(${dx}px) rotate(${dx / 40}deg)` } : undefined}
-        className={`relative touch-pan-y rounded-2xl border border-line bg-surface px-4 pb-5 pt-2 shadow-sm outline-none md:px-6 md:pb-6 ${
+        className={`relative touch-pan-y touch-pinch-zoom rounded-2xl border border-line bg-surface px-4 pb-5 pt-2 shadow-sm outline-none md:px-6 md:pb-6 ${
           dragging ? "" : "transition-transform duration-200"
         }`}
       >
@@ -580,19 +644,28 @@ function progress(s: State): { at: number; total: number } {
 
 // ---------------------------------------------------------------------------
 
-function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty: boolean }) {
-  const [day, setDay] = useState<{ plan: TodayPlan; settings: Settings }>();
+/** GET /api/progress/heatmap item (only the fields used here). */
+interface HeatmapDayCount {
+  day: string;
+  reviews: number;
+}
 
-  // Today's total (earlier sessions included), and "nothing due" vs "today's cap reached" (the queue answers []
-  // for both).
+function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty: boolean }) {
+  const [plan, setPlan] = useState<TodayPlan>();
+  const [serverDone, setServerDone] = useState<number>();
+
+  // "Nothing due" vs "today's cap reached" (the queue answers [] for both), and today's review count from the
+  // server (review_log rows of this study day, earlier sessions included).
   useEffect(() => {
     let stale = false;
-    Promise.all([api<TodayPlan>("/api/today"), api<Settings>("/api/settings")]).then(
-      ([plan, settings]) => {
-        if (!stale) setDay({ plan, settings });
+    Promise.all([api<TodayPlan>("/api/today"), api<{ days: HeatmapDayCount[] }>("/api/progress/heatmap?weeks=1")]).then(
+      ([p, heatmap]) => {
+        if (stale) return;
+        setPlan(p);
+        setServerDone(heatmap.days.find((d) => d.day === p.studyDay)?.reviews ?? 0);
       },
       () => {
-        // optional hint only
+        // optional hints only: fall back to this session's count
       },
     );
     return () => {
@@ -600,16 +673,10 @@ function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty:
     };
   }, []);
 
-  const plan = day?.plan;
   const capped = plan !== undefined && plan.reviews.remainingCap === 0 && plan.reviews.due > 0;
-  let doneToday = reviewed;
-  if (day) {
-    const max = day.settings.maxReviewsPerDay;
-    const cap = day.plan.busy ? Math.min(BUSY_REVIEW_CAP, max) : max;
-    doneToday = Math.max(reviewed, cap - day.plan.reviews.remainingCap);
-  }
+  const doneToday = serverDone ?? reviewed;
   const capNote = capped
-    ? `Đã đạt giới hạn ôn hôm nay${plan.busy ? " (chế độ bận: 10 thẻ)" : ""} · còn ${plan.reviews.due} thẻ để mai.`
+    ? `Đã đạt giới hạn ôn hôm nay${plan.busy ? ` (chế độ bận: ${BUSY_REVIEW_CAP} thẻ)` : ""} · còn ${plan.reviews.due} thẻ để mai.`
     : null;
 
   return (

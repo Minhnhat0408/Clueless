@@ -45,18 +45,65 @@ export function swipeRating(dx: number): Rating | null {
 }
 
 /**
- * Cards from a (re)fetch that this session has not seen yet. A card rated or skipped this session may still
- * come back from a fetch that started before its POST landed, so every card id ever queued is excluded.
- * Marks the returned ids as seen.
+ * What this session already did with each card, so a (re)fetch can be merged safely.
+ * - A card still on the local queue (or with its POST in flight) is never added twice.
+ * - A rated card comes back only once its returned `nextDueAt` has passed (an Again card returns in-session);
+ *   until then it is excluded, which also drops a stale copy from a fetch that raced the POST.
+ * - A skipped card (404 / leech) never comes back this session.
  */
-export function takeFresh(cards: ReviewCard[], seen: Set<string>): ReviewCard[] {
+export interface SessionCards {
+  queued: Set<string>;
+  /** cardId → nextDueAt (epoch ms) returned by POST /api/review. */
+  rated: Map<string, number>;
+  skipped: Set<string>;
+}
+
+export function newSession(): SessionCards {
+  return { queued: new Set(), rated: new Map(), skipped: new Set() };
+}
+
+/** Cards of a fetch to append to the local queue (marks them queued, forgets their rated entry). */
+export function acceptFetched(cards: ReviewCard[], s: SessionCards, now: number): ReviewCard[] {
   const fresh: ReviewCard[] = [];
   for (const c of cards) {
-    if (seen.has(c.cardId)) continue;
-    seen.add(c.cardId);
+    if (s.queued.has(c.cardId) || s.skipped.has(c.cardId)) continue;
+    const due = s.rated.get(c.cardId);
+    if (due !== undefined && due > now) continue;
+    s.rated.delete(c.cardId);
+    s.queued.add(c.cardId);
     fresh.push(c);
   }
   return fresh;
+}
+
+/** A wait for a rated card further out than this ends the session instead (e.g. Hard → 14h). */
+export const WAIT_HORIZON_MS = 30 * 60_000;
+/** Refetch this long after the earliest due time (server/client clocks differ a little). */
+export const WAKE_BUFFER_MS = 2_000;
+/** Never refetch more often than this while waiting. */
+export const WAKE_MIN_MS = 15_000;
+/** A rated card that was due this long before a fetch started and was not returned is given up on (cap hit,
+ * suspended, retired, or clock skew). */
+export const DROP_GRACE_MS = 2 * 60_000;
+
+/** After a fetch that started at `fetchStartedAt`: forget rated cards the server should have returned but did not. */
+export function dropUnreturned(s: SessionCards, returned: ReadonlySet<string>, fetchStartedAt: number): void {
+  for (const [id, due] of s.rated) {
+    if (due <= fetchStartedAt - DROP_GRACE_MS && !returned.has(id)) s.rated.delete(id);
+  }
+}
+
+/** When to refetch for rated cards coming due soon, or null when none is due within the horizon. */
+export function nextWake(s: SessionCards, now: number): number | null {
+  let earliest = Infinity;
+  for (const due of s.rated.values()) earliest = Math.min(earliest, due);
+  if (earliest - now > WAIT_HORIZON_MS) return null;
+  return Math.max(earliest + WAKE_BUFFER_MS, now + WAKE_MIN_MS);
+}
+
+/** Whole minutes until `at`, at least 1 (for "quay lại sau ~N phút"). */
+export function minutesUntil(at: number, now: number): number {
+  return Math.max(1, Math.ceil((at - now) / 60_000));
 }
 
 export type ReviewFailure =

@@ -220,6 +220,36 @@ describe("loadContent", () => {
     expect(b.cards.find((c) => c.id === "k")?.front).toBe("JS: {{c1::const { a } = obj}}");
   });
 
+  it("rejects a cloze inside image alt text, a link URL/title or an HTML attribute", async () => {
+    const fronts = [
+      "![B-tree {{c1::cân bằng}}](/content-assets/be/btree.png)",
+      "[docs](https://example.com/{{c1::path}})",
+      '[docs](https://example.com "{{c1::title}}")',
+      '<abbr title="{{c1::Write-Ahead Log}}">WAL</abbr>',
+    ];
+    for (const front of fronts) {
+      const root = await tree({
+        "be/02-b/items.yaml": `cards:\n  - { id: k, kind: cloze, front: ${JSON.stringify(front)}, back: x }\n`,
+      });
+      await expectContentError(root, join("be", "02-b", "items.yaml"), /cloze must be in plain text/);
+    }
+  });
+
+  it("accepts clozes in link text, code spans and next to images", async () => {
+    const fronts = [
+      "[{{c1::B-tree}}](https://example.com) cân bằng",
+      "`SELECT {{c1::COUNT(*)}} FROM t` và `a <b {{c2::x}}`",
+      "![sơ đồ](/content-assets/be/btree.png) tốn {{c1::log(n)}} lần đọc",
+      "Nếu n<m thì {{c1::quét}}, ngược lại <b>{{c2::seek}}</b>",
+    ];
+    for (const front of fronts) {
+      const root = await tree({
+        "be/02-b/items.yaml": `cards:\n  - { id: k, kind: cloze, front: ${JSON.stringify(front)}, back: x }\n`,
+      });
+      await expect(loadContent(root)).resolves.toBeTruthy();
+    }
+  });
+
   it("ignores <domain>/assets", async () => {
     const root = await tree({ "be/assets/diagram.svg": "<svg/>" });
     const b = await loadContent(root);

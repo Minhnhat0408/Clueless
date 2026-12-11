@@ -46,6 +46,22 @@ export const LessonFrontmatter = z.strictObject({
 
 // ---- content/<domain>/<NN-slug>/items.yaml -----------------------------------
 
+/**
+ * True when a cloze sits where the review page cannot hide it: image alt text (`![… {{c1::x}} …](…)`), a link
+ * URL or title (`[t](… {{c1::x}} …)`) or a raw HTML tag's attributes (`<span title="{{c1::x}}">`). The page
+ * swaps clozes for placeholders after rendering, so these would leak the answer or break the markup. Code spans
+ * and fenced blocks are ignored (a `<` or `](` there is just text).
+ */
+export function clozeInAttribute(markdown: string): boolean {
+  const text = markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+  const CLOZE = String.raw`\{\{c\d+::`;
+  return [
+    new RegExp(String.raw`!\[[^\]]*${CLOZE}`), // image alt
+    new RegExp(String.raw`\]\([^)]*${CLOZE}`), // link / image URL or title
+    new RegExp(String.raw`<[a-zA-Z][\w-]*\s[^<>]*${CLOZE}[^<>]*>`), // raw HTML tag attributes
+  ].some((re) => re.test(text));
+}
+
 export const CardInput = z
   .strictObject({
     id: Id,
@@ -56,6 +72,10 @@ export const CardInput = z
   })
   .refine((c) => c.kind !== "cloze" || /\{\{c\d+::(.+?)\}\}/s.test(c.front), {
     message: "cloze card front must contain {{c1::...}}",
+    path: ["front"],
+  })
+  .refine((c) => c.kind !== "cloze" || !clozeInAttribute(c.front), {
+    message: "cloze must be in plain text, not in image alt text, a link URL/title or an HTML attribute",
     path: ["front"],
   });
 

@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { ReviewCard } from "../../src/core/types";
 import { ApiError, AuthExpiredError } from "../../src/web/api";
-import { capDuration, classifyReviewError, keyRating, lockAxis, swipeRating, takeFresh } from "../../src/web/lib/review";
+import {
+  acceptFetched,
+  capDuration,
+  classifyReviewError,
+  DROP_GRACE_MS,
+  dropUnreturned,
+  keyRating,
+  lockAxis,
+  minutesUntil,
+  newSession,
+  nextWake,
+  swipeRating,
+  WAIT_HORIZON_MS,
+  WAKE_BUFFER_MS,
+  WAKE_MIN_MS,
+} from "../../src/web/lib/review";
 
 function card(cardId: string): ReviewCard {
   return { cardId, kind: "qa", front: "f", back: "b", topicTitle: "t", domainName: "d", intervals: { 1: "1m", 2: "6m", 3: "1d", 4: "3d" } };
@@ -42,13 +57,75 @@ describe("swipe", () => {
   });
 });
 
-describe("takeFresh", () => {
-  it("drops cards already seen this session (and duplicates within a batch), marking the rest seen", () => {
-    const seen = new Set(["a"]);
-    const fresh = takeFresh([card("a"), card("b"), card("b"), card("c")], seen);
-    expect(fresh.map((c) => c.cardId)).toEqual(["b", "c"]);
-    expect([...seen]).toEqual(["a", "b", "c"]);
-    expect(takeFresh([card("c")], seen)).toEqual([]);
+describe("session merge (acceptFetched)", () => {
+  const T = Date.parse("2026-12-11T10:00:00Z");
+  const ids = (cs: ReviewCard[]) => cs.map((c) => c.cardId);
+
+  it("skips cards already queued and duplicates within a batch, marking the rest queued", () => {
+    const s = newSession();
+    expect(ids(acceptFetched([card("a"), card("b")], s, T))).toEqual(["a", "b"]);
+    expect(ids(acceptFetched([card("a"), card("c"), card("c")], s, T))).toEqual(["c"]);
+    expect([...s.queued]).toEqual(["a", "b", "c"]);
+  });
+
+  it("drops a stale copy of a just-rated card (fetch raced the POST) until its nextDueAt", () => {
+    const s = newSession();
+    s.rated.set("a", T + 5 * 86_400_000); // Good: 5 days
+    expect(acceptFetched([card("a")], s, T)).toEqual([]);
+    expect(s.rated.has("a")).toBe(true);
+  });
+
+  it("lets an Again card back once its nextDueAt has passed, and forgets its rated entry", () => {
+    const s = newSession();
+    s.rated.set("a", T + 60_000);
+    expect(acceptFetched([card("a")], s, T + 59_999)).toEqual([]);
+    expect(ids(acceptFetched([card("a")], s, T + 60_000))).toEqual(["a"]);
+    expect(s.rated.has("a")).toBe(false);
+    expect(s.queued.has("a")).toBe(true);
+  });
+
+  it("never re-queues a skipped card (404 / leech)", () => {
+    const s = newSession();
+    s.skipped.add("a");
+    expect(acceptFetched([card("a")], s, T)).toEqual([]);
+  });
+});
+
+describe("waiting for rated cards (nextWake / dropUnreturned)", () => {
+  const T = Date.parse("2026-12-11T10:00:00Z");
+
+  it("wakes just after the earliest due card within the horizon, never sooner than the minimum", () => {
+    const s = newSession();
+    expect(nextWake(s, T)).toBeNull();
+    s.rated.set("good", T + 5 * 86_400_000);
+    expect(nextWake(s, T)).toBeNull();
+    s.rated.set("again", T + 60_000);
+    expect(nextWake(s, T)).toBe(T + 60_000 + WAKE_BUFFER_MS);
+    expect(nextWake(s, T + 59_000)).toBe(T + 59_000 + WAKE_MIN_MS);
+  });
+
+  it("ignores cards due beyond the horizon (e.g. Hard → 14h)", () => {
+    const s = newSession();
+    s.rated.set("hard", T + WAIT_HORIZON_MS + 1);
+    expect(nextWake(s, T)).toBeNull();
+  });
+
+  it("gives up on a due card the server did not return (cap hit, suspended), after a grace period", () => {
+    const s = newSession();
+    s.rated.set("again", T);
+    dropUnreturned(s, new Set(), T + DROP_GRACE_MS - 1);
+    expect(s.rated.has("again")).toBe(true);
+    dropUnreturned(s, new Set(["again"]), T + DROP_GRACE_MS);
+    expect(s.rated.has("again")).toBe(true);
+    dropUnreturned(s, new Set(), T + DROP_GRACE_MS);
+    expect(s.rated.has("again")).toBe(false);
+    expect(nextWake(s, T + DROP_GRACE_MS)).toBeNull();
+  });
+
+  it("rounds minutes up, at least 1", () => {
+    expect(minutesUntil(T + 61_000, T)).toBe(2);
+    expect(minutesUntil(T + 1_000, T)).toBe(1);
+    expect(minutesUntil(T - 5_000, T)).toBe(1);
   });
 });
 
