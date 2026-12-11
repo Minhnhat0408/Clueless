@@ -1,0 +1,65 @@
+import { DefaultScheduler } from "ts-fsrs";
+import type { FsrsCard, Rating, Scheduler, Score } from "./types";
+
+let schedulerPromise: Promise<Scheduler> | undefined;
+
+export function getScheduler(): Promise<Scheduler> {
+  schedulerPromise ??= DefaultScheduler();
+  return schedulerPromise;
+}
+
+export async function newState(cardId: string, now: Date): Promise<FsrsCard> {
+  const s = await getScheduler();
+  return s.newCard({ now, cardId }) as unknown as FsrsCard;
+}
+
+export async function applyReview(
+  card: FsrsCard,
+  rating: Rating,
+  now: Date,
+): Promise<{ card: FsrsCard; revlog: unknown }> {
+  const s = await getScheduler();
+  const { card: next, revlog } = s.review({ card: card as never, grade: rating, now });
+  return { card: next as unknown as FsrsCard, revlog };
+}
+
+export function formatInterval(ms: number): string {
+  const MIN = 60_000;
+  const H = 60 * MIN;
+  const D = 24 * H;
+  if (ms < H) return `${Math.max(0, Math.round(ms / MIN))}m`;
+  if (ms < D) return `${Math.round(ms / H)}h`;
+  if (ms < 30 * D) return `${Math.max(1, Math.round(ms / D))}d`;
+  if (ms < 365 * D) return `${(ms / (30 * D)).toFixed(1)}mo`;
+  return `${(ms / (365 * D)).toFixed(1)}y`;
+}
+
+export async function previewIntervals(
+  card: FsrsCard,
+  now: Date,
+): Promise<Record<Rating, string>> {
+  const s = await getScheduler();
+  const out = {} as Record<Rating, string>;
+  for (const item of s.preview({ card: card as never, now })) {
+    out[item.grade as Rating] = formatInterval((item.card.dueAt as Date).getTime() - now.getTime());
+  }
+  return out;
+}
+
+export function serializeCard(c: FsrsCard): string {
+  return JSON.stringify(c);
+}
+
+/** JSON.parse leaves dueAt / lastReviewAt as strings, which ts-fsrs rejects. */
+export function reviveCard(json: string): FsrsCard {
+  const raw = JSON.parse(json) as Record<string, unknown>;
+  return {
+    ...raw,
+    dueAt: new Date(raw.dueAt as string),
+    lastReviewAt: raw.lastReviewAt == null ? null : new Date(raw.lastReviewAt as string),
+  } as FsrsCard;
+}
+
+export function scoreToRating(score: Score): Rating {
+  return (score + 1) as Rating;
+}
