@@ -67,7 +67,8 @@ If the batch added or changed files under `content/*/assets/`, the images ship w
 ## Rewriting a leech or flagged card
 
 - **Meaning changes** (a better question, a split, a clearer angle): give it a NEW id (`-r2`). Delete the old card from `items.yaml`, because seed retires every id that is no longer present. Then replace the old id in every `relatedCards` (`grep -rn "<old-id>" content`). The new card starts fresh in FSRS. A completed topic's new cards are introduced automatically by the daily top-up.
-- **Typo or wording fix with the same meaning**: keep the id, so the FSRS history is kept.
+- **Leeches ALWAYS get a new id** (`-r2`), even for a wording-only fix. Six lapses set `card_state.suspended = 1`, and nothing clears it because seed never touches progress. A leech that keeps its id stays out of every queue forever and keeps showing up in the report.
+- **Flagged card that is NOT a leech, typo or wording fix with the same meaning**: keep the id, so the FSRS history is kept. Any meaning change gets a new id, as above.
 - A leech usually means the card asks for two things at once, is ambiguous, or tests a definition. Split it, or turn it into a "why / what happens if" question (see the rules).
 - Mention each rewrite (old → new, and why) in the step (5) report.
 

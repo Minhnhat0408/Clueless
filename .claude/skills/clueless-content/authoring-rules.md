@@ -22,7 +22,7 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
   - Bad: "Index là gì?"
 - Length: 400–1200 words of body. If it needs more, split the topic.
 - Every claim that carries a number (limits, defaults, complexities, timeouts, version-specific behavior) must be checked against the primary doc first. If you cannot verify a number, drop it or mark it "(tuỳ engine/phiên bản)".
-- `sources`: primary docs first (official manuals, RFCs, vendor docs, the original paper), then 1–2 high-quality secondary sources. Use real URLs you actually read. JP topics drawn from private sources (meetings, Slack, Anki) may use `sources: []`.
+- `sources`: primary docs first (official manuals, RFCs, vendor docs, the original paper), then 1–2 high-quality secondary sources. Use real, public URLs you actually read. JP topics drawn from private sources (meetings, Slack, Anki) use `sources: []`. Never put Gmail or Slack URLs, permalinks or message ids in `sources`, `extra` or anywhere else in content.
 
 ## roadmap.sh (BE / SD domains)
 
@@ -66,7 +66,10 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
   - the user's Slack JP channels (Slack MCP search/read);
   - the user's Anki decks `Japanese [Now]::*` and `日常会話単語`, read with the anki MCP (`mcp__anki__anki_find_notes` and `anki_get_notes_info`). Read-only: never modify the decks.
   - AI-authored IT-meeting scenarios are allowed to fill gaps; label them as such to yourself, and do not present them as real quotes.
-- **Anonymise everything taken from Gmail or Slack.** Replace client, company, person and project names with neutral ones (A社, 田中さん, プロジェクトX). The content may be shared with a second user.
+- **Gmail and Slack are client work: take only the phrase pattern, never the business content.**
+  - Lift the expression (〜かと思います, 一点、懸念がございまして, …). Rewrite everything around it into a generic IT scenario: no real features, figures, schedules, incidents, system names, client, company, person or project names (use A社, 田中さん, プロジェクトX, ログイン機能).
+  - Never paste multi-sentence transcript or message passages, not even anonymised. Quote at most one sentence, already rewritten.
+  - Content lives in git and D1 and may be shown to a second user.
 - For each pattern, explain in Vietnamese: the meaning, the **politeness level** (タメ口 / 丁寧語 / 尊敬語 / 謙譲語), who says it to whom, and what a too-blunt version would sound like.
 - Every JP topic includes **`produce` cards**: a Vietnamese situation goes on the front ("Nói lịch sự với khách: …") and the natural Japanese on the back, with acceptable variants in `extra`.
 - Give furigana (`漢字（かんじ）`) only for words above the user's level or that are rare. Do not add it everywhere.
@@ -78,8 +81,13 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 - [ ] Every `relatedCards` id exists in the content, and no id was reused, including ids that were rewritten or deleted.
 - [ ] Every number and limit in the lessons and cards was verified against a primary doc, and the doc is listed in `sources`.
 - [ ] No roadmap.sh text appears outside the final `## Roadmap.sh` section.
-- [ ] Mermaid blocks have no `;`, and sequence diagrams have no unquoted `()`.
+- [ ] Mermaid blocks have no `;`, and sequence diagram text has no `()`.
 - [ ] The pre-questions force a concrete answer, and the lesson answers them.
 - [ ] MCQs have no position-dependent choices, and the explanation covers the main distractor.
-- [ ] JP: the sentences are real or plausible, names are anonymised, there are `produce` cards, and the nuance is explained in Vietnamese.
+- [ ] JP: the sentences are real or plausible, there are `produce` cards, and the nuance is explained in Vietnamese.
+- [ ] Gmail/Slack material:
+  - only phrase patterns were taken, and the business content was rewritten as a generic scenario;
+  - there are no real names, features, figures, schedules, incidents or system names;
+  - there are no multi-sentence passages;
+  - there are no Gmail or Slack URLs, permalinks or message ids anywhere.
 - [ ] Images use `/content-assets/<domain>/…`, and the files exist under `content/<domain>/assets/`.
