@@ -1,7 +1,13 @@
 import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PROGRESS_TABLES } from "../../src/worker/db/schema";
-import { type BackupFile, exportProgress, runBackup, toRestoreSql } from "../../src/worker/services/backup";
+import {
+  type BackupFile,
+  type LatestBackup,
+  mergeBackupFiles,
+  runBackup,
+  toRestoreSql,
+} from "../../src/worker/services/backup";
 
 const PK: Record<(typeof PROGRESS_TABLES)[number], string> = {
   users: "id",
@@ -106,6 +112,16 @@ async function backupKeys(): Promise<string[]> {
   return keys.sort();
 }
 
+/** Every per-table object of one study day's backup, merged into one BackupFile (what scripts/restore does). */
+async function readDay(day: string): Promise<BackupFile> {
+  const keys = (await backupKeys()).filter((k) => k.startsWith(`backups/${day}/`));
+  const files = await Promise.all(keys.map(async (k) => JSON.parse(await (await env.BACKUP.get(k))!.text()) as BackupFile));
+  return mergeBackupFiles(files);
+}
+
+const SUNDAY_0500_JST = new Date("2026-12-12T20:00:00.000Z"); // study day 2026-12-13
+const tableKeys = (day: string) => PROGRESS_TABLES.map((t) => `backups/${day}/${t}.json`).sort();
+
 async function clearBackups() {
   const keys = await backupKeys();
   if (keys.length) await env.BACKUP.delete(keys);
@@ -117,19 +133,22 @@ describe("backup", () => {
     await clearBackups();
   });
 
-  it("export → restore into an empty DB reproduces every progress table", async () => {
+  it("runBackup → restore into an empty DB reproduces every progress table", async () => {
     await seedProgress();
     const before = await snapshot();
     expect(before.review_log).toHaveLength(2500);
 
-    const file = await exportProgress(env.DB);
-    expect(file.version).toBe(1);
+    await runBackup(env, SUNDAY_0500_JST);
+    // One object per progress table (+ latest.json), each a version-1 BackupFile holding just that table.
+    expect((await backupKeys()).filter((k) => k !== "backups/latest.json")).toEqual(tableKeys("2026-12-13"));
+    const users = JSON.parse(await (await env.BACKUP.get("backups/2026-12-13/users.json"))!.text()) as BackupFile;
+    expect(users.version).toBe(1);
+    expect(Object.keys(users.tables)).toEqual(["users"]);
+
+    const file = await readDay("2026-12-13");
     expect(Object.keys(file.tables).sort()).toEqual([...PROGRESS_TABLES].sort());
     expect(file.tables.review_log).toHaveLength(2500);
-
-    // Survive a JSON round trip, as it does through R2.
-    const parsed = JSON.parse(JSON.stringify(file)) as BackupFile;
-    const stmts = toRestoreSql(parsed);
+    const stmts = toRestoreSql(file);
     expect(stmts[0]).toMatch(/^INSERT OR REPLACE INTO users /);
 
     await clearProgress();
@@ -140,29 +159,51 @@ describe("backup", () => {
   it("pages across a page boundary (pageSize + 1 rows) and still round-trips", async () => {
     await seedProgress(); // 2,500 review_log rows; 2 users
     const before = await snapshot();
-    const file = await exportProgress(env.DB, { pageSize: 2 });
-    expect(file.tables.users).toHaveLength(2);
-    expect(file.tables.review_log).toHaveLength(2500);
+    await runBackup(env, SUNDAY_0500_JST, { pageSize: 2 });
+    const tiny = await readDay("2026-12-13");
+    expect(tiny.tables.users).toHaveLength(2);
+    expect(tiny.tables.review_log).toHaveLength(2500);
 
-    const small = await exportProgress(env.DB, { pageSize: 2499 }); // review_log = pageSize + 1
-    expect(small.tables.review_log).toEqual(file.tables.review_log);
+    await runBackup(env, SUNDAY_0500_JST, { pageSize: 2499 }); // review_log = pageSize + 1
+    const small = await readDay("2026-12-13");
+    expect(small.tables.review_log).toEqual(tiny.tables.review_log);
 
     await clearProgress();
     await applyRestore(toRestoreSql(small));
     expect(await snapshot()).toEqual(before);
   });
 
-  it("export fails loudly (table + PK) on a row that could not be restored", async () => {
+  it("fails loudly (table + PK) on a row that could not be restored in one statement", async () => {
     await env.DB.prepare(
       "INSERT INTO topic_progress (user_id, topic_id, pre_answers_json) VALUES (1, 'huge-topic', ?)",
     )
       .bind(JSON.stringify(["x".repeat(95_000)]))
       .run();
-    await expect(exportProgress(env.DB)).rejects.toThrow(/topic_progress.*user_id=1.*topic_id=huge-topic.*bytes/s);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(runBackup(env, SUNDAY_0500_JST)).rejects.toThrow(/topic_progress.*user_id=1.*topic_id=huge-topic.*bytes/s);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
-  it("runBackup logs and rethrows on failure without touching existing backups", async () => {
-    await env.BACKUP.put("backups/2026-10-01.json", "{}");
+  it("the size check is an upper bound: quotes (doubled in SQL) count, a row just under the limit passes", async () => {
+    // 45,000 single quotes → 90,002 bytes as a SQL literal: must be refused even though its JSON is ~45 KB.
+    await env.DB.prepare("INSERT INTO settings (user_id, key, value_json) VALUES (1, 'quotes', ?)").bind("'".repeat(45_000)).run();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(runBackup(env, SUNDAY_0500_JST)).rejects.toThrow(/settings.*key=quotes.*bytes/s);
+    } finally {
+      spy.mockRestore();
+    }
+    await env.DB.prepare("UPDATE settings SET value_json = ? WHERE key = 'quotes'").bind("x".repeat(80_000)).run();
+    await runBackup(env, SUNDAY_0500_JST);
+    expect(toRestoreSql(await readDay("2026-12-13"))).toHaveLength(1);
+  });
+
+  it("runBackup logs and rethrows on failure, leaving earlier backups and latest.json untouched", async () => {
+    await env.BACKUP.put("backups/2026-10-01/users.json", "{}");
+    await env.BACKUP.put("backups/latest.json", '{"studyDay":"2026-10-01"}');
     await env.DB.prepare(
       "INSERT INTO topic_progress (user_id, topic_id, pre_answers_json) VALUES (1, 'huge-topic', ?)",
     )
@@ -170,12 +211,14 @@ describe("backup", () => {
       .run();
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await expect(runBackup(env, new Date("2026-12-12T20:00:00.000Z"))).rejects.toThrow(/bytes/);
+      await expect(runBackup(env, SUNDAY_0500_JST)).rejects.toThrow(/bytes/);
       expect(spy).toHaveBeenCalledWith("backup failed", expect.any(Error));
     } finally {
       spy.mockRestore();
     }
-    expect(await backupKeys()).toEqual(["backups/2026-10-01.json"]);
+    // The objects this run had already written (users.json) are removed again.
+    expect(await backupKeys()).toEqual(["backups/2026-10-01/users.json", "backups/latest.json"]);
+    expect(await (await env.BACKUP.get("backups/latest.json"))!.text()).toBe('{"studyDay":"2026-10-01"}');
   });
 
   it("rejects unknown tables, unknown columns, and other versions", () => {
@@ -200,36 +243,52 @@ describe("backup", () => {
     expect(() => toRestoreSql(file)).toThrow(/bytes/);
   });
 
-  it("runBackup writes backups/<studyDay>.json and keeps only the newest 8", async () => {
-    const old = Array.from({ length: 10 }, (_, i) => `backups/2026-10-${String(i + 1).padStart(2, "0")}.json`);
-    for (const k of old) await env.BACKUP.put(k, "{}");
+  it("keeps the newest 8 study days (per-table prefixes and legacy single files), never latest.json", async () => {
+    const days = Array.from({ length: 10 }, (_, i) => `2026-10-${String(i + 1).padStart(2, "0")}`);
+    for (const d of days.slice(0, 5)) await env.BACKUP.put(`backups/${d}.json`, "{}"); // legacy layout
+    for (const d of days.slice(5)) {
+      await env.BACKUP.put(`backups/${d}/users.json`, "{}");
+      await env.BACKUP.put(`backups/${d}/card_state.json`, "{}");
+    }
+    await env.BACKUP.put("backups/notes.txt", "not ours");
     await seedProgress();
 
-    // 2026-12-12T20:00Z = 13th 05:00 JST → study day 2026-12-13.
-    const res = await runBackup(env, new Date("2026-12-12T20:00:00.000Z"));
-    expect(res.key).toBe("backups/2026-12-13.json");
+    const res = await runBackup(env, SUNDAY_0500_JST);
+    expect(res.day).toBe("2026-12-13");
+    expect(res.keys).toEqual(tableKeys("2026-12-13"));
 
-    expect(await backupKeys()).toEqual([...old.slice(3), "backups/2026-12-13.json"]);
+    // 11 days in total → the 3 oldest (10-01..10-03) go.
+    expect(res.deleted.sort()).toEqual(["backups/2026-10-01.json", "backups/2026-10-02.json", "backups/2026-10-03.json"]);
+    const keys = await backupKeys();
+    expect(keys).toContain("backups/2026-10-04.json");
+    expect(keys).toContain("backups/2026-10-06/users.json");
+    expect(keys).toContain("backups/notes.txt");
+    expect(keys).toContain("backups/latest.json");
 
-    const obj = await env.BACKUP.get("backups/2026-12-13.json");
-    const body = (await obj!.json()) as BackupFile;
-    expect(body.version).toBe(1);
-    expect(body.tables.users).toHaveLength(2);
-    expect(body.tables.review_log).toHaveLength(2500);
+    const latest = JSON.parse(await (await env.BACKUP.get("backups/latest.json"))!.text()) as LatestBackup;
+    expect(latest).toMatchObject({ studyDay: "2026-12-13", rows: expect.any(Number) });
+    expect(latest.tables.review_log).toBe(2500);
+    expect(latest.tables.users).toBe(2);
+    expect(latest.rows).toBe(Object.values(latest.tables).reduce((a, b) => a + b, 0));
   });
 
-  it("a second run on the same study day overwrites the same key", async () => {
+  it("a second run on the same study day overwrites that day's objects", async () => {
     await env.DB.prepare(
       "INSERT INTO users (id, email, created_at) VALUES (1, 'me@example.com', '2026-12-01T00:00:00.000Z')",
     ).run();
-    await runBackup(env, new Date("2026-12-12T20:00:00.000Z"));
+    await runBackup(env, SUNDAY_0500_JST);
     await env.DB.prepare(
       "INSERT INTO users (id, email, created_at) VALUES (2, 'you@example.com', '2026-12-01T00:00:00.000Z')",
     ).run();
     await runBackup(env, new Date("2026-12-13T10:00:00.000Z"));
 
-    expect(await backupKeys()).toEqual(["backups/2026-12-13.json"]);
-    const body = (await (await env.BACKUP.get("backups/2026-12-13.json"))!.json()) as BackupFile;
-    expect(body.tables.users).toHaveLength(2);
+    expect((await backupKeys()).filter((k) => k !== "backups/latest.json")).toEqual(tableKeys("2026-12-13"));
+    expect((await readDay("2026-12-13")).tables.users).toHaveLength(2);
+  });
+
+  it("mergeBackupFiles refuses the same table twice", () => {
+    const f = (t: string): BackupFile => ({ version: 1, createdAt: "x", tables: { [t]: [] } });
+    expect(Object.keys(mergeBackupFiles([f("users"), f("settings")]).tables)).toEqual(["users", "settings"]);
+    expect(() => mergeBackupFiles([f("users"), f("users")])).toThrow(/users.*twice/);
   });
 });

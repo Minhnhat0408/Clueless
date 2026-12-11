@@ -64,6 +64,41 @@ function toSqlValue(v: unknown, where: string): SqlValue {
   throw new Error(`unsupported value at ${where}: ${typeof v}`);
 }
 
+/** Upper bound (bytes) of what an INSERT OR REPLACE adds around a row's values besides its column names. */
+const STATEMENT_OVERHEAD = 200;
+const encoder = new TextEncoder();
+
+/**
+ * Cheap upper bound of the restore statement for `row`, from its JSON serialization: every SQL literal is at
+ * most as long as its JSON form except that `'` doubles, and the column names appear in both. Used by the
+ * weekly backup instead of building every statement.
+ */
+export function restoreSizeBound(json: string): number {
+  let quotes = 0;
+  for (let i = json.indexOf("'"); i >= 0; i = json.indexOf("'", i + 1)) quotes++;
+  return encoder.encode(json).length + quotes + STATEMENT_OVERHEAD;
+}
+
+/**
+ * Several backup files (the weekly backup writes one per table: `backups/<day>/<table>.json`) → one.
+ * A table may appear only once.
+ */
+export function mergeBackupFiles(files: BackupFile[]): BackupFile {
+  const tables: BackupFile["tables"] = {};
+  let createdAt = "";
+  for (const f of files) {
+    if (!isPlainObject(f) || f.version !== 1 || !isPlainObject(f.tables)) {
+      throw new Error(`unsupported backup file (version ${String(isPlainObject(f) ? f.version : f)})`);
+    }
+    for (const [t, rows] of Object.entries(f.tables)) {
+      if (Object.hasOwn(tables, t)) throw new Error(`table ${t} appears twice in the backup files`);
+      tables[t] = rows;
+    }
+    if (typeof f.createdAt === "string" && f.createdAt > createdAt) createdAt = f.createdAt;
+  }
+  return { version: 1, createdAt, tables };
+}
+
 /**
  * Backup → `INSERT OR REPLACE` statements, users first. Meant for an EMPTY
  * migrated DB: on a populated one, REPLACE on a UNIQUE column (email,
