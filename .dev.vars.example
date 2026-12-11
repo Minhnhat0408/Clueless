@@ -9,3 +9,13 @@ DEV_BYPASS_AUTH=1
 # Set them here only to test real JWT verification locally (and remove DEV_BYPASS_AUTH).
 # ACCESS_TEAM=
 # ACCESS_AUD=
+
+# Web Push (reminders). Base64url VAPID key pair: raw P-256 public point + private scalar `d`.
+# Generate a pair (either works; both print base64url):
+#   npx web-push generate-vapid-keys
+#   node --input-type=module -e 'const k=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]);console.log("VAPID_PUBLIC_KEY="+Buffer.from(await crypto.subtle.exportKey("raw",k.publicKey)).toString("base64url")+"\nVAPID_PRIVATE_KEY="+(await crypto.subtle.exportKey("jwk",k.privateKey)).d)'
+# Production: VAPID_PUBLIC_KEY / VAPID_SUBJECT as vars, VAPID_PRIVATE_KEY via `npx wrangler secret put VAPID_PRIVATE_KEY`.
+# Changing the key pair invalidates every existing browser subscription (users must re-enable reminders).
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_SUBJECT=mailto:you@example.com

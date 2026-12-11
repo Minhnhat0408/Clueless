@@ -15,5 +15,10 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "clueless-backup" }]
+  "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "clueless-backup" }],
+  // UTC; see src/worker/cron.ts. 09:00 JST Mon–Fri morning push, 21:00 JST Mon–Fri evening nudge,
+  // 03:00 JST Sunday weekly backup.
+  "triggers": { "crons": ["0 0 * * 1-5", "0 12 * * 1-5", "0 18 * * 6"] }
+  // Web Push: VAPID_PUBLIC_KEY + VAPID_SUBJECT go in "vars" (or the dashboard) at deploy;
+  // VAPID_PRIVATE_KEY is a secret: `npx wrangler secret put VAPID_PRIVATE_KEY`.
 }

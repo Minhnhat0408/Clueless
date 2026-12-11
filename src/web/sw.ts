@@ -29,5 +29,70 @@ registerRoute(
 );
 
 // ---------------------------------------------------------------------------------------------------------
-// Task 13: Web Push handlers go here (self.addEventListener("push", …) / ("notificationclick", …)).
+// Web Push (FR11). Payload = JSON { kind, title, body, url } from src/worker/services/push.ts.
+// Every push MUST show a notification (Safari revokes subscriptions that receive silent pushes), so a
+// malformed payload still produces a generic one.
 // ---------------------------------------------------------------------------------------------------------
+
+interface PushData {
+  kind?: string;
+  title?: string;
+  body?: string;
+  url?: string;
+}
+
+function readPush(event: PushEvent): PushData {
+  try {
+    const data: unknown = event.data?.json();
+    return data && typeof data === "object" ? (data as PushData) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Same-origin path to open; anything else falls back to "/". */
+function safeUrl(url: unknown): string {
+  if (typeof url !== "string") return "/";
+  try {
+    const u = new URL(url, self.location.origin);
+    return u.origin === self.location.origin ? u.pathname + u.search + u.hash : "/";
+  } catch {
+    return "/";
+  }
+}
+
+self.addEventListener("push", (event) => {
+  const data = readPush(event);
+  const title = typeof data.title === "string" && data.title ? data.title : "Clueless";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: typeof data.body === "string" ? data.body : "Đến giờ học rồi!",
+      data: { url: safeUrl(data.url) },
+      icon: "/icons/icon-192.png",
+      tag: typeof data.kind === "string" ? data.kind : "reminder",
+      // Same tag replaces an undismissed one (e.g. yesterday's); still alert the user.
+      ...({ renotify: true } as NotificationOptions),
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = safeUrl((event.notification.data as { url?: unknown } | null)?.url);
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+        try {
+          const focused = await client.focus();
+          await focused.navigate(url);
+          return;
+        } catch {
+          // Not focusable/navigable (e.g. uncontrolled): open a fresh window below.
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});

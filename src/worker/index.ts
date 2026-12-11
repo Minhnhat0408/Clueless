@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { scheduled } from "./cron";
 import type { AppEnv } from "./env";
 import api from "./routes";
 
@@ -20,4 +21,8 @@ app.onError((err, c) => {
   return c.json({ error: "Internal error" }, 500);
 });
 
-export default app;
+/**
+ * Module Worker default export: the Hono app itself (its `fetch` serves HTTP; worker tests also use
+ * `app.request` / `app.routes`) with the Cron Trigger handler attached as `scheduled` (cron.ts).
+ */
+export default Object.assign(app, { scheduled });

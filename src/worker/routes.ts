@@ -6,6 +6,7 @@ import { ApiError, badRequest } from "./services/errors";
 import { completeTopic, getTopic, startTopic } from "./services/lessons";
 import { getHeatmap, getMastery, getProgress } from "./services/progress";
 import { flagCard, getReviewQueue, submitReview } from "./services/review";
+import { deletePushSubscription, savePushSubscription } from "./services/push";
 import { getSettings, updateSettings } from "./services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
 import { getToday, setBusy } from "./services/today";
@@ -47,6 +48,14 @@ const GradeBody = z.strictObject({
   grader: z.enum(["self", "claude"]),
   note: z.string().max(1000).optional(),
 });
+
+// Web Push subscription (PushSubscription.toJSON() shape); keys are unpadded base64url.
+const Base64Url = z.string().min(1).max(200).regex(/^[A-Za-z0-9_-]+$/, "expected base64url");
+const SubscribeBody = z.object({
+  endpoint: z.url({ protocol: /^https$/ }).max(1000),
+  keys: z.object({ p256dh: Base64Url, auth: Base64Url }),
+});
+const UnsubscribeBody = z.object({ endpoint: z.string().min(1).max(1000) });
 
 async function parseBody<T extends z.ZodType>(c: Context<AppEnv>, schema: T): Promise<z.infer<T>> {
   let raw: unknown;
@@ -123,6 +132,27 @@ api.get("/progress/heatmap", async (c) => {
 });
 
 api.get("/progress/mastery", async (c) => c.json(await getMastery(c.env.DB, c.var.userId)));
+
+api.get("/push/key", (c) => {
+  const publicKey = c.env.VAPID_PUBLIC_KEY;
+  if (!publicKey) {
+    console.error("push: VAPID_PUBLIC_KEY not configured");
+    return c.json({ error: "push_config" }, 500);
+  }
+  return c.json({ publicKey });
+});
+
+api.post("/push/subscribe", async (c) => {
+  const body = await parseBody(c, SubscribeBody);
+  await savePushSubscription(c.env.DB, c.var.userId, body, new Date());
+  return c.json({ ok: true });
+});
+
+api.delete("/push/subscribe", async (c) => {
+  const { endpoint } = await parseBody(c, UnsubscribeBody);
+  await deletePushSubscription(c.env.DB, c.var.userId, endpoint);
+  return c.json({ ok: true });
+});
 
 api.onError((err, c) => {
   if (err instanceof ApiError) return c.json({ error: err.message }, err.status);
