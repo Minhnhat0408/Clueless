@@ -1,4 +1,6 @@
-# Tanren (鍛錬) MVP Implementation Plan
+# Mijuku (未熟) MVP Implementation Plan
+
+> Name chosen by the user's request: a daily reminder of "I'm still bad at this, keep learning" (未熟 = còn non, chưa thành thạo).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -18,15 +20,15 @@
 After ~1 year of leaning on AI, the user has lost grip on fundamentals (e.g. how a B-tree index works, what a clustered index is). The app exists to force **retrieval without AI help**, daily. Anti-goal: anything that turns into passive reading.
 
 ### Functional requirements
-- FR1 **Domains are data, not code.** `content/domains.yaml` lists tracks and domains. MVP data: tracks `tech` (domains `be`, `sd`) and `jp` (domains `jp-biz`, `jp-daily`). Adding guitar/chess = add a domain (and optionally a track) + a content folder; zero code change. **Claude does the adding, never the user** (via the `tanren-content` project skill, Task 14). *(user-confirmed)*
-- FR2 **Topic = lesson + cards + questions.** BE/SD topics follow roadmap.sh nodes (link only). *(user-confirmed)*
+- FR1 **Domains are data, not code.** `content/domains.yaml` lists tracks and domains. MVP data: tracks `tech` (domains `be`, `sd`) and `jp` (domains `jp-biz`, `jp-daily`). Adding guitar/chess = add a domain (and optionally a track) + a content folder; zero code change. **Claude does the adding, never the user** (via the `mijuku-content` project skill, Task 14). *(user-confirmed)*
+- FR2 **Topic = lesson + cards + questions.** BE/SD topics follow roadmap.sh nodes; the node's own text may be copied into the lesson as a "Roadmap.sh" section (personal study use) and the lesson expands it. *(user-confirmed)*
 - FR3 **Answer-first lessons:** 1–2 pre-questions answered (typed) before the lesson body is shown; completing a lesson introduces its cards into FSRS. *(user-confirmed)*
 - FR4 **FSRS card review:** reveal → rate Again/Hard/Good/Easy (keys 1–4, Space reveals; swipe on phone: left = Again, right = Good). Card kinds: `qa`, `cloze`, `produce` (prompt in Vietnamese → user produces target-language sentence). Card faces are markdown (images allowed). *(user-confirmed)*
 - FR5 **Daily test:** spaced questions from completed topics. `mcq` auto-graded; `free` → "Copy prompt chấm bài" → user pastes Claude's `SCORE: n/3 · thiếu: …` line back, or self-grades 0–3. Score ≤ 1 makes related cards due now. *(user-confirmed)*
 - FR6 **Today screen** in order: reviews → test → one new lesson per track. *(user-confirmed)*
 - FR7 **Caps** (editable in Settings): 1 lesson/track/day, 15 new cards/day, 150 reviews/day, test size 8; if due backlog > 200, new lessons pause. *(user-confirmed)* Also pause new lessons while un-introduced cards (pending) > `newCardsPerDay` *(Claude's call: otherwise 2 lessons/day outpace 15 new cards/day and the pending pile grows forever)*.
 - FR8 **No AI at runtime.** On the user's request ("soạn đợt tiếp …", "thêm domain cờ vua") Claude Code authors content into `content/`, validates, shows the user a summary to review, then runs `npm run seed:remote`. The user never edits content by hand. *(user-confirmed)*
-- FR9 Works on Mac + iPhone (PWA), single user behind Cloudflare Access. *(user-confirmed: option A)*
+- FR9 Works on Mac + iPhone (PWA) behind Cloudflare Access (email OTP allowlist, configured in the dashboard, not in git). Starts with 1 user; a friend may be added later → **progress is per user** (keyed by Access email), content is shared. *(user-confirmed)*
 - FR10 Progress page: per-domain topics done/total, 30-day retention, streak.
 
 ### Data model (D1)
@@ -36,12 +38,14 @@ Content tables (owned by seed, upserted by id, never deleted — every content t
 `cards(id, topic_id, kind, front, back, extra, retired)`,
 `questions(id, topic_id, kind, prompt, choices_json, answer_index, explanation, model_answer, rubric_json, related_card_ids_json, retired)`.
 Progress tables (owned by app, never written by seed):
-`topic_progress(topic_id PK, started_at, completed_at, completed_day, pre_answers_json)`,
-`card_state(card_id PK, fsrs_json, due_at, introduced_day)` + index on `due_at`,
-`review_log(id PK, client_review_id UNIQUE, card_id, rating, reviewed_at, study_day, duration_ms, revlog_json)` + index on `study_day`,
-`question_state(question_id PK, fsrs_json, due_at)`,
-`test_attempts(id PK, client_attempt_id UNIQUE, question_id, study_day, answered_at, user_answer, choice_index, score, grader, note)`,
-`settings(key PK, value_json)`.
+`users(id PK, email UNIQUE, created_at)`,
+`topic_progress(user_id, topic_id, PK(user_id, topic_id), started_at, completed_at, completed_day, pre_answers_json)`,
+`card_state(user_id, card_id, PK(user_id, card_id), fsrs_json, due_at, introduced_day)` + index on `(user_id, due_at)`,
+`review_log(id PK, user_id, client_review_id UNIQUE, card_id, rating, reviewed_at, study_day, duration_ms, revlog_json)` + index on `(user_id, study_day)`,
+`question_state(user_id, question_id, PK(user_id, question_id), fsrs_json, due_at)`,
+`test_attempts(id PK, user_id, client_attempt_id UNIQUE, question_id, study_day, answered_at, user_answer, choice_index, score, grader, note)`,
+`settings(user_id, key, PK(user_id, key), value_json)`.
+Every progress query filters by `user_id` from the auth middleware.
 
 ### Decisions that are Claude's call (user may override)
 - Study day = `Asia/Tokyo`, rolls over at **04:00 JST** (Anki convention).
@@ -51,11 +55,11 @@ Progress tables (owned by app, never written by seed):
 - MCQ choices are shuffled per display on the client; the client sends back the original index (authored MCQs tend to put the answer in the same slot).
 - Streak: consecutive study days with ≥ 1 review; Sat/Sun with no activity are skipped, not breaks; today without activity yet doesn't break it.
 - UI copy in Vietnamese. Lesson bodies in Vietnamese with English technical terms; JP content in Japanese with Vietnamese explanation.
-- roadmap.sh license = personal use only, no copying content out → lessons are **original writing citing node URLs**; never vendor roadmap `.md` files.
+- roadmap.sh license allows personal use (user-confirmed: copying for own study is fine). Keep the repo **private** (no public remote) and the site behind Access. If a friend is added, that is still private study use; never publish the content.
 - Card id from content is passed to `scheduler.newCard({ now, cardId })` (verified: ts-fsrs 6.0.1 accepts it), so revlogs carry content ids.
 
 ### Out of scope (this plan)
-Writing real content batches (Database cluster, JP from Gmail via chrome-live, Slack, Anki decks) → separate content plan after the app ships. Anki sync. Multi-user. Runtime LLM calls. Undo.
+Writing real content batches (Database cluster, JP from Gmail via chrome-live, Slack, Anki decks) → separate content plan after the app ships. Anki sync. Sign-up/user management UI (users are auto-created on first authenticated request). Runtime LLM calls. Undo.
 
 ---
 
@@ -92,7 +96,7 @@ drizzle.config.ts            dialect sqlite, driver d1-http not needed (generate
 migrations/                  drizzle-kit generated SQL (wrangler d1 migrations apply)
 content/domains.yaml         tracks + domains (FR1)
 content/<domain>/assets/     optional SVG/PNG for card/lesson images (copied to public/content-assets at build)
-.claude/skills/tanren-content/  Claude's authoring procedure + quality rules (Task 14)
+.claude/skills/mijuku-content/  Claude's authoring procedure + quality rules (Task 14)
 content/<domain>/<NN-slug>/lesson.md   frontmatter + body
 content/<domain>/<NN-slug>/items.yaml  cards + questions
 scripts/content.ts           `validate` | `build` → dist-content/seed.sql
@@ -126,15 +130,15 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 - Test: `test/worker/smoke.test.ts`
 
 **Interfaces:**
-- Produces: `app` (Hono) default-exported from `src/worker/index.ts`; `Env = { DB: D1Database; ACCESS_AUD: string; ACCESS_TEAM: string; DEV_BYPASS_AUTH?: string }` in `src/worker/env.ts`.
+- Produces: `app` (Hono) default-exported from `src/worker/index.ts`; `Env = { DB: D1Database; ACCESS_AUD: string; ACCESS_TEAM: string; DEV_BYPASS_AUTH?: string; DEV_USER_EMAIL?: string }` in `src/worker/env.ts`.
 
-- [ ] **Step 1:** Install deps at the versions in Tech Stack (vitest `~4.1.11`). `wrangler.jsonc`: `name: "tanren"`, `compatibility_date` = today, `assets.not_found_handling: "single-page-application"`, `assets.run_worker_first: ["/api/*"]`, `d1_databases: [{ binding: "DB", database_name: "tanren", database_id: "local-placeholder", migrations_dir: "migrations" }]`. Configure vitest projects per the pool-workers 0.23 README (vitest 4 config API).
+- [ ] **Step 1:** Install deps at the versions in Tech Stack (vitest `~4.1.11`). `wrangler.jsonc`: `name: "mijuku"`, `compatibility_date` = today, `assets.not_found_handling: "single-page-application"`, `assets.run_worker_first: ["/api/*"]`, `d1_databases: [{ binding: "DB", database_name: "mijuku", database_id: "local-placeholder", migrations_dir: "migrations" }]`. Configure vitest projects per the pool-workers 0.23 README (vitest 4 config API).
 - [ ] **Step 2: Write failing tests** in `test/worker/smoke.test.ts`:
   - `GET /api/health` → `200`, body `{ ok: true }`.
   - inside workerd: `await DefaultScheduler()` then `scheduler.review({ card: scheduler.newCard({ now, cardId: "x" }), grade: Rating.Good, now })` → `result.card.cardId === "x"` and `result.card.dueAt > now`.
 - [ ] **Step 3:** Run `npx vitest run --project worker` → FAIL (no route).
 - [ ] **Step 4:** Implement `/api/health` in Hono.
-- [ ] **Step 5:** Run → PASS. Also `npm run dev` serves a "Tanren" placeholder page and `/api/health`.
+- [ ] **Step 5:** Run → PASS. Also `npm run dev` serves a "Mijuku" placeholder page and `/api/health`.
 - [ ] **Step 6:** Commit `chore: scaffold worker + spa + test harness`.
 
 ### Task 2: Pure core (FSRS wrapper, study day, grading, streak)
@@ -181,7 +185,7 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
   - `loadContent(rootDir: string): Promise<ContentBundle>` (throws `ContentError` with file path + message)
   - `ContentBundle = { tracks: Track[]; domains: Domain[]; topics: Topic[]; cards: Card[]; questions: Question[] }`
   - `toSeedSql(bundle: ContentBundle, seedRev: number): string[]` (one statement per element; `seedRev` = `Date.now()` in the build script)
-  - npm scripts: `content:validate`, `content:build` (writes `dist-content/seed.sql`), `seed:local`, `seed:remote` (`wrangler d1 execute tanren --file dist-content/seed.sql [--local|--remote]`), `db:migrate:local|remote`.
+  - npm scripts: `content:validate`, `content:build` (writes `dist-content/seed.sql`), `seed:local`, `seed:remote` (`wrangler d1 execute mijuku --file dist-content/seed.sql [--local|--remote]`), `db:migrate:local|remote`.
 - Content format:
   - `domains.yaml`: `tracks: [{id, name, lessonsPerDay}]`, `domains: [{id, track, name, order}]`.
   - `lesson.md` frontmatter: `id, domain, title, order, roadmap?, sources: string[], preQuestions: string[] (1–2)`; body = markdown.
@@ -206,11 +210,13 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 - Test: `test/worker/auth.test.ts`
 
 **Interfaces:**
-- Produces: `accessAuth(): MiddlewareHandler<{ Bindings: Env }>` mounted on `/api/*` except `/api/health`; `verifyAccessJwt(token: string, opts: { jwks: JWTVerifyGetKey; aud: string; issuer: string }): Promise<{ email: string }>`; `GET /api/login` → `302 /` (Access intercepts it at the edge when the session is gone).
+- Produces: `accessAuth(): MiddlewareHandler<{ Bindings: Env; Variables: { userId: number; email: string } }>` mounted on `/api/*` except `/api/health`; upserts `users` by email (lowercased) and sets `c.var.userId`;  `verifyAccessJwt(token: string, opts: { jwks: JWTVerifyGetKey; aud: string; issuer: string }): Promise<{ email: string }>`; `GET /api/login` → `302 /` (Access intercepts it at the edge when the session is gone).
 
 - [ ] **Step 1: Write failing tests:**
   - no `Cf-Access-Jwt-Assertion` and no bypass → `401 { error: "auth" }`.
-  - `DEV_BYPASS_AUTH=1` → request passes.
+  - `DEV_BYPASS_AUTH=1` → request passes as `DEV_USER_EMAIL` (default `dev@local`).
+  - two different emails → two `users` rows; same email in different case → one row.
+  - (Task 6 adds) user A's reviews never appear in user B's queue or counts.
   - `verifyAccessJwt` with a locally generated key pair (`jose.generateKeyPair`, `createLocalJWKSet`): valid aud/iss → email; wrong aud → throws.
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement. Remote JWKS = `createRemoteJWKSet(new URL(\`https://${ACCESS_TEAM}.cloudflareaccess.com/cdn-cgi/access/certs\`))`, issuer `https://${ACCESS_TEAM}.cloudflareaccess.com`. `.dev.vars` sets `DEV_BYPASS_AUTH=1` (gitignored).
@@ -254,6 +260,7 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
   - same `clientReviewId` posted twice → one log row, identical `nextDueAt`, FSRS state advanced once.
   - retired card is excluded from the queue even if due.
   - with `maxReviewsPerDay=2` and 2 reviews done today → queue empty.
+  - isolation: user A rates card c1; user B's `GET /api/review/queue` and `/api/today` counts are unaffected (B gets its own `card_state` on lesson completion).
 - [ ] **Step 2:** Run → FAIL.
 - [ ] **Step 3:** Implement. Idempotency: look up `client_review_id` first; insert log + update state in one `db.batch`.
 - [ ] **Step 4:** Run → PASS.
@@ -339,21 +346,21 @@ test/core/*.test.ts, test/worker/*.test.ts, test/content/*.test.ts
 **Files:**
 - Modify: `wrangler.jsonc` (real `database_id`), `README.md` (runbook)
 - [ ] **Step 1 (user):** `! npx wrangler login`.
-- [ ] **Step 2:** `npx wrangler d1 create tanren` → put id in `wrangler.jsonc`; `npm run db:migrate:remote`; `npm run content:build && npm run seed:remote`; `npx wrangler deploy`.
-- [ ] **Step 3 (user, dashboard):** Worker `tanren` → Settings → Domains & Routes / Access: "Protect this Worker behind Access" → All traffic; policy = allow email `<user-chosen email>` (ask the user at this step; don't commit it); session duration **1 month**; copy AUD tag + team name → `npx wrangler secret put ACCESS_AUD`, set `ACCESS_TEAM` var. Redeploy.
-- [ ] **Step 4:** Verify: unauthenticated `curl -s -o /dev/null -w "%{http_code}" https://tanren.<sub>.workers.dev/api/today` is not 200; logged-in browser loads Today; iPhone Safari "Add to Home Screen" works; after clearing the `CF_Authorization` cookie the app shows "Đăng nhập lại" and recovers.
+- [ ] **Step 2:** `npx wrangler d1 create mijuku` → put id in `wrangler.jsonc`; `npm run db:migrate:remote`; `npm run content:build && npm run seed:remote`; `npx wrangler deploy`.
+- [ ] **Step 3 (user, dashboard):** Worker `mijuku` → Settings → Domains & Routes / Access: "Protect this Worker behind Access" → All traffic; policy = Include → Emails: the user's personal Gmail (given in chat 2026-12-11; enter it in the dashboard only, never commit it); a friend's email can be added to the same policy later; session duration **1 month**; copy AUD tag + team name → `npx wrangler secret put ACCESS_AUD`, set `ACCESS_TEAM` var. Redeploy.
+- [ ] **Step 4:** Verify: unauthenticated `curl -s -o /dev/null -w "%{http_code}" https://mijuku.<sub>.workers.dev/api/today` is not 200; logged-in browser loads Today; iPhone Safari "Add to Home Screen" works; after clearing the `CF_Authorization` cookie the app shows "Đăng nhập lại" and recovers.
 - [ ] **Step 5:** README runbook (deploy, migrate, seed commands; content authoring points to the Task 14 skill). Commit `chore: deploy config + runbook`.
 
 ---
 
-### Task 14: `tanren-content` project skill (how Claude adds content)
+### Task 14: `mijuku-content` project skill (how Claude adds content)
 
 **Files:**
-- Create: `.claude/skills/tanren-content/SKILL.md`, `.claude/skills/tanren-content/authoring-rules.md`
+- Create: `.claude/skills/mijuku-content/SKILL.md`, `.claude/skills/mijuku-content/authoring-rules.md`
 - [ ] **Step 1:** Write the skill. Trigger: user asks to add a batch, a topic, or a new domain (any subject, e.g. guitar, chess). Procedure: (1) read `content/domains.yaml` and existing topics of that domain to continue `order`; (2) new domain → add track/domain entries; (3) per topic write `lesson.md` + `items.yaml` per the content format in this plan; (4) `npm run content:validate`; (5) report to the user: topics added, card/question counts, 2–3 sample cards; (6) after the user's OK: commit, `content:build`, `seed:remote`.
 - [ ] **Step 2:** `authoring-rules.md` pins quality rules: mechanism-first lessons (how it works inside, diagrams via mermaid without `;`), "why / what happens if" cards over definitions, ≤ 10 cards and 3–6 questions per topic, every free question has a rubric of 3–4 checkable points, cite primary docs in `sources`, verify numbers against docs before writing, roadmap.sh = link only (personal-use license, never copy text), JP: real sentences from Gmail transcripts (via chrome-live) / Slack / Anki decks with nuance explanation in Vietnamese and `produce` cards; non-tech domains may use SVG images under `content/<domain>/assets/` (served at `/content-assets/<domain>/…`).
 - [ ] **Step 3:** Dry run: use the skill to add a tiny `chess` domain with 1 topic (2 cards, 1 mcq) in a scratch branch → `content:validate` passes and Today shows a 3rd track locally; then discard the branch.
-- [ ] **Step 4:** Commit `docs: tanren-content authoring skill`.
+- [ ] **Step 4:** Commit `docs: mijuku-content authoring skill`.
 
 ---
 
