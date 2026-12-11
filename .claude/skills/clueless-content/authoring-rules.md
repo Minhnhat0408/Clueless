@@ -1,0 +1,85 @@
+# Clueless authoring rules
+
+The goal is understanding that survives months of FSRS review, not coverage. When in doubt, write fewer and deeper items.
+
+## Language
+
+- Lessons, cards, questions and explanations are in **Vietnamese, keeping English technical terms** (index, B-tree, replication, isolation level, …). Do not translate terms the user will meet in English docs.
+- JP content: the Japanese is the material; nuance, politeness level and usage are explained in Vietnamese.
+
+## Lessons (`lesson.md`)
+
+- **Mechanism first.** Explain how the thing works inside (data structures, message flow, what the machine actually does) before any list of pros and cons or best practices. A reader should be able to predict behavior they were never told about.
+- Order the body as: the problem → the mechanism → the consequences and trade-offs → when to use it and when not → a short worked example (query, config, dialogue, position).
+- Diagrams: use fenced ```` ```mermaid ```` blocks.
+  - Inside mermaid, never use `;`.
+  - In `sequenceDiagram`, keep `(` `)` out of message and participant text; rephrase instead (`A->>B: commit, phase 2 of 2PC`).
+  - Keep node labels short. In a flowchart, wrap any label that has special characters in quotes (`A["SELECT (cached)"]`).
+  - Code blocks (SQL, etc.) may use `;` normally.
+- Images (mostly non-tech domains such as chess boards or guitar chord charts): use SVG or PNG files in `content/<domain>/assets/`, referenced as `/content-assets/<domain>/<file>`. Prefer hand-written SVG and keep it small.
+- **Pre-questions (1–2)** must make the learner commit to a concrete answer before reading: a prediction, a choice or a "what happens if". Do not ask "what is X?". They must be answerable by guessing from experience, and the lesson must resolve them.
+  - Good: "Bảng 10 triệu dòng, không có index — `WHERE email = ?` phải làm gì?"
+  - Bad: "Index là gì?"
+- Length: 400–1200 words of body. If it needs more, split the topic.
+- Every claim that carries a number (limits, defaults, complexities, timeouts, version-specific behavior) must be checked against the primary doc first. If you cannot verify a number, drop it or mark it "(tuỳ engine/phiên bản)".
+- `sources`: primary docs first (official manuals, RFCs, vendor docs, the original paper), then 1–2 high-quality secondary sources. Use real URLs you actually read. JP topics drawn from private sources (meetings, Slack, Anki) may use `sources: []`.
+
+## roadmap.sh (BE / SD domains)
+
+- roadmap.sh is the **skeleton only**: the topic list, the order and the curated links. Take them from github.com/kamranahmedse/developer-roadmap at `roadmaps/backend/content/*.md` and `roadmaps/system-design/content/*.md` (303 nodes in total). Read the node `.md` and follow its links as research input.
+- The main lesson is **your own, deeper writing**. Never paste or paraphrase-copy roadmap text into the body.
+- Set `roadmap:` in the frontmatter to the roadmap page URL.
+- The body may end with a final `## Roadmap.sh` section: the node's summary quoted as a `>` blockquote, plus its links. This is the ONLY place roadmap text may appear. It is allowed under the personal-use license because the repo stays private and the site stays behind Access. Never publish the content.
+- Never use roadmap.sh's paid video lessons (Pro).
+
+## Cards (`items.yaml` → `cards`)
+
+- At most **10 cards per topic**. 5–8 is typical.
+- Prefer **"why / what happens if / when would you"** cards over definitions. A definition card is acceptable only for a term the rest of the topic depends on.
+  - Good: "Điều gì xảy ra với `INSERT` khi bảng có thêm 5 index?"
+  - Bad: "Index là gì?"
+- One fact per card (minimum information principle). If the back has two independent ideas, split it into two cards.
+- The back is short, 1–2 sentences with the key term in **bold**. Put nuance, exceptions and "cũng được: …" alternatives in `extra`.
+- `cloze`: hide one key term or number with `{{c1::…}}`. The surrounding sentence must make it unambiguous. The `back` repeats the answer plus a short reason.
+- `produce`: the front is a Vietnamese situation or meaning, and the back is the target-language sentence (Japanese for JP, a move or a chord name for other domains, and so on).
+- A card must stand alone. It is reviewed months later, outside the lesson, so name the context ("Trong PostgreSQL, …", "Trong cuộc họp với khách, …").
+
+## Questions (`items.yaml` → `questions`)
+
+- **3–6 questions per topic**, mixing `mcq` and `free`. Include at least one `free` question for conceptual topics.
+- `mcq`:
+  - 3–4 plausible choices. The distractors are real misconceptions, not jokes.
+  - Choices are **shuffled on display**, so never write position-dependent options ("Cả A và B", "Tất cả các ý trên", "Không ý nào").
+  - `explanation` says why the answer is right AND why the main distractor is wrong.
+- `free`:
+  - Ask for an explanation, a trade-off or an application, not recall.
+  - `modelAnswer` is a complete answer, 3–6 sentences.
+  - `rubric` has **3–4 checkable points**. Each one is a concrete idea a grader can mark as present or absent ("Nêu được ghi chậm vì mọi index phải được cập nhật"), not "trả lời hay".
+  - The external grader scores 0–3 against the rubric, so every point must matter.
+  - `relatedCards` lists the 1–3 cards that teach the same ideas. When the user scores ≤ 1, those cards become due again.
+- Questions are spaced repeatedly. Write them so that remembering the wording does not give away the answer.
+
+## Japanese (`jp-biz`, `jp-daily`)
+
+- Use **real sentences** wherever possible:
+  - meeting transcripts in Gmail, read with the chrome-live browser tools (`mcp__chrome-live__*`);
+  - the user's Slack JP channels (Slack MCP search/read);
+  - the user's Anki decks `Japanese [Now]::*` and `日常会話単語`, read with the anki MCP (`mcp__anki__anki_find_notes` and `anki_get_notes_info`). Read-only: never modify the decks.
+  - AI-authored IT-meeting scenarios are allowed to fill gaps; label them as such to yourself, and do not present them as real quotes.
+- **Anonymise everything taken from Gmail or Slack.** Replace client, company, person and project names with neutral ones (A社, 田中さん, プロジェクトX). The content may be shared with a second user.
+- For each pattern, explain in Vietnamese: the meaning, the **politeness level** (タメ口 / 丁寧語 / 尊敬語 / 謙譲語), who says it to whom, and what a too-blunt version would sound like.
+- Every JP topic includes **`produce` cards**: a Vietnamese situation goes on the front ("Nói lịch sự với khách: …") and the natural Japanese on the back, with acceptable variants in `extra`.
+- Give furigana (`漢字（かんじ）`) only for words above the user's level or that are rare. Do not add it everywhere.
+
+## Self-check before showing the user (step 5)
+
+- [ ] `npm run content:validate` and `npm run content:build` both pass.
+- [ ] Every new topic has ≤ 10 cards and 3–6 questions, and every `free` question has a rubric of 3–4 checkable points. Validate does not check these.
+- [ ] Every `relatedCards` id exists in the content, and no id was reused, including ids that were rewritten or deleted.
+- [ ] Every number and limit in the lessons and cards was verified against a primary doc, and the doc is listed in `sources`.
+- [ ] No roadmap.sh text appears outside the final `## Roadmap.sh` section.
+- [ ] Mermaid blocks have no `;`, and sequence diagrams have no unquoted `()`.
+- [ ] The pre-questions force a concrete answer, and the lesson answers them.
+- [ ] MCQs have no position-dependent choices, and the explanation covers the main distractor.
+- [ ] JP: the sentences are real or plausible, names are anonymised, there are `produce` cards, and the nuance is explained in Vietnamese.
+- [ ] Images use `/content-assets/<domain>/…`, and the files exist under `content/<domain>/assets/`.
