@@ -4,14 +4,16 @@
 # ACCESS_TEAM holds a real value (not the "<set-at-deploy>" placeholder), so it can never open production.
 DEV_BYPASS_AUTH=1
 # DEV_USER_EMAIL=dev@local
+# Keep these two EMPTY locally. Once wrangler.jsonc "vars" holds the real ACCESS_TEAM, the empty values
+# here override it, so the dev bypass keeps working. Do not delete them after you fill in the real team.
+ACCESS_TEAM=
+ACCESS_AUD=
 
 # Production config (NOT here):
 #   ACCESS_TEAM       wrangler.jsonc "vars" (team name, https://<team>.cloudflareaccess.com)
 #   ACCESS_AUD        secret: npx wrangler secret put ACCESS_AUD   (Access application AUD tag)
 # Never set vars in the dashboard: every deploy replaces them with wrangler.jsonc "vars".
-# Set both here only to test real JWT verification locally (and remove DEV_BYPASS_AUTH).
-# ACCESS_TEAM=
-# ACCESS_AUD=
+# To test real JWT verification locally instead: give both a real value above and remove DEV_BYPASS_AUTH.
 
 # Web Push (reminders). Base64url VAPID key pair: raw P-256 public point + private scalar `d`.
 # Generate a pair (either works; both print base64url):

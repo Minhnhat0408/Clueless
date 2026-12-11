@@ -103,6 +103,22 @@ describe("accessAuth middleware", () => {
     expect(dev.status).toBe(200);
   });
 
+  it("local override: blank ACCESS_TEAM/ACCESS_AUD keep the bypass even when the base vars hold the real team", async () => {
+    // The test bindings (vitest.config.ts) and .dev.vars blank both, mirroring the local-dev override.
+    expect(env.ACCESS_TEAM).toBe("");
+    expect(env.ACCESS_AUD).toBe("");
+    // Simulate wrangler.jsonc "vars" holding the real team, then the local blank override on top.
+    const base = { ...env, ACCESS_TEAM: TEAM };
+    const overridden = await app.request("/api/me", {}, { ...base, DEV_BYPASS_AUTH: "1", ACCESS_TEAM: env.ACCESS_TEAM, ACCESS_AUD: env.ACCESS_AUD });
+    expect(overridden.status).toBe(200);
+    // Without the override (real team + AUD, as deployed) the bypass is ignored.
+    const deployed = await app.request("/api/me", {}, { ...base, DEV_BYPASS_AUTH: "1", ACCESS_AUD: AUD });
+    expect(deployed.status).toBe(401);
+    // Real team but no AUD yet: fails closed rather than bypassing.
+    const noAud = await app.request("/api/me", {}, { ...base, DEV_BYPASS_AUTH: "1" });
+    expect(noAud.status).toBe(500);
+  });
+
   it("blank DEV_USER_EMAIL falls back to dev@local", async () => {
     const res = await app.request("/api/me", {}, bypassEnv({ DEV_USER_EMAIL: "  " }));
     expect(((await res.json()) as { email: string }).email).toBe("dev@local");

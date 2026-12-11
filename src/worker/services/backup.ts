@@ -117,7 +117,14 @@ export async function runBackup(
     }
     throw err;
   }
-  const deleted = await prune(env.BACKUP);
+  let deleted: string[];
+  try {
+    deleted = await prune(env.BACKUP);
+  } catch (err) {
+    // The new backup and latest.json are already written, so keep them (no rollback); only pruning failed.
+    console.error("backup failed during prune: today's backup is written and safe, old backups were not pruned", err);
+    throw err;
+  }
   return { day, keys: [...written].sort(), deleted };
 }
 

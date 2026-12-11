@@ -20,6 +20,9 @@ export default defineConfig({
               bindings: {
                 // Explicit so tests do not depend on the gitignored .dev.vars.
                 DEV_BYPASS_AUTH: "1",
+                // Blank so the real ACCESS_TEAM in wrangler.jsonc (filled at deploy) cannot turn the bypass off.
+                ACCESS_TEAM: "",
+                ACCESS_AUD: "",
                 TEST_MIGRATIONS: await readD1Migrations(join(import.meta.dirname, "migrations")),
               },
             },

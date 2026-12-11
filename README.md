@@ -85,11 +85,16 @@ Run in this order (the API fails closed with `500 auth_config` / `push_config` u
 
 ```
 npm ci
-cp .dev.vars.example .dev.vars      # DEV_BYPASS_AUTH=1: no Access locally (ignored once Access is configured)
+cp .dev.vars.example .dev.vars      # DEV_BYPASS_AUTH=1 + blank ACCESS_TEAM/ACCESS_AUD: no Access locally
 npm run db:migrate:local
 npm run content:build && npm run seed:local
 npm run dev                         # open the URL vite prints
 ```
+
+`.dev.vars` overrides `wrangler.jsonc` vars locally. Keep its blank `ACCESS_TEAM=` / `ACCESS_AUD=` lines even after
+you put the real team in `wrangler.jsonc`: the bypass is ignored whenever either holds a real value, so without
+the blank override `npm run dev` would answer every `/api` call with `500 auth_config`. The bypass never applies
+to the deployed Worker, which has no `.dev.vars`.
 
 Checks: `npm test` (vitest: `core` in node, `worker` in workerd), `npm run typecheck`, `npm run build`
 (its `postbuild` step fails if a precached chunk statically imports `assets/lazy/`).

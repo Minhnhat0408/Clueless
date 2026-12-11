@@ -107,7 +107,7 @@ export const realSend: PushSender = async (env, sub, payload) => {
   );
   const res = await fetch(sub.endpoint, request);
   // Only the status matters; release the body so the connection is not held until GC.
-  await res.body?.cancel();
+  await res.body?.cancel().catch(() => {});
   return { status: res.status };
 };
 
