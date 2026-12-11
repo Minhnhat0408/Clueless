@@ -9,13 +9,14 @@ import type { ContentBundle } from "./schema";
 /** D1 rejects statements > 100 KB; keep a margin. */
 export const MAX_STATEMENT_BYTES = 90_000;
 
-type SqlValue = string | number | null | undefined;
+export type SqlValue = string | number | boolean | null | undefined;
 
-/** SQL literal: strings quoted with single-quote doubling, absent → NULL. */
+/** SQL literal: strings quoted with single-quote doubling, booleans → 0/1, absent → NULL. */
 export function sqlLiteral(v: SqlValue): string {
   if (v === null || v === undefined) return "NULL";
+  if (typeof v === "boolean") return v ? "1" : "0";
   if (typeof v === "number") {
-    if (!Number.isFinite(v)) throw new Error(`non-finite number in seed: ${v}`);
+    if (!Number.isFinite(v)) throw new Error(`non-finite number in SQL literal: ${v}`);
     return String(v);
   }
   return `'${v.replaceAll("'", "''")}'`;
@@ -25,6 +26,15 @@ const json = (v: unknown): string | null => (v === undefined ? null : JSON.strin
 
 const encoder = new TextEncoder();
 
+/** Throws unless `sql` is under MAX_STATEMENT_BYTES (UTF-8); `what` names the row in the error. */
+export function assertStatementSize(sql: string, what: string, hint = "split the content"): string {
+  const bytes = encoder.encode(sql).length;
+  if (bytes >= MAX_STATEMENT_BYTES) {
+    throw new Error(`statement for ${what} is ${bytes} bytes (limit ${MAX_STATEMENT_BYTES}); ${hint}`);
+  }
+  return sql;
+}
+
 function upsert(table: string, row: Record<string, SqlValue>, seedRev: number): string {
   const cols = Object.keys(row);
   const values = cols.map((c) => sqlLiteral(row[c]));
@@ -33,13 +43,7 @@ function upsert(table: string, row: Record<string, SqlValue>, seedRev: number): 
     `INSERT INTO ${table} (${[...cols, "retired", "seed_rev"].join(", ")}) ` +
     `VALUES (${[...values, "0", String(seedRev)].join(", ")}) ` +
     `ON CONFLICT(id) DO UPDATE SET ${updates.join(", ")}, retired = 0, seed_rev = ${seedRev}`;
-  const bytes = encoder.encode(sql).length;
-  if (bytes >= MAX_STATEMENT_BYTES) {
-    throw new Error(
-      `seed statement for ${table} "${String(row.id)}" is ${bytes} bytes (limit ${MAX_STATEMENT_BYTES}); split the content`,
-    );
-  }
-  return sql;
+  return assertStatementSize(sql, `seed ${table} "${String(row.id)}"`);
 }
 
 export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {

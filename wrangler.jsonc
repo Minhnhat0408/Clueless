@@ -14,5 +14,6 @@
       "database_id": "local-placeholder",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "clueless-backup" }]
 }
