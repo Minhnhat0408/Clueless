@@ -102,12 +102,12 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
           step={++step}
           to={reviewCount > 0 ? "/review" : undefined}
           eyebrow="Ôn thẻ đến hạn"
-          title={reviewCount > 0 ? `${reviewCount} thẻ` : "Không còn thẻ cần ôn"}
+          title={reviewCount > 0 ? `${reviewCount} thẻ` : deferred > 0 ? "Đã đủ giới hạn hôm nay" : "Không còn thẻ cần ôn"}
           sub={
             reviewCount > 0
               ? `~${reviewMinutes(reviewCount)} phút${deferred > 0 ? ` · ${deferred} thẻ để mai` : ""}`
               : deferred > 0
-                ? `Đã đủ giới hạn hôm nay · ${deferred} thẻ để mai`
+                ? `${deferred} thẻ để mai`
                 : undefined
           }
           done={reviewCount === 0}

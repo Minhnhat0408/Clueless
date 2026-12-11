@@ -101,9 +101,22 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   }
   if (kind === "error") throw new ApiError(res.status, await errorMessage(res));
   if (res.status === 204) return undefined as T;
-  const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  let text: string;
+  try {
+    text = await res.text();
+  } catch {
+    throw new ApiError(0, "Không kết nối được máy chủ");
+  }
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ApiError(res.status, INVALID_RESPONSE);
+  }
 }
+
+/** A 2xx whose body is not JSON (proxy/edge page, truncated body). */
+export const INVALID_RESPONSE = "Phản hồi máy chủ không hợp lệ";
 
 async function errorMessage(res: Response): Promise<string> {
   try {

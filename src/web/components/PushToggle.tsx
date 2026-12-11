@@ -54,6 +54,12 @@ function toBody(sub: PushSubscription): { endpoint: string; keys: { p256dh: stri
   return { endpoint: sub.endpoint, keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" } };
 }
 
+/** Server error codes → Vietnamese; other errors pass through to notifyError unchanged. */
+function pushError(e: unknown): unknown {
+  if (e instanceof ApiError && e.message === "push_config") return new ApiError(e.status, "Máy chủ chưa cấu hình nhắc học");
+  return e;
+}
+
 function initialStatus(): Status {
   if (isIos() && !isStandalone()) return "ios-install";
   if (!pushSupported()) return "unsupported";
@@ -131,7 +137,7 @@ export function PushToggle() {
       toast.success("Đã bật nhắc học");
     } catch (e) {
       // API errors carry their own message; browser errors (subscribe/permission) get a generic one.
-      notifyError(e instanceof ApiError ? e : new Error("Không bật được nhắc học"));
+      notifyError(e instanceof ApiError ? pushError(e) : new Error("Không bật được nhắc học"));
     } finally {
       setBusy(false);
     }
@@ -152,7 +158,14 @@ export function PushToggle() {
       setStatus("off");
       toast.success("Đã tắt nhắc học");
     } catch (e) {
-      notifyError(e);
+      notifyError(pushError(e));
+      // Show what the browser actually has now (the unsubscribe in `finally` may have succeeded).
+      try {
+        const still = await (await getRegistration())?.pushManager.getSubscription();
+        setStatus(still ? "on" : "off");
+      } catch {
+        // keep the current status
+      }
     } finally {
       setBusy(false);
     }

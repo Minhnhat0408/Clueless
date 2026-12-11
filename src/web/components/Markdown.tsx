@@ -4,11 +4,12 @@ import { useNavigate } from "react-router";
 import { isAllowedImageSrc, isExternalHref, lessonToHtml } from "../lesson";
 
 // Lesson markdown is authored content from git, but it is still sanitised (defence in depth).
-let hooked = false;
-function purifier(): typeof DOMPurify {
-  if (hooked) return DOMPurify;
-  hooked = true;
-  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+// A private DOMPurify instance: the hook below must not leak into the global singleton that mermaid uses.
+let instance: ReturnType<typeof DOMPurify> | null = null;
+function purifier(): ReturnType<typeof DOMPurify> {
+  if (instance) return instance;
+  const p = DOMPurify(window);
+  p.addHook("afterSanitizeAttributes", (node) => {
     if (node.tagName === "A") {
       const href = node.getAttribute("href");
       if (href && isExternalHref(href, window.location.origin)) {
@@ -27,11 +28,17 @@ function purifier(): typeof DOMPurify {
       node.setAttribute("decoding", "async");
     }
   });
-  return DOMPurify;
+  instance = p;
+  return p;
 }
 
 function sanitize(html: string): string {
-  return purifier().sanitize(html, { ADD_ATTR: ["target"], FORBID_TAGS: ["style", "form", "input", "button"] });
+  return purifier().sanitize(html, {
+    USE_PROFILES: { html: true },
+    ADD_ATTR: ["target"],
+    FORBID_ATTR: ["style"],
+    FORBID_TAGS: ["style", "form", "input", "button", "audio", "video", "source", "iframe"],
+  });
 }
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";

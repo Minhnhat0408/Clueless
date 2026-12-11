@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, AuthExpiredError, classifyResponse, onAuthExpired } from "../../src/web/api";
+import { api, ApiError, AuthExpiredError, classifyResponse, INVALID_RESPONSE, onAuthExpired } from "../../src/web/api";
 
 const base = { type: "basic", redirected: false, status: 200, url: "https://clueless.example/api/today", contentType: "application/json" };
 
@@ -93,5 +93,30 @@ describe("api()", () => {
   it("returns undefined for 204", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
     await expect(api("/api/today/busy", { method: "POST" })).resolves.toBeUndefined();
+  });
+
+  it("throws ApiError(0) when fetch rejects (offline), without firing the auth listener", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }));
+    const listener = vi.fn();
+    const off = onAuthExpired(listener);
+    const err = await api("/api/today").catch((e: unknown) => e);
+    off();
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).not.toBeInstanceOf(AuthExpiredError);
+    expect((err as ApiError).status).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("throws a Vietnamese ApiError (not a SyntaxError) for a 200 with a non-JSON body", async () => {
+    for (const type of ["application/json", "text/plain"]) {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("oops <not json>", { status: 200, headers: { "content-type": type } })));
+      const err = await api("/api/today").catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).not.toBeInstanceOf(AuthExpiredError);
+      expect((err as ApiError).status).toBe(200);
+      expect((err as ApiError).message).toBe(INVALID_RESPONSE);
+    }
   });
 });

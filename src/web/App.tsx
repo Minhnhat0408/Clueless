@@ -33,7 +33,6 @@ export function App() {
         theme="system"
         position="top-center"
         richColors
-        closeButton
         offset={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
         mobileOffset={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
       />
