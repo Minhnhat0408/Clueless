@@ -61,7 +61,7 @@
     --surface-2: #27312c;
     --paper: #333f39;
     --ink: #eaf0ea;
-    --muted: #b9c5bd;
+    --muted: #c3cec6;
     --line: #4c5a52;
     --accent: #e9a23b;
     --accent-ink: #2a1a04;
@@ -87,7 +87,7 @@
     --stone-shadow: rgba(8, 18, 15, 0.55);
     --stone-number: rgba(234, 240, 234, 0.12);
 
-    --caustic: rgba(191, 220, 235, 0.1);
+    --caustic: rgba(191, 220, 235, 0.05);
     --grain-opacity: 0.07;
 
     color-scheme: dark;
@@ -154,7 +154,7 @@
   }
   :root {
     --mid: #2b3935;
-    --water-top: #1a5250;
+    --water-top: #16484a;
     --water-bottom: #153f3e;
     --water-line: rgba(191, 220, 235, 0.45);
     --ring: rgba(214, 236, 245, 0.5);
@@ -423,6 +423,7 @@ h3,
 }
 
 /* Ambient loops stop when the tab is hidden. */
+:root[data-hidden] .frog-lid,
 :root[data-hidden] .ambient *,
 :root[data-hidden] .ambient *::after,
 :root[data-hidden] .ambient-anim,

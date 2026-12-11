@@ -198,6 +198,8 @@ export function Review() {
   const flipOut = useRef<Animation | null>(null);
   const flipIn = useRef<"flip" | "fade" | null>(null);
   const flipping = useRef(false);
+  /** A 1–4 key pressed during the flip-out: applied as soon as the answer is shown (never dropped). */
+  const queuedRating = useRef<Rating | null>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
 
   // Initial load (StrictMode runs this twice: the stale run's result is dropped before touching `session`).
@@ -261,11 +263,11 @@ export function Review() {
   const reveal = useCallback(() => {
     const s = stateRef.current;
     if (s.status !== "ready" || s.revealed || s.cards.length === 0 || flipping.current) return;
+    // Leave the textarea right away so 1–4 rate instead of typing digits (also during the flip).
+    if (document.activeElement === answerRef.current) cardRef.current?.focus({ preventScroll: true });
     const show = (mode: "flip" | "fade") => {
       flipIn.current = mode;
       dispatch({ type: "reveal" });
-      // Leave the textarea so 1–4 rate instead of typing digits.
-      if (document.activeElement === answerRef.current) cardRef.current?.focus({ preventScroll: true });
     };
     const el = flipRef.current;
     if (!el || typeof el.animate !== "function" || prefersReducedMotion()) {
@@ -287,9 +289,12 @@ export function Review() {
     };
   }, []);
 
-  // Second half of the flip, once the answer is rendered.
+  // Second half of the flip, once the answer is rendered; then any rating key pressed meanwhile.
   useLayoutEffect(() => {
     if (!state.revealed) return;
+    const queued = queuedRating.current;
+    queuedRating.current = null;
+    if (queued !== null) void rateRef.current(queued);
     const mode = flipIn.current;
     flipIn.current = null;
     const el = flipRef.current;
@@ -430,6 +435,18 @@ export function Review() {
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (!stateRef.current.revealed) {
+        if (flipping.current) {
+          // Mid-flip: finish it now and apply the rating once the answer is on screen.
+          const q = keyRating(e.key);
+          if (q !== null) {
+            e.preventDefault();
+            if (!e.repeat) {
+              queuedRating.current = q;
+              flipOut.current?.finish();
+            }
+          }
+          return;
+        }
         // A focused button handles its own Space/Enter.
         if ((e.key === " " || e.key === "Enter") && !(t && isControl(t))) {
           e.preventDefault();
