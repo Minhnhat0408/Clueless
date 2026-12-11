@@ -1,16 +1,19 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, asc, count, countDistinct, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, isNull, lte, sql } from "drizzle-orm";
 import { studyDay } from "../../core/day";
 import { planToday } from "../../core/planner";
 import { computeStreak } from "../../core/streak";
 import type { TodayPlan, TopicSummary, TrackPlanInput } from "../../core/types";
 import { cards, cardState, dayFlags, domains, reviewLog, topicProgress, topics, tracks } from "../db/schema";
-import { isBusy } from "./days";
-import { countPendingNewCards, introduceNewCards } from "./lessons";
-import { getSettings } from "./settings";
-import { countTestRemaining } from "./tests";
+import { busyFromRows, busyQuery, isBusy } from "./days";
+import { countPendingNewCards, introduceNewCards, introducedOnQuery, pendingNewCardsQuery } from "./lessons";
+import { getSettings, settingsFromRows, settingsQuery } from "./settings";
+import { answeredOnQuery, countTestRemaining, pickFromRows, testCandidatesQuery } from "./tests";
 
 export { isBusy };
+
+type Db = ReturnType<typeof drizzle>;
+const n = (rows: { n: number }[]): number => rows[0]?.n ?? 0;
 
 /** GET /api/today: tops up new cards first (none on a busy day), then gathers counts and plans. */
 export async function getToday(db: D1Database, userId: number, now: Date): Promise<TodayPlan> {
@@ -40,6 +43,55 @@ export async function getToday(db: D1Database, userId: number, now: Date): Promi
   });
 }
 
+export interface ReminderPlan {
+  plan: TodayPlan;
+  reviewsDoneToday: number;
+}
+
+/**
+ * The Today plan for the reminder cron (FR11): READ-ONLY and ONE D1 round trip (a single batch), so a cron
+ * run stays inside the Free plan's per-invocation limits and never introduces cards before the user could
+ * still mark the day busy. The new-card top-up getToday would do is projected instead: on a non-busy day
+ * min(pending, newCardsPerDay − introduced today) cards are counted as due and no longer pending, which is
+ * exactly what getToday reports after its top-up. `streak` is not loaded (reminders never show it): 0.
+ */
+export async function getReminderPlan(db: D1Database, userId: number, now: Date): Promise<ReminderPlan> {
+  const today = studyDay(now);
+  const orm = drizzle(db);
+  const [trackQ, openQ, doneQ] = trackQueries(orm, userId, today);
+  const [settingsRows, busyRows, dueRows, pendingRows, introducedRows, reviewRows, trackRows, openTopics, doneToday, candidates, answeredRows] =
+    await orm.batch([
+      settingsQuery(orm, userId),
+      busyQuery(orm, userId, today),
+      dueCountQuery(orm, userId, now),
+      pendingNewCardsQuery(orm, userId),
+      introducedOnQuery(orm, userId, today),
+      reviewsOnQuery(orm, userId, today),
+      trackQ,
+      openQ,
+      doneQ,
+      testCandidatesQuery(orm, userId),
+      answeredOnQuery(orm, userId, today),
+    ]);
+  const settings = settingsFromRows(settingsRows);
+  const busy = busyFromRows(busyRows);
+  const pending = n(pendingRows);
+  const projected = busy ? 0 : Math.max(0, Math.min(pending, settings.newCardsPerDay - n(introducedRows)));
+  const reviewsDoneToday = n(reviewRows);
+  const plan = planToday({
+    studyDay: today,
+    settings,
+    dueCount: n(dueRows) + projected,
+    pendingNewCards: pending - projected,
+    busy,
+    reviewsDoneToday,
+    tracks: buildTrackPlans(trackRows, openTopics, doneToday),
+    testRemaining: pickFromRows({ settings, busy, candidates, answeredRows, now }).length,
+    streak: 0,
+  });
+  return { plan, reviewsDoneToday };
+}
+
 /** POST /api/today/busy (FR14). Idempotent. */
 export async function setBusy(db: D1Database, userId: number, now: Date): Promise<void> {
   await drizzle(db)
@@ -48,9 +100,9 @@ export async function setBusy(db: D1Database, userId: number, now: Date): Promis
     .onConflictDoUpdate({ target: [dayFlags.userId, dayFlags.studyDay], set: { busy: 1 } });
 }
 
-/** Due now, not suspended (leech), card and its topic not retired (same rule as the review queue). */
-export async function countDue(db: D1Database, userId: number, now: Date): Promise<number> {
-  const [row] = await drizzle(db)
+/** Due now, not suspended (leech), card and its topic not retired (same rule as the review queue). Unexecuted. */
+export function dueCountQuery(orm: Db, userId: number, now: Date) {
+  return orm
     .select({ n: count() })
     .from(cardState)
     .innerJoin(cards, eq(cards.id, cardState.cardId))
@@ -64,15 +116,22 @@ export async function countDue(db: D1Database, userId: number, now: Date): Promi
         eq(topics.retired, 0),
       ),
     );
-  return row?.n ?? 0;
 }
 
-export async function countReviewsOn(db: D1Database, userId: number, day: string): Promise<number> {
-  const [row] = await drizzle(db)
+export async function countDue(db: D1Database, userId: number, now: Date): Promise<number> {
+  return n(await dueCountQuery(drizzle(db), userId, now));
+}
+
+/** Reviews logged on study day `day`. Unexecuted. */
+export function reviewsOnQuery(orm: Db, userId: number, day: string) {
+  return orm
     .select({ n: count() })
     .from(reviewLog)
     .where(and(eq(reviewLog.userId, userId), eq(reviewLog.studyDay, day)));
-  return row?.n ?? 0;
+}
+
+export async function countReviewsOn(db: D1Database, userId: number, day: string): Promise<number> {
+  return n(await reviewsOnQuery(drizzle(db), userId, day));
 }
 
 /**
@@ -96,14 +155,9 @@ export async function loadStreak(db: D1Database, userId: number, today: string):
   );
 }
 
-/**
- * Per live track: lessons completed today, unlearned topic count and the next topic.
- * Next = the oldest started-but-incomplete topic; otherwise the lowest topic order across the
- * track's live domains (tie-break: domain order, then topic id).
- */
-async function loadTracks(db: D1Database, userId: number, today: string): Promise<TrackPlanInput[]> {
-  const orm = drizzle(db);
-  const [trackRows, openTopics, doneToday] = await Promise.all([
+/** The three unexecuted queries behind the per-track plan (see buildTrackPlans). */
+function trackQueries(orm: Db, userId: number, today: string) {
+  return [
     orm
       .select({ id: tracks.id, name: tracks.name, lessonsPerDay: tracks.lessonsPerDay })
       .from(tracks)
@@ -115,7 +169,9 @@ async function loadTracks(db: D1Database, userId: number, today: string): Promis
         title: topics.title,
         order: topics.orderIndex,
         domainName: domains.name,
-        domainOrder: domains.orderIndex,
+        // Aliased: a second bare "order_index" column would collide with topics.order_index when this query
+        // runs inside a batch (drizzle maps D1 batch rows from objects keyed by column name).
+        domainOrder: sql<number>`${domains.orderIndex}`.mapWith(Number).as("domain_order"),
         trackId: domains.trackId,
         startedAt: topicProgress.startedAt,
       })
@@ -130,8 +186,30 @@ async function loadTracks(db: D1Database, userId: number, today: string): Promis
       .innerJoin(domains, eq(domains.id, topics.domainId))
       .where(and(eq(topicProgress.userId, userId), eq(topicProgress.completedDay, today)))
       .groupBy(domains.trackId),
-  ]);
+  ] as const;
+}
 
+type TrackRow = { id: string; name: string; lessonsPerDay: number };
+type OpenTopicRow = {
+  id: string;
+  title: string;
+  order: number;
+  domainName: string;
+  domainOrder: number;
+  trackId: string;
+  startedAt: string | null;
+};
+
+/**
+ * Per live track: lessons completed today, unlearned topic count and the next topic.
+ * Next = the oldest started-but-incomplete topic; otherwise the lowest topic order across the
+ * track's live domains (tie-break: domain order, then topic id).
+ */
+function buildTrackPlans(
+  trackRows: TrackRow[],
+  openTopics: OpenTopicRow[],
+  doneToday: { trackId: string; n: number }[],
+): TrackPlanInput[] {
   const doneByTrack = new Map(doneToday.map((r) => [r.trackId, r.n]));
   return trackRows.map((t) => {
     const open = openTopics.filter((o) => o.trackId === t.id);
@@ -150,4 +228,10 @@ async function loadTracks(db: D1Database, userId: number, today: string): Promis
       remainingTopics: open.length,
     };
   });
+}
+
+async function loadTracks(db: D1Database, userId: number, today: string): Promise<TrackPlanInput[]> {
+  const [a, b, c] = trackQueries(drizzle(db), userId, today);
+  const [trackRows, openTopics, doneToday] = await Promise.all([a, b, c]);
+  return buildTrackPlans(trackRows, openTopics, doneToday);
 }

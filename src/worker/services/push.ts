@@ -6,7 +6,7 @@ import { studyDay } from "../../core/day";
 import { buildReminder, isWeekendDay, type Reminder, type ReminderKind } from "../../core/reminder";
 import { pushSubscriptions } from "../db/schema";
 import { type Env, isConfigured } from "../env";
-import { countReviewsOn, getToday } from "./today";
+import { getReminderPlan } from "./today";
 
 export type PushEnv = Pick<Env, "DB" | "VAPID_PUBLIC_KEY" | "VAPID_PRIVATE_KEY" | "VAPID_SUBJECT">;
 
@@ -112,8 +112,8 @@ export const realSend: PushSender = async (env, sub, payload) => {
 };
 
 /**
- * One cron run of `kind` (FR11). For every user with a subscription: plan today (same service as
- * GET /api/today), build the reminder, and — only if there is one — claim (user, kind, study day) in
+ * One cron run of `kind` (FR11). For every user with a subscription: plan today read-only
+ * (getReminderPlan: the same plan GET /api/today would show, without its new-card top-up), build the reminder, and — only if there is one — claim (user, kind, study day) in
  * notification_log with INSERT OR IGNORE. Only the run whose insert changed a row sends, so cron retries or
  * overlapping runs never deliver twice. Per-subscription outcome: 404/410 → deleted; other failure →
  * fail_count + 1 (deleted at MAX_FAIL_COUNT); success → fail_count reset. Never throws for one bad
@@ -166,8 +166,8 @@ async function remindUser(
   send: PushSender,
   summary: ReminderRunSummary,
 ): Promise<void> {
-  const plan = await getToday(env.DB, userId, now);
-  const reviewsDoneToday = kind === "evening" ? await countReviewsOn(env.DB, userId, day) : 0;
+  // Read-only, one D1 batch: the cron never introduces cards (the user may still mark the day busy).
+  const { plan, reviewsDoneToday } = await getReminderPlan(env.DB, userId, now);
   const reminder = buildReminder(kind, plan, isWeekend, reviewsDoneToday);
   if (!reminder) return; // nothing to say: leave the slot unclaimed
 

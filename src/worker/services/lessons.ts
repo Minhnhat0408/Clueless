@@ -123,13 +123,28 @@ const stateJoin = (userId: number) => and(eq(cardState.cardId, cards.id), eq(car
 const pendingWhere = (topicId?: string) =>
   and(isNull(cardState.cardId), eq(cards.retired, 0), topicId === undefined ? undefined : eq(cards.topicId, topicId));
 
-export async function countPendingNewCards(db: D1Database, userId: number, topicId?: string): Promise<number> {
-  const [row] = await drizzle(db)
+type Db = ReturnType<typeof drizzle>;
+
+/** Cards of completed topics not yet introduced (unexecuted `{ n }` count query). */
+export function pendingNewCardsQuery(orm: Db, userId: number, topicId?: string) {
+  return orm
     .select({ n: count() })
     .from(cards)
     .innerJoin(topicProgress, completedJoin(userId))
     .leftJoin(cardState, stateJoin(userId))
     .where(pendingWhere(topicId));
+}
+
+/** Cards introduced on study day `day` (unexecuted `{ n }` count query). */
+export function introducedOnQuery(orm: Db, userId: number, day: string) {
+  return orm
+    .select({ n: count() })
+    .from(cardState)
+    .where(and(eq(cardState.userId, userId), eq(cardState.introducedDay, day)));
+}
+
+export async function countPendingNewCards(db: D1Database, userId: number, topicId?: string): Promise<number> {
+  const [row] = await pendingNewCardsQuery(drizzle(db), userId, topicId);
   return row?.n ?? 0;
 }
 
@@ -150,10 +165,7 @@ export async function introduceNewCards(db: D1Database, userId: number, now: Dat
   if (await isBusy(db, userId, today)) return 0;
   const { newCardsPerDay } = await getSettings(db, userId);
   const orm = drizzle(db);
-  const [done] = await orm
-    .select({ n: count() })
-    .from(cardState)
-    .where(and(eq(cardState.userId, userId), eq(cardState.introducedDay, today)));
+  const [done] = await introducedOnQuery(orm, userId, today);
   const cap = newCardsPerDay - (done?.n ?? 0);
   if (cap <= 0) return 0;
 

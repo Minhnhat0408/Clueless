@@ -9,12 +9,15 @@ function isKey(k: string): k is keyof Settings {
   return (KEYS as string[]).includes(k);
 }
 
-/** One row per (user, key); missing or unreadable values fall back to the defaults. */
-export async function getSettings(db: D1Database, userId: number): Promise<Settings> {
-  const rows = await drizzle(db)
-    .select({ key: settings.key, valueJson: settings.valueJson })
-    .from(settings)
-    .where(eq(settings.userId, userId));
+type Db = ReturnType<typeof drizzle>;
+
+/** The user's settings rows (unexecuted query: await it, or put it in a batch). */
+export function settingsQuery(orm: Db, userId: number) {
+  return orm.select({ key: settings.key, valueJson: settings.valueJson }).from(settings).where(eq(settings.userId, userId));
+}
+
+/** Rows → settings; missing or unreadable values fall back to the defaults. */
+export function settingsFromRows(rows: { key: string; valueJson: string }[]): Settings {
   const out: Settings = { ...DEFAULT_SETTINGS };
   for (const { key, valueJson } of rows) {
     if (!isKey(key)) continue;
@@ -26,6 +29,11 @@ export async function getSettings(db: D1Database, userId: number): Promise<Setti
     }
   }
   return out;
+}
+
+/** One row per (user, key); missing or unreadable values fall back to the defaults. */
+export async function getSettings(db: D1Database, userId: number): Promise<Settings> {
+  return settingsFromRows(await settingsQuery(drizzle(db), userId));
 }
 
 /** Upserts the given keys (already validated by the route) and returns the merged settings. */

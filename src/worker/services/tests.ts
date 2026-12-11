@@ -4,7 +4,7 @@ import { studyDay } from "../../core/day";
 import { applyReview, newState, reviveCard, scoreToRating, serializeCard, storedDueAt } from "../../core/fsrs";
 import { buildGradingPrompt } from "../../core/grading";
 import { isDueForTest, pickTestQuestions } from "../../core/test-picker";
-import type { AnswerResult, Rating, Score, TestQuestion } from "../../core/types";
+import type { AnswerResult, Rating, Score, Settings, TestQuestion } from "../../core/types";
 import { cardState, domains, questions, questionState, testAttempts, topicProgress, topics } from "../db/schema";
 import { isBusy } from "./days";
 import { badRequest, conflict, isUniqueViolation, notFound } from "./errors";
@@ -84,16 +84,9 @@ function chunks<T>(xs: T[], size = IN_CHUNK): T[][] {
 // Picking
 // ---------------------------------------------------------------------------
 
-/**
- * Today's remaining test question ids: at most `testSize` per study day (minus questions already
- * answered today), none on a busy day (FR14). Shared by GET /api/test/today and /api/today.
- */
-async function pickForToday(db: D1Database, userId: number, now: Date): Promise<string[]> {
-  const today = studyDay(now);
-  const orm = drizzle(db);
-  const [settings, busy, candidates, answeredRows] = await Promise.all([
-    getSettings(db, userId),
-    isBusy(db, userId, today),
+/** Test candidates (live questions of completed topics + this user's due) for the picker (unexecuted). */
+export function testCandidatesQuery(orm: Db, userId: number) {
+  return (
     orm
       .select({ id: questions.id, topicCompletedDay: topicProgress.completedDay, dueAt: questionState.dueAt })
       .from(questions)
@@ -108,21 +101,51 @@ async function pickForToday(db: D1Database, userId: number, now: Date): Promise<
       )
       // user_id in the ON clause: another user's state must neither hide nor reschedule this user's questions.
       .leftJoin(questionState, and(eq(questionState.questionId, questions.id), eq(questionState.userId, userId)))
-      .where(liveQuestion),
-    orm
-      .selectDistinct({ id: testAttempts.questionId })
-      .from(testAttempts)
-      .where(and(eq(testAttempts.userId, userId), eq(testAttempts.studyDay, today))),
-  ]);
-  if (busy) return [];
-  const answeredToday = new Set(answeredRows.map((r) => r.id));
+      .where(liveQuestion)
+  );
+}
+
+/** Question ids this user answered on `day` (unexecuted). */
+export function answeredOnQuery(orm: Db, userId: number, day: string) {
+  return orm
+    .selectDistinct({ id: testAttempts.questionId })
+    .from(testAttempts)
+    .where(and(eq(testAttempts.userId, userId), eq(testAttempts.studyDay, day)));
+}
+
+/** Pure part of the daily pick: at most `testSize` per study day minus today's answers, none when busy. */
+export function pickFromRows(input: {
+  settings: Settings;
+  busy: boolean;
+  candidates: { id: string; topicCompletedDay: string | null; dueAt: string | null }[];
+  answeredRows: { id: string }[];
+  now: Date;
+}): string[] {
+  if (input.busy) return [];
+  const answeredToday = new Set(input.answeredRows.map((r) => r.id));
   return pickTestQuestions({
-    candidates: candidates.map((c) => ({ id: c.id, topicCompletedDay: c.topicCompletedDay!, dueAt: c.dueAt })),
+    candidates: input.candidates.map((c) => ({ id: c.id, topicCompletedDay: c.topicCompletedDay!, dueAt: c.dueAt })),
     answeredToday,
-    today,
-    now: now.toISOString(),
-    size: settings.testSize - answeredToday.size,
+    today: studyDay(input.now),
+    now: input.now.toISOString(),
+    size: input.settings.testSize - answeredToday.size,
   });
+}
+
+/**
+ * Today's remaining test question ids: at most `testSize` per study day (minus questions already
+ * answered today), none on a busy day (FR14). Shared by GET /api/test/today and /api/today.
+ */
+async function pickForToday(db: D1Database, userId: number, now: Date): Promise<string[]> {
+  const today = studyDay(now);
+  const orm = drizzle(db);
+  const [settings, busy, candidates, answeredRows] = await Promise.all([
+    getSettings(db, userId),
+    isBusy(db, userId, today),
+    testCandidatesQuery(orm, userId),
+    answeredOnQuery(orm, userId, today),
+  ]);
+  return pickFromRows({ settings, busy, candidates, answeredRows, now });
 }
 
 /** /api/today `test.remaining`: exactly what GET /api/test/today would serve now. */
