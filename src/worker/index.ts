@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { accessAuth } from "./auth";
 import type { AppEnv } from "./env";
+import api from "./routes";
 
 const app = new Hono<AppEnv>();
 
@@ -13,6 +14,7 @@ app.get("/api/login", (c) => c.redirect("/", 302));
 app.use("/api/*", accessAuth());
 
 app.get("/api/me", (c) => c.json({ userId: c.var.userId, email: c.var.email }));
+app.route("/api", api);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 

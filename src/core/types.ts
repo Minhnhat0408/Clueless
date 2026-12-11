@@ -28,3 +28,92 @@ export interface FsrsCard {
 export type Rating = 1 | 2 | 3 | 4;
 /** LLM grading score, 0..3 */
 export type Score = 0 | 1 | 2 | 3;
+
+// ---------------------------------------------------------------------------
+// API types shared by the worker and the web app (Task 5).
+// ---------------------------------------------------------------------------
+
+/** Per-user caps, editable in Settings. Lessons per day come from `tracks.lessons_per_day`. */
+export interface Settings {
+  newCardsPerDay: number;
+  maxReviewsPerDay: number;
+  testSize: number;
+  /** New lessons pause while more than this many cards are due. */
+  backlogPause: number;
+}
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
+  newCardsPerDay: 15,
+  maxReviewsPerDay: 150,
+  testSize: 8,
+  backlogPause: 200,
+});
+
+/** Busy mode (FR14): the whole day's review queue is capped at this many reviews. */
+export const BUSY_REVIEW_CAP = 10;
+/** Content runway warning (FR13): a track with fewer unlearned topics than this is flagged. */
+export const LOW_RUNWAY_BELOW = 5;
+
+export interface TopicSummary {
+  id: string;
+  title: string;
+  domainName: string;
+}
+
+export interface TrackPlanInput {
+  id: string;
+  name: string;
+  lessonsPerDay: number;
+  completedToday: number;
+  next: TopicSummary | null;
+  remainingTopics: number;
+}
+
+export interface PlanInput {
+  studyDay: string;
+  settings: Settings;
+  dueCount: number;
+  pendingNewCards: number;
+  busy: boolean;
+  reviewsDoneToday: number;
+  tracks: TrackPlanInput[];
+  testRemaining: number;
+  streak: number;
+}
+
+export type PauseReason = "backlog" | "pending" | "busy";
+
+export interface TodayPlan {
+  studyDay: string;
+  /** `due` = raw due count; `remainingCap` = reviews still allowed today. */
+  reviews: { due: number; remainingCap: number };
+  test: { remaining: number };
+  lessons: { trackId: string; trackName: string; topic: TopicSummary | null; doneForToday: boolean }[];
+  pausedNewLessons: boolean;
+  pauseReason: PauseReason | null;
+  busy: boolean;
+  lowRunway: { trackId: string; remainingTopics: number }[];
+  streak: number;
+}
+
+export interface TopicProgress {
+  startedAt: string | null;
+  completedAt: string | null;
+  completedDay: string | null;
+  preAnswers: string[] | null;
+}
+
+/** GET /api/topics/:id. `lessonMd` stays null until the lesson was started (answer-first, FR3). */
+export interface TopicDetail {
+  topic: TopicSummary & { trackId: string; roadmapUrl: string | null; sources: string[] };
+  lessonMd: string | null;
+  preQuestions: string[];
+  progress: TopicProgress | null;
+}
+
+export interface CompleteResult {
+  /** Cards introduced into FSRS by this call (may include older completed topics' leftovers). */
+  introduced: number;
+  /** This topic's cards still waiting for a future day's new-card budget. */
+  queued: number;
+}
