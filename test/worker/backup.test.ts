@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PROGRESS_TABLES } from "../../src/worker/db/schema";
 import { type BackupFile, exportProgress, runBackup, toRestoreSql } from "../../src/worker/services/backup";
 
@@ -135,6 +135,47 @@ describe("backup", () => {
     await clearProgress();
     await applyRestore(stmts);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it("pages across a page boundary (pageSize + 1 rows) and still round-trips", async () => {
+    await seedProgress(); // 2,500 review_log rows; 2 users
+    const before = await snapshot();
+    const file = await exportProgress(env.DB, { pageSize: 2 });
+    expect(file.tables.users).toHaveLength(2);
+    expect(file.tables.review_log).toHaveLength(2500);
+
+    const small = await exportProgress(env.DB, { pageSize: 2499 }); // review_log = pageSize + 1
+    expect(small.tables.review_log).toEqual(file.tables.review_log);
+
+    await clearProgress();
+    await applyRestore(toRestoreSql(small));
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("export fails loudly (table + PK) on a row that could not be restored", async () => {
+    await env.DB.prepare(
+      "INSERT INTO topic_progress (user_id, topic_id, pre_answers_json) VALUES (1, 'huge-topic', ?)",
+    )
+      .bind(JSON.stringify(["x".repeat(95_000)]))
+      .run();
+    await expect(exportProgress(env.DB)).rejects.toThrow(/topic_progress.*user_id=1.*topic_id=huge-topic.*bytes/s);
+  });
+
+  it("runBackup logs and rethrows on failure without touching existing backups", async () => {
+    await env.BACKUP.put("backups/2026-10-01.json", "{}");
+    await env.DB.prepare(
+      "INSERT INTO topic_progress (user_id, topic_id, pre_answers_json) VALUES (1, 'huge-topic', ?)",
+    )
+      .bind("x".repeat(95_000))
+      .run();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(runBackup(env, new Date("2026-12-12T20:00:00.000Z"))).rejects.toThrow(/bytes/);
+      expect(spy).toHaveBeenCalledWith("backup failed", expect.any(Error));
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await backupKeys()).toEqual(["backups/2026-10-01.json"]);
   });
 
   it("rejects unknown tables, unknown columns, and other versions", () => {

@@ -34,7 +34,11 @@ export type BackupFile = {
 
 export const BACKUP_PREFIX = "backups/";
 export const BACKUPS_KEPT = 8;
-const PAGE_SIZE = 1000;
+/**
+ * Rows per SELECT. Large on purpose: D1 allows only ~50 queries per invocation
+ * on Workers Free, and each table costs ⌊rows / PAGE_SIZE⌋ + 1 queries.
+ */
+export const PAGE_SIZE = 20_000;
 const BACKUP_KEY = /^backups\/\d{4}-\d{2}-\d{2}\.json$/;
 
 /**
@@ -68,33 +72,61 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/** Reads every progress table in pages of 1000 rows. Not a point-in-time snapshot (fine at 03:00 JST). */
-export async function exportProgress(db: D1Database, now = new Date()): Promise<BackupFile> {
+/**
+ * Reads every progress table in pages of `pageSize` rows. Every row is also
+ * turned into its restore statement, so a row that could not be restored
+ * (≥ 90 KB statement) fails the weekly backup instead of the recovery.
+ * Not a point-in-time snapshot (fine at 03:00 JST Sunday).
+ */
+export async function exportProgress(
+  db: D1Database,
+  { now = new Date(), pageSize = PAGE_SIZE }: { now?: Date; pageSize?: number } = {},
+): Promise<BackupFile> {
   const tables: BackupFile["tables"] = {};
   for (const t of PROGRESS_TABLES) {
     const rows: Record<string, unknown>[] = [];
-    for (let offset = 0; ; offset += PAGE_SIZE) {
+    for (let offset = 0; ; offset += pageSize) {
       const { results } = await db
         .prepare(`SELECT * FROM ${t} ORDER BY ${TABLES[t].orderBy} LIMIT ? OFFSET ?`)
-        .bind(PAGE_SIZE, offset)
+        .bind(pageSize, offset)
         .all<Record<string, unknown>>();
+      for (const row of results) restoreStatement(t, row, pkLabel(t, row));
       rows.push(...results);
-      if (results.length < PAGE_SIZE) break;
+      if (results.length < pageSize) break;
     }
     tables[t] = rows;
   }
   return { version: 1, createdAt: now.toISOString(), tables };
 }
 
+/** `table(user_id=1, topic_id=x)` for error messages. */
+function pkLabel(t: ProgressTable, row: Record<string, unknown>): string {
+  const pk = TABLES[t].orderBy.split(", ").map((c) => `${c}=${String(row[c])}`);
+  return `${t}(${pk.join(", ")})`;
+}
+
 /**
  * Writes `backups/<studyDay>.json` (a second run on the same study day
- * overwrites it), then deletes all but the newest 8 backups.
+ * overwrites it), then deletes all but the newest 8 backups. On failure logs
+ * `console.error("backup failed", err)` and rethrows; existing backups are untouched.
  */
 export async function runBackup(
   env: { DB: D1Database; BACKUP: R2Bucket },
   now: Date,
 ): Promise<{ key: string; deleted: string[] }> {
-  const file = await exportProgress(env.DB, now);
+  try {
+    return await backupAndPrune(env, now);
+  } catch (err) {
+    console.error("backup failed", err);
+    throw err;
+  }
+}
+
+async function backupAndPrune(
+  env: { DB: D1Database; BACKUP: R2Bucket },
+  now: Date,
+): Promise<{ key: string; deleted: string[] }> {
+  const file = await exportProgress(env.DB, { now });
   const key = `${BACKUP_PREFIX}${studyDay(now)}.json`;
   await env.BACKUP.put(key, JSON.stringify(file), { httpMetadata: { contentType: "application/json" } });
 
@@ -144,15 +176,20 @@ export function toRestoreSql(file: BackupFile): string[] {
     if (!Array.isArray(rows)) throw new Error(`table ${t} is not an array`);
     rows.forEach((row: unknown, i) => {
       if (!isPlainObject(row)) throw new Error(`${t}[${i}] is not an object`);
-      const cols = Object.keys(row);
-      if (cols.length === 0) throw new Error(`${t}[${i}] has no columns`);
-      for (const c of cols) {
-        if (!COLUMNS[t]!.has(c)) throw new Error(`unknown column in backup: ${t}.${JSON.stringify(c)}`);
-      }
-      const values = cols.map((c) => sqlLiteral(toSqlValue(row[c], `${t}[${i}].${c}`)));
-      const sql = `INSERT OR REPLACE INTO ${t} (${cols.join(", ")}) VALUES (${values.join(", ")})`;
-      out.push(assertStatementSize(sql, `${t}[${i}]`, "row too large to restore in one statement"));
+      out.push(restoreStatement(t, row, `${t}[${i}]`));
     });
   }
   return out;
+}
+
+/** One `INSERT OR REPLACE` for `row`; validates columns/values and the 90 KB limit. `what` labels errors. */
+function restoreStatement(t: ProgressTable, row: Record<string, unknown>, what: string): string {
+  const cols = Object.keys(row);
+  if (cols.length === 0) throw new Error(`${what} has no columns`);
+  for (const c of cols) {
+    if (!COLUMNS[t]!.has(c)) throw new Error(`unknown column in backup: ${t}.${JSON.stringify(c)}`);
+  }
+  const values = cols.map((c) => sqlLiteral(toSqlValue(row[c], `${what}.${c}`)));
+  const sql = `INSERT OR REPLACE INTO ${t} (${cols.join(", ")}) VALUES (${values.join(", ")})`;
+  return assertStatementSize(sql, what, "row too large to restore in one statement");
 }
