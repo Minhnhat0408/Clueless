@@ -2,12 +2,23 @@ import type { Score } from "./types";
 
 export const SCORE_FORMAT_LINE = 'SCORE: <0-3>/3 · thiếu: <ý còn thiếu hoặc "không">';
 
+const TASK_LINE = "Hãy chấm câu trả lời của người học trên thang 0–3 dựa trên rubric bên dưới.";
+
+/**
+ * Copy-paste prompt for grading a free-text answer in Claude (FR5). With `domainName` the grader role
+ * is a strict examiner of that domain (e.g. "Backend", "Tiếng Nhật thương mại"); without it, the
+ * original senior backend reviewer.
+ */
 export function buildGradingPrompt(
   q: { prompt: string; modelAnswer: string; rubric: string[] },
   userAnswer: string,
+  opts: { domainName?: string } = {},
 ): string {
+  const role = opts.domainName
+    ? `Bạn là giám khảo nghiêm khắc về ${opts.domainName}.`
+    : "Bạn là một senior backend engineer đang review rất nghiêm khắc.";
   return [
-    "Bạn là một senior backend engineer đang review rất nghiêm khắc. Hãy chấm câu trả lời của người học trên thang 0–3 dựa trên rubric bên dưới.",
+    `${role} ${TASK_LINE}`,
     "",
     "Thang điểm: 0 = sai hoặc không trả lời được; 1 = chỉ đúng một phần nhỏ; 2 = đúng ý chính nhưng thiếu ý quan trọng; 3 = đúng và đủ các ý theo rubric.",
     "",

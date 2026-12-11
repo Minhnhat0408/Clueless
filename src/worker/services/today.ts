@@ -8,6 +8,7 @@ import { cards, cardState, dayFlags, domains, reviewLog, topicProgress, topics, 
 import { isBusy } from "./days";
 import { countPendingNewCards, introduceNewCards } from "./lessons";
 import { getSettings } from "./settings";
+import { countTestRemaining } from "./tests";
 
 const DAY_MS = 86_400_000;
 /** How far back review days are read for the streak. */
@@ -49,11 +50,6 @@ export async function setBusy(db: D1Database, userId: number, now: Date): Promis
     .insert(dayFlags)
     .values({ userId, studyDay: studyDay(now), busy: 1 })
     .onConflictDoUpdate({ target: [dayFlags.userId, dayFlags.studyDay], set: { busy: 1 } });
-}
-
-/** Task 7 replaces: number of daily-test questions still to answer today. */
-export async function countTestRemaining(_db: D1Database, _userId: number, _now: Date): Promise<number> {
-  return 0;
 }
 
 /** Due now, not suspended (leech), card and its topic not retired (same rule as the review queue). */

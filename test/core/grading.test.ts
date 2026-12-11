@@ -49,4 +49,18 @@ describe("buildGradingPrompt", () => {
     expect(out).toContain(answer);
     expect(out).toContain('SCORE: <0-3>/3 · thiếu: <ý còn thiếu hoặc "không">');
   });
+
+  it("without a domain keeps the senior backend reviewer role", () => {
+    expect(out.split("\n")[0]).toContain("senior backend engineer");
+  });
+
+  it("with a domain name uses a strict examiner of that domain, same SCORE line", () => {
+    const jp = buildGradingPrompt(q, answer, { domainName: "Tiếng Nhật thương mại" });
+    const first = jp.split("\n")[0]!;
+    expect(first).toContain("Bạn là giám khảo nghiêm khắc về Tiếng Nhật thương mại");
+    expect(first).not.toContain("backend");
+    expect(jp.split("\n").at(-1)).toBe(out.split("\n").at(-1));
+    expect(jp).toContain('SCORE: <0-3>/3 · thiếu: <ý còn thiếu hoặc "không">');
+    expect(jp).toContain(answer);
+  });
 });

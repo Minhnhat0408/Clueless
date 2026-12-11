@@ -6,6 +6,7 @@ import { ApiError, badRequest } from "./services/errors";
 import { completeTopic, getTopic, startTopic } from "./services/lessons";
 import { flagCard, getReviewQueue, submitReview } from "./services/review";
 import { getSettings, updateSettings } from "./services/settings";
+import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
 import { getToday, setBusy } from "./services/today";
 
 /** Authenticated API, mounted at /api. Guarded here (exactly once) so every route below requires Access. */
@@ -32,6 +33,18 @@ const ReviewBody = z.strictObject({
   durationMs: z.int().min(0).max(3_600_000),
 });
 const FlagBody = z.strictObject({ reason: z.string().trim().min(1).max(500) });
+const AnswerBody = z.strictObject({
+  clientAttemptId: z.string().min(8).max(64),
+  questionId: z.string().min(1).max(200),
+  userAnswer: z.string().max(5000).optional(),
+  choiceIndex: z.int().min(0).optional(),
+});
+const GradeBody = z.strictObject({
+  attemptId: z.int().min(1),
+  score: z.literal([0, 1, 2, 3]),
+  grader: z.enum(["self", "claude"]),
+  note: z.string().max(1000).optional(),
+});
 
 async function parseBody<T extends z.ZodType>(c: Context<AppEnv>, schema: T): Promise<z.infer<T>> {
   let raw: unknown;
@@ -85,6 +98,18 @@ api.post("/cards/:id/flag", async (c) => {
   const { reason } = await parseBody(c, FlagBody);
   await flagCard(c.env.DB, c.var.userId, c.req.param("id"), reason, new Date());
   return c.json({ ok: true });
+});
+
+api.get("/test/today", async (c) => c.json(await getTestToday(c.env.DB, c.var.userId, new Date())));
+
+api.post("/test/answer", async (c) => {
+  const body = await parseBody(c, AnswerBody);
+  return c.json(await submitAnswer(c.env.DB, c.var.userId, body, new Date()));
+});
+
+api.post("/test/grade", async (c) => {
+  const body = await parseBody(c, GradeBody);
+  return c.json(await gradeAttempt(c.env.DB, c.var.userId, body, new Date()));
 });
 
 api.onError((err, c) => {

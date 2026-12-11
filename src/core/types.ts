@@ -117,3 +117,35 @@ export interface CompleteResult {
   /** This topic's cards still waiting for a future day's new-card budget. */
   queued: number;
 }
+
+// ---------------------------------------------------------------------------
+// Daily test (Task 7, FR5).
+// ---------------------------------------------------------------------------
+
+/** GET /api/test/today item. Never carries the answer, explanation, model answer or rubric. */
+export interface TestQuestion {
+  questionId: string;
+  kind: "mcq" | "free";
+  prompt: string;
+  /** mcq only, in authored order: the client shuffles for display and posts back the original index. */
+  choices?: string[];
+  topicTitle: string;
+}
+
+/** POST /api/test/answer for an mcq: graded and scheduled immediately. */
+export interface McqAnswerResult {
+  attemptId: number;
+  correct: boolean;
+  answerIndex: number;
+  explanation: string;
+}
+
+/** POST /api/test/answer for a free question: ungraded until POST /api/test/grade. */
+export interface FreeAnswerResult {
+  attemptId: number;
+  modelAnswer: string;
+  rubric: string[];
+  gradingPrompt: string;
+}
+
+export type AnswerResult = McqAnswerResult | FreeAnswerResult;

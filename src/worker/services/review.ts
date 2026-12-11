@@ -5,7 +5,7 @@ import { applyReview, previewIntervals, reviveCard, serializeCard } from "../../
 import { remainingReviewCap } from "../../core/planner";
 import type { Rating } from "../../core/types";
 import { cardFlags, cards, cardState, domains, reviewLog, topics } from "../db/schema";
-import { conflict, notFound } from "./errors";
+import { conflict, isUniqueViolation, notFound } from "./errors";
 import { getSettings } from "./settings";
 import { countReviewsOn, isBusy } from "./today";
 
@@ -97,13 +97,6 @@ async function findOwnReview(db: D1Database, userId: number, clientReviewId: str
   const { nextDueAt } = JSON.parse(row.revlogJson ?? "{}") as { nextDueAt?: unknown };
   if (typeof nextDueAt !== "string") throw new Error(`review_log ${clientReviewId} has no nextDueAt`);
   return { nextDueAt };
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  for (let e: unknown = err; e instanceof Error; e = e.cause) {
-    if (e.message.includes("UNIQUE constraint failed")) return true;
-  }
-  return false;
 }
 
 /**

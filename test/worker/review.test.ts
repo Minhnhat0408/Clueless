@@ -212,7 +212,9 @@ describe("POST /api/review", () => {
     await learn("ta");
     const uid = await userId(A);
     const before = await stateOf(uid, "ta-c01");
+    const t0 = Date.now();
     const res = await review("ta-c01", 3, "client-good-1");
+    const t1 = Date.now();
     expect(res.status).toBe(200);
     const { nextDueAt } = (await res.json()) as { nextDueAt: string };
     const after = await stateOf(uid, "ta-c01");
@@ -222,11 +224,15 @@ describe("POST /api/review", () => {
 
     const logs = await env.DB.prepare("SELECT * FROM review_log WHERE user_id = ?").bind(uid).all();
     expect(logs.results).toHaveLength(1);
+    // Derive the study day from the stored review time (not the clock now): no 04:00 JST rollover race.
+    const reviewedAt = new Date(logs.results[0]!.reviewed_at as string);
+    expect(reviewedAt.getTime()).toBeGreaterThanOrEqual(t0);
+    expect(reviewedAt.getTime()).toBeLessThanOrEqual(t1);
     expect(logs.results[0]).toMatchObject({
       client_review_id: "client-good-1",
       card_id: "ta-c01",
       rating: 3,
-      study_day: studyDay(new Date()),
+      study_day: studyDay(reviewedAt),
       duration_ms: 1234,
     });
     expect(JSON.parse(logs.results[0]!.revlog_json as string)).toMatchObject({ rating: 3, nextDueAt });
