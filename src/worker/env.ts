@@ -9,8 +9,6 @@
  */
 export type Env = {
   DB: D1Database;
-  /** Weekly progress backups (`backups/<studyDay>/<table>.json` + `backups/latest.json`, newest 8 days kept). */
-  BACKUP: R2Bucket;
   /** Access application AUD tag. Secret. */
   ACCESS_AUD?: string;
   /** Zero Trust team name (`https://<team>.cloudflareaccess.com`). wrangler.jsonc var. */

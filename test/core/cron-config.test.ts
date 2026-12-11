@@ -51,11 +51,10 @@ describe("wrangler.jsonc ↔ CRON_JOBS", () => {
     }
   });
 
-  it("morning/evening run Mon–Fri, backup Saturday 18:00 UTC (= Sunday 03:00 JST)", () => {
+  it("morning/evening run Mon–Fri", () => {
     expect(Object.fromEntries(CRON_JOBS)).toEqual({
       "0 0 * * mon-fri": "morning",
       "0 12 * * mon-fri": "evening",
-      "0 18 * * sat": "backup",
     });
   });
 });

@@ -17,7 +17,6 @@
     "seed:local": "wrangler d1 execute clueless --local --file dist-content/seed.sql",
     "report": "tsx scripts/report.ts",
     "seed:remote": "wrangler d1 execute clueless --remote --file dist-content/seed.sql",
-    "restore": "tsx scripts/restore.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply clueless --local",
     "db:migrate:remote": "wrangler d1 migrations apply clueless --remote",

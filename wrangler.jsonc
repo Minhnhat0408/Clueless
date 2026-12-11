@@ -1,6 +1,6 @@
 // ⚠ `wrangler deploy` reads the BUILT copy of this file (dist/clueless/wrangler.json, written by
 // `npm run build` via @cloudflare/vite-plugin), so always run `npm run build` after editing it
-// (`npm run deploy` does both). `wrangler d1 …` / `wrangler r2 …` / `wrangler secret …` read this root file.
+// (`npm run deploy` does both). `wrangler d1 …` / `wrangler secret …` read this root file.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "clueless",
@@ -17,11 +17,10 @@
       "binding": "DB",
       "database_name": "clueless",
       // `npx wrangler d1 create clueless` prints the real id; paste it here before the first remote command.
-      "database_id": "local-placeholder",
+      "database_id": "b25545ab-70cf-484e-96eb-b13568c04a27",
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "clueless-backup" }],
   // Plain-text config. Every deploy REPLACES the Worker's vars with exactly these values, so never edit
   // vars in the dashboard — fill them in here, then build + deploy. A value still at "<set-at-deploy>"
   // counts as unset (src/worker/env.ts `isConfigured`): /api answers 500 auth_config / push_config.
@@ -31,10 +30,10 @@
   // `npx wrangler secret put VAPID_PRIVATE_KEY`, `npx wrangler secret put VAPID_SUBJECT` (mailto:…).
   "vars": {
     "ACCESS_TEAM": "<set-at-deploy>",
-    "VAPID_PUBLIC_KEY": "<set-at-deploy>"
+    "VAPID_PUBLIC_KEY": "BIGr-waQ7C7IxwYNDoBILduQdT-apInqkrZ6namMuHhIEsS-yNoFl-YU2AhsYkEav_hTGEQyj4c8YdLm9GoHm00"
   },
   // UTC; must equal the keys of CRON_JOBS in src/worker/cron-jobs.ts (test/core/cron-config.test.ts).
   // Cloudflare numbers weekdays 1 = Sunday … 7 = Saturday, so days are named, never numbered.
-  // 09:00 JST Mon–Fri morning push, 21:00 JST Mon–Fri evening nudge, 03:00 JST Sunday weekly backup.
-  "triggers": { "crons": ["0 0 * * mon-fri", "0 12 * * mon-fri", "0 18 * * sat"] }
+  // 09:00 JST Mon–Fri morning push, 21:00 JST Mon–Fri evening nudge.
+  "triggers": { "crons": ["0 0 * * mon-fri", "0 12 * * mon-fri"] }
 }

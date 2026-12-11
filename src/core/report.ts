@@ -13,8 +13,6 @@ export interface ReportData {
   runway: { trackId: string; remainingTopics: number }[];
   reviews30d: number;
   retention30d: number | null;
-  /** Newest R2 backup (backups/latest.json), or why it is unknown; null = unknown. */
-  backup: { studyDay: string; createdAt: string; rows: number } | string | null;
 }
 
 const WEAKEST_LIMIT = 10;
@@ -92,18 +90,8 @@ export function renderReport(data: ReportData): string {
       ),
     ),
     "",
-    "## Backup",
-    "",
-    `- Newest backup: ${backupLine(data.backup)}`,
-    "",
   ];
   return out.join("\n");
-}
-
-function backupLine(b: ReportData["backup"]): string {
-  if (b === null) return "unknown";
-  if (typeof b === "string") return b;
-  return `study day ${b.studyDay} (${b.rows} rows, written ${b.createdAt})`;
 }
 
 /** `lapses` from a serialized FSRS card; plain read (no Date revival needed). 0 when absent/invalid. */

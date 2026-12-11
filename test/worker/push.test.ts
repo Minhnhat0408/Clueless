@@ -436,7 +436,6 @@ describe("realSend", () => {
 describe("handleScheduled", () => {
   const jobs = () => ({
     runReminders: vi.fn(async () => ({ users: 0, claimed: 0, sent: 0, failed: 0, removed: 0 })),
-    runBackup: vi.fn(async () => ({ key: "backups/x.json", deleted: [] as string[] })),
   });
   const now = new Date("2026-12-12T18:00:00Z");
 
@@ -447,15 +446,6 @@ describe("handleScheduled", () => {
     const j = jobs();
     await handleScheduled(cron, pushEnv(), now, j);
     expect(j.runReminders).toHaveBeenCalledWith(expect.anything(), kind, now);
-    expect(j.runBackup).not.toHaveBeenCalled();
-  });
-
-  it("0 18 * * sat → weekly backup", async () => {
-    const j = jobs();
-    const e = pushEnv();
-    await handleScheduled("0 18 * * sat", e, now, j);
-    expect(j.runBackup).toHaveBeenCalledWith(e, now);
-    expect(j.runReminders).not.toHaveBeenCalled();
   });
 
   it("the Worker's scheduled export runs the job inside ctx.waitUntil, keyed to scheduledTime", async () => {
@@ -477,6 +467,5 @@ describe("handleScheduled", () => {
     const j = jobs();
     await expect(handleScheduled("*/5 * * * *", pushEnv(), now, j)).resolves.toBeUndefined();
     expect(j.runReminders).not.toHaveBeenCalled();
-    expect(j.runBackup).not.toHaveBeenCalled();
   });
 });
