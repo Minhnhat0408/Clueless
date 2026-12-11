@@ -289,6 +289,12 @@ function FreeAnswer({ busy, onSubmit }: { busy: boolean; onSubmit: (answer: stri
   );
 }
 
+/** iOS Safari often ignores `select()` on text controls; `setSelectionRange` covers it. */
+function selectAll(el: HTMLTextAreaElement) {
+  el.select();
+  el.setSelectionRange(0, el.value.length);
+}
+
 function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (answered: boolean) => void }) {
   const [pasted, setPasted] = useState("");
   const [selfScore, setSelfScore] = useState<Score | null>(null);
@@ -358,8 +364,8 @@ function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (ans
             value={result.gradingPrompt}
             rows={6}
             autoFocus
-            onFocus={(e) => e.currentTarget.select()}
-            onClick={(e) => e.currentTarget.select()}
+            onFocus={(e) => selectAll(e.currentTarget)}
+            onClick={(e) => selectAll(e.currentTarget)}
             className="mt-2 block w-full resize-y rounded-xl border border-line bg-bg px-3 py-2 font-mono text-xs leading-relaxed"
           />
         )}
