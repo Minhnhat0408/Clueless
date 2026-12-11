@@ -243,6 +243,22 @@ describe("backup", () => {
     expect(() => toRestoreSql(file)).toThrow(/bytes/);
   });
 
+  it("a failed same-day rerun also drops latest.json (it would name a partly deleted day)", async () => {
+    await env.DB.prepare("INSERT INTO users (id, email, created_at) VALUES (1, 'me@example.com', '2026-12-01T00:00:00.000Z')").run();
+    await runBackup(env, SUNDAY_0500_JST);
+    expect(await backupKeys()).toContain("backups/latest.json");
+    await env.DB.prepare("INSERT INTO topic_progress (user_id, topic_id, pre_answers_json) VALUES (1, 'huge-topic', ?)")
+      .bind("x".repeat(95_000))
+      .run();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(runBackup(env, new Date("2026-12-13T10:00:00.000Z"))).rejects.toThrow(/bytes/);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await backupKeys()).not.toContain("backups/latest.json");
+  });
+
   it("keeps the newest 8 study days (per-table prefixes and legacy single files), never latest.json", async () => {
     const days = Array.from({ length: 10 }, (_, i) => `2026-10-${String(i + 1).padStart(2, "0")}`);
     for (const d of days.slice(0, 5)) await env.BACKUP.put(`backups/${d}.json`, "{}"); // legacy layout

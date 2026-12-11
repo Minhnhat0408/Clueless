@@ -3,7 +3,7 @@
 // Runtime-agnostic: no Workers (D1/R2) or node types, so both the worker cron
 // (services/backup.ts) and scripts/restore.ts (tsx, node typecheck project) import it.
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
-import { assertStatementSize, sqlLiteral, type SqlValue } from "../../content/sql";
+import { assertStatementSize, MAX_STATEMENT_BYTES, sqlLiteral, type SqlValue } from "../../content/sql";
 import {
   cardFlags,
   cardState,
@@ -76,6 +76,10 @@ const encoder = new TextEncoder();
 export function restoreSizeBound(json: string): number {
   let quotes = 0;
   for (let i = json.indexOf("'"); i >= 0; i = json.indexOf("'", i + 1)) quotes++;
+  // Fast path without encoding: UTF-8 needs at most 3 bytes per UTF-16 code unit, so a row whose
+  // 3 × length bound is already under the limit needs no exact byte count (that is almost every row).
+  const loose = json.length * 3 + quotes + STATEMENT_OVERHEAD;
+  if (loose < MAX_STATEMENT_BYTES) return loose;
   return encoder.encode(json).length + quotes + STATEMENT_OVERHEAD;
 }
 

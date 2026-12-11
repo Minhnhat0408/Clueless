@@ -32,7 +32,8 @@ Run in this order (the API fails closed with `500 auth_config` / `push_config` u
    commands read the root `wrangler.jsonc`.
 5. **Schema:** `npm run db:migrate:remote`.
 6. **Content:** `npm run content:build && npm run seed:remote`.
-7. **Secrets** (they survive deploys):
+7. **Secrets** (they survive deploys; before the first deploy wrangler asks whether to create the Worker
+   to hold them: answer yes):
    - `npx wrangler secret put VAPID_PRIVATE_KEY` (the private half from step 3)
    - `npx wrangler secret put VAPID_SUBJECT` (a `mailto:` URL, e.g. `mailto:you@example.com`)
    - `npx wrangler secret put ACCESS_AUD`: the Access application's AUD tag. It only exists once the Access

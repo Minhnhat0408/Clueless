@@ -77,7 +77,8 @@ async function exportTable(
  * Writes `backups/<studyDay>/<table>.json` for every progress table (a second run on the same study day
  * overwrites them), then `backups/latest.json`, then deletes all but the newest 8 study days. Not a
  * point-in-time snapshot (fine at 03:00 JST Sunday). On failure logs `console.error("backup failed", err)`,
- * removes the objects this run already wrote, and rethrows; other days and latest.json are untouched.
+ * removes the objects this run already wrote (and latest.json if it names this same study day), and rethrows;
+ * other days are untouched.
  */
 export async function runBackup(
   env: { DB: D1Database; BACKUP: R2Bucket },
@@ -105,7 +106,15 @@ export async function runBackup(
     await env.BACKUP.put(LATEST_KEY, JSON.stringify(latest), { httpMetadata: { contentType: "application/json" } });
   } catch (err) {
     console.error("backup failed", err);
-    if (written.length > 0) await env.BACKUP.delete(written).catch(() => {});
+    if (written.length > 0) {
+      await env.BACKUP.delete(written).catch(() => {});
+      // A same-day rerun just removed objects latest.json may point at: drop it rather than let it lie.
+      const latest = (await (await env.BACKUP.get(LATEST_KEY).catch(() => null))?.json().catch(() => null)) as
+        | Partial<LatestBackup>
+        | null
+        | undefined;
+      if (latest?.studyDay === day) await env.BACKUP.delete(LATEST_KEY).catch(() => {});
+    }
     throw err;
   }
   const deleted = await prune(env.BACKUP);
