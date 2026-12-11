@@ -9,3 +9,8 @@ export function studyDay(now: Date): string {
 export function dayStartUtc(day: string): Date {
   return new Date(Date.parse(`${day}T00:00:00Z`) - SHIFT_MS);
 }
+
+/** Calendar arithmetic on a `YYYY-MM-DD` study-day string (n may be negative). */
+export function addDays(day: string, n: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}

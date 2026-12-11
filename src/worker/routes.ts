@@ -4,6 +4,7 @@ import { accessAuth } from "./auth";
 import type { AppEnv } from "./env";
 import { ApiError, badRequest } from "./services/errors";
 import { completeTopic, getTopic, startTopic } from "./services/lessons";
+import { getHeatmap, getMastery, getProgress } from "./services/progress";
 import { flagCard, getReviewQueue, submitReview } from "./services/review";
 import { getSettings, updateSettings } from "./services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
@@ -32,6 +33,7 @@ const ReviewBody = z.strictObject({
   rating: z.literal([1, 2, 3, 4]),
   durationMs: z.int().min(0).max(3_600_000),
 });
+const HeatmapQuery = z.object({ weeks: z.coerce.number().int().min(1).max(104).default(26) });
 const FlagBody = z.strictObject({ reason: z.string().trim().min(1).max(500) });
 const AnswerBody = z.strictObject({
   clientAttemptId: z.string().min(8).max(64),
@@ -111,6 +113,16 @@ api.post("/test/grade", async (c) => {
   const body = await parseBody(c, GradeBody);
   return c.json(await gradeAttempt(c.env.DB, c.var.userId, body, new Date()));
 });
+
+api.get("/progress", async (c) => c.json(await getProgress(c.env.DB, c.var.userId, new Date())));
+
+api.get("/progress/heatmap", async (c) => {
+  const parsed = HeatmapQuery.safeParse(c.req.query());
+  if (!parsed.success) throw badRequest(`invalid query: ${z.prettifyError(parsed.error)}`);
+  return c.json(await getHeatmap(c.env.DB, c.var.userId, new Date(), parsed.data.weeks));
+});
+
+api.get("/progress/mastery", async (c) => c.json(await getMastery(c.env.DB, c.var.userId)));
 
 api.onError((err, c) => {
   if (err instanceof ApiError) return c.json({ error: err.message }, err.status);

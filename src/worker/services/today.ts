@@ -79,7 +79,7 @@ export async function countReviewsOn(db: D1Database, userId: number, day: string
   return row?.n ?? 0;
 }
 
-async function loadStreak(db: D1Database, userId: number, today: string): Promise<number> {
+export async function loadStreak(db: D1Database, userId: number, today: string): Promise<number> {
   const since = new Date(Date.parse(`${today}T00:00:00Z`) - STREAK_LOOKBACK_DAYS * DAY_MS).toISOString().slice(0, 10);
   const rows = await drizzle(db)
     .selectDistinct({ day: reviewLog.studyDay })
