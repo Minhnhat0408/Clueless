@@ -4,7 +4,13 @@ import { z } from "zod";
 
 /** Slug ids: lowercase ascii, digits, dashes. Used as DB primary keys and FSRS card ids. */
 export const Id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "id must be a lowercase slug (a-z, 0-9, -)");
-const Text = z.string().trim().min(1);
+/** C0 controls (except \t \n \r) and DEL: invisible in review, usually a copy/paste accident. */
+export const CONTROL_CHAR = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+const Text = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((s) => !CONTROL_CHAR.test(s), { message: "contains a control character (only \\n, \\r, \\t allowed)" });
 
 // ---- content/domains.yaml --------------------------------------------------
 
@@ -48,7 +54,7 @@ export const CardInput = z
     back: Text,
     extra: Text.optional(),
   })
-  .refine((c) => c.kind !== "cloze" || /\{\{c\d+::[^}]+\}\}/.test(c.front), {
+  .refine((c) => c.kind !== "cloze" || /\{\{c\d+::(.+?)\}\}/s.test(c.front), {
     message: "cloze card front must contain {{c1::...}}",
     path: ["front"],
   });

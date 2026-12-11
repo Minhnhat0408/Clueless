@@ -184,6 +184,27 @@ describe("loadContent", () => {
     await expectContentError(await tree({ "be/02-b/items.yaml": null }), join("be", "02-b", "items.yaml"), /missing/);
   });
 
+  it("rejects control characters (other than \\n \\r \\t) in text with the file path", async () => {
+    const root = await tree({
+      "be/02-b/items.yaml": `cards:\n  - { id: k, kind: qa, front: "bad\\0char", back: b }\n`,
+    });
+    await expectContentError(root, join("be", "02-b", "items.yaml"), /control character/);
+    // newline + tab are fine
+    const ok = await tree({
+      "be/02-b/items.yaml": `cards:\n  - { id: k, kind: qa, front: "line1\\n\\tline2", back: b }\n`,
+    });
+    await expect(loadContent(ok)).resolves.toBeTruthy();
+  });
+
+  it("accepts a cloze answer containing a single } (JS destructuring)", async () => {
+    // `{{c1::const { a } = obj}}`: the answer has a `}` that is not part of the closing `}}`.
+    const root = await tree({
+      "be/02-b/items.yaml": `cards:\n  - { id: k, kind: cloze, front: "JS: {{c1::const { a } = obj}}", back: "const { a } = obj" }\n`,
+    });
+    const b = await loadContent(root);
+    expect(b.cards.find((c) => c.id === "k")?.front).toBe("JS: {{c1::const { a } = obj}}");
+  });
+
   it("ignores <domain>/assets", async () => {
     const root = await tree({ "be/assets/diagram.svg": "<svg/>" });
     const b = await loadContent(root);

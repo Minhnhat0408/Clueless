@@ -12,6 +12,7 @@ import type { z } from "zod";
 import {
   type Card,
   type ContentBundle,
+  CONTROL_CHAR,
   ContentError,
   DomainsFile,
   ItemsFile,
@@ -109,6 +110,7 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
         throw new ContentError(lessonPath, `topic domain "${fm.domain}" does not match its folder "${domainDir}"`);
       }
       if (body.trim() === "") throw new ContentError(lessonPath, "lesson body is empty");
+      if (CONTROL_CHAR.test(body)) throw new ContentError(lessonPath, "lesson body contains a control character (only \\n, \\r, \\t allowed)");
       claim(fm.id, lessonPath);
       topics.push({ ...fm, lessonMd: body });
 

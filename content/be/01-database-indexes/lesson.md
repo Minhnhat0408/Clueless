@@ -19,15 +19,23 @@ Không có index, database phải **full table scan**: đọc từng page của 
 
 Phần lớn index (PostgreSQL, MySQL InnoDB) là **B-tree**: cây cân bằng, mỗi node là một page chứa các key đã sắp xếp. Tìm một key chỉ cần đi từ root xuống leaf, khoảng `log(n)` lần đọc page. Các leaf node được nối với nhau nên **range scan** (`BETWEEN`, `ORDER BY`) chỉ cần đi tiếp sang leaf kế bên.
 
+Node có n key thì có n + 1 con: key nhỏ hơn separator đi sang trái, lớn hơn hoặc bằng đi sang phải.
+
 ```mermaid
 flowchart TD
   R[Root: 50] --> A[Branch: 20 / 35]
   R --> B[Branch: 70 / 85]
-  A --> L1[Leaf: 10 15 20]
-  A --> L2[Leaf: 25 30 35]
-  B --> L3[Leaf: 55 60 70]
+  A --> L1[Leaf: 10 15]
+  A --> L2[Leaf: 20 25 30]
+  A --> L3[Leaf: 35 40 45]
+  B --> L4[Leaf: 50 55 60]
+  B --> L5[Leaf: 70 75 80]
+  B --> L6[Leaf: 85 90]
   L1 -.-> L2
   L2 -.-> L3
+  L3 -.-> L4
+  L4 -.-> L5
+  L5 -.-> L6
 ```
 
 ## Cái giá phải trả
