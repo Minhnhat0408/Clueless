@@ -1,11 +1,21 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import type { AnswerResult, FreeAnswerResult, GradeInput, McqAnswerResult, Score, TestQuestion } from "../../core/types";
+import { studyDay } from "../../core/day";
+import type { AnswerResult, FreeAnswerResult, GradeInput, McqAnswerResult, Me, Score, TestQuestion } from "../../core/types";
 import { api } from "../api";
 import { CheckIcon, LilyPad } from "../components/icons";
 import { InlineMarkdown, Markdown } from "../components/Markdown";
 import { markdownToHtml } from "../lesson";
+import {
+  addPending,
+  parsePending,
+  PENDING_KEY,
+  pendingFor,
+  prunePending,
+  removePending,
+  type PendingGrade,
+} from "../lib/pending";
 import { gradeChoice, MAX_ANSWER, pastePreview, shuffledOrder, testErrorAction } from "../lib/test";
 import { useApiQuery } from "../useApi";
 
@@ -14,22 +24,64 @@ import { useApiQuery } from "../useApi";
  * posted back. Free answers get a copy-paste grading prompt for Claude; the user pastes Claude's
  * `SCORE: n/3 · thiếu: …` line back (live-parsed) or self-grades 0–3.
  */
+// localStorage can be missing or throw (private mode, blocked storage): pending grades are then memory-only.
+function readStore(): PendingGrade[] {
+  try {
+    return parsePending(localStorage.getItem(PENDING_KEY));
+  } catch {
+    return [];
+  }
+}
+
+function updateStore(fn: (list: PendingGrade[]) => PendingGrade[]): void {
+  try {
+    const next = fn(readStore());
+    if (next.length > 0) localStorage.setItem(PENDING_KEY, JSON.stringify(next));
+    else localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // storage unavailable
+  }
+}
+
+type Item = { type: "pending"; pending: PendingGrade } | { type: "question"; q: TestQuestion };
+
+function itemKey(it: Item): string {
+  return it.type === "pending" ? `pending-${it.pending.attemptId}` : it.q.questionId;
+}
+
 export function Test() {
   const { data, error, loading, reload } = useApiQuery<TestQuestion[]>("/api/test/today");
-  // Snapshot of the first successful load: later refetches must not reshuffle the running test.
-  const [questions, setQuestions] = useState<TestQuestion[] | null>(null);
-  if (data && questions === null) setQuestions(data);
+  const me = useApiQuery<Me>("/api/me");
+  // Ungraded free answers from an earlier visit (reload / app restart), pruned to recent study days.
+  const [pending] = useState<PendingGrade[]>(() => {
+    const today = studyDay(new Date());
+    let kept: PendingGrade[] = [];
+    updateStore((list) => (kept = prunePending(list, today)));
+    return kept;
+  });
+  // Snapshot once both loads settle: later refetches must not reshuffle the running test.
+  const [items, setItems] = useState<Item[] | null>(null);
+  const meSettled = me.data !== undefined || me.error !== undefined;
+  const email = me.data?.email ?? null;
+  if (items === null && meSettled && (data || (error && pending.length > 0))) {
+    const mine = pendingFor(pending, email);
+    const pendingIds = new Set(mine.map((p) => p.questionId));
+    setItems([
+      ...mine.map((p): Item => ({ type: "pending", pending: p })),
+      ...(data ?? []).filter((q) => !pendingIds.has(q.questionId)).map((q): Item => ({ type: "question", q })),
+    ]);
+  }
 
   return (
     <section>
       <h1 className="mb-4 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Test hằng ngày</h1>
-      {questions ? (
-        questions.length === 0 ? (
+      {items ? (
+        items.length === 0 ? (
           <EndScreen title="Không còn câu test nào hôm nay" note="Câu hỏi đến từ các bài đã học xong từ hôm trước." />
         ) : (
-          <Runner questions={questions} />
+          <Runner items={items} email={email} />
         )
-      ) : loading ? (
+      ) : loading || !meSettled ? (
         <div className="slab h-64 animate-pulse" aria-busy="true" aria-label="Đang tải" />
       ) : error ? (
         <div className="slab px-4 py-6 text-center">
@@ -43,39 +95,41 @@ export function Test() {
   );
 }
 
-function Runner({ questions }: { questions: TestQuestion[] }) {
+function Runner({ items, email }: { items: Item[]; email: string | null }) {
   const [index, setIndex] = useState(0);
   const [done, setDone] = useState(0);
 
-  if (index >= questions.length) {
-    return <EndScreen title="Xong test hôm nay" note={`Đã làm ${done}/${questions.length} câu.`} />;
+  if (index >= items.length) {
+    return <EndScreen title="Xong test hôm nay" note={`Đã làm ${done}/${items.length} câu.`} />;
   }
-  const q = questions[index]!;
+  const item = items[index]!;
+  const topicTitle = item.type === "pending" ? item.pending.topicTitle : item.q.topicTitle;
+  const last = index === items.length - 1;
+  const onNext = (answered: boolean) => {
+    if (answered) setDone((n) => n + 1);
+    setIndex((i) => i + 1);
+  };
   return (
     <>
       <div className="mb-4">
         <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="min-w-0 truncate text-muted">{q.topicTitle}</span>
+          <span className="min-w-0 truncate text-muted">{topicTitle}</span>
           <span className="shrink-0 font-display text-base font-bold tabular-nums">
             <span className="sr-only">Câu </span>
             {index + 1}
-            <span className="font-medium text-muted"> / {questions.length}</span>
+            <span className="font-medium text-muted"> / {items.length}</span>
           </span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-          <div className="h-full rounded-full bg-done transition-[width]" style={{ width: `${(index / questions.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-done transition-[width]" style={{ width: `${(index / items.length) * 100}%` }} />
         </div>
       </div>
-      {/* key: a fresh presentation (shuffle + attempt id) per question */}
-      <QuestionView
-        key={q.questionId}
-        q={q}
-        last={index === questions.length - 1}
-        onNext={(answered) => {
-          if (answered) setDone((n) => n + 1);
-          setIndex((i) => i + 1);
-        }}
-      />
+      {/* key: a fresh presentation (shuffle + attempt id) per item */}
+      {item.type === "pending" ? (
+        <PendingView key={itemKey(item)} pending={item.pending} onNext={onNext} />
+      ) : (
+        <QuestionView key={itemKey(item)} q={item.q} email={email} last={last} onNext={onNext} />
+      )}
     </>
   );
 }
@@ -118,7 +172,26 @@ function handleError(e: unknown): boolean {
   return skip;
 }
 
-function QuestionView({ q, last, onNext }: { q: TestQuestion; last: boolean; onNext: (answered: boolean) => void }) {
+/** A free answer submitted earlier (before a reload): only the grading step is left. */
+function PendingView({ pending, onNext }: { pending: PendingGrade; onNext: (answered: boolean) => void }) {
+  return (
+    <article className="slab grain px-4 py-5 md:px-7 md:py-6">
+      <p className="relative text-[13px] font-semibold text-done-text">Tự luận · chưa chấm</p>
+      <Markdown source={pending.prompt} render={markdownToHtml} className="card-face relative mt-1" />
+      <p className="relative mt-2 text-sm text-muted">Bạn đã nộp bài này nhưng chưa lưu điểm — chấm xong mới tính.</p>
+      <FreeResult
+        result={pending.result}
+        onDone={() => {
+          updateStore((list) => removePending(list, pending.attemptId));
+          onNext(true);
+        }}
+      />
+    </article>
+  );
+}
+
+function QuestionView(props: { q: TestQuestion; email: string | null; last: boolean; onNext: (answered: boolean) => void }) {
+  const { q, email, last, onNext } = props;
   // One attempt id per presentation, reused on retry so a lost response replays instead of double-answering.
   const [clientAttemptId] = useState(() => crypto.randomUUID());
   const { busy, run } = useLock();
@@ -131,6 +204,20 @@ function QuestionView({ q, last, onNext }: { q: TestQuestion; last: boolean; onN
           method: "POST",
           json: { clientAttemptId, questionId: q.questionId, ...body },
         });
+        if (q.kind === "free" && "gradingPrompt" in r) {
+          // Survives a reload before grading (the user leaves the app to ask Claude).
+          const entry: PendingGrade = {
+            email,
+            questionId: q.questionId,
+            clientAttemptId,
+            attemptId: r.attemptId,
+            studyDay: studyDay(new Date()),
+            topicTitle: q.topicTitle,
+            prompt: q.prompt,
+            result: r,
+          };
+          updateStore((list) => addPending(list, entry));
+        }
         setResult(r);
       } catch (e) {
         if (handleError(e)) onNext(false);
@@ -150,7 +237,13 @@ function QuestionView({ q, last, onNext }: { q: TestQuestion; last: boolean; onN
           onChoose={(choiceIndex) => void submit({ choiceIndex })}
         />
       ) : result ? (
-        <FreeResult result={result as FreeAnswerResult} onNext={onNext} />
+        <FreeResult
+          result={result as FreeAnswerResult}
+          onDone={() => {
+            updateStore((list) => removePending(list, result.attemptId));
+            onNext(true);
+          }}
+        />
       ) : (
         <FreeAnswer busy={busy} onSubmit={(userAnswer) => void submit({ userAnswer })} />
       )}
@@ -188,6 +281,8 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
           const isAnswer = result !== null && original === result.answerIndex;
           const isWrongPick = result !== null && original === chosen && !result.correct;
           const state = isAnswer ? "answer" : isWrongPick ? "wrong" : result ? "dim" : chosen === original ? "pending" : "idle";
+          // Once a choice was sent, only that one stays tappable (to retry it) until the result arrives.
+          const locked = busy || result !== null || (chosen !== null && chosen !== original);
           const cls: Record<typeof state, string> = {
             idle: "bg-surface-2/60 shadow-[inset_0_0_0_1.5px_var(--line)] hover:shadow-[inset_0_0_0_1.5px_var(--muted)] active:bg-surface-2",
             pending: "bg-accent-soft shadow-[inset_0_0_0_2px_var(--accent)]",
@@ -199,7 +294,7 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
             <li key={original}>
               <button
                 type="button"
-                disabled={busy || result !== null}
+                disabled={locked}
                 aria-pressed={chosen === original}
                 onClick={() => {
                   setChosen(original);
@@ -232,6 +327,11 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
           );
         })}
       </ul>
+      {chosen !== null && !busy && !result && (
+        <p role="status" className="relative mt-2 text-sm text-warn">
+          Chưa gửi được — chạm lại lựa chọn đã chọn để thử lại.
+        </p>
+      )}
       {result && (
         <div
           role="status"
@@ -293,7 +393,8 @@ function selectAll(el: HTMLTextAreaElement) {
   el.setSelectionRange(0, el.value.length);
 }
 
-function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (answered: boolean) => void }) {
+/** `onDone`: graded, or the attempt can't be graded any more (409 already_graded / 404): drop it and move on. */
+function FreeResult({ result, onDone }: { result: FreeAnswerResult; onDone: () => void }) {
   const [pasted, setPasted] = useState("");
   const [selfScore, setSelfScore] = useState<Score | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -319,9 +420,9 @@ function FreeResult({ result, onNext }: { result: FreeAnswerResult; onNext: (ans
       try {
         await api("/api/test/grade", { method: "POST", json: body });
         toast.success(`Đã lưu điểm ${choice.score}/3`);
-        onNext(true);
+        onDone();
       } catch (e) {
-        if (handleError(e)) onNext(true);
+        if (handleError(e)) onDone();
       }
     });
   }

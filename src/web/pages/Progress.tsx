@@ -181,9 +181,20 @@ function padPath(cx: number, cy: number, r: number, seed: number): string {
 function Mark({ c, x, y, seed }: { c: HeatCell; x: number; y: number; seed: number }) {
   const cx = x + CELL / 2;
   const cy = y + CELL / 2;
+  if (c.testOnly) return <TestOnlyMark cx={cx} cy={cy} r={CELL / 2 - 1.5} />;
   if (c.kind === "active") return <path d={padPath(cx, cy, CELL / 2, seed)} style={{ fill: `var(--heat-${c.level})` }} />;
   if (c.kind === "rest") return <circle cx={cx} cy={cy} r={1.7} style={{ fill: "var(--heat-rest)" }} />;
   return <circle cx={cx} cy={cy} r={CELL / 2 - 1.5} style={{ fill: "none", stroke: "var(--heat-0)", strokeWidth: 1.2 }} />;
+}
+
+/** Tests answered but no cards reviewed: a ringed bud, never confused with an empty (missed) day. */
+function TestOnlyMark({ cx, cy, r }: { cx: number; cy: number; r: number }) {
+  return (
+    <>
+      <circle cx={cx} cy={cy} r={r} style={{ fill: "none", stroke: "var(--heat-2)", strokeWidth: 1.4 }} />
+      <circle cx={cx} cy={cy} r={r / 2.2} style={{ fill: "var(--heat-2)" }} />
+    </>
+  );
 }
 
 function Heatmap({ days }: { days: HeatmapDay[] }) {
@@ -287,6 +298,12 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
             <circle cx="6" cy="6" r="1.7" style={{ fill: "var(--heat-rest)" }} />
           </svg>
           Nghỉ cuối tuần
+        </li>
+        <li className="flex items-center gap-1.5">
+          <svg width="12" height="12" aria-hidden="true">
+            <TestOnlyMark cx={6} cy={6} r={4.5} />
+          </svg>
+          Chỉ làm test
         </li>
         <li className="flex items-center gap-1.5">
           <svg width="14" height="14" aria-hidden="true">

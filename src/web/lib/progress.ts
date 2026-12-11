@@ -63,6 +63,8 @@ export interface HeatCell {
   correct: number;
   level: HeatLevel;
   kind: CellKind;
+  /** Active with test answers but no reviews: drawn differently so it never reads as a missed day. */
+  testOnly: boolean;
   isToday: boolean;
 }
 
@@ -93,7 +95,8 @@ export function buildHeatGrid(days: readonly HeatmapDay[], today: string, weeks 
       const active = !future && (reviews > 0 || tests > 0);
       if (active) activeDays++;
       const kind: CellKind = future ? "future" : active ? "active" : row >= 5 ? "rest" : "empty";
-      cells.push({ day, col, row, reviews, tests, correct, level: heatLevel(reviews), kind, isToday: day === today });
+      const testOnly = active && reviews === 0;
+      cells.push({ day, col, row, reviews, tests, correct, level: heatLevel(reviews), kind, testOnly, isToday: day === today });
       if (day.endsWith("-01")) monthLabels.push({ col, label: monthLabel(day) });
     }
   }

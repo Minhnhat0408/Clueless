@@ -32,12 +32,15 @@ function purifier(): ReturnType<typeof DOMPurify> {
   return p;
 }
 
-function sanitize(html: string): string {
+const FORBID_TAGS = ["style", "form", "input", "button", "audio", "video", "source", "iframe"];
+
+/** `extraForbid`: more tags to drop; a dropped element keeps its text (DOMPurify KEEP_CONTENT), so `a` unwraps. */
+function sanitize(html: string, extraForbid: string[] = []): string {
   return purifier().sanitize(html, {
     USE_PROFILES: { html: true },
     ADD_ATTR: ["target"],
     FORBID_ATTR: ["style"],
-    FORBID_TAGS: ["style", "form", "input", "button", "audio", "video", "source", "iframe"],
+    FORBID_TAGS: [...FORBID_TAGS, ...extraForbid],
   });
 }
 
@@ -145,8 +148,11 @@ export function Markdown({ source, className = "", render = lessonToHtml, lang }
   );
 }
 
-/** Sanitised inline markdown (code spans, emphasis) inside a `<span>`: safe within buttons and labels. */
+/**
+ * Sanitised inline markdown (code spans, emphasis) inside a `<span>`: safe within buttons and labels, so links are
+ * unwrapped to their text and images dropped (no nested interactive content, no stray loads).
+ */
 export function InlineMarkdown({ source, className = "", lang }: { source: string; className?: string; lang?: string }) {
-  const html = useMemo(() => sanitize(inlineMarkdownToHtml(source)), [source]);
+  const html = useMemo(() => sanitize(inlineMarkdownToHtml(source), ["a", "img"]), [source]);
   return <span lang={lang} className={`inline-md ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }

@@ -69,6 +69,9 @@ describe("buildHeatGrid", () => {
     const at = (day: string) => g.cells.find((c) => c.day === day)!;
     expect(at("2026-12-05").kind).toBe("active");
     expect(at("2026-12-05").level).toBe(0);
+    expect(at("2026-12-05").testOnly).toBe(true);
+    expect(at("2026-12-09").testOnly).toBe(false);
+    expect(at("2026-12-08").testOnly).toBe(false);
     expect(at("2026-12-06").kind).toBe("rest"); // Sunday, nothing
     expect(at("2026-12-08").kind).toBe("empty"); // Tuesday, nothing → missed
     expect(at("2026-12-09")).toMatchObject({ kind: "active", level: 2, reviews: 25 });
