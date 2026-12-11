@@ -1,9 +1,18 @@
 import { Hono } from "hono";
-import type { Env } from "./env";
+import { accessAuth } from "./auth";
+import type { AppEnv } from "./env";
 
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<AppEnv>();
 
+// Public: health check, and the login landing route. Access intercepts /api/login at
+// the edge when the session is gone; once the user is through, bounce them to the app.
 app.get("/api/health", (c) => c.json({ ok: true }));
+app.get("/api/login", (c) => c.redirect("/", 302));
+
+// Everything else under /api requires a valid Cloudflare Access identity.
+app.use("/api/*", accessAuth());
+
+app.get("/api/me", (c) => c.json({ userId: c.var.userId, email: c.var.email }));
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 

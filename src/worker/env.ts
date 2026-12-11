@@ -5,3 +5,9 @@ export type Env = {
   DEV_BYPASS_AUTH?: string;
   DEV_USER_EMAIL?: string;
 };
+
+/** Hono generic for the whole app: bindings plus what the auth middleware sets. */
+export type AppEnv = {
+  Bindings: Env;
+  Variables: { userId: number; email: string };
+};

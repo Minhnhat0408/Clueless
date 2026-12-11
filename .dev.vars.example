@@ -1,0 +1,11 @@
+# Copy to .dev.vars (gitignored) for `wrangler dev` / `vite dev`.
+# Local only: skip Cloudflare Access and run as DEV_USER_EMAIL. Never set in production.
+DEV_BYPASS_AUTH=1
+# DEV_USER_EMAIL=dev@local
+
+# Production values are set in wrangler.jsonc vars / the dashboard, not here:
+#   ACCESS_TEAM = <team name>  (https://<team>.cloudflareaccess.com)
+#   ACCESS_AUD  = <Access application AUD tag>
+# Set them here only to test real JWT verification locally (and remove DEV_BYPASS_AUTH).
+# ACCESS_TEAM=
+# ACCESS_AUD=
