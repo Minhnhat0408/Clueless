@@ -1,0 +1,7 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+dist-content
+reports
+public/content-assets
