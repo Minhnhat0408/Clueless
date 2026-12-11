@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Card, ContentBundle, Question, Topic } from "../../src/content/schema";
 import { toSeedSql } from "../../src/content/sql";
-import { applyReview, newState, reviveCard, serializeCard } from "../../src/core/fsrs";
+import { applyReview, newState, reviveCard, serializeCard, storedDueAt } from "../../src/core/fsrs";
 import type { FreeAnswerResult, McqAnswerResult, TestQuestion, TodayPlan } from "../../src/core/types";
 import app from "../../src/worker/index";
 import { updateSettings } from "../../src/worker/services/settings";
@@ -150,8 +150,9 @@ async function attemptRow(id: number) {
   return env.DB.prepare("SELECT * FROM test_attempts WHERE id = ?").bind(id).first<Record<string, unknown>>();
 }
 
+/** What question_state.due_at should hold: the study-day-rounded due for day-scale intervals (storedDueAt). */
 async function expectedDue(questionId: string, rating: 1 | 2 | 3 | 4, now = NOW): Promise<string> {
-  return (await applyReview(await newState(questionId, now), rating, now)).card.dueAt.toISOString();
+  return storedDueAt((await applyReview(await newState(questionId, now), rating, now)).card);
 }
 
 let seq = 0;
@@ -315,6 +316,11 @@ describe("POST /api/test/answer (mcq)", () => {
     const qs = await questionRow(uid, "ta-m1");
     expect(qs!.due_at).toBe(await expectedDue("ta-m1", 3));
     expect(reviveCard(qs!.fsrs_json).reps).toBe(1);
+    // Day-scale interval: due_at is the due study day's 04:00 JST start; fsrs_json keeps the exact due.
+    const exact = reviveCard(qs!.fsrs_json);
+    expect(exact.scheduledDays).toBeGreaterThanOrEqual(1);
+    expect(qs!.due_at).toMatch(/T19:00:00\.000Z$/);
+    expect(qs!.due_at).not.toBe(exact.dueAt.toISOString());
     expect(await attemptRow(res.attemptId)).toMatchObject({
       user_id: uid,
       question_id: "ta-m1",

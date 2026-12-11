@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, gt, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { studyDay } from "../../core/day";
-import { applyReview, newState, reviveCard, scoreToRating, serializeCard } from "../../core/fsrs";
+import { applyReview, newState, reviveCard, scoreToRating, serializeCard, storedDueAt } from "../../core/fsrs";
 import { buildGradingPrompt } from "../../core/grading";
 import { isDueForTest, pickTestQuestions } from "../../core/test-picker";
 import type { AnswerResult, Rating, Score, TestQuestion } from "../../core/types";
@@ -270,7 +270,7 @@ async function nextQuestionState(
     .where(and(eq(questionState.userId, userId), eq(questionState.questionId, questionId)));
   const before = prev ? reviveCard(prev.fsrsJson) : await newState(questionId, now);
   const { card } = await applyReview(before, rating, now);
-  return { fsrsJson: serializeCard(card), dueAt: card.dueAt.toISOString() };
+  return { fsrsJson: serializeCard(card), dueAt: storedDueAt(card) };
 }
 
 /**

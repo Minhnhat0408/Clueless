@@ -1,4 +1,5 @@
 import { DefaultScheduler } from "ts-fsrs";
+import { dayStartUtc, studyDay } from "./day";
 import type { FsrsCard, Rating, Scheduler, Score } from "./types";
 
 let schedulerPromise: Promise<Scheduler> | undefined;
@@ -44,6 +45,16 @@ export async function previewIntervals(
     out[item.grade as Rating] = formatInterval((item.card.dueAt as Date).getTime() - now.getTime());
   }
   return out;
+}
+
+/**
+ * The `due_at` column value for a scheduled card. Day-scale intervals (scheduledDays >= 1) become due at the
+ * START of their due study day (04:00 JST): a 4.78-day interval is due that whole day, not from mid-afternoon,
+ * so the review shows up in the morning queue/reminder of the day FSRS meant. Sub-day learning steps keep the
+ * exact instant so an in-session Again comes back after its minutes. fsrs_json always keeps the exact due.
+ */
+export function storedDueAt(card: Pick<FsrsCard, "dueAt" | "scheduledDays">): string {
+  return card.scheduledDays >= 1 ? dayStartUtc(studyDay(card.dueAt)).toISOString() : card.dueAt.toISOString();
 }
 
 export function serializeCard(c: FsrsCard): string {

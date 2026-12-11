@@ -2,11 +2,11 @@ import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Card, ContentBundle, Topic } from "../../src/content/schema";
 import { toSeedSql } from "../../src/content/sql";
-import { studyDay } from "../../src/core/day";
+import { dayStartUtc, studyDay } from "../../src/core/day";
 import { reviveCard, serializeCard } from "../../src/core/fsrs";
 import type { FsrsCard, TodayPlan } from "../../src/core/types";
 import app from "../../src/worker/index";
-import { getReviewQueue, type ReviewCard } from "../../src/worker/services/review";
+import { getReviewQueue, type ReviewCard, submitReview } from "../../src/worker/services/review";
 
 // ---------------------------------------------------------------------------
 // Fixture content: topic "ta" has 20 cards (> default newCardsPerDay 15), "tb" 3.
@@ -238,6 +238,36 @@ describe("POST /api/review", () => {
     expect(JSON.parse(logs.results[0]!.revlog_json as string)).toMatchObject({ rating: 3, nextDueAt });
     // reviewed card leaves the queue
     expect((await queue()).map((c) => c.cardId)).not.toContain("ta-c01");
+  });
+
+  it("a day-scale interval is stored due at the start of its study day; fsrs_json keeps the exact due", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    await makeMature(uid, "ta-c03", 0);
+    const now = new Date(Date.now() + 60_000);
+    const res = await submitReview(env.DB, uid, { clientReviewId: "day-round-1", cardId: "ta-c03", rating: 3, durationMs: 1 }, now);
+    const st = await stateOf(uid, "ta-c03");
+    const exact = reviveCard(st.fsrs_json);
+    expect(exact.scheduledDays).toBeGreaterThanOrEqual(1);
+    expect(st.due_at).toBe(dayStartUtc(studyDay(exact.dueAt)).toISOString());
+    expect(st.due_at).toMatch(/T19:00:00\.000Z$/);
+    expect(Date.parse(st.due_at)).toBeLessThanOrEqual(exact.dueAt.getTime());
+    // The answer and its replay report what was stored.
+    expect(res.nextDueAt).toBe(st.due_at);
+    expect(await submitReview(env.DB, uid, { clientReviewId: "day-round-1", cardId: "ta-c03", rating: 3, durationMs: 1 }, now)).toEqual(res);
+  });
+
+  it("Again (sub-day learning step) keeps the exact due instant", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    const now = new Date(Date.now() + 60_000);
+    const res = await submitReview(env.DB, uid, { clientReviewId: "again-exact1", cardId: "ta-c04", rating: 1, durationMs: 1 }, now);
+    const st = await stateOf(uid, "ta-c04");
+    const exact = reviveCard(st.fsrs_json);
+    expect(exact.scheduledDays).toBeLessThan(1);
+    expect(st.due_at).toBe(exact.dueAt.toISOString());
+    expect(res.nextDueAt).toBe(st.due_at);
+    expect(Date.parse(st.due_at) - now.getTime()).toBeLessThan(86_400_000);
   });
 
   it("same clientReviewId twice → one log, identical nextDueAt, state advanced once", async () => {

@@ -7,7 +7,10 @@ import {
   reviveCard,
   scoreToRating,
   serializeCard,
+  storedDueAt,
 } from "../../src/core/fsrs";
+import { dayStartUtc, studyDay } from "../../src/core/day";
+import type { FsrsCard } from "../../src/core/types";
 
 const now = new Date("2026-12-11T10:00:00Z");
 
@@ -110,5 +113,51 @@ describe("formatInterval", () => {
   it("years with one decimal", () => {
     expect(formatInterval(365 * D)).toBe("1.0y");
     expect(formatInterval(400 * D)).toBe("1.1y");
+  });
+});
+
+describe("storedDueAt (due_at column vs exact FSRS due)", () => {
+  const base = (dueAt: Date, scheduledDays: number) => ({ dueAt, scheduledDays }) as FsrsCard;
+  const NOW = new Date("2026-12-11T01:00:00.000Z"); // 10:00 JST
+
+  it("a 4.78-day interval is due from the start (04:00 JST) of its due study day", () => {
+    const exact = new Date(NOW.getTime() + 4.78 * 86_400_000); // 2026-12-15T19:43:12Z = 16th 04:43 JST
+    expect(exact.toISOString()).toBe("2026-12-15T19:43:12.000Z");
+    expect(storedDueAt(base(exact, 4.78))).toBe("2026-12-15T19:00:00.000Z");
+  });
+
+  it("rounds an exact due late in the JST day down to that study day's start", () => {
+    // 2026-12-17T18:30Z = 18th 03:30 JST → still study day 17th → 2026-12-16T19:00Z.
+    expect(storedDueAt(base(new Date("2026-12-17T18:30:00.000Z"), 6.7))).toBe("2026-12-16T19:00:00.000Z");
+  });
+
+  it("keeps sub-day learning steps exact (in-session Again / Hard return)", () => {
+    const tenMin = new Date(NOW.getTime() + 10 * 60_000);
+    expect(storedDueAt(base(tenMin, 10 / 1440))).toBe(tenMin.toISOString());
+  });
+
+  it("matches a real scheduler result: Good on a mature card rounds, Again on a new card stays exact", async () => {
+    const fresh = await newState("c", NOW);
+    const again = (await applyReview(fresh, 1, NOW)).card;
+    expect(again.scheduledDays).toBeLessThan(1);
+    expect(storedDueAt(again)).toBe(again.dueAt.toISOString());
+
+    const mature: FsrsCard = {
+      ...fresh,
+      state: 2,
+      scheduleStatus: "review",
+      stability: 10,
+      stabilityFast: 8,
+      difficulty: 5,
+      reps: 10,
+      lapses: 0,
+      dueAt: NOW,
+      lastReviewAt: new Date(NOW.getTime() - 10 * 86_400_000),
+      scheduledDays: 10,
+    };
+    const good = (await applyReview(mature, 3, NOW)).card;
+    expect(good.scheduledDays).toBeGreaterThanOrEqual(1);
+    expect(storedDueAt(good)).toBe(dayStartUtc(studyDay(good.dueAt)).toISOString());
+    expect(storedDueAt(good)).toMatch(/T19:00:00\.000Z$/);
   });
 });

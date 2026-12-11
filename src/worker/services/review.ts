@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/d1";
 import { and, asc, eq, lte } from "drizzle-orm";
 import { studyDay } from "../../core/day";
-import { applyReview, previewIntervals, reviveCard, serializeCard } from "../../core/fsrs";
+import { applyReview, previewIntervals, reviveCard, serializeCard, storedDueAt } from "../../core/fsrs";
 import { remainingReviewCap } from "../../core/planner";
 import type { Rating, ReviewCard } from "../../core/types";
 import { cardFlags, cards, cardState, domains, reviewLog, topics } from "../db/schema";
@@ -116,7 +116,8 @@ export async function submitReview(
   if (state.suspended) throw conflict("suspended");
 
   const { card, revlog } = await applyReview(reviveCard(state.fsrsJson), input.rating, now);
-  const nextDueAt = card.dueAt.toISOString();
+  // The due_at column (and the answer) use the study-day-rounded due; fsrs_json keeps the exact one.
+  const nextDueAt = storedDueAt(card);
   try {
     // Insert first: a duplicate client id aborts the batch before the state update.
     await orm.batch([
