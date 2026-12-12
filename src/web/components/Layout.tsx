@@ -1,5 +1,5 @@
 import type { ComponentType, SVGProps } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { CardsIcon, ProgressIcon, SettingsIcon, TestIcon, TodayIcon } from "./icons";
 
 interface NavItem {
@@ -16,68 +16,67 @@ const NAV: NavItem[] = [
   { to: "/settings", label: "Cài đặt", Icon: SettingsIcon },
 ];
 
-/** The scene behind every page, full bleed: sky above (stars at night), still water below. Decorative. */
+/** The scene behind every page, full bleed: a night sky with stars, top to bottom. Decorative. */
 function Ambient() {
   return (
     <div className="ambient" aria-hidden="true">
-      <div className="ambient-grain" />
+      <div className="ambient-milky" />
       <div className="ambient-stars" />
       <div className="ambient-glow" />
-      <div className="ambient-water">
-        <div className="ambient-caustics">
-          <span />
-          <span />
-        </div>
-        <span className="ambient-ring" />
-        <span className="ambient-ring" />
-        <span className="ambient-ring" />
-        <span className="ambient-ring" />
-      </div>
+      <div className="ambient-grain" />
     </div>
   );
 }
 
-/** Mobile: bottom tab bar (above the home indicator). ≥ md: left rail. */
+/** Mobile: bottom tab bar (above the home indicator). ≥ md: a top bar over the sky, nav and content share one width. */
 export function Layout() {
+  const { pathname } = useLocation();
+  // Today spreads over two columns on wide screens; reading pages keep a comfortable measure.
+  const wide = pathname === "/";
   return (
-    <div className="relative isolate min-h-dvh md:flex">
+    <div className="relative isolate min-h-dvh">
       <Ambient />
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col px-4 py-8 md:flex">
-        <div className="mb-8 flex items-center gap-2.5 px-2">
-          <img src="/icons/icon.svg" alt="" width={32} height={32} className="rounded-[10px]" />
-          <span className="font-display text-xl font-extrabold tracking-tight">Clueless</span>
+      <header className="topbar sticky top-0 z-40 hidden md:block">
+        <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center justify-between px-10">
+          <NavLink to="/" className="flex items-center gap-2.5 rounded-xl">
+            <img src="/icons/icon.svg" alt="" width={30} height={30} className="rounded-[9px]" />
+            <span className="font-display text-[19px] font-extrabold tracking-tight">Clueless</span>
+          </NavLink>
+          <nav aria-label="Điều hướng chính">
+            <ul className="flex items-center gap-1">
+              {NAV.map(({ to, label, Icon }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    end={to === "/"}
+                    className={({ isActive }) =>
+                      `topnav-link relative flex h-10 items-center gap-2 rounded-full px-3.5 text-[14.5px] transition-colors ${
+                        isActive ? "font-semibold text-ink" : "font-medium text-muted hover:text-ink"
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <Icon width={18} height={18} />
+                        {label}
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-accent transition-opacity ${
+                            isActive ? "opacity-100" : "opacity-0"
+                          }`}
+                        />
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
-        <nav className="flex flex-col gap-1" aria-label="Điều hướng chính">
-          {NAV.map(({ to, label, Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === "/"}
-              className={({ isActive }) =>
-                `group relative flex min-h-11 items-center gap-3 rounded-[12px_14px_12px_10px] px-3 text-[15px] transition-colors ${
-                  isActive ? "font-semibold text-ink" : "font-medium text-muted hover:bg-surface/50 hover:text-ink"
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className={`absolute -left-1 top-1/2 h-5 w-1.5 -translate-y-1/2 rounded-full bg-accent transition-opacity ${
-                      isActive ? "opacity-100" : "opacity-0"
-                    }`}
-                  />
-                  <Icon />
-                  {label}
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
+      </header>
 
-      <main className="min-w-0 flex-1 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+1rem)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-10 md:pb-12 md:pt-10">
-        <div className="mx-auto w-full max-w-2xl">
+      <main className="pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+1rem)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-10 md:pb-16 md:pt-6">
+        <div className={`mx-auto w-full ${wide ? "max-w-6xl" : "max-w-2xl"}`}>
           <Outlet />
         </div>
       </main>

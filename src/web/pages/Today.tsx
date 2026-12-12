@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { studyDay } from "../../core/day";
@@ -421,28 +421,30 @@ function Well(props: {
 
   return (
     <div ref={wellRef} className="well" data-sky={bright ? "bright" : undefined}>
-      <SkyHeader day={day} streak={streak} streakRef={topRef} />
+      <div className="well-head">
+      <SkyHeader day={day} streak={streak} streakRef={topRef} moon={restDay ? 0 : n ? completed / n : 0} />
 
       <p className="sr-only" role="status">
         {restDay ? "" : allDone ? "Đã xong mọi bước hôm nay" : `Đã xong ${completed} trên ${n} bước`}
       </p>
       {restDay && (
-        <p className="mt-4 text-center text-sm font-medium text-muted">
+        <p className="mt-4 text-center text-sm font-medium text-muted lg:text-left">
           Hôm nay không có việc. Nghỉ ngơi, hoặc bảo Claude soạn bài mới.
         </p>
       )}
       {allDone && (
         <p
           aria-hidden="true"
-          className={`mt-4 text-center text-sm font-semibold text-ink transition-opacity duration-700 ${
+          className={`mt-4 text-center text-sm font-semibold text-ink transition-opacity duration-700 lg:text-left ${
             bright ? "opacity-100" : "opacity-0"
           }`}
         >
           Ra khỏi giếng rồi. Hẹn mai nhé.
         </p>
       )}
+      </div>
 
-      <ol className="stones mt-6">
+      <ol className="stones well-stones mt-6 lg:mt-0">
         {steps.map((s, i) => (
           <StoneRow
             key={s.key}
@@ -461,8 +463,10 @@ function Well(props: {
         style={rest ? { transform: at(rest) } : { visibility: "hidden" }}
       />
 
-      <div className="mt-10">{notes}</div>
-      {footer}
+      <div className="well-notes mt-10 lg:mt-8">
+        {notes}
+        {footer}
+      </div>
     </div>
   );
 }
@@ -476,10 +480,10 @@ function StoneRow({ step, n, ref }: { step: Step; n: number; ref: (el: HTMLEleme
         {state === "done" ? <CheckIcon width={30} height={30} strokeWidth={2.6} className="mx-auto" /> : n}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] font-medium text-muted">{label}</span>
+        <span className="block text-[13px] font-medium text-muted lg:text-[14px]">{label}</span>
         <span
           lang={ja ? "ja" : undefined}
-          className={`mt-0.5 block font-display text-[17px] font-bold leading-snug [overflow-wrap:anywhere] ${
+          className={`mt-0.5 block font-display text-[17px] font-bold leading-snug lg:text-[20px] [overflow-wrap:anywhere] ${
             state === "done" || state === "blocked" ? "text-muted" : ""
           }`}
         >
@@ -526,7 +530,7 @@ function BusyButton({ reload }: { reload: () => Promise<void> }) {
 
   if (!confirming) {
     return (
-      <div className="flex justify-center">
+      <div className="flex justify-center lg:justify-start">
         <button type="button" onClick={() => setConfirming(true)} className="btn-quiet px-6 text-muted">
           Hôm nay bận
         </button>
@@ -548,29 +552,59 @@ function BusyButton({ reload }: { reload: () => Promise<void> }) {
   );
 }
 
+/**
+ * The moon over the well mouth: waxes with the share of today's steps done (0 = new moon, 1 = full, glowing).
+ * The shadow disc slides off to the left, so the lit part grows from the right like a waxing moon.
+ */
+function Moon({ fraction }: { fraction: number }) {
+  const id = useId();
+  const f = Math.min(1, Math.max(0, fraction));
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true" className={`moon${f >= 1 ? " moon-full" : ""}`}>
+      <defs>
+        <mask id={`${id}-m`}>
+          <rect width="100" height="100" fill="#fff" />
+          <circle cx="50" cy="50" r="41" fill="#000" className="moon-shadow" style={{ transform: `translateX(${-82 * f}px)` }} />
+        </mask>
+      </defs>
+      <circle cx="50" cy="50" r="40" fill="var(--moon)" opacity="0.1" />
+      <g mask={`url(#${id}-m)`}>
+        <circle cx="50" cy="50" r="40" fill="var(--moon)" />
+        <circle cx="38" cy="40" r="7" fill="#d9cfae" opacity="0.55" />
+        <circle cx="62" cy="62" r="10" fill="#d9cfae" opacity="0.45" />
+        <circle cx="64" cy="34" r="4.5" fill="#d9cfae" opacity="0.5" />
+      </g>
+    </svg>
+  );
+}
+
 /** The day's header, straight in the sky. `streak` undefined = still loading (space kept, no layout shift). */
 function SkyHeader({
   day,
   streak,
   streakRef,
+  moon = 0,
 }: {
   day: string;
   streak?: number;
   streakRef?: Ref<HTMLParagraphElement>;
+  /** Share of today's steps done, for the moon. */
+  moon?: number;
 }) {
   return (
     <header className="sky-header">
-      <h1 className="text-[15px] font-semibold leading-none text-muted">Hôm nay</h1>
-      <p className="mt-1.5 font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em] md:text-[38px]">
+      <Moon fraction={moon} />
+      <h1 className="mt-3 text-[15px] font-semibold leading-none text-muted lg:mt-7 lg:text-[17px]">Hôm nay</h1>
+      <p className="mt-1.5 font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em] md:text-[38px] lg:mt-2 lg:text-[64px] lg:leading-[0.98] lg:tracking-[-0.035em]">
         {formatStudyDay(day)}
       </p>
       {streak === undefined ? (
-        <p className="streak invisible mt-3" aria-hidden="true">
+        <p className="streak invisible mt-3 lg:mt-5" aria-hidden="true">
           <b>0</b>
           <span>ngày liên tiếp</span>
         </p>
       ) : (
-        <p ref={streakRef} className="streak mt-3" title="Chuỗi ngày học liên tiếp">
+        <p ref={streakRef} className="streak mt-3 lg:mt-5" title="Chuỗi ngày học liên tiếp">
           <b aria-hidden="true">{streak}</b>
           <span aria-hidden="true">ngày liên tiếp</span>
           <span className="sr-only">Chuỗi {streak} ngày học liên tiếp</span>
@@ -585,7 +619,7 @@ function Skeleton() {
     <div aria-busy="true" aria-label="Đang tải">
       {/* The header renders before the plan arrives (the study day is computable locally). */}
       <SkyHeader day={studyDay(new Date())} />
-      <div className="stones mt-6">
+      <div className="stones mt-6 lg:mx-auto lg:max-w-xl">
         {[0, 1, 2].map((i) => (
           <div key={i} className="stone-slot">
             <div className="stone animate-pulse" />

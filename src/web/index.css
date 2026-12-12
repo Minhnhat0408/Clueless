@@ -2,163 +2,59 @@
 @import "./fonts.css";
 
 /* ===========================================================================================================
- * "Đáy giếng": the app seen from the bottom of a well (井の中の蛙). Stone walls, still water below, a disc of sky
- * above. One accent only: the frog's amber eye (frog, streak, primary buttons). Lily green means done.
- * Light mode is daylight pouring in (sky is the base); dark mode is the stone itself.
+ * "Đáy giếng": the app seen from the bottom of a well (井の中の蛙), always at night. The frog looks up at a disc of
+ * starry sky; the moon above fills as the day's steps get done. One accent only: the frog's amber eye (frog, streak,
+ * primary buttons). Lily green means done. Night only: there is no light theme.
  * Every text pairing below was checked at ≥ 4.5:1 (WCAG 2) against the surface it sits on.
  * ======================================================================================================== */
 :root {
   /* brand constants */
-  --stone: #2f3a34;
-  --water: #1f5c5a;
   --lily: #8db580;
   --frog-eye: #e9a23b;
-  --sky: #bfdceb;
+  --moon: #f4ecd0;
 
-  --bg: #dcebf1;
-  --surface: #f7fbfa;
-  --surface-2: #e5eeed;
-  --paper: #fbfdfc;
-  --ink: #1c2924;
-  --muted: #3e5048;
-  --line: #c3d3d0;
+  --bg: #10142f;
+  --surface: #262d55;
+  --surface-2: #1a1f40;
+  --paper: #1c2246;
+  --ink: #eceffb;
+  --muted: #b7bdd8;
+  --line: #3d4573;
   --accent: #e9a23b;
   --accent-ink: #2a1a04;
-  --accent-text: #8a5608;
-  --accent-soft: #f6e6c6;
+  --accent-text: #f0b65e;
+  --accent-soft: #4a3f35;
   --done: #8db580;
   --done-ink: #17260f;
-  --done-text: #3d6b33;
-  --done-soft: #ddebd5;
-  --warn: #7a5a06;
-  --warn-soft: #f3e8c4;
-  --danger: #a8333a;
-  --danger-soft: #f5dedd;
-  --info: #1f6662;
-  --info-soft: #d5eae7;
-  --mark: #f7e3a3;
-  --focus: #1f5c5a;
-  --code-bg: #e9f0ef;
+  --done-text: #a6c99a;
+  --done-soft: #2a3f3f;
+  --warn: #e8cf86;
+  --warn-soft: #3e3a3a;
+  --danger: #f4a19b;
+  --danger-soft: #4a3044;
+  --info: #93cfe6;
+  --info-soft: #223a55;
+  --mark: #5c4c1c;
+  --focus: #e9a23b;
+  --code-bg: #161b3a;
 
-  /* stones on the well wall (Today, mastery) */
-  --stone-top: #f3f7f4;
-  --stone-bottom: #dfe9e4;
-  --stone-edge: rgba(31, 92, 90, 0.18);
-  --stone-shadow: rgba(24, 58, 56, 0.22);
-  --stone-number: rgba(28, 41, 36, 0.16);
+  /* stones on the well wall (Today, mastery): cool slate lit by moonlight */
+  --stone-top: #2d3562;
+  --stone-bottom: #232a50;
+  --stone-edge: rgba(220, 226, 255, 0.09);
+  --stone-shadow: rgba(3, 5, 20, 0.65);
+  --stone-number: rgba(236, 239, 251, 0.16);
 
-  /* ambient scene */
-  --caustic: rgba(255, 255, 255, 0.42);
-  --grain-opacity: 0.035;
+  /* the sky */
+  --sky-top: #0a0e28;
+  --sky-mid: #18204c;
+  --sky-low: #131a3f;
+  --sky-bottom: #0c1029;
+  --sky-bright: rgba(244, 236, 208, 0.12);
+  --milky: rgba(170, 182, 255, 0.07);
+  --grain-opacity: 0.04;
 
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #2f3a34;
-    --surface: #384640;
-    --surface-2: #27312c;
-    --paper: #333f39;
-    --ink: #eaf0ea;
-    --muted: #c3cec6;
-    --line: #4c5a52;
-    --accent: #e9a23b;
-    --accent-ink: #2a1a04;
-    --accent-text: #f0b65e;
-    --accent-soft: #4a4130;
-    --done: #8db580;
-    --done-ink: #17260f;
-    --done-text: #a6c99a;
-    --done-soft: #34483a;
-    --warn: #e2cb84;
-    --warn-soft: #44412f;
-    --danger: #f4a19b;
-    --danger-soft: #4a3534;
-    --info: #86cfc7;
-    --info-soft: #24443f;
-    --mark: #5c4c1c;
-    --focus: #e9a23b;
-    --code-bg: #2a3530;
-
-    --stone-top: #415049;
-    --stone-bottom: #36433d;
-    --stone-edge: rgba(234, 240, 234, 0.07);
-    --stone-shadow: rgba(8, 18, 15, 0.55);
-    --stone-number: rgba(234, 240, 234, 0.12);
-
-    --caustic: rgba(191, 220, 235, 0.05);
-    --grain-opacity: 0.045;
-
-    color-scheme: dark;
-  }
-}
-
-/* The scene behind every page, full bleed: sky across the top (time of day from the local clock, set on
- * <html data-tod> by ambient.ts), still water across the bottom. Light mode keeps every sky light enough for dark
- * ink (night is a lavender dusk); dark mode keeps every sky dark enough for light ink (night is indigo + stars). */
-:root,
-:root[data-tod="day"] {
-  --sky-top: #a9d3e7;
-  --sky-bottom: #d6ebf3;
-  --sky-bright: rgba(255, 251, 228, 0.85);
-  --stars: 0;
-}
-:root[data-tod="morning"] {
-  --sky-top: #efd9a6;
-  --sky-bottom: #dcecee;
-  --sky-bright: rgba(255, 246, 214, 0.9);
-}
-:root[data-tod="afternoon"] {
-  --sky-top: #f3c9a2;
-  --sky-bottom: #f1e3d2;
-  --sky-bright: rgba(255, 238, 210, 0.9);
-}
-:root[data-tod="night"] {
-  --sky-top: #bcc2e8;
-  --sky-bottom: #dbe0f2;
-  --sky-bright: rgba(240, 242, 255, 0.85);
-  --stars: 0.4;
-}
-:root {
-  --mid: #dcebec;
-  --water-top: #bfe0db;
-  --water-bottom: #b2d8d1;
-  --water-line: rgba(255, 255, 255, 0.75);
-  --ring: rgba(31, 92, 90, 0.35);
-  --star: #ffffff;
-}
-@media (prefers-color-scheme: dark) {
-  :root,
-  :root[data-tod="day"] {
-    --sky-top: #263f50;
-    --sky-bottom: #2e3d3a;
-    --sky-bright: rgba(140, 190, 215, 0.14);
-    --stars: 0;
-  }
-  :root[data-tod="morning"] {
-    --sky-top: #4a4232;
-    --sky-bottom: #303a33;
-    --sky-bright: rgba(240, 200, 120, 0.08);
-  }
-  :root[data-tod="afternoon"] {
-    --sky-top: #4f3a33;
-    --sky-bottom: #313833;
-    --sky-bright: rgba(240, 170, 120, 0.11);
-  }
-  :root[data-tod="night"] {
-    --sky-top: #151a3e;
-    --sky-bottom: #283055;
-    --sky-bright: rgba(120, 132, 220, 0.3);
-    --stars: 0.55;
-  }
-  :root {
-    --mid: #2b3935;
-    --water-top: #16484a;
-    --water-bottom: #153f3e;
-    --water-line: rgba(191, 220, 235, 0.45);
-    --ring: rgba(214, 236, 245, 0.5);
-  }
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -183,7 +79,6 @@
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-  --color-water: var(--water);
   --font-sans: "Be Vietnam Pro", "Zen Maru Gothic", system-ui, -apple-system, "Hiragino Sans", "Segoe UI", sans-serif;
   --font-display: "Bricolage Grotesque", "Be Vietnam Pro", "Zen Maru Gothic", system-ui, sans-serif;
   --font-jp: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
@@ -238,10 +133,10 @@ h3,
 }
 
 /* ---------------------------------------------------------------------------------------------------------
- * Ambient scene (components/Layout.tsx): fixed, full bleed, behind everything, procedural. Sky gradient on top
- * (stars at night), still water along the bottom with drifting caustic light and slow ripple rings. Only
- * transform/opacity animate; the loops pause when the tab is hidden (html[data-hidden]) and stop entirely under
- * prefers-reduced-motion.
+ * Ambient scene (components/Layout.tsx): fixed, full bleed, behind everything, procedural. A night sky from top to
+ * bottom: a faint milky band, two fields of four-point sparkles (never round dots: a dot near Vietnamese text reads
+ * as a diacritic), one of them twinkling. Only opacity animates; the loop pauses when the tab is hidden
+ * (html[data-hidden]) and stops under prefers-reduced-motion.
  * ------------------------------------------------------------------------------------------------------ */
 .ambient {
   position: fixed;
@@ -249,47 +144,48 @@ h3,
   z-index: -1;
   overflow: clip;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    var(--sky-top) 0%,
-    var(--sky-bottom) 34%,
-    var(--mid) 58%,
-    var(--mid) 70%,
-    var(--water-top) 82%,
-    var(--water-bottom) 100%
-  );
+  background:
+    radial-gradient(120% 70% at 50% -10%, var(--sky-mid), transparent 70%),
+    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-low) 55%, var(--sky-bottom) 100%);
 }
-/* Light pouring in from above; brightens when every step of the day is done. */
+/* the milky band, slanting across the upper sky */
+.ambient-milky {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  top: 8%;
+  height: 46%;
+  background: radial-gradient(50% 30% at 50% 50%, var(--milky), transparent 70%);
+  transform: rotate(-14deg);
+}
+/* Moonlight pouring in; brightens when every step of the day is done. */
 .ambient-glow {
   position: absolute;
   inset: 0 0 auto;
-  height: 46vh;
-  background: linear-gradient(180deg, var(--sky-bright), transparent);
+  height: 60vh;
+  background: radial-gradient(70% 80% at 50% 0%, var(--sky-bright), transparent 70%);
   opacity: 0;
   transition: opacity 1.6s ease;
 }
 :root[data-sky="bright"] .ambient-glow {
   opacity: 1;
 }
-/* Stars are tiny four-point sparkles, never round dots (a dot near Vietnamese text reads as a diacritic), and sit
- * mostly below the heading band at the top of each page; cards and stones cover the rest. */
 .ambient-stars {
   position: absolute;
-  inset: 0 0 auto;
-  height: 42vh;
-  opacity: var(--stars);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='260' fill='white'><path transform='translate(262 10)' opacity='0.9' d='M0 -3L0.66 -0.66L3 0L0.66 0.66L0 3L-0.66 0.66L-3 0L-0.66 -0.66Z'/><path transform='translate(96 150)' opacity='0.7' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(140 6)' opacity='1' d='M0 -3.2L0.70 -0.70L3.2 0L0.70 0.70L0 3.2L-0.70 0.70L-3.2 0L-0.70 -0.70Z'/><path transform='translate(236 170)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(300 196)' opacity='0.85' d='M0 -3L0.66 -0.66L3 0L0.66 0.66L0 3L-0.66 0.66L-3 0L-0.66 -0.66Z'/><path transform='translate(352 140)' opacity='0.75' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/><path transform='translate(130 232)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(420 138)' opacity='0.9' d='M0 -3.4L0.75 -0.75L3.4 0L0.75 0.75L0 3.4L-0.75 0.75L-3.4 0L-0.75 -0.75Z'/><path transform='translate(470 8)' opacity='0.7' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(520 210)' opacity='0.8' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(590 150)' opacity='0.9' d='M0 -3.2L0.70 -0.70L3.2 0L0.70 0.70L0 3.2L-0.70 0.70L-3.2 0L-0.70 -0.70Z'/></svg>");
-  background-size: 640px 260px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
-  mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  inset: 0;
+  opacity: 0.7;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='420' fill='white'><path transform='translate(262 10)' opacity='0.9' d='M0 -3L0.66 -0.66L3 0L0.66 0.66L0 3L-0.66 0.66L-3 0L-0.66 -0.66Z'/><path transform='translate(96 150)' opacity='0.7' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(140 6)' opacity='1' d='M0 -3.2L0.70 -0.70L3.2 0L0.70 0.70L0 3.2L-0.70 0.70L-3.2 0L-0.70 -0.70Z'/><path transform='translate(236 170)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(300 196)' opacity='0.85' d='M0 -3L0.66 -0.66L3 0L0.66 0.66L0 3L-0.66 0.66L-3 0L-0.66 -0.66Z'/><path transform='translate(352 140)' opacity='0.75' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/><path transform='translate(130 232)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(420 138)' opacity='0.9' d='M0 -3.4L0.75 -0.75L3.4 0L0.75 0.75L0 3.4L-0.75 0.75L-3.4 0L-0.75 -0.75Z'/><path transform='translate(470 8)' opacity='0.7' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(520 210)' opacity='0.8' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(590 150)' opacity='0.9' d='M0 -3.2L0.70 -0.70L3.2 0L0.70 0.70L0 3.2L-0.70 0.70L-3.2 0L-0.70 -0.70Z'/><path transform='translate(40 300)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(190 360)' opacity='0.8' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(380 320)' opacity='0.55' d='M0 -2L0.44 -0.44L2 0L0.44 0.44L0 2L-0.44 0.44L-2 0L-0.44 -0.44Z'/><path transform='translate(560 390)' opacity='0.75' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/></svg>");
+  background-size: 640px 420px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, rgba(0, 0, 0, 0.45));
+  mask-image: linear-gradient(to bottom, #000 45%, rgba(0, 0, 0, 0.45));
 }
 .ambient-stars::after {
   /* a second, twinkling field */
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='460' height='260' fill='white'><path transform='translate(60 140)' opacity='1' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(210 180)' opacity='1' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(330 8)' opacity='1' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(400 236)' opacity='1' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/></svg>");
-  background-size: 460px 260px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='460' height='340' fill='white'><path transform='translate(60 140)' opacity='1' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(210 180)' opacity='1' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(330 8)' opacity='1' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(400 236)' opacity='1' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/><path transform='translate(120 300)' opacity='1' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/></svg>");
+  background-size: 460px 340px;
   animation: twinkle 7s ease-in-out infinite alternate;
 }
 @keyframes twinkle {
@@ -297,117 +193,7 @@ h3,
     opacity: 0.15;
   }
   to {
-    opacity: 0.8;
-  }
-}
-@media (min-width: 768px) {
-  :root[data-tod="night"] .ambient-stars {
-    opacity: calc(var(--stars) * 1.6);
-  }
-}
-/* Still water along the bottom of every page. */
-.ambient-water {
-  position: absolute;
-  inset: auto 0 0;
-  height: 24vh;
-  min-height: 150px;
-  overflow: hidden;
-  background: linear-gradient(180deg, var(--water-top), var(--water-bottom));
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
-}
-.ambient-water::before {
-  /* the surface: a soft line of reflected sky */
-  content: "";
-  position: absolute;
-  inset: 18px 0 auto;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--water-line) 20%, var(--water-line) 80%, transparent);
-  opacity: 0.8;
-}
-.ambient-caustics {
-  position: absolute;
-  inset: 20px -20% -10%;
-}
-.ambient-caustics > span {
-  position: absolute;
-  inset: 0;
-  background: var(--caustic);
-  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='c' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='.016 .022' numOctaves='1' seed='3' stitchTiles='stitch'/><feComponentTransfer><feFuncR type='table' tableValues='1 .55 .15 0 0 0 0 0 0 0'/></feComponentTransfer><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0'/></filter><rect width='420' height='420' filter='url(%23c)'/></svg>");
-  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='c' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='.016 .022' numOctaves='1' seed='3' stitchTiles='stitch'/><feComponentTransfer><feFuncR type='table' tableValues='1 .55 .15 0 0 0 0 0 0 0'/></feComponentTransfer><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0'/></filter><rect width='420' height='420' filter='url(%23c)'/></svg>");
-  -webkit-mask-size: 420px 420px;
-  mask-size: 420px 420px;
-  will-change: transform;
-  animation: caustic-a 34s ease-in-out infinite alternate;
-}
-.ambient-caustics > span + span {
-  -webkit-mask-size: 520px 520px;
-  mask-size: 520px 520px;
-  -webkit-mask-position: 130px 60px;
-  mask-position: 130px 60px;
-  animation: caustic-b 47s ease-in-out infinite alternate;
-}
-@keyframes caustic-a {
-  from {
-    transform: translate3d(-4%, 0, 0) scale(1);
-    opacity: 0.6;
-  }
-  to {
-    transform: translate3d(4%, -3%, 0) scale(1.06);
-    opacity: 1;
-  }
-}
-@keyframes caustic-b {
-  from {
-    transform: translate3d(5%, -2%, 0) scale(1.04);
-    opacity: 1;
-  }
-  to {
-    transform: translate3d(-5%, 1%, 0) scale(1);
-    opacity: 0.5;
-  }
-}
-.ambient-ring {
-  position: absolute;
-  width: 220px;
-  height: 44px;
-  margin: -22px 0 0 -110px;
-  border-radius: 50%;
-  border: 1.5px solid var(--ring);
-  opacity: 0;
-  animation: water-ring 9s ease-out infinite;
-}
-.ambient-ring:nth-child(1) {
-  left: 22%;
-  top: 46%;
-}
-.ambient-ring:nth-child(2) {
-  left: 22%;
-  top: 46%;
-  animation-delay: 1.4s;
-}
-.ambient-ring:nth-child(3) {
-  left: 74%;
-  top: 64%;
-  animation-delay: 4.5s;
-}
-.ambient-ring:nth-child(4) {
-  left: 74%;
-  top: 64%;
-  animation-delay: 5.9s;
-}
-@keyframes water-ring {
-  0% {
-    transform: scale(0.1);
-    opacity: 0;
-  }
-  8% {
-    opacity: 0.9;
-  }
-  70%,
-  100% {
-    transform: scale(1.8);
-    opacity: 0;
+    opacity: 0.85;
   }
 }
 .ambient-grain,
@@ -545,10 +331,73 @@ h3,
   position: relative;
   isolation: isolate;
 }
-/* The day's header sits straight in the sky. */
+/* Wide screens: the day on the left (moon, date, streak, notes), the climb on the right. One grid, so the frog's
+ * coordinates (relative to .well) stay valid across both columns. */
+@media (min-width: 1024px) {
+  .well {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-areas:
+      "head stones"
+      "notes stones";
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(3rem, 6vw, 6rem);
+    align-items: start;
+    padding-top: 2.5rem;
+  }
+  .well-head {
+    grid-area: head;
+  }
+  .well-stones {
+    grid-area: stones;
+    padding-top: 3.5rem;
+  }
+  .well-notes {
+    grid-area: notes;
+    max-width: 28rem;
+  }
+}
+
+/* The day's header sits straight in the sky, under the moon. */
 .sky-header {
   text-align: center;
   padding: 0.5rem 0 0.25rem;
+}
+@media (min-width: 1024px) {
+  .sky-header {
+    text-align: left;
+    padding: 0;
+  }
+}
+.moon {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px rgba(244, 236, 208, 0.18));
+  transition: filter 1.2s ease;
+}
+@media (min-width: 1024px) {
+  .moon {
+    width: 104px;
+    height: 104px;
+    margin: 0;
+  }
+}
+.moon-shadow {
+  transition: transform 900ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.moon-full {
+  filter: drop-shadow(0 0 18px rgba(244, 236, 208, 0.55)) drop-shadow(0 0 48px rgba(244, 236, 208, 0.25));
+}
+
+/* Top bar over the sky (≥ md): fades into the sky instead of a hard panel; no blur over the stars. */
+.topbar {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sky-top) 92%, transparent) 0%, color-mix(in srgb, var(--sky-top) 70%, transparent) 60%, transparent 100%);
+}
+.topnav-link:hover {
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
 }
 .streak {
   display: inline-flex;
@@ -588,6 +437,23 @@ h3,
 }
 .stone-slot {
   width: 86%;
+}
+@media (min-width: 1024px) {
+  .stones {
+    gap: 40px;
+  }
+  .stone-slot {
+    width: 84%;
+  }
+  .stone {
+    min-height: 96px;
+    padding: 1rem 1.25rem 1.1rem 1rem;
+    gap: 1rem;
+  }
+  .stone-num {
+    width: 3rem;
+    font-size: 3.1rem;
+  }
 }
 .stone-slot:nth-child(odd) {
   margin-right: auto;
@@ -774,6 +640,10 @@ a.stone:active {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .moon-shadow,
+  .moon {
+    transition: none;
+  }
   .ambient *,
   .ambient *::after,
   .ambient-anim,
@@ -1054,7 +924,7 @@ a.stone:active {
  * = better known in light mode, brighter = better known in dark mode). Text in mastery stones: --mastery-N-ink.
  * ------------------------------------------------------------------------------------------------------ */
 :root {
-  --pond: #1d4a48;
+  --pond: #1a3f3d;
   --pond-ink: #e6f2ee;
   --pond-muted: #b4d0cb;
   --heat-0: rgba(191, 220, 235, 0.32);
@@ -1062,27 +932,14 @@ a.stone:active {
   --heat-2: #80b371;
   --heat-3: #c4e3b4;
   --heat-rest: rgba(191, 220, 235, 0.5);
-  --mastery-1: #69b0a6;
-  --mastery-2: #479a90;
-  --mastery-3: #256c65;
-  --mastery-4: #153f3d;
-  --mastery-1-ink: #0e2422;
-  --mastery-2-ink: #0a1c1a;
-  --mastery-3-ink: #ffffff;
-  --mastery-4-ink: #ffffff;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --pond: #1a3f3d;
-    --mastery-1: #3b7871;
-    --mastery-2: #55a197;
-    --mastery-3: #86cbc1;
-    --mastery-4: #c0e9e2;
-    --mastery-1-ink: #ffffff;
-    --mastery-2-ink: #0e2422;
-    --mastery-3-ink: #0e2422;
-    --mastery-4-ink: #0e2422;
-  }
+  --mastery-1: #3b7871;
+  --mastery-2: #55a197;
+  --mastery-3: #86cbc1;
+  --mastery-4: #c0e9e2;
+  --mastery-1-ink: #ffffff;
+  --mastery-2-ink: #0e2422;
+  --mastery-3-ink: #0e2422;
+  --mastery-4-ink: #0e2422;
 }
 
 .pond {

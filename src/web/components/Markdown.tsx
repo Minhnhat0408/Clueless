@@ -44,17 +44,9 @@ function sanitize(html: string, extraForbid: string[] = []): string {
   });
 }
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
+/** The app is night-only, so diagrams always render with mermaid's dark theme. */
 function useDarkMode(): boolean {
-  const [dark, setDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(DARK_QUERY);
-    const onChange = () => setDark(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return dark;
+  return true;
 }
 
 let renderSeq = 0;
