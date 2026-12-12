@@ -44,6 +44,13 @@ export const ProgressIcon = (p: SVGProps<SVGSVGElement>) => (
   </Icon>
 );
 
+/** Three spines and a leaning book on a shelf. */
+export const LibraryIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}>
+    <path d="M3 20.5h18M5.5 20.5V5.5M9 20.5V8M12.5 20.5V5.5M15.2 8.6l4.3 11.9" />
+  </Icon>
+);
+
 export const SettingsIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}>
     <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />

@@ -40,10 +40,10 @@ export function backlinksQuery(orm: Db, topicId: string) {
     .orderBy(asc(topics.orderIndex), asc(topics.id));
 }
 
-/** Every live track, domain and topic with this user's status, in one batch. */
+/** Every live track and domain (empty domains included, `topics: []`) and topic with this user's status, in one batch. */
 export async function getLibrary(db: D1Database, userId: number): Promise<LibraryResponse> {
   const orm = drizzle(db);
-  const [rows, progress] = await orm.batch([
+  const [skeleton, rows, progress] = await orm.batch([
     orm
       .select({
         // Aliased: D1 rows come back keyed by column name, so the joined tables' `id`/`name` must not collide.
@@ -51,38 +51,46 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
         trackName: sql<string>`${tracks.name}`.as("track_name"),
         domainId: sql<string>`${domains.id}`.as("domain_id"),
         domainName: sql<string>`${domains.name}`.as("domain_name"),
-        id: sql<string>`${topics.id}`.as("topic_id"),
+      })
+      .from(domains)
+      .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
+      .where(eq(domains.retired, 0))
+      .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
+    orm
+      .select({
+        domainId: topics.domainId,
+        id: topics.id,
         title: topics.title,
-        order: sql<number>`${topics.orderIndex}`.as("topic_order"),
+        order: topics.orderIndex,
         linksJson: topics.linksJson,
       })
       .from(topics)
-      .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
-      .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
       .where(eq(topics.retired, 0))
-      .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id), asc(topics.orderIndex), asc(topics.id)),
+      .orderBy(asc(topics.orderIndex), asc(topics.id)),
     orm
       .select({ topicId: topicProgress.topicId, startedAt: topicProgress.startedAt, completedAt: topicProgress.completedAt })
       .from(topicProgress)
       .where(eq(topicProgress.userId, userId)),
   ]);
   const progressByTopic = new Map(progress.map((p) => [p.topicId, p]));
-  const live = new Set(rows.map((r) => r.id));
 
   const out: LibraryResponse = { tracks: [] };
+  const domainById = new Map<string, LibraryDomain>();
   let track: LibraryResponse["tracks"][number] | undefined;
-  let domain: LibraryDomain | undefined;
-  for (const r of rows) {
+  for (const r of skeleton) {
     if (track?.id !== r.trackId) {
       track = { id: r.trackId, name: r.trackName, domains: [] };
       out.tracks.push(track);
-      domain = undefined;
     }
-    if (domain?.id !== r.domainId) {
-      domain = { id: r.domainId, name: r.domainName, trackId: r.trackId, topics: [] };
-      track.domains.push(domain);
-    }
-    domain.topics.push({
+    const domain: LibraryDomain = { id: r.domainId, name: r.domainName, trackId: r.trackId, topics: [] };
+    track.domains.push(domain);
+    domainById.set(domain.id, domain);
+  }
+  // Topics of retired domains/tracks have no live domain here and drop out.
+  const liveRows = rows.filter((r) => domainById.has(r.domainId));
+  const live = new Set(liveRows.map((r) => r.id));
+  for (const r of liveRows) {
+    domainById.get(r.domainId)!.topics.push({
       id: r.id,
       title: r.title,
       domainId: r.domainId,

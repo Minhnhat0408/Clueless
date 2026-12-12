@@ -102,6 +102,24 @@ describe("GET /api/library", () => {
     expect(JSON.stringify(lib)).not.toContain('"tc"');
   });
 
+  it("lists every live domain, empty ones with no topics, and hides retired domains", async () => {
+    const bundle = fixture(false);
+    bundle.domains.push({ id: "sd", track: "tech", name: "System Design", order: 3 });
+    bundle.tracks.push({ id: "jp", name: "Tiếng Nhật", lessonsPerDay: 1, order: 1 });
+    bundle.domains.push({ id: "jp-biz", track: "jp", name: "JP Business", order: 1 });
+    await seed(bundle, 3);
+    let lib = await getJson<LibraryResponse>("/api/library");
+    expect(lib.tracks.map((t) => [t.id, t.domains.map((d) => [d.id, d.topics.length])])).toEqual([
+      ["tech", [["dbs", 1], ["be", 1], ["sd", 0]]],
+      ["jp", [["jp-biz", 0]]],
+    ]);
+    expect(lib.tracks[0]!.domains[2]).toEqual({ id: "sd", name: "System Design", trackId: "tech", topics: [] });
+
+    await seed(fixture(false), 4); // sd and jp-biz (and track jp) leave domains.yaml → retired
+    lib = await getJson<LibraryResponse>("/api/library");
+    expect(lib.tracks.map((t) => [t.id, t.domains.map((d) => d.id)])).toEqual([["tech", ["dbs", "be"]]]);
+  });
+
   it("drops links to retired topics and tracks status new → started → done", async () => {
     await env.DB.prepare("UPDATE topics SET links_json = '[\"tb\",\"tc\",\"gone\"]' WHERE id = 'ta'").run();
     const topicA = async () => (await getJson<LibraryResponse>("/api/library")).tracks[0]!.domains[1]!.topics[0]!;

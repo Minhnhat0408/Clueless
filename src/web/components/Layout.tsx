@@ -1,6 +1,6 @@
 import type { ComponentType, SVGProps } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
-import { CardsIcon, ProgressIcon, SettingsIcon, TestIcon, TodayIcon } from "./icons";
+import { CardsIcon, LibraryIcon, ProgressIcon, SettingsIcon, TestIcon, TodayIcon } from "./icons";
 
 interface NavItem {
   to: string;
@@ -12,6 +12,7 @@ const NAV: NavItem[] = [
   { to: "/", label: "Hôm nay", Icon: TodayIcon },
   { to: "/review", label: "Ôn thẻ", Icon: CardsIcon },
   { to: "/test", label: "Test", Icon: TestIcon },
+  { to: "/library", label: "Thư viện", Icon: LibraryIcon },
   { to: "/progress", label: "Tiến độ", Icon: ProgressIcon },
   { to: "/settings", label: "Cài đặt", Icon: SettingsIcon },
 ];
@@ -131,7 +132,7 @@ export function Layout() {
                       }`}
                     />
                     <Icon width={22} height={22} />
-                    {label}
+                    <span className="whitespace-nowrap">{label}</span>
                   </>
                 )}
               </NavLink>

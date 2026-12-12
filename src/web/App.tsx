@@ -4,6 +4,8 @@ import { Toaster } from "sonner";
 import { Layout } from "./components/Layout";
 import { ReloginBanner } from "./components/ReloginBanner";
 import { Lesson } from "./pages/Lesson";
+import { Library } from "./pages/Library";
+import { LibraryTopic } from "./pages/LibraryTopic";
 import { NotFound } from "./pages/Placeholder";
 import { Progress } from "./pages/Progress";
 import { Review } from "./pages/Review";
@@ -20,6 +22,8 @@ const router = createBrowserRouter([
       { path: "topic/:id", element: <Lesson /> },
       { path: "review", element: <Review /> },
       { path: "test", element: <Test /> },
+      { path: "library", element: <Library /> },
+      { path: "library/:id", element: <LibraryTopic /> },
       { path: "progress", element: <Progress /> },
       { path: "settings", element: <Settings /> },
       { path: "*", element: <NotFound /> },

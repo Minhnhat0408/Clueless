@@ -998,6 +998,18 @@ h3,
 .stone-slot:nth-child(3n) .stone {
   border-radius: 16px 26px 30px 22px / 24px 30px 20px 26px;
 }
+/* Library rows (pages/Library.tsx): the same stones, laid flat and smaller; neighbours cut differently. */
+.stone.lib-stone {
+  min-height: 3.5rem;
+  padding: 0.6rem 0.85rem 0.7rem 0.7rem;
+  gap: 0.75rem;
+}
+.lib-stones > li:nth-child(even) .stone {
+  border-radius: 28px 18px 18px 30px / 26px 20px 24px 28px;
+}
+.lib-stones > li:nth-child(3n) .stone {
+  border-radius: 16px 26px 30px 22px / 24px 30px 20px 26px;
+}
 a.stone:hover {
   transform: translateY(-2px);
 }
@@ -1392,6 +1404,11 @@ a.stone:active {
 }
 .lesson-prose.card-face > :last-child {
   margin-bottom: 0;
+}
+/* Library reading page: a lesson's cards listed compactly under the lesson. */
+.lesson-prose.card-face.card-face-sm {
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 .lesson-prose.card-face-small {
   font-size: 0.9375rem;

@@ -1,0 +1,257 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Link, useSearchParams } from "react-router";
+import type { LibraryDomain, LibraryResponse, SearchHit } from "../../core/types";
+import { StatusChip } from "../components/StatusChip";
+import { useApiQuery } from "../useApi";
+
+type View = "list" | "graph";
+const VIEWS: { id: View; label: string }[] = [
+  { id: "list", label: "Danh sách" },
+  { id: "graph", label: "Graph" },
+];
+
+const SEARCH_DEBOUNCE_MS = 250;
+const QUERY_MAX = 100;
+
+const topicHref = (id: string) => `/library/${encodeURIComponent(id)}`;
+
+/** A snippet can be cut from raw markdown: show `[[id|text]]` as its text and `[[id]]` as the id. */
+const snippetText = (s: string) => s.replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, "$1").replace(/\[\[([^\]]*)\]\]/g, "$1");
+
+/**
+ * Thư viện: every lesson, free to read (no start/complete). "Danh sách" groups Track → Domain, with search over
+ * titles and lesson bodies; "Graph" shows the wikilinks between lessons. View and query live in the URL.
+ */
+export function Library() {
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get("view") === "graph" ? "graph" : "list";
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  function select(next: View, focus = false) {
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (next === "list") p.delete("view");
+        else p.set("view", next);
+        return p;
+      },
+      { replace: true },
+    );
+    if (focus) tabRefs.current[VIEWS.findIndex((v) => v.id === next)]?.focus();
+  }
+
+  function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
+    const i = VIEWS.findIndex((v) => v.id === view);
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) return;
+    e.preventDefault();
+    select(VIEWS[(i + step + VIEWS.length) % VIEWS.length]!.id, true);
+  }
+
+  return (
+    <section>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Thư viện</h1>
+        <div role="tablist" aria-label="Cách xem" onKeyDown={onTabKey} className="slab-recess flex gap-1 p-1">
+          {VIEWS.map((v, i) => {
+            const selected = v.id === view;
+            return (
+              <button
+                key={v.id}
+                ref={(el) => {
+                  tabRefs.current[i] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`library-tab-${v.id}`}
+                aria-selected={selected}
+                aria-controls={`library-panel-${v.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => select(v.id)}
+                className={`min-h-9 rounded-[10px_12px_11px_9px] px-4 text-sm transition-colors ${
+                  selected ? "bg-surface font-semibold text-ink shadow-[inset_0_0_0_1px_var(--stone-edge)]" : "font-medium text-muted hover:text-ink"
+                }`}
+              >
+                {v.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div role="tabpanel" id={`library-panel-${view}`} aria-labelledby={`library-tab-${view}`}>
+        {view === "list" ? <ListView /> : <GraphPlaceholder />}
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Danh sách: search box over the grouped list
+// ---------------------------------------------------------------------------
+
+function ListView() {
+  const [params, setParams] = useSearchParams();
+  const q = (params.get("q") ?? "").trim().slice(0, QUERY_MAX);
+  const [input, setInput] = useState(() => params.get("q") ?? "");
+
+  // Debounced: the URL (and so the request) follows the box 250 ms after the last keystroke.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          const next = input.trim();
+          if (next === (p.get("q") ?? "").trim()) return prev;
+          if (next) p.set("q", next);
+          else p.delete("q");
+          return p;
+        },
+        { replace: true },
+      );
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [input, setParams]);
+
+  return (
+    <>
+      <div className="mb-7">
+        <label htmlFor="library-search" className="mb-1.5 block text-[13px] font-semibold text-muted">
+          Tìm trong bài đã học
+        </label>
+        <input
+          id="library-search"
+          type="search"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          maxLength={QUERY_MAX}
+          placeholder="Tiêu đề hoặc nội dung, ví dụ: B-tree"
+          autoComplete="off"
+          enterKeyHint="search"
+          className="field min-h-12 px-3.5 text-base"
+        />
+      </div>
+      {q ? <SearchResults q={q} /> : <TopicList />}
+    </>
+  );
+}
+
+function SearchResults({ q }: { q: string }) {
+  const { data, error, loading, reload } = useApiQuery<{ hits: SearchHit[] }>(`/api/library/search?q=${encodeURIComponent(q)}`);
+  if (!data) {
+    if (error && !loading) return <LoadError text="Không tìm được." onRetry={reload} />;
+    return <ListSkeleton rows={3} />;
+  }
+  if (data.hits.length === 0) {
+    return <p className="slab-recess px-4 py-5 text-center text-sm text-muted">Không có bài nào khớp “{q}”.</p>;
+  }
+  return (
+    <section aria-label="Kết quả tìm kiếm">
+      <p className="mb-3 text-sm text-muted" role="status">
+        {data.hits.length} bài khớp “{q}”
+      </p>
+      <ul className="lib-stones flex flex-col gap-3">
+        {data.hits.map((h) => (
+          <li key={h.id}>
+            <Link to={topicHref(h.id)} className="stone lib-stone flex-col !items-stretch !gap-1">
+              <span className="flex items-start justify-between gap-3">
+                <span className="min-w-0 leading-snug">
+                  <span className="block text-[13px] font-semibold text-done-text">{h.domainName}</span>
+                  <span className="block text-[15.5px] font-semibold [overflow-wrap:anywhere]">{h.title}</span>
+                </span>
+                <StatusChip status={h.status} className="mt-0.5" />
+              </span>
+              {h.snippet && <span className="line-clamp-2 text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">{snippetText(h.snippet)}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function TopicList() {
+  const { data, error, loading, reload } = useApiQuery<LibraryResponse>("/api/library");
+  if (!data) {
+    if (error && !loading) return <LoadError text="Không tải được thư viện." onRetry={reload} />;
+    return <ListSkeleton rows={5} />;
+  }
+  return (
+    <div className="flex flex-col gap-10">
+      {data.tracks.map((track) => (
+        <section key={track.id} aria-labelledby={`track-${track.id}`}>
+          <h2 id={`track-${track.id}`} className="text-xl font-bold tracking-[-0.01em]">
+            {track.name}
+          </h2>
+          <div className="mt-4 flex flex-col gap-7">
+            {track.domains.map((d) => (
+              <DomainBlock key={d.id} domain={d} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function DomainBlock({ domain }: { domain: LibraryDomain }) {
+  const done = domain.topics.filter((t) => t.status === "done").length;
+  return (
+    <section aria-labelledby={`domain-${domain.id}`}>
+      <div className="mb-2.5 flex items-baseline justify-between gap-3">
+        <h3 id={`domain-${domain.id}`} className="text-[15px] font-semibold text-done-text">
+          {domain.name}
+        </h3>
+        {domain.topics.length > 0 && (
+          <span className="shrink-0 text-[13px] tabular-nums text-muted">
+            {done}/{domain.topics.length} đã học
+          </span>
+        )}
+      </div>
+      {domain.topics.length === 0 ? (
+        <p className="slab-recess px-4 py-3 text-sm text-muted">Chưa có bài. Bảo Claude soạn đợt mới.</p>
+      ) : (
+        <ol className="lib-stones flex flex-col gap-2.5">
+          {domain.topics.map((t) => (
+            <li key={t.id}>
+              <Link to={topicHref(t.id)} className="stone lib-stone">
+                <span aria-hidden="true" className="w-7 shrink-0 text-center font-display text-lg font-extrabold tabular-nums text-muted">
+                  {String(t.order).padStart(2, "0")}
+                </span>
+                <span className="min-w-0 flex-1 text-[15.5px] font-semibold leading-snug [overflow-wrap:anywhere]">{t.title}</span>
+                <StatusChip status={t.status} />
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function GraphPlaceholder() {
+  return <p className="slab-recess px-4 py-10 text-center text-sm text-muted">Graph đang được dựng.</p>;
+}
+
+function LoadError({ text, onRetry }: { text: string; onRetry: () => Promise<void> }) {
+  return (
+    <div className="slab px-4 py-6 text-center">
+      <p className="text-sm text-muted">{text}</p>
+      <button type="button" onClick={() => void onRetry()} className="btn-primary mt-3">
+        Thử lại
+      </button>
+    </div>
+  );
+}
+
+function ListSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="flex flex-col gap-2.5" aria-busy="true" aria-label="Đang tải">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="h-14 animate-pulse rounded-[20px_30px_26px_16px] bg-surface-2/60" />
+      ))}
+    </div>
+  );
+}
