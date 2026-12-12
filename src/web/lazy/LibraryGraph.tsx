@@ -299,13 +299,17 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       const core = all.filter((n) => !n.planned);
       const nodes = core.length > 0 ? core : all;
       if (!svg || !z || !size || nodes.length === 0) return;
+      // The panel can change size after mount (full screen, window resize): fit to what it is now.
+      const box = wrapRef.current?.getBoundingClientRect();
+      const W = box && box.width > 0 ? box.width : size.w;
+      const H = box && box.height > 0 ? box.height : size.h;
       const xs = nodes.map((p) => p.x ?? 0);
       const ys = nodes.map((p) => p.y ?? 0);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       const bottom = selectedRef.current ? PAD_CARD : PAD_BOTTOM;
-      const k = Math.min(MAX_FIT_K, (size.w - 2 * PAD_X) / Math.max(x1 - x0, 1), (size.h - PAD_TOP - bottom) / Math.max(y1 - y0, 1));
+      const k = Math.min(MAX_FIT_K, (W - 2 * PAD_X) / Math.max(x1 - x0, 1), (H - PAD_TOP - bottom) / Math.max(y1 - y0, 1));
       const t = zoomIdentity
-        .translate(size.w / 2, PAD_TOP + (size.h - PAD_TOP - bottom) / 2)
+        .translate(W / 2, PAD_TOP + (H - PAD_TOP - bottom) / 2)
         .scale(Math.max(k, MIN_K))
         .translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
       const sel = select(svg);
@@ -314,6 +318,22 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     },
     [size, reduced],
   );
+
+  // Full screen (desktop browsers; iPhone Safari has no element full screen, so the button is hidden there).
+  const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled === true;
+  const [fullscreen, setFullscreen] = useState(false);
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void wrapRef.current?.requestFullscreen().catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    const onChange = () => {
+      setFullscreen(document.fullscreenElement === wrapRef.current);
+      requestAnimationFrame(() => fit(true));
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, [fit]);
 
   // Measured once at mount: the starting layout is computed in pixel space for this panel.
   useLayoutEffect(() => {
@@ -509,7 +529,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       {/* No panel fill: the graph floats on the sky (the page background shows through). */}
       <div
         ref={wrapRef}
-        className="relative h-[min(68vh,620px)] min-h-[380px] overflow-hidden"
+        className="lib-graph relative h-[calc(100dvh-14rem)] min-h-[420px] overflow-hidden md:h-[calc(100dvh-13rem)]"
         onPointerDownCapture={(e) => (lastPointer.current = e.pointerType)}
       >
         {layout && (
@@ -680,6 +700,16 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
           <button type="button" className="btn-quiet !min-h-9 px-3 text-[13px]" onClick={() => fit(true)}>
             Căn giữa
           </button>
+          {canFullscreen && (
+            <button
+              type="button"
+              className={`btn-quiet !min-h-9 px-3 text-[13px] ${PRESSED}`}
+              aria-pressed={fullscreen}
+              onClick={toggleFullscreen}
+            >
+              {fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+            </button>
+          )}
           <button
             type="button"
             className={`btn-quiet !min-h-9 px-3 text-[13px] ${PRESSED}`}

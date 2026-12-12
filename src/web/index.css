@@ -1502,3 +1502,17 @@ a.stone:active {
     inset 0 2px 0 rgba(191, 220, 235, 0.25),
     0 18px 28px -22px var(--stone-shadow);
 }
+
+/* Library graph: breaks out of the page column to the full window width (keeping the side gutter), and fills the
+ * screen in full-screen mode with the current sky behind it. */
+@media (min-width: 768px) {
+  .lib-graph-bleed {
+    width: calc(100vw - 5rem);
+    margin-left: calc(50% - 50vw + 2.5rem);
+  }
+}
+.lib-graph:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  background: linear-gradient(to bottom, var(--sky-top), var(--sky-mid) 45%, var(--sky-low) 75%, var(--sky-bottom));
+}
