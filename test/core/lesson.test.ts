@@ -18,6 +18,20 @@ describe("lessonToHtml", () => {
     expect(html).toContain("<p>Body</p>");
   });
 
+  it("renders wikilinks as /library links when the topic resolves, and leaves code alone", () => {
+    const resolveTopic = () => ({ title: "A" });
+    expect(lessonToHtml("[[a|x]]", { resolveTopic })).toContain('<a href="/library/a">x</a>');
+    expect(lessonToHtml("`[[a]]`", { resolveTopic })).toContain("<code>[[a]]</code>");
+    expect(lessonToHtml("[[a]]", { resolveTopic })).toContain('<a href="/library/a">A</a>');
+  });
+
+  it("shows an unresolved wikilink as plain text, never a link", () => {
+    const html = lessonToHtml("see [[gone|old topic]]", { resolveTopic: () => null });
+    expect(html).not.toContain("<a");
+    expect(html).toContain("old topic");
+    expect(lessonToHtml("see [[gone]]")).not.toContain("<a");
+  });
+
   it("turns mermaid fences into a placeholder with the escaped source", () => {
     const html = lessonToHtml("```mermaid\nflowchart TD\n  A[<b>x</b>] --> B\n```");
     expect(html).toContain('<div class="mermaid-block"><pre><code class="language-mermaid">');

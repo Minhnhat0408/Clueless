@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
-import type { CompleteResult, TopicDetail } from "../../core/types";
+import type { CompleteResult, LibraryResponse, TopicDetail } from "../../core/types";
 import { api, ApiError, AuthExpiredError } from "../api";
 import { BackLink } from "../components/BackLink";
 import { CheckIcon } from "../components/icons";
 import { Markdown } from "../components/Markdown";
 import { notifyError } from "../errors";
-import { completeMessage, draftKey, parseDraft, preAnswersComplete } from "../lesson";
+import { completeMessage, draftKey, lessonToHtml, parseDraft, preAnswersComplete } from "../lesson";
+import { useApiQuery } from "../useApi";
 
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 
@@ -214,6 +215,13 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
 function Reading({ detail }: { detail: TopicDetail }) {
   const completed = !!detail.progress?.completedAt;
   const answers = detail.progress?.preAnswers ?? [];
+  // Wikilinks resolve against the library; until it loads (or if it fails) they show as plain text.
+  const { data: library } = useApiQuery<LibraryResponse>("/api/library");
+  const render = useMemo(() => {
+    const titles = new Map<string, string>();
+    for (const t of library?.tracks ?? []) for (const d of t.domains) for (const topic of d.topics) titles.set(topic.id, topic.title);
+    return (source: string) => lessonToHtml(source, { resolveTopic: (id) => (titles.has(id) ? { title: titles.get(id)! } : null) });
+  }, [library]);
 
   return (
     <>
@@ -240,7 +248,24 @@ function Reading({ detail }: { detail: TopicDetail }) {
         </details>
       )}
 
-      <Markdown source={detail.lessonMd ?? ""} />
+      <Markdown source={detail.lessonMd ?? ""} render={render} />
+
+      {detail.backlinks.length > 0 && (
+        <nav aria-labelledby="backlinks-title" className="slab-recess mt-8 px-4 py-3">
+          <h2 id="backlinks-title" className="text-sm font-semibold">
+            Bài nhắc tới bài này
+          </h2>
+          <ul className="mt-2 flex flex-col">
+            {detail.backlinks.map((b) => (
+              <li key={b.id}>
+                <Link to={`/library/${encodeURIComponent(b.id)}`} className="flex min-h-11 items-center text-sm text-info underline underline-offset-[0.2em] [overflow-wrap:anywhere]">
+                  {b.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
 
       <div className="mt-10 border-t border-line pt-6">
         {completed ? (

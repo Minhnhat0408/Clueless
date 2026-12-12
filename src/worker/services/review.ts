@@ -50,6 +50,7 @@ export async function getReviewQueue(db: D1Database, userId: number, now: Date, 
       front: cards.front,
       back: cards.back,
       extra: cards.extra,
+      topicId: topics.id,
       topicTitle: topics.title,
       domainName: domains.name,
     })

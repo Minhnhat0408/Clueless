@@ -19,7 +19,7 @@ import {
 } from "../../src/web/lib/review";
 
 function card(cardId: string): ReviewCard {
-  return { cardId, kind: "qa", front: "f", back: "b", topicTitle: "t", domainName: "d", intervals: { 1: "1m", 2: "6m", 3: "1d", 4: "3d" } };
+  return { cardId, kind: "qa", front: "f", back: "b", topicId: "t", topicTitle: "t", domainName: "d", intervals: { 1: "1m", 2: "6m", 3: "1d", 4: "3d" } };
 }
 
 describe("capDuration", () => {

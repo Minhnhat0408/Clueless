@@ -181,6 +181,8 @@ export interface ReviewCard {
   front: string;
   back: string;
   extra?: string;
+  /** Lets the card link to its lesson in the library (free reading, no progress). */
+  topicId: string;
   topicTitle: string;
   domainName: string;
   /** Interval preview per rating, e.g. `{ 1: "10m", 3: "4d" }`. */

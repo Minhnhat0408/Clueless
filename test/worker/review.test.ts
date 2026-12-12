@@ -152,6 +152,7 @@ describe("GET /api/review/queue", () => {
       front: "front ta 0",
       back: "back ta 0",
       extra: "hint",
+      topicId: "ta",
       topicTitle: "Title ta",
       domainName: "Backend",
     });

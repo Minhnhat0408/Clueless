@@ -4,6 +4,7 @@
  */
 import { Marked, type Tokens } from "marked";
 import type { CompleteResult } from "../core/types";
+import { wikilinksToMarkdown } from "../core/wikilinks";
 
 /** Prefix of the only image sources a lesson may use (assets copied by `content:build`). */
 export const CONTENT_ASSETS_PREFIX = "/content-assets/";
@@ -41,8 +42,12 @@ export function inlineMarkdownToHtml(markdown: string): string {
 }
 
 /** Lesson markdown → unsanitised HTML string. Callers must sanitise before inserting it into the DOM. */
-export function lessonToHtml(markdown: string): string {
-  return markdownToHtml(stripLeadingH1(markdown));
+export function lessonToHtml(
+  markdown: string,
+  opts: { resolveTopic?: (id: string) => { title: string } | null } = {},
+): string {
+  const resolve = opts.resolveTopic ?? (() => null);
+  return markdownToHtml(wikilinksToMarkdown(stripLeadingH1(markdown), resolve));
 }
 
 /** Only same-origin images under /content-assets/ are allowed (no remote trackers, no data: blobs). */

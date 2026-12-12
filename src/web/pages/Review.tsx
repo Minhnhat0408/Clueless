@@ -699,6 +699,12 @@ export function Review() {
                 )}
               </div>
               {card.extra && <Markdown source={card.extra} render={markdownToHtml} className="card-face-small mt-4" />}
+              <Link
+                to={`/library/${encodeURIComponent(card.topicId)}`}
+                className="-mb-2 mt-3 inline-flex min-h-11 items-center text-[13px] font-medium text-muted underline underline-offset-[0.2em] hover:text-ink"
+              >
+                Xem bài gốc
+              </Link>
             </div>
           )}
 
