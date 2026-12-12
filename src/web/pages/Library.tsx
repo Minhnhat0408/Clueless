@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Component, lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { LibraryDomain, LibraryResponse, SearchHit } from "../../core/types";
 import { StatusChip } from "../components/StatusChip";
@@ -12,6 +12,9 @@ const VIEWS: { id: View; label: string }[] = [
 
 const SEARCH_DEBOUNCE_MS = 250;
 const QUERY_MAX = 100;
+
+// d3-force + d3-zoom live in this lazy chunk only (assets/lazy/, fetched on first open, never precached).
+const LibraryGraph = lazy(() => import("../lazy/LibraryGraph"));
 
 const topicHref = (id: string) => `/library/${encodeURIComponent(id)}`;
 
@@ -80,7 +83,7 @@ export function Library() {
       </div>
 
       <div role="tabpanel" id={`library-panel-${view}`} aria-labelledby={`library-tab-${view}`}>
-        {view === "list" ? <ListView /> : <GraphPlaceholder />}
+        {view === "list" ? <ListView /> : <GraphView />}
       </div>
     </section>
   );
@@ -231,8 +234,46 @@ function DomainBlock({ domain }: { domain: LibraryDomain }) {
 
 // ---------------------------------------------------------------------------
 
-function GraphPlaceholder() {
-  return <p className="slab-recess px-4 py-10 text-center text-sm text-muted">Graph đang được dựng.</p>;
+function GraphView() {
+  const { data, error, loading, reload } = useApiQuery<LibraryResponse>("/api/library");
+  if (!data) {
+    if (error && !loading) return <LoadError text="Không tải được thư viện." onRetry={reload} />;
+    return <GraphSkeleton />;
+  }
+  if (!data.tracks.some((t) => t.domains.some((d) => d.topics.length > 0))) {
+    return <p className="slab-recess px-4 py-10 text-center text-sm text-muted">Chưa có bài nào để nối.</p>;
+  }
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={<GraphSkeleton />}>
+        <LibraryGraph lib={data} />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
+
+function GraphSkeleton() {
+  return <div aria-busy="true" aria-label="Đang tải graph" className="slab-recess h-[min(68vh,620px)] min-h-[380px] motion-safe:animate-pulse" />;
+}
+
+/** The graph chunk is fetched on demand (not precached): offline before the first visit it cannot load.
+ * React.lazy keeps a rejected import, so "Thử lại" reloads the page. */
+class ChunkBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="slab px-4 py-6 text-center">
+        <p className="text-sm text-muted">Không tải được graph. Cần có mạng ở lần mở đầu tiên.</p>
+        <button type="button" onClick={() => window.location.reload()} className="btn-primary mt-3">
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 }
 
 function LoadError({ text, onRetry }: { text: string; onRetry: () => Promise<void> }) {

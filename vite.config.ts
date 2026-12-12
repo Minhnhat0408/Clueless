@@ -8,12 +8,15 @@ import { VitePWA } from "vite-plugin-pwa";
  * Lazily imported vendor code (mermaid and its diagram/layout chunks, several MB) goes to assets/lazy/ so the
  * service worker does not precache it: it is fetched on demand when a lesson with a diagram is opened.
  * workbox-window stays precached (the app loads it on every start).
+ * App chunks built from src/web/lazy/ (the library graph with d3-force / d3-zoom) go there too: they import
+ * vendor chunks from assets/lazy/, and a precached file must never import those statically.
  */
 function chunkFileNames(chunk: { moduleIds: string[] }): string {
   const ids = chunk.moduleIds.filter((id) => !id.startsWith("\0"));
   const lazyVendor =
     ids.length > 0 && ids.every((id) => id.includes("/node_modules/")) && !ids.some((id) => id.includes("/workbox-"));
-  return lazyVendor ? "assets/lazy/[name]-[hash].js" : "assets/[name]-[hash].js";
+  const lazyApp = ids.some((id) => id.includes("/src/web/lazy/"));
+  return lazyVendor || lazyApp ? "assets/lazy/[name]-[hash].js" : "assets/[name]-[hash].js";
 }
 
 export default defineConfig({
