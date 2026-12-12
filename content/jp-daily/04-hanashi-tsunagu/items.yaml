@@ -1,0 +1,75 @@
+cards:
+  - id: jpd-tsunagu-c01
+    kind: produce
+    front: "Bạn nhớ mang máng senpai từng kể quê họ, nhưng quên. Hỏi lại lịch sự, tự nhiên: \"Anh Tanaka quê ở đâu ấy nhỉ?\""
+    back: "田中さんって、出身どこでしたっけ？"
+    extra: "Với bạn thân: 出身どこだっけ？"
+  - id: jpd-tsunagu-c02
+    kind: qa
+    front: "Trong chuyện phiếm, khi nào KHÔNG nên dùng 「〜でしたっけ？」?"
+    back: "Khi bạn **chưa từng nghe** thông tin đó. っけ ngầm nói \"tôi đã biết nhưng quên\", hỏi điều chưa ai kể bằng っけ nghe kỳ."
+  - id: jpd-tsunagu-c03
+    kind: produce
+    front: "Hỏi một lead (mềm, không ép họ phải biết): \"Quanh đây có chỗ ăn trưa rẻ không nhỉ?\""
+    back: "この辺って、ランチ安いところあるんですかね？"
+    extra: "Cũng được: この辺、安いランチのお店ってあるんですかね？"
+  - id: jpd-tsunagu-c04
+    kind: produce
+    front: "Mở chuyện phiếm với đồng nghiệp bằng điều cả hai cùng thấy: \"Hôm nay lạnh ghê ha.\""
+    back: "今日、すごく寒いですよね。"
+    extra: "Thân hơn: 今日めっちゃ寒いですよね。"
+  - id: jpd-tsunagu-c05
+    kind: qa
+    front: "Vì sao nói 「このお店、安いじゃないですか」 với lead có thể nghe hơi kỳ?"
+    back: "〜じゃないですか coi thông tin là **điều ai cũng biết**. Với ý kiến riêng hay điều lead chưa chắc biết, câu nghe như **dạy đời**. Đổi sang 〜ですよね / 〜んですよ."
+  - id: jpd-tsunagu-c06
+    kind: produce
+    front: "Kể chuyện cho đồng nghiệp, bỏ lửng để họ đáp: \"Cuối tuần tôi đi quán ramen mới, mà xếp hàng dài lắm…\""
+    back: "週末、新しいラーメン屋に行ったんですけど、すごい並んでて…"
+    extra: "Thân hơn: 週末、新しいラーメン屋行ったんですけど、めっちゃ並んでて…"
+  - id: jpd-tsunagu-c07
+    kind: cloze
+    front: "Chuyển nhẹ chủ đề trong chuyện phiếm (từ \"nhân tiện\", bốn kana): {{c1::ちなみに}}、田中さんは週末何してたんですか？"
+    back: "ちなみに — \"nhân tiện\", thêm ý phụ hoặc chuyển chủ đề nhẹ nhàng."
+    extra: "Gần nghĩa: そういえば (khi vừa nhớ ra), ところで (đổi hẳn chủ đề, cứng hơn)."
+  - id: jpd-tsunagu-c08
+    kind: produce
+    front: "Đang nói chuyện với senpai, bạn không nghe rõ câu vừa rồi. Xin nói lại (lịch sự)."
+    back: "すみません、もう一回お願いできますか？"
+    extra: "Với bạn thân: え、もう一回言って？"
+  - id: jpd-tsunagu-c09
+    kind: qa
+    front: "「〜ですかね？」 khác 「〜ですか？」 ở chỗ nào khi hỏi người khác trong chuyện phiếm?"
+    back: "〜ですかね là **nửa tự hỏi**: người nghe không bị ép phải biết câu trả lời, nên câu mềm và hỏi được cả cấp trên."
+
+questions:
+  - id: jpd-tsunagu-q01
+    kind: mcq
+    prompt: "Tuần trước senpai có kể ngày họ đi du lịch, nhưng bạn quên. Câu hỏi nào tự nhiên nhất?"
+    choices:
+      - "旅行って、来週からでしたっけ？"
+      - "旅行はいつですか？"
+      - "旅行って、来週からじゃないですか。"
+    answerIndex: 0
+    explanation: "〜でしたっけ báo là bạn đã nghe nhưng quên, nên hỏi lại mà vẫn tỏ ra có để ý. 「いつですか？」 đúng ngữ pháp nhưng nghe như senpai chưa kể bao giờ. じゃないですか là khẳng định \"anh biết mà\", không phải câu hỏi lại."
+    relatedCards: [jpd-tsunagu-c01, jpd-tsunagu-c02]
+  - id: jpd-tsunagu-q02
+    kind: mcq
+    prompt: "Bạn muốn rủ lead nói chuyện về quán cà phê mới mở gần ga, mà bạn biết cả team đều đã thấy. Câu nào vừa tự nhiên vừa không dạy đời?"
+    choices:
+      - "駅前に新しいカフェできたじゃないですか、もう行きました？"
+      - "駅前のカフェ、安くておいしいじゃないですか、もう行きました？"
+      - "駅前にカフェがあります。行きましたか。"
+    answerIndex: 0
+    explanation: "じゃないですか ở đây chỉ điều cả hai cùng biết (quán mới mở) để dẫn sang câu hỏi, nên tự nhiên. 「安くておいしいじゃないですか」 áp ý kiến riêng như điều hiển nhiên, với lead nghe hơi dạy đời. Câu thứ ba đúng nhưng cứng như sách giáo khoa."
+    relatedCards: [jpd-tsunagu-c05]
+  - id: jpd-tsunagu-q03
+    kind: free
+    prompt: "Viết một đoạn chuyện phiếm 3–4 lượt của bạn (tiếng Nhật) với một senpai trong giờ ăn trưa, dùng ít nhất ba trong các mẫu: でしたっけ, ですかね, ですよね, んですけど, ちなみに. Sau đó giải thích bằng tiếng Việt mỗi mẫu bạn dùng cho biết gì về thông tin (đã quên / không chắc / tìm đồng ý / mở chuyện)."
+    modelAnswer: "「佐藤さんって、最近引っ越したんでしたっけ？」「朝の電車ってすごい混みますよね。」「ちなみに、あの辺っておいしいランチあるんですかね？」「僕も引っ越し考えてるんですけど、どの辺がいいですかね？」 — でしたっけ: tôi đã nghe nhưng quên, hỏi lại. ですかね: tôi không chắc, hỏi mềm nên senpai không bị ép phải trả lời. ですよね: điều cả hai cùng biết, tìm đồng ý. んですけど: mở chuyện, bỏ lửng để senpai đáp. ちなみに: chuyển sang ý phụ."
+    rubric:
+      - "Dùng đúng ít nhất ba mẫu trong danh sách"
+      - "でしたっけ (nếu dùng) chỉ hỏi điều đã từng nghe"
+      - "Giải thích được chức năng của từng mẫu theo vị trí thông tin (quên / không chắc / tìm đồng ý / mở chuyện)"
+      - "Toàn bộ ở mức 丁寧語 phù hợp với senpai (không タメ口)"
+    relatedCards: [jpd-tsunagu-c01, jpd-tsunagu-c09, jpd-tsunagu-c06]

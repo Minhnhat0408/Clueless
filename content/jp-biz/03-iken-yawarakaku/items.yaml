@@ -1,0 +1,90 @@
+cards:
+  - id: jpb-iken-c01
+    kind: qa
+    front: "Trong họp nói tiếng Nhật, dạng nào phổ biến hơn hẳn: 〜かと思います hay 〜かなと思います?"
+    back: "**〜かなと思います** là mặc định khi nói; かと思います chủ yếu khi viết, hoặc khi nói rất trang trọng với khách."
+  - id: jpb-iken-c02
+    kind: produce
+    front: "Họp nội bộ, nói ý kiến mềm: \"Tôi nghĩ cách này chắc là ổn.\""
+    back: "この方法で問題ないかなと思います。"
+    extra: "Cũng được: この方法で大丈夫かなと思ってます。 Khi viết Slack cho khách: この方法で問題ないかと思います。"
+  - id: jpb-iken-c03
+    kind: produce
+    front: "Viết Slack cho khách (trang trọng): \"Tôi nghĩ việc này nên xử lý ở phase sau của dự án X.\""
+    back: "この件はプロジェクトXの次フェーズで対応するのがよいかと思います。"
+    extra: "Khi nói trong họp: 次のフェーズでやるのがいいかなと思います。"
+  - id: jpb-iken-c04
+    kind: cloze
+    front: "Nói về kế hoạch của mình trong họp (dạng nói, い bị nuốt): 来週中にはレビューを終えたい{{c1::と思ってます}}。"
+    back: "と思ってます — \"tôi đang định\", dùng cho ý định/kế hoạch. Dạng đầy đủ と思っています cũng đúng; viết trang trọng: と思っております。"
+  - id: jpb-iken-c05
+    kind: produce
+    front: "Viết Slack cho lead, kết luận có lý do: \"Phạm vi ảnh hưởng chỉ ở màn hình đăng nhập nên tôi cho là rủi ro thấp.\""
+    back: "影響範囲はログイン画面のみのため、リスクは低いと考えています。"
+    extra: "Khi nói: ログイン画面だけなので、リスクは低いかなと思ってます。"
+  - id: jpb-iken-c06
+    kind: qa
+    front: "Khi giải thích thiết kế chưa chốt, vì sao người Nhật hay nói 「〜イメージです」?"
+    back: "Nó báo đây là **hình dung**, chi tiết có thể khác, nên người nghe không coi đó là spec đã cam kết."
+  - id: jpb-iken-c07
+    kind: produce
+    front: "Giải thích cho khách trong họp: \"Hình dung là khi lỗi sẽ hiện thông báo trên màn hình.\""
+    back: "エラー時は画面に通知が出るイメージです。"
+    extra: "Viết Slack: エラー時は画面に通知を表示する想定です。"
+  - id: jpb-iken-c08
+    kind: produce
+    front: "Lead hỏi có xong trong tuần không. Từ chối mềm: \"Trong tuần này thì có lẽ hơi khó.\""
+    back: "今週中だと、ちょっと難しいかもしれないです。"
+    extra: "Trang trọng hơn với khách: 今週中ですと、少し難しいかもしれません。 Nên nói tiếp một phương án (来週の前半であれば…)."
+  - id: jpb-iken-c09
+    kind: qa
+    front: "Trong họp tiếng Nhật, câu 「ちょっと難しいかもしれないです」 (bản với khách: 少し難しいかもしれません) thực chất có nghĩa gì?"
+    back: "Gần như là **\"không được\"**, nói bằng ba lớp đệm (ちょっと + 難しい + かもしれない). Người Nhật nghe hiểu ngay, không cần nói 無理です."
+  - id: jpb-iken-c10
+    kind: qa
+    front: "Họp nội bộ: 「〜って感じですかね」 hợp khi nào, và khi nào nên tránh?"
+    back: "Hợp trong họp **nội bộ / khách thân** (\"đại khái là vậy nhỉ\"). Tránh với khách mới hoặc buổi trang trọng vì nghe lỏng."
+
+questions:
+  - id: jpb-iken-q01
+    kind: mcq
+    prompt: "Bạn đang nói trong cuộc họp nội bộ và muốn nêu ý kiến \"chắc cách này ổn\" một cách tự nhiên. Câu nào giống cách người Nhật nói nhất?"
+    choices:
+      - "この方法で問題ないかなと思います。"
+      - "この方法で問題ないかと存じます。"
+      - "この方法で問題ないです。"
+      - "この方法は問題ないと判断いたします。"
+    answerIndex: 0
+    explanation: "かなと思います là dạng nói phổ biến nhất khi nêu ý kiến trong họp. かと存じます và と判断いたします là văn viết rất trang trọng, nói ra nghe như đọc văn bản. 問題ないです không có đệm, nghe như đã quyết thay cả phòng."
+    relatedCards: [jpb-iken-c01, jpb-iken-c02]
+  - id: jpb-iken-q02
+    kind: mcq
+    prompt: "Khách hỏi có thể thêm một chức năng trong tuần này không. Bạn biết là không kịp. Câu trả lời nào phù hợp nhất?"
+    choices:
+      - "無理です。来週になります。"
+      - "今週中ですと、少し難しいかもしれません。来週の前半であれば対応できるかと思います。"
+      - "できません。"
+      - "今週中に間に合うように頑張りますが、もしかすると来週の前半にずれ込むかもしれないです。"
+    answerIndex: 1
+    explanation: "Đáp án đúng từ chối mềm bằng 少し難しいかもしれません rồi đưa phương án thay thế. Với khách dùng ですと / 少し / かもしれません; ちょっと難しいかもしれないです là bản nội bộ. Câu 頑張りますが… để khách hiểu nhầm là vẫn có cơ hội kịp, trong khi bạn biết là không. 無理です và できません đóng cửa, nghe như không muốn hợp tác."
+    relatedCards: [jpb-iken-c08, jpb-iken-c09]
+  - id: jpb-iken-q03
+    kind: mcq
+    prompt: "Bạn viết Slack cho lead, muốn nêu kết luận \"rủi ro thấp\" kèm lý do. Câu nào hợp nhất?"
+    choices:
+      - "影響範囲はログイン画面のみのため、リスクは低いと考えています。"
+      - "影響範囲はログイン画面のみなので、リスク低いって感じです。"
+      - "影響範囲はログイン画面だけなので、リスクは全くないと言い切れます。"
+    answerIndex: 0
+    explanation: "〜のため + と考えています là khung viết chuẩn: lý do rồi kết luận, khiêm tốn mà thuyết phục. Câu って感じです có lý do nhưng là văn nói lỏng, không hợp khi viết cho lead. Câu 全くないと言い切れます có lý do nhưng không có đệm, khẳng định tuyệt đối như phán quyết."
+    relatedCards: [jpb-iken-c05]
+  - id: jpb-iken-q04
+    kind: free
+    prompt: "Cùng một ý \"Tôi nghĩ nên để chức năng này cho phase sau\", hãy viết hai phiên bản: một câu nói trong họp nội bộ, một câu viết Slack gửi khách. Giải thích bằng tiếng Việt khác biệt giữa hai câu."
+    modelAnswer: "Nói trong họp: この機能は次のフェーズでいいかなと思います。 Viết Slack cho khách: この機能は次フェーズで対応するのがよいかと思います。 Khi nói, người Nhật mặc định dùng かなと思います (có かな tự hỏi, nghe như đang suy nghĩ); かと思います ít gặp hơn hẳn khi nói. Khi viết cho khách, かと思います là dạng chuẩn, trang trọng hơn. Câu viết cũng dùng từ trang trọng hơn (対応するのがよい thay cho でいい)."
+    rubric:
+      - "Câu nói dùng かなと思います / かなと思ってます (hoặc đệm văn nói tương đương)"
+      - "Câu viết dùng かと思います / と考えています"
+      - "Giải thích được: かと思います chủ yếu là dạng viết, khi nói thì かなと思います là mặc định"
+      - "Không câu nào là khẳng định trần (〜です / 〜べきです) không có đệm"
+    relatedCards: [jpb-iken-c01, jpb-iken-c02, jpb-iken-c03]

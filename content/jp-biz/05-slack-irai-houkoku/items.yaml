@@ -1,0 +1,90 @@
+cards:
+  - id: jpb-slack-c01
+    kind: produce
+    front: "Slack gửi lead: \"Tôi đã tổng hợp kết quả điều tra, nhờ anh xem giúp.\""
+    back: "調査結果をまとめましたので、ご確認お願いします。"
+    extra: "Cũng được: 〜ので、確認をお願いします。 / 〜ので、ご確認いただけると助かります。"
+  - id: jpb-slack-c02
+    kind: qa
+    front: "Trong Slack tiếng Nhật, vì sao 「確認してお願いします」 sai?"
+    back: "お願いします cần **danh từ** đứng trước (ご確認お願いします / 確認をお願いします), không ghép với て-form."
+  - id: jpb-slack-c03
+    kind: produce
+    front: "Slack nhờ đồng nghiệp/lead có hạn: \"Nếu anh trả lời trong hôm nay thì giúp tôi nhiều.\""
+    back: "本日中にご回答いただけると助かります。"
+    extra: "Thân hơn với đồng nghiệp ngang hàng: 今日中に返事もらえると助かります。"
+  - id: jpb-slack-c04
+    kind: qa
+    front: "Câu nhờ trên Slack 「〜いただけると助かります」 lịch sự nhờ cơ chế nào?"
+    back: "Nó nói **lợi ích cho người nhờ** (\"tôi được giúp\") thay vì ra lệnh, nên người nhận thấy mình đang giúp chứ không bị sai."
+  - id: jpb-slack-c05
+    kind: qa
+    front: "Slack: 「確認してもらってもいいんですか？」 nghe sai ở đâu?"
+    back: "**んですか** biến câu thành hỏi lại kiểu ngạc nhiên/xin phép (\"tôi được phép để anh xem à?\"). Nên viết 「ご確認いただいてもいいですか？」."
+  - id: jpb-slack-c06
+    kind: produce
+    front: "Slack gửi lead, nhờ lịch sự: \"Anh up lên cả môi trường test giúp được không ạ?\""
+    back: "テスト環境にもアップしていただいてもいいでしょうか？"
+    extra: "Cũng được: テスト環境にもアップをお願いできますでしょうか？"
+  - id: jpb-slack-c07
+    kind: produce
+    front: "Slack gửi khách, việc không gấp: \"Khi nào rảnh xin anh/chị xem giúp ạ.\""
+    back: "お手隙の際にご確認いただけますと幸いです。"
+    extra: "Không dùng お手隙の際に khi cần câu trả lời ngay. Mềm vừa: お手数ですが、ご確認をお願いできますでしょうか。"
+  - id: jpb-slack-c08
+    kind: cloze
+    front: "Slack báo lead: テストケースの漏れを{{c1::洗い出しました}}。 (Đã rà soát và liệt kê ra hết — động từ ghép nghĩa đen \"rửa ra\")"
+    back: "洗い出しました — 洗い出す（あらいだす）: rà soát kỹ và liệt kê đủ."
+  - id: jpb-slack-c09
+    kind: produce
+    front: "Slack gửi khách: \"Sửa xong tôi sẽ liên lạc lại ạ.\""
+    back: "修正が完了しましたら、改めてご連絡いたします。"
+    extra: "Nội bộ: 修正終わったらまた連絡しますね。"
+  - id: jpb-slack-c10
+    kind: produce
+    front: "Slack, lead hỏi dev (không ép): \"Bug ở chức năng thông báo, trong hôm nay em xử lý được không?\""
+    back: "通知機能のバグ、今日中に対応できそうでしょうか？"
+    extra: "そう làm câu không ép: người kia có thể trả lời \"khó\" mà không mất mặt. Cũng được: 今日中に対応お願いできますか？"
+
+questions:
+  - id: jpb-slack-q01
+    kind: mcq
+    prompt: "Bạn tổng hợp xong tài liệu và muốn nhờ lead xem giúp trên Slack. Câu nào đúng ngữ pháp và tự nhiên?"
+    choices:
+      - "資料をまとめましたので、確認してお願いします。"
+      - "資料をまとめましたので、ご確認お願いします。"
+      - "資料をまとめましたので、確認してもらってもいいんですか？"
+      - "資料をまとめましたので、ご確認してください。"
+    answerIndex: 1
+    explanation: "ご確認お願いします: danh từ + お願いします, đúng chuẩn. 確認してお願いします sai vì お願いします không ghép với て-form. 確認してもらってもいいんですか nghe như hỏi lại kiểu ngạc nhiên vì có んですか. ご確認してください là lỗi lai ghép hay gặp: dạng đúng là ご確認ください hoặc 確認してください."
+    relatedCards: [jpb-slack-c01, jpb-slack-c02, jpb-slack-c05]
+  - id: jpb-slack-q02
+    kind: mcq
+    prompt: "Bạn cần khách trả lời gấp trong hôm nay. Câu nào KHÔNG phù hợp?"
+    choices:
+      - "お手隙の際にご確認いただけますと幸いです。"
+      - "お手数ですが、本日中にご回答いただけますと幸いです。"
+      - "本日中にご回答いただけると助かります。"
+    answerIndex: 0
+    explanation: "お手隙の際に nghĩa là \"khi nào rảnh\": khách sẽ hiểu là không gấp. Hai câu còn lại nêu rõ hạn 本日中 mà vẫn lịch sự."
+    relatedCards: [jpb-slack-c07, jpb-slack-c03]
+  - id: jpb-slack-q03
+    kind: mcq
+    prompt: "Lead muốn hỏi dev xem có xử lý bug trong hôm nay được không, mà không gây áp lực. Câu nào hợp nhất?"
+    choices:
+      - "通知機能のバグ、今日中に対応しておいてね。"
+      - "今日中に対応できそうでしょうか？"
+      - "今日中に対応しなければなりません。"
+    answerIndex: 1
+    explanation: "できそうでしょうか hỏi khả năng, そう để người kia trả lời \"khó\" mà không mất mặt. 対応しておいてね là mệnh lệnh thân, ép người kia. しなければなりません là tuyên bố nghĩa vụ, không hỏi gì."
+    relatedCards: [jpb-slack-c10]
+  - id: jpb-slack-q04
+    kind: free
+    prompt: "Viết một tin Slack tiếng Nhật gửi lead: bạn đã rà soát xong các test case bị sót, nhờ lead xem trong hôm nay, và hứa báo lại khi sửa xong. Giải thích bằng tiếng Việt cách bạn chọn đuôi nhờ."
+    modelAnswer: "テストケースの漏れを洗い出しましたので、ご確認お願いします。本日中に見ていただけると助かります。修正が完了しましたら、改めてご連絡いたします。 Tôi dùng ご確認お願いします (danh từ + お願いします, không viết 確認してお願いします). Phần hạn dùng 〜いただけると助かります vì nó nói lợi ích cho mình nên mềm mà vẫn rõ hạn. Câu hẹn báo lại dùng 謙譲語 (ご連絡いたします)."
+    rubric:
+      - "Báo cáo xong việc bằng 洗い出しました / 完了しました hoặc tương đương"
+      - "Câu nhờ đúng ngữ pháp: ご確認お願いします / 確認をお願いします / ご確認いただけると助かります (không có 確認してお願いします)"
+      - "Nêu hạn mềm (本日中に〜いただけると助かります hoặc tương đương)"
+      - "Câu hẹn báo lại dạng khiêm nhường (改めてご連絡いたします / ご連絡します)"
+    relatedCards: [jpb-slack-c01, jpb-slack-c03, jpb-slack-c09]

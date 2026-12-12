@@ -1,0 +1,77 @@
+cards:
+  - id: jpd-chikoku-c01
+    kind: produce
+    front: "Nhắn vào channel team buổi sáng: \"Chào mọi người, xin lỗi, tàu trễ nên tôi vào muộn một chút.\""
+    back: "お疲れ様です。すみません、電車が遅れていて、少し遅れます。"
+    extra: "Cũng được: お疲れ様です。電車遅延のため、少し遅れます。 / おはようございます。すみません、〜 (お疲れ様です là câu mở Slack mặc định, giờ nào cũng được). Ngắn nhất: すみません、ちょっと遅れます。Với senpai thân nhắn riêng: すみません、ちょっと遅れそうです！"
+  - id: jpd-chikoku-c02
+    kind: produce
+    front: "Báo gấp vào channel team (lịch sự, nội bộ): \"Xin lỗi vì báo sát giờ, chiều nay tôi xin nghỉ.\""
+    back: "直前になってすみませんが、今日の午後はお休みをいただきます。"
+    extra: "Cũng được: 急で申し訳ないのですが、本日午後はお休みをいただきます。"
+  - id: jpd-chikoku-c03
+    kind: qa
+    front: "Trong tin báo nghỉ, vì sao nói 「お休みをいただきます」 thay vì 「休みます」?"
+    back: "いただく = **nhận** ngày nghỉ từ công ty/team, nên câu mang sắc thái **khiêm nhường** (謙譲語). 「休みます」 nghe như tuyên bố."
+  - id: jpd-chikoku-c04
+    kind: qa
+    front: "Báo vắng trong chat nội bộ: khác nhau giữa 「不在にします」 và 「お休みをいただきます」?"
+    back: "**お休みをいただく** = nghỉ phép (không làm). **不在** = chỉ nói là không có mặt, nên hợp khi vắng một lúc giữa giờ (đi khám, đào tạo) mà vẫn làm việc."
+    extra: "不在 tự nó không loại trừ nghỉ phép: auto-reply chuẩn là 休暇のため不在にしております。"
+  - id: jpd-chikoku-c05
+    kind: produce
+    front: "Nhắn channel team (lịch sự): \"Vì đi đào tạo nên sáng mai tôi vắng mặt.\""
+    back: "研修のため、明日の午前は不在にいたします。"
+    extra: "Nội bộ nhẹ hơn: 研修のため、明日の午前は不在にします。"
+  - id: jpd-chikoku-c06
+    kind: cloze
+    front: "Đặt trước lý do cá nhân khi báo nghỉ (cụm có 私事 và 恐縮): {{c1::私事で恐縮ですが}}、来週は二日ほどお休みをいただきます。"
+    back: "私事で恐縮ですが — \"xin lỗi vì là chuyện riêng\", làm mềm tin nhắn khi lý do là việc cá nhân."
+    extra: "Gọn hơn cũng được: 私事ですが、〜"
+  - id: jpd-chikoku-c07
+    kind: produce
+    front: "Bạn buộc phải nhắn cho senpai đang nghỉ phép. Mở đầu và nói rõ là không gấp: \"Xin lỗi làm phiền lúc anh nghỉ, không gấp đâu nên anh quay lại rồi xem cũng được.\""
+    back: "お休み中すみません、急ぎではないので、戻られてからで大丈夫です。"
+    extra: "Cũng được: 休み中に失礼します。急ぎではないので、明日ご確認ください。"
+  - id: jpd-chikoku-c08
+    kind: produce
+    front: "Đồng nghiệp báo nghỉ ốm trong channel. Bạn đáp lại một senpai (lịch sự): \"Rõ ạ, anh giữ gìn sức khoẻ nhé.\""
+    back: "承知しました、お大事にしてください。"
+    extra: "Với bạn ngang hàng thân: 了解です、お大事に！"
+  - id: jpd-chikoku-c09
+    kind: qa
+    front: "Khi nhắn báo trễ, lúc nào được dùng タメ口 như 「ごめん、ちょっと遅れる！」?"
+    back: "Chỉ trong **DM với đồng nghiệp ngang hàng thân** đã nói タメ口 với bạn trước. Trong channel chung hay với senpai thì giữ です/ます."
+
+questions:
+  - id: jpd-chikoku-q01
+    kind: mcq
+    prompt: "Giữa giờ làm, bạn ra ngoài đi khám khoảng một tiếng rồi quay lại làm tiếp. Câu nào hợp nhất để nhắn vào channel team trước khi đi?"
+    choices:
+      - "通院のため、少しの間不在にします。"
+      - "今日は休みます。"
+      - "大変申し訳ございませんが、一時的に休暇を取得させていただきたく存じます。"
+      - "通院のため、本日はお休みをいただきます。"
+    answerIndex: 0
+    explanation: "不在 đúng nghĩa \"vắng mặt một lúc\", có lý do ngắn, mức 丁寧語 hợp channel nội bộ. 「今日は休みます」 vừa cụt vừa sai nghĩa: bạn không nghỉ, chỉ vắng một lúc. 「お休みをいただきます」 lịch sự nhưng báo là *nghỉ*, nên team sẽ không tìm bạn cả ngày, dù bạn chỉ vắng một tiếng. Câu trang trọng kiểu email gửi khách không sai, nhưng quá cứng cho chat nội bộ."
+    relatedCards: [jpd-chikoku-c04, jpd-chikoku-c05]
+  - id: jpd-chikoku-q02
+    kind: mcq
+    prompt: "Một đồng nghiệp người Nhật nhắn 「明日、私事で恐縮ですがお休みをいただきます」. Cụm 私事で恐縮ですが có tác dụng gì?"
+    choices:
+      - "Báo lý do là chuyện riêng và xin lỗi vì điều đó, nên không cần kể chi tiết"
+      - "Xin cấp trên duyệt ngày nghỉ ngay trong tin nhắn, thay cho đăng ký trên hệ thống"
+      - "Nhấn mạnh việc nghỉ là bắt buộc vì lý do gia đình, không thể đổi sang ngày khác"
+    answerIndex: 0
+    explanation: "私事で恐縮ですが = \"xin lỗi vì là chuyện riêng\": làm mềm tin nhắn và ngầm nói không cần hỏi thêm. Nó không phải câu xin duyệt (đó là việc của hệ thống nghỉ phép), và không mang ý ép buộc."
+    relatedCards: [jpd-chikoku-c06]
+  - id: jpd-chikoku-q03
+    kind: free
+    prompt: "Viết tin nhắn tiếng Nhật vào channel team (đọc bởi cả senpai và lead) báo rằng chiều nay bạn phải nghỉ gấp vì việc riêng, và việc gấp thì liên lạc qua Slack. Giải thích ngắn bằng tiếng Việt vì sao bạn chọn mức lịch sự đó."
+    modelAnswer: "お疲れ様です。直前になってすみませんが、私事で今日の午後はお休みをいただきます。急ぎの件はSlackでご連絡ください。— Channel có cả lead nên dùng 丁寧語 kèm お休みをいただきます (謙譲語) để khiêm nhường; 直前になってすみませんが xin lỗi vì báo gấp; lý do chỉ ghi ngắn 私事で; câu cuối cho biết cách xử lý việc gấp. Không dùng タメ口 vì là channel chung."
+    rubric:
+      - "Có lời xin lỗi vì báo gấp (直前になってすみませんが / 急で申し訳ないのですが …)"
+      - "Dùng お休みをいただきます (hoặc tương đương khiêm nhường), không phải 休みます"
+      - "Lý do ngắn, không kể chi tiết (私事で / 私用のため …)"
+      - "Có câu cho biết cách xử lý việc gấp (急ぎの件は〜)"
+    relatedCards: [jpd-chikoku-c02, jpd-chikoku-c03, jpd-chikoku-c09]

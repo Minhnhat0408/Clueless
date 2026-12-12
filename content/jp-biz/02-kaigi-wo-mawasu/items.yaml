@@ -1,0 +1,91 @@
+cards:
+  - id: jpb-kaigi-c01
+    kind: produce
+    front: "Bạn chủ trì họp định kỳ với khách. Mở đầu lịch sự: \"Vậy xin phép bắt đầu buổi họp định kỳ dự án X.\""
+    back: "では、プロジェクトXの定例を始めさせていただければと思います。"
+    extra: "Cũng được: では、定例を始めさせていただきます。(cứng hơn một chút). Họp nội bộ: じゃあ、始めましょうか。"
+  - id: jpb-kaigi-c02
+    kind: qa
+    front: "Trong họp với khách, vì sao 「始めさせていただければと思います」 mềm hơn 「始めさせていただきます」?"
+    back: "〜ば**と思います** thêm sắc thái \"nếu được phép thì tôi muốn…\", nên nghe như xin phép chứ không phải tuyên bố."
+  - id: jpb-kaigi-c03
+    kind: produce
+    front: "Trong họp, bạn trình bày xong chủ đề đầu tiên và muốn chốt tạm (vẫn để ngỏ cho người khác hỏi): \"Tạm thời phần thứ nhất là hết.\""
+    back: "一旦、一点目は以上です。"
+    extra: "Cũng được: 一旦、トピックとしては以上です。 Trong Slack thường chỉ viết 以上です。"
+  - id: jpb-kaigi-c04
+    kind: qa
+    front: "Trong họp tiếng Nhật, chốt một phần bằng 「一旦、以上です」 khác gì 「以上です」?"
+    back: "**一旦** = \"tạm thời\": chốt phần này nhưng vẫn để ngỏ, ai còn ý kiến thì vẫn quay lại được, nên nghe không áp đặt."
+  - id: jpb-kaigi-c05
+    kind: cloze
+    front: "Kết một ý khi trình bày trong họp (văn nói, cụm \"là như vậy đó\" có chữ ところ): 念のための共有{{c1::っていうところ}}です。"
+    back: "っていうところです — \"là như vậy đó\", báo rằng mình đã nói xong ý này. Trong Slack viết 念のため共有です。"
+  - id: jpb-kaigi-c06
+    kind: produce
+    front: "Họp với khách, bạn báo trước có hai chủ đề: \"Đầu tiên là chuyện chức năng đăng nhập, tiếp theo là chuyện môi trường test.\""
+    back: "まず一点目がログイン機能の件で、次にテスト環境の件です。"
+    extra: "Cũng được: 本日は二点ございまして、まずログイン機能の件、次にテスト環境の件です。"
+  - id: jpb-kaigi-c07
+    kind: produce
+    front: "Cuối buổi họp với khách, hỏi lịch sự: \"Còn điểm nào muốn xác nhận thêm không ạ?\""
+    back: "他に何か確認しておきたいことなどありますでしょうか。"
+    extra: "Ngắn hơn: 他に何かありますでしょうか。 Nội bộ: 他に何かありますか？"
+  - id: jpb-kaigi-c08
+    kind: produce
+    front: "Họp nội bộ, không ai còn ý kiến. Xin đồng ý kết thúc một cách nhẹ nhàng: \"Nếu mọi người không còn gì thì mình kết thúc nhé?\""
+    back: "皆さんなければ、これで終わりで大丈夫ですかね。"
+    extra: "Cũng được: 特になければ、これで終わりにしましょうか。 Với khách: では、本日はこれで終了とさせていただければと思います。"
+  - id: jpb-kaigi-c09
+    kind: qa
+    front: "Họp với khách: vì sao kết thúc bằng 「以上です。終わります。」 dễ gây khó chịu?"
+    back: "Nó **cắt ngang**, không cho bên kia cơ hội nói \"còn một việc\". Nên hỏi còn gì không → xin đồng ý kết thúc → câu cảm ơn cố định."
+  - id: jpb-kaigi-c10
+    kind: produce
+    front: "Họp nội bộ bị lạc đề, bạn (chủ trì) kéo lại: \"Xin lỗi, cho tôi quay lại chủ đề chút.\""
+    back: "ごめんなさい、ちょっと話を戻します。"
+    extra: "Với khách an toàn hơn: すみません、話を戻しますと…"
+
+questions:
+  - id: jpb-kaigi-q01
+    kind: mcq
+    prompt: "Bạn chủ trì họp với khách A社, hết agenda. Cách kết thúc nào tự nhiên nhất?"
+    choices:
+      - "他に何かありますか。…では以上です、終わります。お疲れ様でした。"
+      - "他に何かありますでしょうか。…では、本日はこれで終了とさせていただければと思います。本日もありがとうございました。"
+      - "他に何かありますでしょうか。…では、これで終わりで大丈夫ですかね。本日もお疲れ様でした。引き続きよろしくお願いします。"
+      - "終わりましょう。ありがとうございました。"
+    answerIndex: 1
+    explanation: "Đáp án đúng đi đủ ba bước ở mức dành cho khách: hỏi còn gì không (ありますでしょうか), xin phép kết thúc (終了とさせていただければと思います), rồi câu cảm ơn cố định. Câu có 大丈夫ですかね và お疲れ様でした là bản họp nội bộ: 大丈夫ですかね thân, còn お疲れ様でした là lời chào trong công ty, không dùng với khách bên ngoài. Câu 以上です、終わります cắt ngang, không cho khách cơ hội nói thêm."
+    relatedCards: [jpb-kaigi-c07, jpb-kaigi-c08, jpb-kaigi-c09]
+  - id: jpb-kaigi-q02
+    kind: mcq
+    prompt: "Trong họp, đồng nghiệp người Nhật nói 「一旦、この件は以上です」. Ý của họ là gì?"
+    choices:
+      - "Việc này đã xử lý xong hoàn toàn, không cần nhắc lại trong buổi họp nữa."
+      - "Tạm chốt phần này; nếu ai còn ý kiến thì vẫn có thể quay lại."
+      - "Việc này bị hoãn vô thời hạn."
+      - "Họ không muốn bàn thêm về việc này, mọi người nên chuyển chủ đề khác."
+    answerIndex: 1
+    explanation: "一旦 = \"tạm thời, trước mắt\". Nó chốt phần đang nói nhưng để ngỏ. Hiểu thành \"xong hoàn toàn\" là sai: 一旦 chính là để tránh khẳng định dứt điểm."
+    relatedCards: [jpb-kaigi-c04]
+  - id: jpb-kaigi-q03
+    kind: mcq
+    prompt: "Bạn trình bày trong họp và muốn kết một ý theo kiểu văn nói tự nhiên. Câu nào hợp nhất?"
+    choices:
+      - "ログイン機能は予定通りっていうところです。"
+      - "ログイン機能は予定通りであるかと存じます。"
+      - "ログイン機能は予定通りだ。"
+    answerIndex: 0
+    explanation: "〜っていうところです là cách người Nhật hay đóng một ý khi nói trong họp. Câu かと存じます quá trang trọng, hợp với văn viết gửi khách hơn là nói. Câu 予定通りだ là thể thường, quá suồng sã trong họp."
+    relatedCards: [jpb-kaigi-c05]
+  - id: jpb-kaigi-q04
+    kind: free
+    prompt: "Bạn chủ trì buổi họp định kỳ với khách, có hai chủ đề. Viết bằng tiếng Nhật: câu mở đầu, câu báo hai chủ đề, và câu chốt tạm sau chủ đề đầu tiên. Giải thích ngắn bằng tiếng Việt vì sao bạn chọn từng câu."
+    modelAnswer: "では、プロジェクトXの定例を始めさせていただければと思います。本日は二点で、まず一点目がログイン機能の件、次にテスト環境の件です。（trình bày xong）一旦、一点目は以上です。 Mở đầu dùng 〜させていただければと思います vì là xin phép lấy thời gian của khách, mềm hơn させていただきます. まず〜、次に〜 báo trước khung để khách biết lúc nào được hỏi. 一旦 chốt tạm nhưng để ngỏ, không áp đặt."
+    rubric:
+      - "Câu mở đầu dùng dạng xin phép khiêm nhường (始めさせていただければと思います / 始めさせていただきます), không phải 始めます trống trơn"
+      - "Báo trước số chủ đề bằng khung まず〜、次に〜 (hoặc 一点目・二点目)"
+      - "Chốt phần đầu bằng 一旦〜以上です hoặc tương đương"
+      - "Giải thích được ít nhất một lý do: để ngỏ cho khách hỏi, hoặc mức khiêm nhường khi có khách"
+    relatedCards: [jpb-kaigi-c01, jpb-kaigi-c03, jpb-kaigi-c06]

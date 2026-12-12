@@ -1,0 +1,77 @@
+cards:
+  - id: jpd-aizuchi-c01
+    kind: qa
+    front: "Khi nghe một người Nhật nói, nếu bạn im lặng nghe hết rồi mới đáp thì điều gì dễ xảy ra?"
+    back: "Người nói tưởng bạn **không nghe hoặc không đồng ý**, sẽ dừng lại hỏi. Người nghe tiếng Nhật chen **あいづち** liên tục."
+  - id: jpd-aizuchi-c02
+    kind: qa
+    front: "Vì sao 「なるほど」 nói với senpai hay cấp trên khi họ kể chuyện có thể nghe không hay?"
+    back: "なるほど là あいづち **thẩm định**, kiểu \"ừm, hợp lý đấy\". Đàn em thẩm định chuyện của người trên thì nghe như **chấm điểm** họ."
+    extra: "Khi vừa hiểu ra một giải thích kỹ thuật: なるほど、そういうことなんですね thì ổn hơn."
+  - id: jpd-aizuchi-c03
+    kind: produce
+    front: "Senpai kể một thông tin mới về họ (ví dụ: mới chuyển chỗ ở). Đáp lịch sự, chỉ tỏ ra đang nghe, không đánh giá: \"Ồ, ra là vậy ạ!\""
+    back: "へえ、そうなんですね！"
+    extra: "Cũng được: そうなんですね！ / えー、そうなんですか！"
+  - id: jpd-aizuchi-c04
+    kind: produce
+    front: "Senpai kể hôm qua phải làm tới khuya. Đáp lại (lịch sự, đồng cảm): \"Ôi, thế thì vất vả quá nhỉ.\""
+    back: "えー、それは大変でしたね。"
+    extra: "Cũng được: それはお疲れ様でした。"
+  - id: jpd-aizuchi-c05
+    kind: produce
+    front: "Đồng nghiệp đề xuất cách làm khác, bạn đồng ý (lịch sự): \"Đúng thật, như vậy dễ hiểu hơn nhỉ.\""
+    back: "確かに、その方が分かりやすいですね。"
+    extra: "Cũng được: 確かに、そっちの方が分かりやすいですね。"
+  - id: jpd-aizuchi-c06
+    kind: produce
+    front: "Đồng nghiệp đề xuất một kế hoạch, bạn hưởng ứng: \"Hay đấy! Làm theo cái đó đi.\""
+    back: "いいですね！それで行きましょう。"
+    extra: "Cũng được: いいですね、これで進めましょう！"
+  - id: jpd-aizuchi-c07
+    kind: qa
+    front: "「そうっすね」 khác 「そうですね」 thế nào, và dùng với ai?"
+    back: "っす là dạng tắt của です, **gần タメ口**, kiểu nam, thân. Dùng với ngang hàng / senpai thân trong đội, **không** với lead ít gặp hay khách."
+  - id: jpd-aizuchi-c08
+    kind: cloze
+    front: "Nhận một yêu cầu công việc từ cấp trên ít gặp hoặc từ khách: thay 「了解です」 bằng 「{{c1::承知しました}}」 cho an toàn."
+    back: "承知しました — lịch sự hơn; 了解です hợp với người ngang hàng."
+    extra: "Cũng được: 承知いたしました (trang trọng hơn). Với lead trong team, 承知です là đủ."
+  - id: jpd-aizuchi-c09
+    kind: qa
+    front: "Trong あいづち tiếng Nhật, nhóm nào có \"hướng\" (thường chỉ ngang hàng hoặc từ trên xuống)?"
+    back: "Nhóm **thẩm định lời giải thích** (なるほど, 確かに khi đứng một mình): thường do ngang hàng hoặc người trên nói ra."
+    extra: "Nhóm báo đang nghe (はい, そうなんですね) và nhóm khen (いいですね, さすがです) an toàn với senpai. Khen kiểu chấm điểm kỹ năng (上手ですね) thì không nói lên trên."
+
+questions:
+  - id: jpd-aizuchi-q01
+    kind: mcq
+    prompt: "Một lead mà bạn ít làm việc cùng kể: 「週末、子どもの運動会だったんですよ」. Câu đáp nào tự nhiên nhất?"
+    choices:
+      - "へえ、そうなんですね！いいですね。"
+      - "なるほどですね、それはいい週末でしたね。"
+      - "了解です。"
+      - "そうっすね。"
+    answerIndex: 0
+    explanation: "そうなんですね chỉ nhận thông tin, không đánh giá, nên an toàn với người trên; いいですね hợp với chuyện riêng vui. なるほどですね nghe như đang đánh giá câu chuyện của lead. 了解です là đáp yêu cầu công việc, không đáp chuyện. そうっすね quá thân với người ít gặp."
+    relatedCards: [jpd-aizuchi-c02, jpd-aizuchi-c03]
+  - id: jpd-aizuchi-q02
+    kind: mcq
+    prompt: "Đồng nghiệp ngang hàng nói: 「このテスト、自動化したら楽になりそうじゃない？」. Bạn đồng ý. Câu nào tự nhiên và đúng mức?"
+    choices:
+      - "確かに、そうですね！やってみましょう。"
+      - "承知いたしました。では、自動化を進めさせていただきます。"
+      - "それは大変でしたね。"
+    answerIndex: 0
+    explanation: "確かに đồng ý với một ý kiến, rất tự nhiên giữa ngang hàng. 承知いたしました… là nhận lệnh, quá cứng với ngang hàng và sai chức năng ở đây. それは大変でしたね dùng để đồng cảm với chuyện vất vả, không phải để đồng ý một đề xuất."
+    relatedCards: [jpd-aizuchi-c05]
+  - id: jpd-aizuchi-q03
+    kind: free
+    prompt: "Senpai kể: 「昨日、障害対応で終電ギリギリだったんだよね」. Viết 2–3 lượt đáp tiếng Nhật của bạn trong đoạn hội thoại này, rồi giải thích bằng tiếng Việt vì sao bạn tránh なるほど và chọn những あいづち đó."
+    modelAnswer: "Đáp: 「えー、それは大変でしたね。」→ (senpai kể tiếp) 「そうなんですね。原因は分かったんですか？」→ 「すごいですね、さすがです。」 — Senpai đang kể chuyện vất vả, nên câu đầu phải là đồng cảm (それは大変でしたね). そうなんですね chỉ báo là đang nghe, không đánh giá, nên an toàn với người trên. なるほど là あいづち thẩm định; đàn em nói với senpai khi họ kể chuyện sẽ nghe như đang chấm điểm câu chuyện."
+    rubric:
+      - "Có câu đồng cảm phù hợp chuyện vất vả (それは大変でしたね / お疲れ様でした …)"
+      - "Dùng あいづち loại chỉ-nghe (そうなんですね / へえ …) thay cho なるほど"
+      - "Giải thích được なるほど là あいづち thẩm định, đàn em dùng với senpai nghe như chấm điểm"
+      - "Toàn bộ ở mức 丁寧語 (です/ます), không タメ口 hay っす quá thân"
+    relatedCards: [jpd-aizuchi-c02, jpd-aizuchi-c04, jpd-aizuchi-c09]
