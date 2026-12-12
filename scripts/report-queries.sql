@@ -4,12 +4,12 @@
 -- No json_extract on fsrs_json: lapses are parsed in Node (global constraint).
 
 -- name: topics
--- Live topics in getMastery's order (src/worker/services/progress.ts).
+-- Live written (not planned) topics in getMastery's order (src/worker/services/progress.ts).
 SELECT t.id AS id, t.title AS title, d.name AS domain
 FROM topics t
 JOIN domains d ON d.id = t.domain_id AND d.retired = 0
 JOIN tracks tr ON tr.id = d.track_id AND tr.retired = 0
-WHERE t.retired = 0
+WHERE t.retired = 0 AND t.planned = 0
 ORDER BY tr.order_index, d.order_index, t.order_index, t.id;
 
 -- name: attempts

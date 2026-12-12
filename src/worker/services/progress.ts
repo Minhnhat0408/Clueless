@@ -25,8 +25,10 @@ export async function getProgress(db: D1Database, userId: number, now: Date): Pr
         id: domains.id,
         name: domains.name,
         trackName: tracks.name,
-        total: count(topics.id),
-        done: count(topicProgress.completedAt),
+        // Written topics only; planned ones (not written yet) are counted apart for "đã soạn X / Y".
+        total: sql<number>`coalesce(sum(case when ${topics.planned} = 0 then 1 else 0 end), 0)`.mapWith(Number),
+        done: sql<number>`coalesce(sum(case when ${topics.planned} = 0 and ${topicProgress.completedAt} is not null then 1 else 0 end), 0)`.mapWith(Number),
+        planned: sql<number>`coalesce(sum(case when ${topics.planned} = 1 then 1 else 0 end), 0)`.mapWith(Number),
       })
       .from(domains)
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
@@ -105,7 +107,7 @@ export async function getHeatmap(
 }
 
 /**
- * GET /api/progress/mastery (FR18): per live topic, mean accuracy (score / 3) of its most recent 5
+ * GET /api/progress/mastery (FR18): per live written (not planned) topic, mean accuracy (score / 3) of its most recent 5
  * graded attempts; `null` when never graded. Ungraded attempts and retired questions are ignored.
  */
 export async function getMastery(db: D1Database, userId: number): Promise<{ topics: TopicMastery[] }> {
@@ -116,7 +118,7 @@ export async function getMastery(db: D1Database, userId: number): Promise<{ topi
       .from(topics)
       .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      .where(eq(topics.retired, 0))
+      .where(and(eq(topics.retired, 0), eq(topics.planned, 0)))
       .orderBy(asc(tracks.orderIndex), asc(domains.orderIndex), asc(topics.orderIndex), asc(topics.id)),
     orm
       .select({ topicId: questions.topicId, score: testAttempts.score })

@@ -244,8 +244,12 @@ export interface DomainProgress {
   id: string;
   name: string;
   trackName: string;
+  /** Completed written topics. */
   done: number;
+  /** Written (not planned) live topics. */
   total: number;
+  /** Planned (not yet written) live topics: the roadmap size is `total + planned`. */
+  planned: number;
 }
 
 /** GET /api/progress */

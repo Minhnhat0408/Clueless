@@ -133,9 +133,9 @@ describe("GET /api/progress", () => {
     await complete(uid, ["t1", "t3", "t5"]); // t3 retired: must not count
     const p = await getProgress(env.DB, uid, NOW);
     expect(p.domains).toEqual([
-      { id: "be", name: "Backend", trackName: "Tech", done: 1, total: 2 },
-      { id: "fe", name: "Frontend", trackName: "Tech", done: 0, total: 1 },
-      { id: "biz", name: "Business JP", trackName: "Japanese", done: 1, total: 1 },
+      { id: "be", name: "Backend", trackName: "Tech", done: 1, total: 2, planned: 0 },
+      { id: "fe", name: "Frontend", trackName: "Tech", done: 0, total: 1, planned: 0 },
+      { id: "biz", name: "Business JP", trackName: "Japanese", done: 1, total: 1, planned: 0 },
     ]);
 
     await env.DB.prepare("UPDATE domains SET retired = 1 WHERE id = 'fe'").run();
@@ -199,6 +199,28 @@ describe("GET /api/progress", () => {
     const stmts = days.map((day) => log(uid, day, 3));
     for (let i = 0; i < stmts.length; i += 100) await env.DB.batch(stmts.slice(i, i + 100));
     expect((await getProgress(env.DB, uid, NOW)).streak).toBe(200);
+  });
+
+  it("total/done count written topics only; planned topics are reported separately", async () => {
+    const b = fixture();
+    const planned = (id: string, domain: string, order: number): Topic => ({
+      ...topicOf(id, domain, order),
+      preQuestions: [],
+      lessonMd: "",
+      planned: true,
+    });
+    b.topics.push(planned("p1", "be", 10), planned("p2", "be", 11), planned("p3", "fe", 10));
+    await env.DB.batch(toSeedSql(b, 2).map((s) => env.DB.prepare(s)));
+    await env.DB.prepare("UPDATE topics SET retired = 1 WHERE id = 't3'").run();
+    const uid = await userId(A);
+    // progress on a planned id (e.g. kept from an earlier version) never counts as done
+    await complete(uid, ["t1", "p1"]);
+    const p = await getProgress(env.DB, uid, NOW);
+    expect(p.domains).toEqual([
+      { id: "be", name: "Backend", trackName: "Tech", done: 1, total: 2, planned: 2 },
+      { id: "fe", name: "Frontend", trackName: "Tech", done: 0, total: 1, planned: 1 },
+      { id: "biz", name: "Business JP", trackName: "Japanese", done: 0, total: 1, planned: 0 },
+    ]);
   });
 
   it("empty user: nothing but domains", async () => {
@@ -285,6 +307,15 @@ describe("GET /api/progress/mastery", () => {
     expect(topics.map((t) => t.topicId)).toEqual(["t1", "t2", "t4", "t5"]); // t3 retired
     expect(topics.find((t) => t.topicId === "t2")).toMatchObject({ accuracy: 0.5, attempts: 2 });
     expect(topics.find((t) => t.topicId === "t1")).toMatchObject({ accuracy: null, attempts: 0 });
+  });
+
+  it("excludes planned topics", async () => {
+    const b = fixture();
+    b.topics.push({ ...topicOf("p1", "be", 10), preQuestions: [], lessonMd: "", planned: true });
+    await env.DB.batch(toSeedSql(b, 2).map((s) => env.DB.prepare(s)));
+    await env.DB.prepare("UPDATE topics SET retired = 1 WHERE id = 't3'").run();
+    const { topics } = await getMastery(env.DB, await userId(A));
+    expect(topics.map((t) => t.topicId)).toEqual(["t1", "t2", "t4", "t5"]);
   });
 
   it("recency by answered_at then id; retired questions excluded", async () => {
