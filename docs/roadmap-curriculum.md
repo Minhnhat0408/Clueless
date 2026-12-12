@@ -13,7 +13,7 @@
 | Giữ (thành một mục trong lộ trình) | 160 |
 | Gộp vào mục khác | 135 |
 | Bỏ | 7 |
-| Mục trong lộ trình | 160 (159 planned + 1 slot "Database Indexes" = 4 bài đã có) |
+| Mục trong lộ trình | 160 (159 planned + 1 mục đã có bài, gồm 4 bài) |
 | Số `order` dùng trong track tech | 163 |
 
 Thứ tự section: Internet → Communication → Frontend Basics → Pick a Backend Language → Version Control Systems → Repo Hosting Services → Relational Databases → APIs → Authentication → Caching → Web Servers → Content Delivery Networks → Load Balancers → Web Security → Security Patterns → AI in Development → CI / CD → Databases → Testing → Containerization → Message Brokers → Background Jobs → Asynchronism → Architectural Patterns → System Design Basics → Application Layer → Cloud Design Patterns → Design & Implementation → Messaging → Search Engines → Real-Time Data → Scaling Databases → Availability & Consistency → NoSQL Databases → Databases → Data Management → Building For Scale → Idempotent Operations → Performance Antipatterns → Monitoring → Reliability Patterns

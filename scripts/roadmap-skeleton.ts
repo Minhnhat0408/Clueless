@@ -97,7 +97,8 @@ async function fetchCache() {
 function parseContent(md: string): { description: string; links: string[] } {
   const lines = md.replace(/ /g, " ").split(/\r?\n/);
   const body = lines.slice(lines.findIndex((l) => l.startsWith("# ")) + 1);
-  const cut = body.findIndex((l) => /^Visit the following resources/i.test(l.trim()));
+  // the description ends at the resources header or, if a file has none, at the first link-list line
+  const cut = body.findIndex((l) => /^Visit the following resources/i.test(l.trim()) || /^\s*-\s*\[/.test(l));
   const description = (cut === -1 ? body : body.slice(0, cut))
     .map((l) => l.trimEnd())
     .join("\n")
@@ -415,6 +416,12 @@ function patchRealLesson(text: string, order: number, section: string): string {
 async function writeContent(list: Lesson[], freshIds: boolean) {
   const folders = [...(await readFolders("be")), ...(await readFolders("sd"))];
   const realById = new Map(folders.filter((f) => !f.planned).map((f) => [f.id, f]));
+  // A planned topic that has since been written (planned: true removed, same folder slug) keeps its slot.
+  const realBySlug = new Map(folders.filter((f) => !f.planned).map((f) => [`${f.domain}/${f.slug}`, f]));
+  for (const l of list) {
+    const written = l.existing ? undefined : realBySlug.get(`${l.domain}/${l.slug}`);
+    if (written) l.existing = [written.id];
+  }
   const mappedReal = new Set(list.flatMap((l) => l.existing ?? []));
   for (const f of realById.values()) {
     if (!mappedReal.has(f.id)) throw new Error(`real lesson ${f.domain}/${f.name} (${f.id}) is not mapped under existing: in curation.yaml`);
@@ -474,7 +481,7 @@ function writeDoc(list: Lesson[], dropped: { node: RNode; reason: string }[], al
     const srcs = [...new Set([l.anchor, ...l.merged].map(short))].join("+");
     const mergedFrom = l.merged.map((n) => `${n.label} (${short(n)})`).join(", ");
     const decision = mergedFrom ? `keep + gộp: ${mergedFrom}` : "keep";
-    const orders = l.existing ? `${l.order}–${l.order + l.existing.length - 1}` : String(l.order);
+    const orders = l.existing && l.existing.length > 1 ? `${l.order}–${l.order + l.existing.length - 1}` : String(l.order);
     const title = l.title === l.anchor.label ? l.title : `${l.title} ← "${l.anchor.label}"`;
     const real = l.existing ? `đã có: ${l.existing.join(", ")}` : "";
     return `| ${orders} | ${cell(title)} | ${cell(l.section)} | ${srcs} | ${cell(decision)} | ${real} |`;
@@ -496,7 +503,7 @@ function writeDoc(list: Lesson[], dropped: { node: RNode; reason: string }[], al
 | Giữ (thành một mục trong lộ trình) | ${list.length} |
 | Gộp vào mục khác | ${merged} |
 | Bỏ | ${dropped.length} |
-| Mục trong lộ trình | ${list.length} (${plannedCount} planned + 1 slot "Database Indexes" = ${realCount} bài đã có) |
+| Mục trong lộ trình | ${list.length} (${plannedCount} planned + ${list.length - plannedCount} mục đã có bài, gồm ${realCount} bài) |
 | Số \`order\` dùng trong track tech | ${plannedCount + realCount} |
 
 Thứ tự section: ${sections.join(" → ")}
