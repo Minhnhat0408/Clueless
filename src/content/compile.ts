@@ -58,6 +58,15 @@ function splitFrontmatter(file: string, text: string): { data: unknown; body: st
   return { data: parseYamlText(file, m[1]!), body: m[2]!.replace(/^\s*\n/, "") };
 }
 
+async function exists(file: string): Promise<boolean> {
+  try {
+    await stat(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function subdirs(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   return entries
@@ -111,10 +120,19 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       if (fm.domain !== domainDir) {
         throw new ContentError(lessonPath, `topic domain "${fm.domain}" does not match its folder "${domainDir}"`);
       }
+      if (fm.planned) {
+        // Planned: frontmatter only. Turning it into a lesson = drop `planned`, write the body, add items.yaml.
+        if (body.trim() !== "") throw new ContentError(lessonPath, "planned topic must not have a lesson body");
+        if (await exists(itemsPath)) throw new ContentError(itemsPath, "planned topic must not have items.yaml (no cards or questions yet)");
+        claim(fm.id, lessonPath);
+        topics.push({ ...fm, preQuestions: fm.preQuestions ?? [], lessonMd: "", links: [] });
+        lessonFiles.set(fm.id, lessonPath);
+        continue;
+      }
       if (body.trim() === "") throw new ContentError(lessonPath, "lesson body is empty");
       if (CONTROL_CHAR.test(body)) throw new ContentError(lessonPath, "lesson body contains a control character (only \\n, \\r, \\t allowed)");
       claim(fm.id, lessonPath);
-      topics.push({ ...fm, lessonMd: body, links: extractWikilinks(body) });
+      topics.push({ ...fm, preQuestions: fm.preQuestions!, lessonMd: body, links: extractWikilinks(body) });
       lessonFiles.set(fm.id, lessonPath);
 
       const items = check(itemsPath, ItemsFile, parseYamlText(itemsPath, await readText(itemsPath)) ?? {});

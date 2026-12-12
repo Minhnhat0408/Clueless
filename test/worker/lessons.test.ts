@@ -464,6 +464,56 @@ describe("today", () => {
     expect(plan.lessons[0].topic?.id).toBe("tc");
   });
 
+  it("skips planned topics for the next lesson and the runway count", async () => {
+    const uid = await userId(A);
+    const b = fixture();
+    // tp0 has the lowest order in tech but is planned; jp keeps only planned topics after ja.
+    b.topics.push({ ...topicOf("tp0", "be", 0), preQuestions: [], lessonMd: "", planned: true });
+    b.topics.push({ ...topicOf("jp1", "jlpt", 2), preQuestions: [], lessonMd: "", planned: true });
+    await seed(b, 2);
+
+    const day1 = new Date("2026-12-12T10:00:00Z");
+    let plan = await getToday(env.DB, uid, day1);
+    expect(plan.lessons.map((l) => l.topic?.id ?? null)).toEqual(["ta", "ja"]);
+    expect(plan.lowRunway).toEqual([
+      { trackId: "tech", remainingTopics: 4 },
+      { trackId: "jp", remainingTopics: 1 },
+    ]);
+
+    // jp: only planned topics left → no lesson proposed, runway counts 0 real topics
+    await learn(uid, "ja", "2026-12-12T10:00:00Z");
+    plan = await getToday(env.DB, uid, new Date("2026-12-13T10:00:00Z"));
+    expect(plan.lessons[1]).toMatchObject({ trackId: "jp", topic: null, doneForToday: false });
+    expect(plan.lowRunway).toContainEqual({ trackId: "jp", remainingTopics: 0 });
+  });
+
+  it("planned → real keeps the topic id and the user's progress", async () => {
+    const uid = await userId(A);
+    const b = fixture();
+    b.topics.push({ ...topicOf("tp0", "be", 0), preQuestions: [], lessonMd: "", planned: true, roadmapSummary: "sum" });
+    await seed(b, 2);
+    // progress recorded against the id (e.g. kept from an earlier real version of this topic)
+    await env.DB.prepare(
+      "INSERT INTO topic_progress (user_id, topic_id, started_at, pre_answers_json) VALUES (?, 'tp0', '2026-12-11T00:00:00.000Z', '[\"x\",\"y\"]')",
+    )
+      .bind(uid)
+      .run();
+    const day = new Date("2026-12-12T10:00:00Z");
+    expect((await getToday(env.DB, uid, day)).lessons[0]!.topic?.id).toBe("ta");
+
+    const real = fixture();
+    real.topics.push(topicOf("tp0", "be", 0));
+    real.cards.push(...cardsFor("tp0", 2));
+    await seed(real, 3);
+
+    const row = await env.DB.prepare("SELECT planned, roadmap_summary, lesson_md, retired FROM topics WHERE id = 'tp0'").first();
+    expect(row).toEqual({ planned: 0, roadmap_summary: null, lesson_md: "# Lesson tp0", retired: 0 });
+    expect(await count("SELECT count(*) AS n FROM topic_progress WHERE topic_id = 'tp0' AND started_at IS NOT NULL")).toBe(1);
+    // the started topic now wins Today and can be completed
+    expect((await getToday(env.DB, uid, day)).lessons[0]!.topic?.id).toBe("tp0");
+    expect(await completeTopic(env.DB, uid, "tp0", day)).toMatchObject({ queued: 0 });
+  });
+
   it("counts due (not suspended, not retired), reviews done today and streak", async () => {
     const uid = await userId(A);
     const now = new Date("2026-12-16T10:00:00Z"); // Wed, study day 2026-12-16

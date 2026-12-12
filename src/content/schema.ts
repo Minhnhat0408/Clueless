@@ -34,15 +34,32 @@ export const DomainsFile = z.strictObject({
 
 // ---- content/<domain>/<NN-slug>/lesson.md frontmatter ------------------------
 
-export const LessonFrontmatter = z.strictObject({
-  id: Id,
-  domain: Id,
-  title: Text,
-  order: z.int(),
-  roadmap: z.url().optional(),
-  sources: z.array(Text),
-  preQuestions: z.array(Text).min(1).max(2),
-});
+/**
+ * A planned topic (`planned: true`) is a roadmap entry not written yet: frontmatter only, no body, no items.yaml,
+ * preQuestions optional. `roadmapSummary` (the quoted roadmap.sh description) is allowed on planned topics only:
+ * a written lesson quotes roadmap.sh in its final `## Roadmap.sh` section instead. `section` = roadmap group name.
+ */
+export const LessonFrontmatter = z
+  .strictObject({
+    id: Id,
+    domain: Id,
+    title: Text,
+    order: z.int(),
+    section: Text.optional(),
+    planned: z.literal(true).optional(),
+    roadmap: z.url().optional(),
+    roadmapSummary: Text.optional(),
+    sources: z.array(Text),
+    preQuestions: z.array(Text).min(1).max(2).optional(),
+  })
+  .refine((fm) => fm.planned === true || fm.preQuestions !== undefined, {
+    message: "preQuestions is required (only a planned topic may omit it)",
+    path: ["preQuestions"],
+  })
+  .refine((fm) => fm.planned === true || fm.roadmapSummary === undefined, {
+    message: "roadmapSummary is only allowed on a planned topic (a lesson quotes roadmap.sh in its ## Roadmap.sh section)",
+    path: ["roadmapSummary"],
+  });
 
 // ---- content/<domain>/<NN-slug>/items.yaml -----------------------------------
 
@@ -117,7 +134,12 @@ export const ItemsFile = z.strictObject({
 export type Track = z.infer<typeof TrackInput> & { order: number };
 export type Domain = z.infer<typeof DomainInput>;
 /** `links` = unique topic ids from `[[id]]` / `[[id|text]]` wikilinks in the lesson body (see core/wikilinks). */
-export type Topic = z.infer<typeof LessonFrontmatter> & { lessonMd: string; links: string[] };
+/** Planned topics have `lessonMd: ""`, `links: []` and `preQuestions: []` when the frontmatter omits them. */
+export type Topic = Omit<z.infer<typeof LessonFrontmatter>, "preQuestions"> & {
+  preQuestions: string[];
+  lessonMd: string;
+  links: string[];
+};
 export type Card = z.infer<typeof CardInput> & { topic: string };
 export type McqQuestion = z.infer<typeof McqInput> & { topic: string };
 export type FreeQuestion = z.infer<typeof FreeInput> & { topic: string };

@@ -18,8 +18,12 @@ export const SNIPPET_MAX = 160;
 const SNIPPET_LEAD = 60;
 const QUERY_MAX = 100;
 
-/** The user's status for a topic: done once completed, started once the pre-questions were answered. */
-function statusOf(p: { startedAt: string | null; completedAt: string | null } | null): TopicStatus {
+/**
+ * The user's status for a topic: planned while not written yet (whatever progress the id carries), done once
+ * completed, started once the pre-questions were answered.
+ */
+function statusOf(p: { startedAt: string | null; completedAt: string | null } | null, planned = false): TopicStatus {
+  if (planned) return "planned";
   if (p?.completedAt) return "done";
   return p?.startedAt ? "started" : "new";
 }
@@ -63,6 +67,8 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
         title: topics.title,
         order: topics.orderIndex,
         linksJson: topics.linksJson,
+        planned: topics.planned,
+        section: topics.section,
       })
       .from(topics)
       .where(eq(topics.retired, 0))
@@ -95,7 +101,8 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
       title: r.title,
       domainId: r.domainId,
       order: r.order,
-      status: statusOf(progressByTopic.get(r.id) ?? null),
+      status: statusOf(progressByTopic.get(r.id) ?? null, r.planned === 1),
+      section: r.section,
       links: parseIds(r.linksJson).filter((id) => live.has(id)),
     });
   }
@@ -162,6 +169,7 @@ export async function searchLibrary(db: D1Database, userId: number, rawQuery: st
       title: topics.title,
       domainName: domains.name,
       lessonMd: topics.lessonMd,
+      planned: topics.planned,
       startedAt: topicProgress.startedAt,
       completedAt: topicProgress.completedAt,
     })
@@ -179,14 +187,17 @@ export async function searchLibrary(db: D1Database, userId: number, rawQuery: st
       id: r.id,
       title: r.title,
       domainName: r.domainName,
-      status: statusOf(r),
+      status: statusOf(r, r.planned === 1),
       snippet: makeSnippet(r.lessonMd, q),
     }),
   );
   return { hits };
 }
 
-/** A live topic's full lesson and cards. Read-only: starting or completing stays in the lessons service. */
+/**
+ * A live topic's full lesson and cards. Read-only: starting or completing stays in the lessons service.
+ * A planned topic returns its summary page data instead: `lessonMd: ""`, `cards: []`, `roadmapSummary`.
+ */
 export async function getLibraryTopic(db: D1Database, userId: number, topicId: string): Promise<LibraryTopicDetail> {
   const orm = drizzle(db);
   const [topicRows, progress, cardRows, backlinks] = await orm.batch([
@@ -199,6 +210,8 @@ export async function getLibraryTopic(db: D1Database, userId: number, topicId: s
         roadmapUrl: topics.roadmapUrl,
         sourcesJson: topics.sourcesJson,
         lessonMd: topics.lessonMd,
+        planned: topics.planned,
+        roadmapSummary: topics.roadmapSummary,
       })
       .from(topics)
       .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
@@ -217,6 +230,7 @@ export async function getLibraryTopic(db: D1Database, userId: number, topicId: s
   ]);
   const t = topicRows[0];
   if (!t) throw notFound("topic");
+  const planned = t.planned === 1;
   return {
     topic: {
       id: t.id,
@@ -226,9 +240,10 @@ export async function getLibraryTopic(db: D1Database, userId: number, topicId: s
       roadmapUrl: t.roadmapUrl,
       sources: JSON.parse(t.sourcesJson) as string[],
     },
-    status: statusOf(progress[0] ?? null),
-    lessonMd: t.lessonMd,
-    cards: cardRows,
+    status: statusOf(progress[0] ?? null, planned),
+    lessonMd: planned ? "" : t.lessonMd,
+    cards: planned ? [] : cardRows,
     backlinks: backlinks satisfies TopicLink[],
+    roadmapSummary: planned ? t.roadmapSummary : null,
   };
 }

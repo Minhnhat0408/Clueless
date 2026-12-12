@@ -47,12 +47,13 @@ ORDER BY a.answered_at DESC, a.id DESC
 LIMIT 20;
 
 -- name: runway
--- Per live track: live topics the user has not completed (every live track listed, even with 0 left).
+-- Per live track: live written (not planned) topics the user has not completed (every live track listed, even
+-- with 0 left). Same rule as the Today runway (src/worker/services/today.ts).
 SELECT tr.id AS track_id,
   (SELECT COUNT(*)
    FROM topics t
    JOIN domains d ON d.id = t.domain_id AND d.retired = 0
-   WHERE d.track_id = tr.id AND t.retired = 0
+   WHERE d.track_id = tr.id AND t.retired = 0 AND t.planned = 0
      AND NOT EXISTS (
        SELECT 1 FROM topic_progress p
        WHERE p.user_id = :user_id AND p.topic_id = t.id AND p.completed_at IS NOT NULL

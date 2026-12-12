@@ -8,6 +8,7 @@ const topic = (id: string, domainId: string, links: string[] = [], status: Topic
   domainId,
   order: 1,
   status,
+  section: null,
   links,
 });
 

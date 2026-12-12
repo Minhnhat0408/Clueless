@@ -9,7 +9,7 @@ import { isBusy } from "./days";
 import { backlinksQuery } from "./library";
 import { getSettings } from "./settings";
 
-/** A live (non-retired, in a live domain and track) topic, or 404. */
+/** A live (non-retired, in a live domain and track), written (not planned) topic, or 404. */
 async function loadTopic(db: D1Database, topicId: string) {
   const [row] = await drizzle(db)
     .select({
@@ -25,7 +25,7 @@ async function loadTopic(db: D1Database, topicId: string) {
     .from(topics)
     .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
     .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-    .where(and(eq(topics.id, topicId), eq(topics.retired, 0)));
+    .where(and(eq(topics.id, topicId), eq(topics.retired, 0), eq(topics.planned, 0)));
   if (!row) throw notFound("topic");
   return row;
 }

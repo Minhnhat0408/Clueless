@@ -70,6 +70,10 @@ export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {
           pre_questions_json: json(t.preQuestions),
           sources_json: json(t.sources),
           links_json: json(t.links),
+          // Always written (0 / NULL for a lesson) so a planned → real reseed clears them.
+          planned: t.planned === true,
+          section: t.section ?? null,
+          roadmap_summary: t.roadmapSummary ?? null,
         },
         seedRev,
       ),

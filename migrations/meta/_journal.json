@@ -15,6 +15,13 @@
       "when": 1797044060947,
       "tag": "0001_topic_links",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797048050290,
+      "tag": "0002_topic_planned_section",
+      "breakpoints": true
     }
   ]
 }

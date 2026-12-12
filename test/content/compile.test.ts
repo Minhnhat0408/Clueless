@@ -292,6 +292,95 @@ describe("loadContent", () => {
 
 // ---------------------------------------------------------------------------
 
+const plannedLesson = (id: string, order = 3, extra = "") => `---
+id: ${id}
+domain: be
+title: "Planned ${id}"
+order: ${order}
+section: Internet
+roadmap: https://roadmap.sh/backend
+sources:
+  - https://roadmap.sh/backend
+planned: true
+${extra}---
+`;
+
+describe("loadContent: planned topics and section", () => {
+  it("loads a planned topic: frontmatter only, no items.yaml, empty body/links/preQuestions", async () => {
+    const root = await tree({ "be/03-p/lesson.md": plannedLesson("p", 3, 'roadmapSummary: "> HTTP is…"\n') });
+    const b = await loadContent(root);
+    const p = b.topics.find((t) => t.id === "p")!;
+    expect(p).toMatchObject({
+      planned: true,
+      section: "Internet",
+      roadmapSummary: "> HTTP is…",
+      lessonMd: "",
+      links: [],
+      preQuestions: [],
+    });
+    expect(b.cards.filter((c) => c.topic === "p")).toEqual([]);
+    // a real topic carries no planned flag
+    expect(b.topics.find((t) => t.id === "a")!.planned).toBeUndefined();
+  });
+
+  it("keeps section on a real topic", async () => {
+    const root = await tree({ "be/01-a/lesson.md": lesson("a").replace("order: 1\n", "order: 1\nsection: Databases\n") });
+    const b = await loadContent(root);
+    expect(b.topics.find((t) => t.id === "a")!.section).toBe("Databases");
+  });
+
+  it("accepts preQuestions on a planned topic", async () => {
+    const root = await tree({ "be/03-p/lesson.md": plannedLesson("p", 3, 'preQuestions:\n  - "Đoán?"\n') });
+    const b = await loadContent(root);
+    expect(b.topics.find((t) => t.id === "p")!.preQuestions).toEqual(["Đoán?"]);
+  });
+
+  it("rejects a planned topic with a body", async () => {
+    const root = await tree({ "be/03-p/lesson.md": `${plannedLesson("p")}# Body\n\ntext\n` });
+    await expectContentError(root, join("be", "03-p", "lesson.md"), /planned topic must not have a lesson body/);
+  });
+
+  it("rejects a planned topic with an items.yaml (even an empty one)", async () => {
+    const withItems = await tree({ "be/03-p/lesson.md": plannedLesson("p"), "be/03-p/items.yaml": ITEMS_B.replace("b-c1", "p-c1") });
+    await expectContentError(withItems, join("be", "03-p", "items.yaml"), /planned topic must not have items.yaml/);
+    const empty = await tree({ "be/03-p/lesson.md": plannedLesson("p"), "be/03-p/items.yaml": "" });
+    await expectContentError(empty, join("be", "03-p", "items.yaml"), /planned topic must not have items.yaml/);
+  });
+
+  it("still requires preQuestions on a real topic", async () => {
+    const root = await tree({ "be/01-a/lesson.md": lesson("a").replace(/preQuestions:\n.*\n/, "") });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /preQuestions/);
+  });
+
+  it("rejects roadmapSummary on a real topic (roadmap.sh text only on planned pages)", async () => {
+    const root = await tree({ "be/01-a/lesson.md": lesson("a").replace("order: 1\n", 'order: 1\nroadmapSummary: "x"\n') });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /roadmapSummary/);
+  });
+
+  it("rejects `planned: false` (omit the field instead)", async () => {
+    const root = await tree({ "be/03-p/lesson.md": plannedLesson("p").replace("planned: true", "planned: false") });
+    await expectContentError(root, join("be", "03-p", "lesson.md"), /planned/);
+  });
+
+  it("allows a wikilink to a planned topic", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Sau này: [[p]]."),
+      "be/03-p/lesson.md": plannedLesson("p"),
+    });
+    const b = await loadContent(root);
+    expect(b.topics.find((t) => t.id === "a")!.links).toEqual(["p"]);
+  });
+
+  it("rejects a wikilink to a planned topic that was merged away (id gone)", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Sau này: [[p]]."),
+    });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: link tới topic không tồn tại: p/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+
 const PROGRESS_TABLES = [
   "users",
   "topic_progress",
@@ -378,6 +467,20 @@ describe("toSeedSql", () => {
     expect(topicA).toContain("links_json = excluded.links_json");
     const topicB = stmts.find((s) => s.startsWith("INSERT INTO topics") && s.includes("'b'"))!;
     expect(topicB).toContain(`'[]'`);
+  });
+
+  it("writes planned, section and roadmap_summary (0/NULL for a real topic, so planned→real clears them)", async () => {
+    const b = await loadContent(await tree({ "be/03-p/lesson.md": plannedLesson("p", 3, 'roadmapSummary: "sum"\n') }));
+    const stmts = toSeedSql(b, N);
+    const topicP = stmts.find((s) => s.startsWith("INSERT INTO topics") && s.includes("'p'"))!;
+    expect(topicP).toMatch(/INSERT INTO topics \([^)]*\bplanned, section, roadmap_summary\b[^)]*\)/);
+    expect(topicP).toContain("1, 'Internet', 'sum'");
+    expect(topicP).toContain("lesson_md = excluded.lesson_md");
+    expect(topicP).toContain("planned = excluded.planned");
+    expect(topicP).toContain("'[]'"); // pre_questions_json stays NOT NULL
+    const topicA = stmts.find((s) => s.startsWith("INSERT INTO topics") && s.includes("'a'"))!;
+    expect(topicA).toContain("0, NULL, NULL");
+    expect(topicA).toContain("roadmap_summary = excluded.roadmap_summary");
   });
 
   it("throws when a statement would be >= 90,000 bytes", async () => {

@@ -50,6 +50,12 @@ export const topics = sqliteTable(
     preQuestionsJson: text("pre_questions_json").notNull(),
     sourcesJson: text("sources_json").notNull(),
     linksJson: text("links_json").notNull().default("[]"),
+    /** 1 = roadmap entry not written yet (no body/cards/questions): never a new lesson, not in the runway. */
+    planned: integer("planned").notNull().default(0),
+    /** Roadmap group name (e.g. "Internet"), for the library graph hubs. */
+    section: text("section"),
+    /** Quoted roadmap.sh description, shown on a planned topic's summary page. */
+    roadmapSummary: text("roadmap_summary"),
     retired: retired(),
     seedRev: seedRev(),
   },

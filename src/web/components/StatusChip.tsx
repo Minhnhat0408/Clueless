@@ -4,6 +4,7 @@ const CHIP: Record<TopicStatus, { label: string; className: string }> = {
   done: { label: "Đã học", className: "bg-done-soft text-done-text" },
   started: { label: "Đang học", className: "bg-accent-soft text-accent-text" },
   new: { label: "Chưa học", className: "bg-surface-2 text-muted shadow-[inset_0_0_0_1px_var(--line)]" },
+  planned: { label: "Sắp có", className: "bg-surface-2 text-muted opacity-70 shadow-[inset_0_0_0_1px_var(--line)]" },
 };
 
 /** A topic's study status as a small pill. */

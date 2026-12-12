@@ -178,7 +178,8 @@ function trackQueries(orm: Db, userId: number, today: string) {
       .from(topics)
       .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
       .leftJoin(topicProgress, and(eq(topicProgress.topicId, topics.id), eq(topicProgress.userId, userId)))
-      .where(and(eq(topics.retired, 0), isNull(topicProgress.completedAt))),
+      // Planned topics (not written yet) are never a new lesson and never count toward the runway.
+      .where(and(eq(topics.retired, 0), eq(topics.planned, 0), isNull(topicProgress.completedAt))),
     orm
       .select({ trackId: domains.trackId, n: countDistinct(topicProgress.topicId) })
       .from(topicProgress)

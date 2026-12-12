@@ -29,7 +29,7 @@ import {
  * left out (it is the "đang học" ring) and so is --danger (it reads as an error).
  */
 const DOMAIN_COLOURS = ["--lily", "--info", "--mastery-3", "--warn", "--mastery-2"];
-const STATUS_LABEL: Record<TopicStatus, string> = { done: "đã học", started: "đang học", new: "chưa học" };
+const STATUS_LABEL: Record<TopicStatus, string> = { done: "đã học", started: "đang học", new: "chưa học", planned: "sắp có" };
 
 /** Tap target radius (≥ 44 px across). Node sizes are in screen pixels: nodes, like titles, keep their size at any zoom. */
 const HIT_R = 22;

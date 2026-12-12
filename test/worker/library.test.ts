@@ -87,13 +87,13 @@ describe("GET /api/library", () => {
               id: "dbs",
               name: "Databases",
               trackId: "tech",
-              topics: [{ id: "tb", title: "Title tb", domainId: "dbs", order: 2, status: "new", links: [] }],
+              topics: [{ id: "tb", title: "Title tb", domainId: "dbs", order: 2, status: "new", section: null, links: [] }],
             },
             {
               id: "be",
               name: "Backend",
               trackId: "tech",
-              topics: [{ id: "ta", title: "Title ta", domainId: "be", order: 1, status: "new", links: ["tb"] }],
+              topics: [{ id: "ta", title: "Title ta", domainId: "be", order: 1, status: "new", section: null, links: ["tb"] }],
             },
           ],
         },
@@ -258,6 +258,7 @@ describe("GET /api/library/topics/:id", () => {
       { id: "ta-c02", kind: "cloze", front: "front ta-c02", back: "back ta-c02", extra: null },
     ]);
     expect(d.backlinks).toEqual([]);
+    expect(d.roadmapSummary).toBeNull();
     expect((await getJson<LibraryTopicDetail>("/api/library/topics/tb")).backlinks).toEqual([
       { id: "ta", title: "Title ta" },
     ]);
@@ -281,6 +282,73 @@ describe("GET /api/library/topics/:id", () => {
       expect(res.status, id).toBe(404);
       expect(await res.json()).toEqual({ error: "topic not found" });
     }
+  });
+});
+
+describe("planned topics", () => {
+  /** fixture(false) plus a planned topic tp (dbs, order 0, section Internet) that ta links to. */
+  function withPlanned(): ContentBundle {
+    const b = fixture(false);
+    b.topics = b.topics.map((t) => (t.id === "ta" ? { ...t, section: "Databases", links: ["tb", "tp"] } : t));
+    b.topics.push({
+      ...topicOf("tp", "dbs", 0, ""),
+      preQuestions: [],
+      planned: true,
+      section: "Internet",
+      roadmapSummary: "> Quoted roadmap summary (roadmap.sh)",
+    });
+    return b;
+  }
+
+  beforeEach(async () => {
+    await seed(withPlanned(), 3);
+  });
+
+  it("GET /api/library lists a planned topic with status planned and its section", async () => {
+    const lib = await getJson<LibraryResponse>("/api/library");
+    const dbs = lib.tracks[0]!.domains[0]!;
+    expect(dbs.topics[0]).toEqual({
+      id: "tp",
+      title: "Title tp",
+      domainId: "dbs",
+      order: 0,
+      status: "planned",
+      section: "Internet",
+      links: [],
+    });
+    const ta = lib.tracks[0]!.domains[1]!.topics[0]!;
+    expect(ta).toMatchObject({ id: "ta", section: "Databases", status: "new", links: ["tb", "tp"] });
+  });
+
+  it("GET /api/library/topics/<planned> returns the summary page data and never writes the DB", async () => {
+    const before = await env.DB.prepare(
+      "SELECT (SELECT count(*) FROM topic_progress) + (SELECT count(*) FROM card_state) + (SELECT count(*) FROM question_state) AS n",
+    ).first<{ n: number }>();
+    const res = await call("/api/library/topics/tp");
+    expect(res.status).toBe(200);
+    const d = (await res.json()) as LibraryTopicDetail;
+    expect(d.status).toBe("planned");
+    expect(d.lessonMd).toBe("");
+    expect(d.cards).toEqual([]);
+    expect(d.roadmapSummary).toBe("> Quoted roadmap summary (roadmap.sh)");
+    expect(d.backlinks).toEqual([{ id: "ta", title: "Title ta" }]);
+    const after = await env.DB.prepare(
+      "SELECT (SELECT count(*) FROM topic_progress) + (SELECT count(*) FROM card_state) + (SELECT count(*) FROM question_state) AS n",
+    ).first<{ n: number }>();
+    expect(after).toEqual(before);
+    expect(await progressCount()).toBe(0);
+  });
+
+  it("search reports a planned topic's status as planned", async () => {
+    const res = (await (await call("/api/library/search?q=Title%20tp")).json()) as { hits: SearchHit[] };
+    expect(res.hits).toEqual([{ id: "tp", title: "Title tp", domainName: "Databases", status: "planned", snippet: null }]);
+  });
+
+  it("the lesson routes refuse a planned topic (404), so it can never be started", async () => {
+    expect((await call("/api/topics/tp")).status).toBe(404);
+    expect((await post("/api/topics/tp/start", { preAnswers: [] })).status).toBe(404);
+    expect((await post("/api/topics/tp/complete")).status).toBe(404);
+    expect(await progressCount()).toBe(0);
   });
 });
 

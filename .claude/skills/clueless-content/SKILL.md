@@ -18,7 +18,14 @@ content/<domain>/assets/**                optional images (SVG/PNG)
 ```
 
 - **Ids**: lowercase slug `^[a-z0-9][a-z0-9-]*$`. Topic, card and question ids share ONE global namespace (validate rejects duplicates). Never reuse an id, not even a retired one: the seed would un-retire it and it would inherit the old FSRS history. Retired ids are gone from `content/` but remain in git, so if you are unsure run `git log --oneline -S "<id>" -- content`.
-- **lesson.md frontmatter** (strict, no extra keys): `id`, `domain` (must equal the folder name), `title`, `order` (int), `roadmap` (URL, optional), `sources` (list, may be `[]`), `preQuestions` (1–2 strings). Body must be non-empty.
+- **lesson.md frontmatter** (strict, no extra keys): `id`, `domain` (must equal the folder name), `title`, `order` (int), `section` (roadmap group name in English, e.g. `Internet`, `Databases`; optional, the library graph groups topics by it), `roadmap` (URL, optional), `sources` (list, may be `[]`), `preQuestions` (1–2 strings). Body must be non-empty.
+- **Planned topic** (a roadmap entry not written yet): frontmatter only, with `planned: true` (never `planned: false`: omit the key on a written lesson). Rules enforced by validate:
+  - no body (nothing after the closing `---`);
+  - NO `items.yaml` file at all (not even an empty one): a planned topic has no cards or questions;
+  - `preQuestions` optional;
+  - `roadmapSummary` (optional string) holds the quoted, attributed roadmap.sh description shown on its summary page. It is allowed ONLY on a planned topic; a written lesson quotes roadmap.sh in its final `## Roadmap.sh` section instead.
+  - Planned topics are listed in the library ("Sắp có") but never picked as the next lesson and never counted in the runway. `[[id]]` wikilinks to a planned topic are valid.
+  - **Writing it** = keep the `id` (and folder), delete `planned: true` and `roadmapSummary`, add `preQuestions`, the body and `items.yaml`. The seed flips it to a real lesson and any user progress on that id is kept. Merging or dropping a planned topic = delete its folder; validate then rejects any `[[id]]` still pointing at it.
 - **cards**: `id`, `kind: qa | cloze | produce`, `front`, `back`, optional `extra`. A cloze `front` must contain `{{c1::…}}`. Faces are markdown.
 - **questions**: `kind: mcq` → `prompt`, `choices` (2–6), `answerIndex` (0-based), `explanation`, optional `relatedCards` (card ids that must exist; they become due now on a wrong answer). `kind: free` → `prompt`, `modelAnswer`, `rubric` (list), optional `relatedCards` (card ids that must exist; they become due now when the user scores ≤ 1).
 - **Id conventions** (follow the existing files):

@@ -117,7 +117,8 @@ export interface TopicDetail {
 // Library: free browsing of every live lesson (never writes topic_progress).
 // ---------------------------------------------------------------------------
 
-export type TopicStatus = "new" | "started" | "done";
+/** `planned` = roadmap entry not written yet (no lesson, cards or questions); wins over any progress. */
+export type TopicStatus = "new" | "started" | "done" | "planned";
 
 export interface TopicLink {
   id: string;
@@ -130,6 +131,8 @@ export interface LibraryTopic {
   domainId: string;
   order: number;
   status: TopicStatus;
+  /** Roadmap group name (e.g. "Internet"); null when the frontmatter has none. */
+  section: string | null;
   /** Ids of live topics this lesson links to. */
   links: string[];
 }
@@ -158,9 +161,13 @@ export interface SearchHit {
 export interface LibraryTopicDetail {
   topic: TopicDetail["topic"];
   status: TopicStatus;
+  /** "" for a planned topic. */
   lessonMd: string;
+  /** Always [] for a planned topic. */
   cards: { id: string; kind: "qa" | "cloze" | "produce"; front: string; back: string; extra: string | null }[];
   backlinks: TopicLink[];
+  /** Quoted roadmap.sh description for a planned topic's summary page; null for a written lesson. */
+  roadmapSummary: string | null;
 }
 
 export interface CompleteResult {
