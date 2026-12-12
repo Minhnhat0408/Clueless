@@ -160,11 +160,15 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   /**
    * Hides titles that would overlap a title already shown, in priority order (data-prio: highlighted, lesson, hub,
    * planned), so a roadmap of ~40 hubs stays readable at overview zoom and fills in as you zoom. Screen-space boxes.
+   * A written lesson's title (data-free) tries four places before it is hidden: away from its hub, towards it,
+   * right, left. Hub and planned titles keep their one place.
    */
   const declutter = useCallback(() => {
     const byId = nodesById.current;
     const { x: tx, y: ty, k } = tRef.current;
-    const items: { el: SVGTextElement; prio: number; x0: number; x1: number; y0: number; y1: number }[] = [];
+    type Box = { x0: number; x1: number; y0: number; y1: number };
+    type Place = Box & { x: number; y: number; anchor: "middle" | "start" | "end" };
+    const items: { el: SVGTextElement; prio: number; places: Place[] }[] = [];
     const add = (id: string, el: SVGTextElement) => {
       const n = byId.get(id);
       if (!n) return;
@@ -177,13 +181,30 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       const w = m.w;
       const size = parseFloat(el.style.fontSize) || 12;
       const cx = tx + k * (n.x ?? 0);
-      const base = ty + k * (n.y ?? 0) + Number(el.getAttribute("y") ?? 0);
-      items.push({ el, prio: Number(el.dataset.prio ?? 3), x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: base - size, y1: base + 3 });
+      const cy = ty + k * (n.y ?? 0);
+      const place = (x: number, y: number, anchor: Place["anchor"]): Place => {
+        const left = anchor === "middle" ? cx + x - w / 2 : anchor === "start" ? cx + x : cx + x - w;
+        return { x, y, anchor, x0: left - 2, x1: left + w + 2, y0: cy + y - size, y1: cy + y + 3 };
+      };
+      let places: Place[];
+      if (el.dataset.free) {
+        const hub = byId.get(el.dataset.hub ?? "");
+        const below = !hub || (n.y ?? 0) > (hub.y ?? 0);
+        const side = n.r + 6;
+        places = [
+          place(0, labelY(n.r, below), "middle"),
+          place(0, labelY(n.r, !below), "middle"),
+          place(side, 4, "start"),
+          place(-side, 4, "end"),
+        ];
+      } else {
+        places = [place(0, Number(el.getAttribute("y") ?? 0), "middle")];
+      }
+      items.push({ el, prio: Number(el.dataset.prio ?? 3), places });
     };
     for (const [id, el] of hubLabelEls.current) add(id, el);
     for (const [id, el] of labelEls.current) add(id, el);
     items.sort((a, b) => a.prio - b.prio);
-    type Box = { x0: number; x1: number; y0: number; y1: number };
     const hit = (a: Box, list: Box[]) => list.some((o) => a.x0 < o.x1 && o.x0 < a.x1 && a.y0 < o.y1 && o.y0 < a.y1);
     // Hub and lesson dots are obstacles (planned dots are too small to matter).
     const dots: Box[] = [];
@@ -201,13 +222,21 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       const o = svgRef.current?.getBoundingClientRect();
       if (o) kept.push({ x0: r.left - o.left, x1: r.right - o.left, y0: r.top - o.top, y1: r.bottom - o.top });
     }
+    const set = (el: SVGTextElement, name: string, v: string) => {
+      if (el.getAttribute(name) !== v) el.setAttribute(name, v);
+    };
     for (const it of items) {
       // Highlighted and lesson titles may cross a dot (the halo keeps them readable), never another title;
       // hub and planned titles also keep clear of dots.
-      const clash = hit(it, kept) || (it.prio > 1 && hit(it, dots));
-      const v = clash ? "hidden" : "visible";
-      if (it.el.getAttribute("visibility") !== v) it.el.setAttribute("visibility", v);
-      if (!clash) kept.push(it);
+      const ok = it.places.find((p) => !hit(p, kept) && !(it.prio > 1 && hit(p, dots)));
+      set(it.el, "visibility", ok ? "visible" : "hidden");
+      if (!ok) continue;
+      kept.push(ok);
+      if (it.el.dataset.free) {
+        set(it.el, "x", String(ok.x));
+        set(it.el, "y", String(ok.y));
+        set(it.el, "text-anchor", ok.anchor);
+      }
     }
   }, []);
 
@@ -220,7 +249,8 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       el.setAttribute("transform", `translate(${n.x ?? 0},${n.y ?? 0})`);
       // Titles sit on the side away from the group hub, whose own name is drawn below it.
       const label = labelEls.current.get(id);
-      if (label) {
+      // A written lesson's title is placed by declutter().
+      if (label && !label.dataset.free) {
         const hub = byId.get(el.dataset.hub ?? "");
         const y = String(labelY(n.r, !hub || (n.y ?? 0) > (hub.y ?? 0)));
         if (label.getAttribute("y") !== y) label.setAttribute("y", y);
@@ -263,7 +293,11 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     (animate: boolean) => {
       const svg = svgRef.current;
       const z = zoomRef.current;
-      const nodes = [...nodesById.current.values()];
+      // Fit to lessons and hubs: planned dots may spill past the edge, so a big roadmap opens at a zoom where
+      // lesson titles have room. A graph of planned topics only fits them all.
+      const all = [...nodesById.current.values()];
+      const core = all.filter((n) => !n.planned);
+      const nodes = core.length > 0 ? core : all;
       if (!svg || !z || !size || nodes.length === 0) return;
       const xs = nodes.map((p) => p.x ?? 0);
       const ys = nodes.map((p) => p.y ?? 0);
@@ -569,7 +603,8 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                       else nodeEls.current.delete(n.id);
                     }}
                     role="link"
-                    tabIndex={0}
+                    // ~250 planned dots would each be a tab stop; they stay clickable and tappable.
+                    tabIndex={planned ? -1 : 0}
                     aria-label={`${n.label}, ${STATUS_LABEL[status]}`}
                     className={`cursor-pointer outline-none ${fade}`}
                     style={{ opacity: isLit(n.id) ? 1 : DIM }}
@@ -608,7 +643,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                             else labelEls.current.delete(n.id);
                           }}
                           data-prio={activeId && isLit(n.id) ? 0 : planned ? 3 : 1}
-                          textAnchor="middle"
+                          data-free={planned ? undefined : "1"}
+                          data-hub={n.hubId}
+                          // A lesson title's anchor, x and y are set by declutter().
+                          textAnchor={planned ? "middle" : undefined}
                           style={
                             planned
                               ? { ...labelStyle(11, 500), fill: "var(--muted)" }
