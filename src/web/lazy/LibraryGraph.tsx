@@ -118,6 +118,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const nodesById = useRef(new Map<string, SimNode>());
   const nodeEls = useRef(new Map<string, SVGGElement>());
   const edgeEls = useRef(new Map<string, SVGLineElement>());
+  const labelEls = useRef(new Map<string, SVGTextElement>());
   const viewGraphRef = useRef(view);
   viewGraphRef.current = view;
   const activeRef = useRef<string | null>(null);
@@ -137,7 +138,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       if (!n) continue;
       el.setAttribute("transform", `translate(${n.x ?? 0},${n.y ?? 0})`);
       // Titles sit on the side away from the domain hub, whose own name is drawn below it.
-      const label = el.querySelector<SVGTextElement>("text[data-label]");
+      const label = labelEls.current.get(id);
       if (label) {
         const hub = byId.get(domainNodeId(el.dataset.domain ?? ""));
         const y = String(labelY(n.r, !hub || (n.y ?? 0) > (hub.y ?? 0)));
@@ -303,21 +304,22 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       .subject(function () {
         return nodesById.current.get(this.dataset.id ?? "");
       })
-      .on("start", (e: { x: number; y: number; subject?: SimNode }) => {
+      // d3-drag swallows the click after any movement by default; a press that jitters a few pixels is still a click.
+      .clickDistance(CLICK_PX)
+      .on("start", (e: { x: number; y: number }) => {
         start = { x: e.x, y: e.y };
         moved = false;
-        pendingFit.current = false;
-        const n = e.subject;
-        if (!n) return;
-        n.fx = n.x;
-        n.fy = n.y;
-        if (!reduced) simRef.current?.alphaTarget(0.3).restart();
       })
       .on("drag", (e: { x: number; y: number; subject?: SimNode }) => {
         const n = e.subject;
         if (!n) return;
-        if (!moved && Math.hypot(e.x - start.x, e.y - start.y) * tRef.current.k < CLICK_PX) return;
-        moved = true;
+        if (!moved) {
+          if (Math.hypot(e.x - start.x, e.y - start.y) * tRef.current.k < CLICK_PX) return;
+          // Only a real drag pins the node and reheats the simulation, so a plain tap leaves the graph still.
+          moved = true;
+          pendingFit.current = false;
+          if (!reduced) simRef.current?.alphaTarget(0.3).restart();
+        }
         n.fx = e.x;
         n.fy = e.y;
         if (reduced) {
@@ -328,20 +330,13 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       })
       .on("end", (e: { subject?: SimNode }) => {
         const n = e.subject;
-        if (!n) return;
-        if (reduced) {
-          n.fx = null;
-          n.fy = null;
-        } else {
-          simRef.current?.alphaTarget(0);
-          n.fx = null;
-          n.fy = null;
-        }
-        if (moved) {
-          // The click that may follow a drag must not open the topic.
-          suppressClickUntil.current = performance.now() + 400;
-          if (n.kind === "topic") setSelected(n.id);
-        }
+        if (!n || !moved) return;
+        n.fx = null;
+        n.fy = null;
+        if (!reduced) simRef.current?.alphaTarget(0);
+        // The click that may follow a drag must not open the topic.
+        suppressClickUntil.current = performance.now() + 400;
+        if (n.kind === "topic") setSelected(n.id);
       });
     const sel = select(v).selectAll<SVGGElement, unknown>("g[data-id]");
     sel.call(behaviour);
@@ -482,7 +477,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                     onFocus={(e) => {
                       setFocused(n.id);
                       // Keyboard focus selects (so "Chỉ xem quanh bài này" works without a mouse); a mouse press does not.
-                      if (e.currentTarget.matches(":focus-visible")) setSelected(n.id);
+                      if (isFocusVisible(e.currentTarget)) setSelected(n.id);
                     }}
                     onBlur={() => setFocused(null)}
                   >
@@ -503,7 +498,12 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                         }}
                       />
                       {activeId !== n.id && (
-                        <text data-label="" textAnchor="middle" style={labelStyle(12.5, 600, !!activeId && isLit(n.id))}>
+                        <text
+                          ref={(el) => {
+                            if (el) labelEls.current.set(n.id, el);
+                            else labelEls.current.delete(n.id);
+                          }}
+                          textAnchor="middle" style={labelStyle(12.5, 600, !!activeId && isLit(n.id))}>
                           {short(n.label)}
                         </text>
                       )}
@@ -534,7 +534,6 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
           <button
             type="button"
             className={`btn-quiet !min-h-9 px-3 text-[13px] ${PRESSED}`}
-            aria-label="Ẩn nhóm domain"
             aria-pressed={hideDomains}
             onClick={() => setHideDomains(!hideDomains)}
           >
@@ -544,7 +543,6 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
           <button
             type="button"
             className={`btn-quiet !min-h-9 px-3 text-[13px] ${PRESSED}`}
-            aria-label="Chỉ xem quanh bài này"
             aria-pressed={local !== null}
             disabled={!local && !selected}
             onClick={toggleLocal}
@@ -581,6 +579,15 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       </div>
     </div>
   );
+}
+
+/** `:focus-visible` is unsupported (matches() throws) on iOS Safari < 15.4: treat focus there as keyboard focus. */
+function isFocusVisible(el: Element) {
+  try {
+    return el.matches(":focus-visible");
+  } catch {
+    return true;
+  }
 }
 
 function Legend({ fill, opacity = 1, stroke, label }: { fill: string; opacity?: number; stroke?: string; label: string }) {
