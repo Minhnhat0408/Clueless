@@ -210,6 +210,20 @@ describe("GET /api/library/search", () => {
     expect(many.hits).toHaveLength(30);
   });
 
+  it("folds Vietnamese case: đọc finds a title Đọc … and a body with ĐỌC", async () => {
+    await env.DB.prepare("UPDATE topics SET title = 'Đọc EXPLAIN' WHERE id = 'tb'").run();
+    await env.DB.prepare("UPDATE topics SET lesson_md = 'Hãy ĐỌC kỹ plan trước khi sửa.' WHERE id = 'ta'").run();
+    const res = (await (await search("đọc")).json()) as { hits: SearchHit[] };
+    expect(res.hits.map((h) => h.id)).toEqual(["tb", "ta"]);
+    expect(res.hits[1]!.snippet).toContain("ĐỌC");
+    // Decomposed input (NFD) matches the composed (NFC) stored text too.
+    const nfd = (await (await search("ở ĐÂU".normalize("NFD"))).json()) as { hits: SearchHit[] };
+    expect(nfd.hits).toEqual([]);
+    await env.DB.prepare("UPDATE topics SET lesson_md = 'Ở đâu cũng được.' WHERE id = 'tb'").run();
+    const again = (await (await search("ở ĐÂU".normalize("NFD"))).json()) as { hits: SearchHit[] };
+    expect(again.hits.map((h) => h.id)).toEqual(["tb"]);
+  });
+
   it("never returns retired topics", async () => {
     expect(await (await search("Retired body")).json()).toEqual({ hits: [] });
   });

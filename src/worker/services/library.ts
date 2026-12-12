@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, asc, eq, sql, type AnyColumn } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type {
   LibraryDomain,
   LibraryResponse,
@@ -122,18 +122,21 @@ function plain(md: string): string {
     .trim();
 }
 
+/** Case fold for search: NFC first (composed and decomposed accents compare equal), then Vietnamese lower case. */
+export const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("vi");
+
 /** Up to SNIPPET_MAX characters starting SNIPPET_LEAD before the first match of `q`, or the lesson's opening. */
 export function makeSnippet(lessonMd: string, q: string): string | null {
-  const text = plain(lessonMd);
-  const needle = q.toLowerCase();
-  let at = text.toLowerCase().indexOf(needle);
-  let source = text;
+  const needle = fold(q);
+  let source = plain(lessonMd.normalize("NFC"));
+  let at = fold(source).indexOf(needle);
   if (at < 0) {
     // The match only exists in the raw markdown (e.g. q contains `[[`): window the raw text instead.
-    const raw = lessonMd.toLowerCase().indexOf(needle);
-    if (raw >= 0) {
-      source = lessonMd.replace(/\s+/g, " ");
-      at = source.toLowerCase().indexOf(needle);
+    const raw = lessonMd.normalize("NFC").replace(/\s+/g, " ");
+    const rawAt = fold(raw).indexOf(needle);
+    if (rawAt >= 0) {
+      source = raw;
+      at = rawAt;
     }
   }
   const start = at < 0 ? 0 : Math.max(0, at - SNIPPET_LEAD);
@@ -144,36 +147,33 @@ export function makeSnippet(lessonMd: string, q: string): string | null {
 /**
  * Title matches first, then lesson-content matches, at most SEARCH_LIMIT in all. Lessons are free to read
  * in the library, so every live lesson's content is searchable, started or not.
+ *
+ * Matching runs in JS, not SQL: SQLite lower() folds ASCII only, so "đọc" would miss "Đọc …". At this
+ * content size (tens of topics) reading every live topic once per search is cheap, and it also sidesteps
+ * D1's 50-byte LIKE pattern cap and %/_/\ escaping.
  */
 export async function searchLibrary(db: D1Database, userId: number, rawQuery: string): Promise<{ hits: SearchHit[] }> {
   const q = rawQuery.trim();
   if (q.length < 1 || q.length > QUERY_MAX) throw badRequest("bad_query");
-  const orm = drizzle(db);
-  const base = () =>
-    orm
-      .select({
-        id: topics.id,
-        title: topics.title,
-        domainName: domains.name,
-        lessonMd: topics.lessonMd,
-        startedAt: topicProgress.startedAt,
-        completedAt: topicProgress.completedAt,
-      })
-      .from(topics)
-      .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
-      .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      .leftJoin(topicProgress, and(eq(topicProgress.topicId, topics.id), eq(topicProgress.userId, userId)));
-  const order = [asc(tracks.orderIndex), asc(domains.orderIndex), asc(topics.orderIndex), asc(topics.id)] as const;
-  // D1 caps a LIKE pattern at 50 bytes, below the 100-character query limit (and `%`, `_`, `\` would need
-  // escaping). instr() is the same ASCII case-insensitive substring match with neither problem.
-  const contains = (col: AnyColumn) => sql`instr(lower(${col}), lower(${q})) > 0`;
-  const titleLike = contains(topics.title);
-  const bodyLike = contains(topics.lessonMd);
+  const needle = fold(q);
+  const rows = await drizzle(db)
+    .select({
+      id: topics.id,
+      title: topics.title,
+      domainName: domains.name,
+      lessonMd: topics.lessonMd,
+      startedAt: topicProgress.startedAt,
+      completedAt: topicProgress.completedAt,
+    })
+    .from(topics)
+    .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
+    .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
+    .leftJoin(topicProgress, and(eq(topicProgress.topicId, topics.id), eq(topicProgress.userId, userId)))
+    .where(eq(topics.retired, 0))
+    .orderBy(asc(tracks.orderIndex), asc(domains.orderIndex), asc(topics.orderIndex), asc(topics.id));
 
-  const [byTitle, byBody] = await orm.batch([
-    base().where(and(eq(topics.retired, 0), titleLike)).orderBy(...order).limit(SEARCH_LIMIT),
-    base().where(and(eq(topics.retired, 0), bodyLike, sql`not (${titleLike})`)).orderBy(...order).limit(SEARCH_LIMIT),
-  ]);
+  const byTitle = rows.filter((r) => fold(r.title).includes(needle));
+  const byBody = rows.filter((r) => !fold(r.title).includes(needle) && fold(r.lessonMd).includes(needle));
   const hits = [...byTitle, ...byBody].slice(0, SEARCH_LIMIT).map(
     (r): SearchHit => ({
       id: r.id,
