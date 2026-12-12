@@ -1,0 +1,91 @@
+cards:
+  - id: be-idx-c05
+    kind: qa
+    front: "Index `(last_name, first_name)` có giúp `WHERE first_name = 'An'` không? Vì sao?"
+    back: "Gần như không: index sắp xếp theo `last_name` trước (leftmost prefix), nên `first_name` đơn lẻ không xác định được vùng cần đọc."
+    extra: "Ngoại lệ: một số engine có *skip scan*, nhưng không nên dựa vào nó."
+  - id: be-cmp-c01
+    kind: qa
+    front: "Composite B-tree index `(a, b, c)` sắp xếp các entry theo quy tắc nào?"
+    back: "So **từ trái qua** như danh bạ: theo `a` trước, `a` bằng nhau mới so `b`, `b` bằng nhau mới so `c`. Vì vậy `b` chỉ có thứ tự *bên trong* từng nhóm `a`."
+    extra: "Đây là gốc của leftmost prefix: chỉ `(a)`, `(a, b)`, `(a, b, c)` tạo thành đoạn liền nhau trong leaf."
+  - id: be-cmp-c02
+    kind: qa
+    front: "Index `(a, b)`, query `WHERE a > 10 AND b = 5`. Cột nào thực sự thu hẹp đoạn index phải quét, và `b = 5` được xử lý thế nào?"
+    back: "Chỉ **`a`** khoanh vùng: trong đoạn `a > 10`, `b` lặp lại theo từng giá trị `a` nên không liền nhau. `b = 5` chỉ được **kiểm tra trên từng entry** đã đọc (filter predicate)."
+    extra: "PostgreSQL docs: điều kiện `=` trên cột đầu + điều kiện không bằng trên cột đầu tiên không có `=` mới giới hạn đoạn quét; cột bên phải vẫn được lọc trong index (đỡ mở bảng) nhưng không nhất thiết thu hẹp đoạn quét. Chưa tính skip scan (PostgreSQL 18+, MySQL 8.0.13+)."
+  - id: be-cmp-c03
+    kind: qa
+    front: "Query `WHERE status = 'paid' AND created_at > ?` — nên tạo index `(status, created_at)` hay `(created_at, status)`? Vì sao?"
+    back: "**`(status, created_at)`**: equality trước, range sau. Trong nhóm `status = 'paid'`, `created_at` đã sắp xếp nên cả hai cột cùng khoanh một đoạn liền nhau."
+    extra: "Với `(created_at, status)`, range trên cột đầu khiến `status` chỉ còn là filter: phải đọc mọi đơn sau ngày đó rồi lọc."
+  - id: be-cmp-c04
+    kind: qa
+    front: "Index `(customer_id, created_at)`. Vì sao `WHERE customer_id = 42 ORDER BY created_at` không cần bước sort, còn `WHERE customer_id > 40 ORDER BY created_at` thì cần?"
+    back: "Trong nhóm `customer_id = 42`, entry đã nằm **theo thứ tự `created_at`**. Với nhiều `customer_id`, mỗi nhóm có thứ tự riêng nên gộp lại phải **sort lại**."
+    extra: "Cùng lý do, `ORDER BY … LIMIT n` khớp index chỉ đọc n entry đầu. `ORDER BY x ASC, y DESC` cần index khai báo `(x ASC, y DESC)` hoặc `(x DESC, y ASC)` (PostgreSQL)."
+  - id: be-cmp-c05
+    kind: qa
+    front: "Khi mọi query đều so bằng trên cả hai cột `a` và `b`, đặt cột **chọn lọc hơn** (ít dòng khớp mỗi giá trị) lên đầu có giúp đọc ít entry hơn không?"
+    back: "**Không**: `a = ? AND b = ?` khoanh cùng một tập entry dù thứ tự nào. Thứ tự cột nên quyết định bởi **query nào cần prefix nào** (và equality trước range); selectivity chỉ là tie-breaker."
+    extra: "Độ chọn lọc của cột đầu chỉ quan trọng khi có query lọc *chỉ* bằng cột đầu, hoặc với skip scan (cột đầu ít giá trị thì skip scan mới có lợi)."
+  - id: be-cmp-c06
+    kind: qa
+    front: "Trong PostgreSQL, cột thêm bằng `INCLUDE` khác cột key của index ở điểm nào?"
+    back: "Cột `INCLUDE` **chỉ nằm kèm ở leaf** để index-only scan đọc ra; không dùng để tìm/sắp xếp và không tham gia ràng buộc unique."
+    extra: "Có từ PostgreSQL 11. Tối đa 32 cột tính cả `INCLUDE`. `CREATE UNIQUE INDEX … ON tab(x) INCLUDE (y)`: unique chỉ áp lên `x`."
+  - id: be-cmp-c07
+    kind: qa
+    front: "Trong PostgreSQL, index đã chứa đủ mọi cột query cần. Khi nào index-only scan **vẫn phải đọc heap**?"
+    back: "Khi page heap chứa dòng đó **chưa được đánh dấu all-visible** trong **visibility map**: index không lưu thông tin visibility, nên phải mở heap để kiểm tra."
+    extra: "VACUUM là thứ bật các bit all-visible. Bảng ghi nhiều mà vacuum không theo kịp thì index-only scan gần như không lợi hơn index scan thường."
+  - id: be-cmp-c08
+    kind: qa
+    front: "Bảng InnoDB `users(id PK, email, …)` chỉ có index trên `email`. Vì sao `SELECT id FROM users WHERE email = ?` đã là covering?"
+    back: "Mỗi entry secondary index của InnoDB **chứa sẵn các cột primary key**, nên `id` đọc được ngay từ index; `EXPLAIN` hiện `Using index` ở cột `Extra`."
+    extra: "InnoDB không có `INCLUDE`; muốn cover thêm cột khác thì phải đưa cột đó vào key của index."
+
+questions:
+  - id: be-cmp-q01
+    kind: mcq
+    prompt: "Bảng `events` có index `(tenant_id, type, created_at)`. Query nào khoanh vùng được bằng **cả ba** cột?"
+    choices:
+      - "`WHERE tenant_id = 7 AND type = 'login' AND created_at > '2026-06-01'`"
+      - "`WHERE tenant_id = 7 AND created_at > '2026-06-01'`"
+      - "`WHERE tenant_id > 7 AND type = 'login' AND created_at > '2026-06-01'`"
+      - "`WHERE type = 'login' AND created_at > '2026-06-01'`"
+    answerIndex: 0
+    explanation: "Đoạn quét chỉ bị giới hạn bởi `=` trên các cột đầu cộng range trên cột đầu tiên không có `=`. Phương án đúng có `tenant_id =`, `type =`, `created_at >` nên cả ba cột khoanh vùng. `tenant_id > 7` là range ngay cột đầu, nên `type` và `created_at` chỉ còn lọc từng entry. Bỏ qua `type` thì `created_at` không liền nhau trong nhóm `tenant_id = 7`, chỉ `tenant_id` khoanh vùng (không tính skip scan). Thiếu `tenant_id` thì không có leftmost prefix."
+    relatedCards: [be-cmp-c02, be-cmp-c03]
+  - id: be-cmp-q02
+    kind: mcq
+    prompt: "PostgreSQL, bảng `orders` vừa bị UPDATE hàng loạt và autovacuum chưa chạy. Có index `(customer_id) INCLUDE (total)`. Với `SELECT total FROM orders WHERE customer_id = 42`, điều gì xảy ra?"
+    choices:
+      - "Plan có thể là Index Only Scan nhưng vẫn phải đọc heap cho các page chưa all-visible, nên gần như không nhanh hơn index scan thường"
+      - "Index-only scan đọc thẳng `total` từ index, không bao giờ cần heap vì index đã chứa đủ cột"
+      - "PostgreSQL không thể dùng index vì `total` là cột INCLUDE chứ không phải key"
+      - "Index bị đánh dấu invalid cho tới khi VACUUM chạy xong"
+    answerIndex: 0
+    explanation: "Index PostgreSQL không lưu thông tin visibility. Index-only scan tra visibility map; page vừa bị sửa chưa được VACUUM đánh dấu all-visible nên vẫn phải mở heap. Sai lầm phổ biến là nghĩ 'index chứa đủ cột' là đủ: còn cần visibility map. Cột INCLUDE đọc được bình thường, chỉ không dùng để tìm."
+    relatedCards: [be-cmp-c07, be-cmp-c06]
+  - id: be-cmp-q03
+    kind: mcq
+    prompt: "Index `(country, city)` trên bảng `stores`. Query `WHERE city = 'Hà Nội'` chạy nhanh hơn hẳn trên PostgreSQL 18 so với PostgreSQL 16. Giải thích hợp lý nhất?"
+    choices:
+      - "PostgreSQL 18 có B-tree skip scan: nhảy qua từng giá trị `country` rồi tìm `city` trong nhóm, có lợi khi `country` có ít giá trị khác nhau"
+      - "PostgreSQL 18 bỏ quy tắc leftmost prefix, mọi cột của composite index đều tìm được trực tiếp"
+      - "PostgreSQL 18 tự tạo thêm index `(city)` khi thấy query lặp lại"
+      - "PostgreSQL 18 sắp xếp composite index theo cột chọn lọc nhất trước"
+    answerIndex: 0
+    explanation: "Skip scan (PostgreSQL 18, MySQL từ 8.0.13) tạo điều kiện bằng nội bộ cho từng giá trị cột đầu rồi tìm cột sau trong mỗi nhóm. Leftmost prefix không bị bỏ: index vẫn sắp theo `country` trước, và nếu `country` có rất nhiều giá trị thì skip scan không còn lợi, planner sẽ quay về seq scan."
+    relatedCards: [be-idx-c05, be-cmp-c01]
+  - id: be-cmp-q04
+    kind: free
+    prompt: "Query chính của bạn: `SELECT id, total FROM orders WHERE customer_id = ? AND status = 'paid' AND created_at >= ? ORDER BY created_at LIMIT 20` trên PostgreSQL. Thiết kế một index cho nó và giải thích thứ tự cột, cách tránh bước sort và cách tránh đọc bảng (kèm điều kiện để điều đó thực sự xảy ra)."
+    modelAnswer: "Tạo `CREATE INDEX ON orders (customer_id, status, created_at) INCLUDE (id, total)`. Hai cột so bằng `customer_id`, `status` đặt trước, cột range `created_at` đặt cuối: như vậy cả ba cột đều khoanh một đoạn liền nhau trong leaf; nếu `created_at` đứng trước thì các cột sau chỉ còn là filter. Trong nhóm `customer_id`, `status` cố định, entry đã theo thứ tự `created_at` nên `ORDER BY created_at LIMIT 20` chỉ cần đọc 20 entry đầu, không sort. `INCLUDE (id, total)` làm index cover toàn bộ cột cần đọc, cho phép index-only scan. Nhưng index-only scan chỉ bỏ qua heap khi page tương ứng được đánh dấu all-visible trong visibility map, tức bảng phải được VACUUM đều đặn."
+    rubric:
+      - "Đặt hai cột so bằng (customer_id, status) trước và created_at (range) cuối, giải thích bằng việc entry liền nhau / range chặn các cột sau"
+      - "Giải thích ORDER BY created_at LIMIT 20 không cần sort vì trong nhóm equality cố định entry đã theo thứ tự created_at"
+      - "Đưa id và total vào index (INCLUDE hoặc key) để có covering index / index-only scan"
+      - "Nêu điều kiện visibility map: page phải all-visible (nhờ VACUUM), nếu không vẫn phải đọc heap"
+    relatedCards: [be-cmp-c03, be-cmp-c04, be-cmp-c07]

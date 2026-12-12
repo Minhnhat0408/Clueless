@@ -2,24 +2,40 @@ cards:
   - id: be-idx-c01
     kind: qa
     front: "Không có index, database tìm dòng theo điều kiện `WHERE` bằng cách nào?"
-    back: "**Full table scan**: đọc tuần tự mọi page của bảng; chi phí tăng tuyến tính theo số dòng."
+    back: "**Full table scan**: đọc tuần tự mọi page của bảng và kiểm tra từng dòng; chi phí tăng tuyến tính theo số dòng."
   - id: be-idx-c02
     kind: cloze
     front: "B-tree tìm một key bằng cách đi từ root xuống leaf, tốn khoảng {{c1::log(n)}} lần đọc page."
-    back: "log(n) — vì cây luôn cân bằng."
+    back: "log(n), chính xác là **log_m(n)**: mọi leaf ở cùng độ sâu (cây cân bằng) nên mọi lần tìm đi đúng bằng chiều cao cây, và fan-out m cỡ hàng trăm nên 100 triệu dòng chỉ cần vài tầng (tính ra ~3, thực tế 4–5)."
+    extra: "Vì m^h ≥ n ⇒ h ≈ log_m(n). Ví dụ: m ≈ 500 ⇒ 500³ = 125 triệu key trong 3 tầng. Thực tế key dài và page không đầy, use-the-index-luke ghi nhận index hàng triệu dòng thường sâu 4–5 tầng: tóm lại khoảng 3–5 tầng."
   - id: be-idx-c03
     kind: qa
     front: "Vì sao B-tree index hỗ trợ tốt range scan (`BETWEEN`, `ORDER BY`)?"
-    back: "Key trong leaf đã được sắp xếp và các leaf nối với nhau, nên chỉ cần tìm điểm đầu rồi đi tiếp sang leaf kế bên."
-  - id: be-idx-c04
+    back: "Key trong leaf đã được sắp xếp và các leaf **nối với nhau** (B+tree), nên chỉ cần tìm leaf đầu tiên rồi đi ngang sang leaf kế bên."
+    extra: "Danh sách liên kết là hai chiều, nên đọc ngược (`ORDER BY ... DESC`) cũng được."
+  - id: be-idx-c06
     kind: qa
-    front: "Điều gì xảy ra với tốc độ `INSERT` khi bảng có thêm 5 index?"
-    back: "Chậm hơn: mỗi lần ghi phải cập nhật cả 5 cây index, ngoài việc ghi vào bảng."
-  - id: be-idx-c05
+    front: "Vì sao chi phí của một lần tra B-tree index được đo bằng số **page** phải đọc, chứ không phải số lần so sánh key?"
+    back: "Page là **đơn vị nhỏ nhất** engine đọc từ đĩa vào bộ nhớ; so sánh key trong một page đã nằm trong RAM rất rẻ, còn mỗi page mới là một lần đọc tốn kém."
+    extra: "Kích thước page mặc định: PostgreSQL 8 KB (đổi khi biên dịch), InnoDB 16 KB (`innodb_page_size`, đặt khi khởi tạo instance)."
+  - id: be-idx-c07
     kind: qa
-    front: "Index `(last_name, first_name)` có giúp `WHERE first_name = 'An'` không? Vì sao?"
-    back: "Gần như không: index sắp xếp theo `last_name` trước (leftmost prefix), nên `first_name` đơn lẻ không xác định được vùng cần đọc."
-    extra: "Ngoại lệ: một số engine có *skip scan*, nhưng không nên dựa vào nó."
+    front: "Trong B-tree index của database, internal node (branch node) khác leaf ở chỗ nào?"
+    back: "Internal node chỉ chứa **separator + con trỏ xuống page con** để chỉ đường; **leaf** ở tầng thấp nhất chứa key thật kèm thứ dẫn tới dòng dữ liệu."
+    extra: "Mỗi node là một page. PostgreSQL: leaf trỏ tới dòng trong heap. InnoDB clustered index: leaf chứa luôn cả dòng (bài 2)."
+  - id: be-idx-c08
+    kind: qa
+    front: "Trong B-tree, một leaf page đã đầy mà có key mới cần chèn vào nó. Engine làm gì?"
+    back: "**Page split**: chuyển khoảng một nửa key sang page mới và thêm separator trỏ tới page mới vào node cha; nếu cha cũng đầy thì nó split tiếp, lan dần lên trên."
+  - id: be-idx-c09
+    kind: qa
+    front: "Vì sao mọi leaf của B-tree luôn ở cùng độ sâu, dù chèn key theo thứ tự nào?"
+    back: "Cây chỉ cao thêm khi **root split**: engine tạo root mới ở phía trên root cũ, nên mọi nhánh cùng dài thêm đúng một tầng cùng lúc."
+  - id: be-idx-c10
+    kind: qa
+    front: "Trong cây nhị phân tìm kiếm thường (không tự cân bằng), chèn key 1, 2, 3, …, n theo thứ tự tăng dần thì cây ra sao?"
+    back: "Mỗi key mới đều rẽ phải nên cây thoái hoá thành **linked list** cao n tầng; tìm kiếm thành O(n) như full scan."
+    extra: "B-tree tránh được vì lớn lên bằng split và thêm tầng ở root, không nối dài một nhánh ở đáy."
 
 questions:
   - id: be-idx-q01
@@ -31,13 +47,36 @@ questions:
       - "`created_at` (hay dùng range query)"
       - "`user_id` trong bảng orders (hay JOIN)"
     answerIndex: 1
-    explanation: "`is_active` có selectivity thấp: mỗi giá trị khớp khoảng một nửa bảng, planner sẽ chọn scan thay vì dùng index."
-  - id: be-idx-q02
+    explanation: "`is_active` kém chọn lọc: mỗi giá trị khớp khoảng một nửa bảng, planner (bộ phận chọn cách chạy query) sẽ chọn scan thay vì dùng index. `created_at` tưởng kém vì là range, nhưng B-tree rất hợp range scan nhờ leaf được sắp xếp và nối nhau."
+  - id: be-idx-q03
+    kind: mcq
+    prompt: "Một B-tree index có fan-out khoảng 500 (mỗi page chứa ~500 entry, kể cả leaf). Bảng có 100 triệu dòng. Một lần tra theo key cần đọc khoảng bao nhiêu page?"
+    choices:
+      - "Khoảng 3"
+      - "Khoảng 27"
+      - "Khoảng 10.000"
+      - "Khoảng 200.000"
+    answerIndex: 0
+    explanation: "Chiều cao ≈ log₅₀₀(10⁸): 500³ = 125 triệu ≥ 100 triệu nên 3 tầng là đủ, mỗi tầng đọc một page. 27 là log₂(10⁸), tức chiều cao của cây nhị phân cân bằng; B-tree có cơ số logarit là fan-out (hàng trăm) chứ không phải 2."
+    relatedCards: [be-idx-c02, be-idx-c06]
+  - id: be-idx-q04
+    kind: mcq
+    prompt: "Trong một B-tree index, root page đã đầy và một lần INSERT làm nó phải split. Điều gì xảy ra với độ sâu của các leaf?"
+    choices:
+      - "Mọi leaf cùng sâu thêm đúng 1 tầng"
+      - "Chỉ các leaf ở nhánh vừa nhận key mới sâu thêm 1 tầng"
+      - "Độ sâu không đổi, root chỉ được mở rộng thêm chỗ"
+      - "Cây bị lệch tạm thời cho tới khi chạy rebuild index"
+    answerIndex: 0
+    explanation: "Root split tạo một root mới ở phía trên root cũ, nên mọi đường từ root tới leaf đều dài thêm một tầng cùng lúc; đó là lý do B-tree luôn cân bằng. Ý 'chỉ nhánh nhận key mới sâu thêm' là cách cây nhị phân thường lớn lên (gắn node ở đáy), không phải B-tree."
+    relatedCards: [be-idx-c08, be-idx-c09]
+  - id: be-idx-q05
     kind: free
-    prompt: "Giải thích vì sao thêm index tăng tốc đọc nhưng làm chậm ghi. Khi nào bạn quyết định KHÔNG thêm index?"
-    modelAnswer: "Index là cấu trúc B-tree đã sắp xếp nên tra cứu chỉ tốn log(n) lần đọc page thay vì scan toàn bảng. Đổi lại, mỗi INSERT/UPDATE/DELETE phải cập nhật mọi index, và index tốn thêm dung lượng. Không nên thêm index khi bảng ghi nhiều hơn đọc, khi cột có selectivity thấp, hoặc khi query không dùng cột đó theo leftmost prefix."
+    prompt: "Một đồng nghiệp hỏi: \"Vì sao tìm một dòng trong bảng 100 triệu dòng có B-tree index chỉ cần đọc vài page, trong khi cây nhị phân tìm kiếm thì có thể chậm như scan cả bảng?\" Hãy giải thích cho họ."
+    modelAnswer: "Database đọc dữ liệu theo page, nên chi phí tra index bằng số page đi qua từ root xuống leaf, tức chiều cao cây. B-tree luôn cân bằng: khi page đầy nó split và đẩy separator lên cha, cây chỉ cao thêm khi root split tạo root mới ở trên, nên mọi leaf cùng độ sâu. Mỗi page chứa hàng trăm key (fan-out lớn), nên chiều cao chỉ khoảng log_m(n): với m ≈ 500, 3 tầng đã chứa 125 triệu key. Cây nhị phân thường mỗi node chỉ có 1 key và gắn key mới ở đáy, nên khi chèn key tăng dần nó thoái hoá thành linked list cao n tầng, tìm kiếm thành O(n)."
     rubric:
-      - "Nêu được đọc nhanh vì B-tree đã sắp xếp, tra cứu ~log(n) thay vì full scan"
-      - "Nêu được ghi chậm vì mọi index phải được cập nhật (và tốn dung lượng)"
-      - "Đưa ra ít nhất một tình huống không nên thêm index (write-heavy, selectivity thấp, ...)"
-    relatedCards: [be-idx-c01, be-idx-c04]
+      - "Nêu được chi phí đo bằng số page đọc, bằng chiều cao cây (đi root → leaf)"
+      - "Giải thích được vì sao B-tree cân bằng: split lan lên, cây chỉ cao thêm ở root nên mọi leaf cùng độ sâu"
+      - "Nêu được fan-out hàng trăm ⇒ chiều cao ≈ log_m(n), chỉ vài tầng cho 100 triệu dòng (có phép tính hoặc ví dụ số)"
+      - "Nêu được cây nhị phân không cân bằng có thể thoái hoá thành linked list (vd chèn key tăng dần) ⇒ O(n)"
+    relatedCards: [be-idx-c02, be-idx-c09, be-idx-c10]

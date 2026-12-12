@@ -1,0 +1,93 @@
+cards:
+  - id: be-clu-c01
+    kind: qa
+    front: "Trong MySQL InnoDB, leaf của clustered index chứa gì, và cây đó được sắp theo cột nào?"
+    back: "Leaf chứa **toàn bộ dòng** (mọi cột), cây sắp theo **primary key**: bảng InnoDB chính là cây B+tree này."
+    extra: "Vì dòng chỉ nằm ở một chỗ nên mỗi bảng InnoDB có đúng một clustered index."
+  - id: be-clu-c02
+    kind: qa
+    front: "Bảng InnoDB không khai báo `PRIMARY KEY`. InnoDB lấy gì làm clustered index?"
+    back: "**`UNIQUE` index đầu tiên mà mọi cột đều `NOT NULL`**."
+    extra: "Nếu cũng không có thì InnoDB tạo index ẩn `GEN_CLUST_INDEX` trên row ID 6 byte tăng dần (dòng nằm theo thứ tự insert). Nguồn: MySQL 8.4 Reference Manual, Clustered and Secondary Indexes."
+  - id: be-clu-c03
+    kind: qa
+    front: "Trong InnoDB, leaf của một secondary index (vd `idx_email`) lưu gì để tìm ra dòng đầy đủ?"
+    back: "Giá trị cột được index **cộng với giá trị primary key**, rồi dùng PK đó đi tiếp vào clustered index."
+  - id: be-clu-c04
+    kind: qa
+    front: "Vì sao secondary index trong InnoDB lưu primary key thay vì địa chỉ vật lý (page) của dòng?"
+    back: "Vì dòng **di chuyển** khi page bị tách/gộp để giữ thứ tự PK; lưu PK thì secondary index không phải sửa mỗi lần dòng bị dời."
+    extra: "Cái giá: tra qua secondary index phải đi hai cây (secondary rồi clustered)."
+  - id: be-clu-c05
+    kind: qa
+    front: "Trong PostgreSQL, dữ liệu bảng nằm ở đâu, và leaf của index trỏ tới dòng bằng gì?"
+    back: "Nằm trong **heap** (dãy page không sắp theo key); leaf index lưu **TID/ctid = số page + số thứ tự item** trong page."
+    extra: "Vì vậy tài liệu PostgreSQL nói mọi index, kể cả PK, đều là secondary index."
+  - id: be-clu-c06
+    kind: qa
+    front: "Trong PostgreSQL, vì sao index scan thông thường vẫn phải đọc heap dù index đã có đủ key?"
+    back: "Vì thông tin **visibility** (MVCC: transaction này có được thấy dòng không) chỉ nằm ở heap, không nằm trong index entry."
+    extra: "Index-only scan né được heap nhờ visibility map, xem bài 3 (covering index)."
+  - id: be-clu-c07
+    kind: qa
+    front: "Chạy `CLUSTER orders USING orders_created_at_idx` trong PostgreSQL. Các dòng insert sau đó có nằm đúng thứ tự `created_at` không?"
+    back: "**Không**: `CLUSTER` chỉ sắp lại heap **một lần**; thay đổi sau đó không được giữ thứ tự, muốn giữ phải chạy lại định kỳ."
+    extra: "Mặc định giữ khoá ACCESS EXCLUSIVE suốt quá trình. Từ PostgreSQL 19, CLUSTER tương đương REPACK ... USING INDEX."
+  - id: be-clu-c08
+    kind: qa
+    front: "Bảng InnoDB lớn dùng PK là UUIDv4 do ứng dụng sinh. Điều gì xảy ra với mỗi INSERT so với PK `AUTO_INCREMENT`?"
+    back: "Dòng rơi vào **một leaf ngẫu nhiên** giữa cây thay vì leaf cuối: hay phải nạp page từ đĩa và gây **page split**."
+    extra: "Hệ quả: page chỉ đầy 1/2–15/16 thay vì ~15/16 như insert tuần tự. AUTO_INCREMENT luôn ghi vào leaf ngoài cùng bên phải, vài page nóng luôn ở trong RAM. Số 15/16 và 1/2–15/16: MySQL 8.4, Physical Structure of an InnoDB Index."
+  - id: be-clu-c09
+    kind: cloze
+    front: "Trong InnoDB, primary key nên ngắn vì giá trị PK được chép vào {{c1::mọi secondary index}} của bảng."
+    back: "mọi secondary index — PK rộng (vd UUID dạng CHAR(36)) làm mọi cây secondary phình theo."
+  - id: be-clu-c10
+    kind: qa
+    front: "Cần id dạng UUID nhưng không muốn insert rải rác trong B-tree. Dùng loại nào, và vì sao nó đỡ hơn UUIDv4?"
+    back: "**UUIDv7** (hoặc ULID): 48 bit đầu là Unix timestamp mili-giây, nên id mới **gần như luôn lớn hơn** id cũ và insert dồn về cuối cây."
+    extra: "\"Gần như\": trong cùng mili-giây hoặc giữa các máy lệch đồng hồ, thứ tự không được đảm bảo (RFC 9562 §6.2). PostgreSQL 18 có hàm uuidv7(). Ở PostgreSQL heap không sắp theo key, nên UUIDv4 chỉ làm khổ cây index chứ không làm xáo trộn chỗ đặt dòng."
+
+questions:
+  - id: be-clu-q01
+    kind: mcq
+    prompt: "Bảng `users` trong MySQL InnoDB có PK `id` và index `idx_email(email)`. Chạy `SELECT name FROM users WHERE email = ?`. InnoDB làm gì?"
+    choices:
+      - "Đi cây `idx_email` lấy `id`, rồi đi tiếp cây clustered index theo `id` để lấy `name`"
+      - "Đi cây `idx_email`, leaf của nó chứa địa chỉ page nên đọc thẳng page chứa dòng"
+      - "Đi cây `idx_email`, leaf của nó chứa sẵn cả dòng nên lấy `name` ngay"
+      - "Bỏ qua `idx_email` và quét clustered index vì cột cần lấy không nằm trong index"
+    answerIndex: 0
+    explanation: "Leaf của secondary index InnoDB chỉ chứa cột được index + PK, nên phải đi thêm clustered index theo PK. Lưu địa chỉ page (TID) là cách của PostgreSQL, không phải InnoDB. Leaf chứa cả dòng chỉ đúng với clustered index."
+    relatedCards: [be-clu-c03, be-clu-c04]
+  - id: be-clu-q02
+    kind: mcq
+    prompt: "Trong PostgreSQL, câu nào mô tả đúng index của primary key?"
+    choices:
+      - "Là một B-tree tách riêng khỏi heap, leaf lưu key → TID, giống mọi index khác"
+      - "Là clustered index: các dòng trong heap luôn được giữ theo thứ tự PK"
+      - "Chỉ thành clustered index sau khi chạy `CLUSTER`, và từ đó được duy trì tự động"
+    answerIndex: 0
+    explanation: "PostgreSQL chỉ có heap; mọi index, kể cả PK, đều là secondary index trỏ vào heap bằng TID. `CLUSTER` sắp lại heap một lần nhưng không duy trì thứ tự cho các thay đổi sau, nên không biến bảng thành clustered index kiểu InnoDB."
+    relatedCards: [be-clu-c05, be-clu-c07]
+  - id: be-clu-q03
+    kind: mcq
+    prompt: "Bảng InnoDB không có `PRIMARY KEY`, có `UNIQUE(email)` với `email` cho phép NULL và `UNIQUE(code)` với `code NOT NULL`. Clustered index là gì?"
+    choices:
+      - "Index trên `code`"
+      - "Index trên `email`, vì nó là UNIQUE index đầu tiên"
+      - "Index ẩn `GEN_CLUST_INDEX` trên row ID"
+      - "Không có clustered index, bảng lưu như heap"
+    answerIndex: 0
+    explanation: "InnoDB lấy UNIQUE index đầu tiên mà mọi cột đều NOT NULL, nên `email` (cho phép NULL) bị loại và `code` được chọn. `GEN_CLUST_INDEX` chỉ dùng khi không có UNIQUE NOT NULL nào. InnoDB luôn có clustered index, không bao giờ lưu heap."
+    relatedCards: [be-clu-c02]
+  - id: be-clu-q04
+    kind: free
+    prompt: "Team định đổi PK bảng `orders` (MySQL InnoDB, vài trăm triệu dòng, 5 secondary index) từ `BIGINT AUTO_INCREMENT` sang UUIDv4 sinh ở ứng dụng. Dự đoán ảnh hưởng tới INSERT và dung lượng. Nếu bảng ở PostgreSQL thì khác gì? Bạn đề xuất gì?"
+    modelAnswer: "Trong InnoDB bảng chính là cây B+tree theo PK, nên UUIDv4 khiến mỗi dòng mới rơi vào một leaf ngẫu nhiên: phải nạp page đó vào buffer pool, hay gây page split, page chỉ đầy 1/2 đến 15/16 thay vì ~15/16 như insert tuần tự, nên INSERT chậm và tốn nhiều page hơn. Thêm nữa, mọi secondary index đều lưu PK, nên PK 16 byte (hoặc CHAR(36)) thay cho 8 byte làm cả 5 cây phình to. Ở PostgreSQL dòng nằm trong heap không sắp theo key, nên chỗ đặt dòng không bị ảnh hưởng; chỉ B-tree của PK (và index khác trên cột UUID) nhận insert ngẫu nhiên. Đề xuất: giữ PK ngắn và tăng dần, hoặc nếu cần UUID thì dùng loại có thứ tự thời gian như UUIDv7."
+    rubric:
+      - "Nêu được trong InnoDB UUIDv4 làm insert rơi vào leaf ngẫu nhiên: page split / page đầy kém (1/2–15/16) / nạp page vào buffer pool"
+      - "Nêu được mọi secondary index InnoDB chứa PK nên PK rộng làm mọi index phình to"
+      - "Nêu được ở PostgreSQL heap không sắp theo PK nên chỉ cây index trên UUID chịu insert ngẫu nhiên"
+      - "Đề xuất PK ngắn, tăng dần, hoặc id có thứ tự thời gian (UUIDv7/ULID)"
+    relatedCards: [be-clu-c08, be-clu-c09, be-clu-c10]
