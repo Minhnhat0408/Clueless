@@ -1,0 +1,491 @@
+# Roadmap curation for the tech track (Backend + System Design from roadmap.sh).
+# Read by scripts/roadmap-skeleton.ts (`npm run roadmap:skeleton`), which writes the planned topics in
+# content/be|sd/ and docs/roadmap-curriculum.md. Edit this file, re-run the script; never edit the outputs by hand.
+#
+# Rules (plan 2026-12-12-roadmap-curriculum, section A):
+#   keep   = concept nodes (one lesson each). `{ keep: true, title, slug }` renames the lesson.
+#   merge  = product / alternative leaves (languages, web servers, DB products, brokers…) and BE∩SD duplicates
+#            fold into one kept lesson: `{ merge: <node id of the kept lesson> }`. The merged lesson sits where the
+#            kept node (the anchor) sits and takes its section, so pick the anchor to choose the place.
+#   drop   = pure tool / vendor names with no concept of their own: `{ drop: "<reason>" }`.
+# Every topic/subtopic node id of both roadmaps must appear exactly once below (the script fails otherwise).
+# Order = BE roadmap groups top→bottom (header first, then members by position); SD groups are inserted after the
+# BE section named in sdInsertAfter (several SD groups after the same BE section keep their SD order).
+
+# Subtopics that head their own group on the map (a box hangs under them, no topic node above).
+promote:
+  - PY9G7KQy8bF6eIdr1ydHf # Authentication
+  - RBrIP5KbVQ2F0ly7kMfTo # Web Security
+  - 31ZlpfIPr9-5vYZqvjUeL # LXC (the "Containerization" box; Docker/Kubernetes are links to other roadmaps)
+
+# Leaf → header, where the position heuristic picks the wrong group.
+groupOverrides:
+  Wcp-VDdFHipwa7hNAp1z_: NvUcSDWBhzJZ31nzT4UlE # GitLab → Repo Hosting Services
+  MOLAXgs0CMCT7o84L0EaK: r45b461NxLN6wBODJ5CNP # Migrations → Relational Databases
+  lfNFDZZNdrB0lbEaMtU71: EwvLPSI6AlZ4TnNIJTZA4 # REST → Learn about APIs ("API Styles" box)
+  sNceS4MpSIjRkWhNDmrFg: EwvLPSI6AlZ4TnNIJTZA4 # JSON APIs
+  sSNf93azjuyMzQqIHE0Rh: EwvLPSI6AlZ4TnNIJTZA4 # SOAP
+  J-TOE2lT4At1mSdNoxPS1: EwvLPSI6AlZ4TnNIJTZA4 # gRPC
+  zp3bq38tMnutT2N0tktOW: EwvLPSI6AlZ4TnNIJTZA4 # GraphQL
+  KWTbEVX_WxS8jmSaAX3Fe: uPjCrDGA2MHylWXbZvMBM # HTTP Caching → Caching
+  AAgciyxuDvS2B_c6FRMvT: RBrIP5KbVQ2F0ly7kMfTo # OWASP Risks → Web Security
+  x-WBJjBd8u93ym5gtxGsR: RBrIP5KbVQ2F0ly7kMfTo # HTTPS
+  0v3OsaghJEGHeXX0c5kqn: RBrIP5KbVQ2F0ly7kMfTo # SSL/TLS
+  LU6WUbkWKbPM1rb2_gEqa: RBrIP5KbVQ2F0ly7kMfTo # CORS
+  TZ0BWOENPv6pQm8qYB8Ow: RBrIP5KbVQ2F0ly7kMfTo # Server Security
+  HgQBde1zLUFtlwB66PR6_: RBrIP5KbVQ2F0ly7kMfTo # CSP
+  tcGdVQsCEobdV9hgOq3eG: uJc27BNAuP321HQNbjftn # SD CAP Theorem → Availability vs Consistency
+  L_jRfjvMGjFbHEbozeVQl: ezptoTqeaepByegxS5kHL # Fail-Over → Availability Patterns
+  0RQ5jzZKdadYY0h_QZ0Bb: ezptoTqeaepByegxS5kHL # Replication (master-slave/master-master)
+  uHdrZllrZFAnVkwIB3y5-: ezptoTqeaepByegxS5kHL # Availability in Numbers
+  2gRIstNT-fTkv5GZ692gx: DOESIlBThd_wp2uOSd_CS # Returning Results → Background Jobs
+  KFtdmmce4bRkDyvFXZzLN: 5FXwwRMNBhG7LT5ub6t2L # Key-Value Store → Databases ("NoSQL" box)
+  didEznSlVHqqlijtyOSr3: 5FXwwRMNBhG7LT5ub6t2L # Document Store
+  WHq1AdISkcgthaugE9uY7: 5FXwwRMNBhG7LT5ub6t2L # Wide Column Store
+  6RLgnL8qLBzYkllHeaI-Z: 5FXwwRMNBhG7LT5ub6t2L # Graph Databases
+  Bgqgl67FK56ioLNFivIsc: -X4g8kljgVBOBcf1DDzgi # Refresh Ahead → Caching ("Strategies" box)
+  vNndJ-MWetcbaF2d-3-JP: -X4g8kljgVBOBcf1DDzgi # Write-behind
+  RNITLR1FUQWkRbSBXTD_z: -X4g8kljgVBOBcf1DDzgi # Write-through
+  bffJlvoLHFldS0CluWifP: -X4g8kljgVBOBcf1DDzgi # Cache Aside
+  RHNRb6QWiGvCK3KQOPK3u: -X4g8kljgVBOBcf1DDzgi # Client Caching ("Types of Caching" box)
+  Kisvxlrjb7XnKFCOdxRtb: -X4g8kljgVBOBcf1DDzgi # CDN Caching
+  o532nPnL-d2vXJn9k6vMl: -X4g8kljgVBOBcf1DDzgi # Web Server Caching
+  BeIg4jzbij2cwc_a_VpYG: -X4g8kljgVBOBcf1DDzgi # Database Caching
+  5Ux_JBDOkflCaIm4tVBgO: -X4g8kljgVBOBcf1DDzgi # Application Caching
+  ixqucoAkgnphWYAFnsMe-: uQFzD_ryd-8Dr1ppjorYJ # RPC → Communication
+  Hw2v1rCYn24qxBhhmdc28: uQFzD_ryd-8Dr1ppjorYJ # gRPC
+  6-bgmfDTAQ9zABhpmVoHV: uQFzD_ryd-8Dr1ppjorYJ # REST
+  jwv2g2Yeq-6Xv5zSd746R: uQFzD_ryd-8Dr1ppjorYJ # GraphQL
+  LNmAJmh2ndFtOQIpvX_ga: p--uEm6klLx_hKxKJiXE5 # Retry Storm → Performance Antipatterns
+  klvHk1_e03Jarn5T46QNi: p--uEm6klLx_hKxKJiXE5 # No Caching
+  6u3XmtJFWyJnyZUnJcGYb: p--uEm6klLx_hKxKJiXE5 # Extraneous Fetching
+  stZOcr8EUBOK_ZB48uToj: W0cUCrhiwH_Nrzxw50x3L # Valet Key → Data Management
+  -lKq-LT7EPK7r3xbXLgwS: W0cUCrhiwH_Nrzxw50x3L # Static Content Hosting
+  R6YehzA3X6DDo6oGBoBAx: W0cUCrhiwH_Nrzxw50x3L # Sharding
+  WB7vQ4IJ0TPh2MbZvxP6V: W0cUCrhiwH_Nrzxw50x3L # Materialized View
+  AH0nVeVsfYOjcI3vZvcdz: W0cUCrhiwH_Nrzxw50x3L # Index Table
+  7OgRKlwFqrk3XO2z49EI1: W0cUCrhiwH_Nrzxw50x3L # Event Sourcing
+  LTD3dn05c0ruUJW0IQO7z: W0cUCrhiwH_Nrzxw50x3L # CQRS
+  PK4V9OWNVi8StdA2N13X2: W0cUCrhiwH_Nrzxw50x3L # Cache-Aside
+
+# Header node id → section name shown in the app (default: the roadmap label).
+sections:
+  SiYUdtYMDImRPmV2_XPkH: Internet # BE "Introduction" (internet, HTTP, DNS, hosting, browsers)
+  EwvLPSI6AlZ4TnNIJTZA4: APIs # "Learn about APIs"
+  fekyMpEnaGqjh1Cu4Nyc4: Web Servers # "Learn about Web Servers"
+  UTupdqjOyLh7-56_0SXJ8: AI in Development # "Learn the Basics" (map label "AI in Development")
+  Nx7mjvYgqLpmJ0_iSx5of: AI in Development # "Applications"
+  fA3yi9puMbTFmbPpo6OjN: AI in Development # "AI Assisted Coding"
+  iatQ3RCxESHt1CwN3PSfx: AI in Development # "Integration Patterns"
+  LJt27onEOeIBomiEMTyKd: Databases # BE "More about Databases"
+  31ZlpfIPr9-5vYZqvjUeL: Containerization # LXC box label
+  _hYN0gEi9BL24nptEtXWU: System Design Basics # SD "Introduction"
+  e_15lymUjFc6VWqzPnKxG: System Design Basics # Performance vs Scalability
+  O3wAHLnzrkvLWr4afHDdr: System Design Basics # Latency vs Throughput
+  uJc27BNAuP321HQNbjftn: Availability & Consistency # Availability vs Consistency
+  GHe8V-REu1loRpDnHbyUn: Availability & Consistency # Consistency Patterns
+  ezptoTqeaepByegxS5kHL: Availability & Consistency # Availability Patterns
+  Uk6J8JRcKVEFz4_8rLfnQ: Internet # SD Domain Name System (merged into BE DNS)
+  DYkdM_L7T2GcTPAoZNnUR: Reliability Patterns
+  Xzkvf4naveszLGV9b-8ih: Reliability Patterns # Availability
+  wPe7Xlwqws7tEpTAVvYjr: Reliability Patterns # High Availability
+  wlAWMjxZF6yav3ZXOScxH: Reliability Patterns # Resiliency
+  ZvYpE6-N5dAtRDIwqcAu6: Security Patterns # SD "Security"
+
+# SD header → BE section it is inserted after.
+sdInsertAfter:
+  _hYN0gEi9BL24nptEtXWU: Architectural Patterns # Introduction
+  e_15lymUjFc6VWqzPnKxG: Architectural Patterns # Performance vs Scalability
+  O3wAHLnzrkvLWr4afHDdr: Architectural Patterns # Latency vs Throughput
+  uJc27BNAuP321HQNbjftn: Scaling Databases # Availability vs Consistency (after BE CAP Theorem)
+  GHe8V-REu1loRpDnHbyUn: Scaling Databases # Consistency Patterns
+  ezptoTqeaepByegxS5kHL: Scaling Databases # Availability Patterns
+  DOESIlBThd_wp2uOSd_CS: Message Brokers # Background Jobs
+  Uk6J8JRcKVEFz4_8rLfnQ: Internet # Domain Name System
+  O730v5Ww3ByAiBSs6fwyM: Web Servers # Content Delivery Networks
+  XXuzTrP5UNVwSpAk-tAGr: Architectural Patterns # Application Layer
+  14KqLKgh090Rb3MDwelWY: Web Servers # Load Balancers
+  5FXwwRMNBhG7LT5ub6t2L: NoSQL Databases # Databases (SQL vs NoSQL, NoSQL families, RDBMS scaling)
+  -X4g8kljgVBOBcf1DDzgi: Caching # Caching (strategies, types)
+  84N4XY31PwXRntXX1sdCU: Message Brokers # Asynchronism
+  uQFzD_ryd-8Dr1ppjorYJ: Internet # Communication (TCP/UDP; HTTP/RPC/REST/GraphQL merge into BE)
+  3pRi8M4xQXsehkdfUNtYL: Building For Scale # Idempotent Operations
+  p--uEm6klLx_hKxKJiXE5: Building For Scale # Performance Antipatterns
+  hDFYlGFYwcwWXLmrxodFX: Building For Scale # Monitoring
+  THlzcZTNnPGLRiHPWT-Jv: Architectural Patterns # Cloud Design Patterns
+  PtJ7-v1VCLsyaWWYHYujV: Architectural Patterns # Design & Implementation
+  W0cUCrhiwH_Nrzxw50x3L: NoSQL Databases # Data Management
+  dsWpta3WIBvv2K9pNVPo0: Architectural Patterns # Messaging
+  DYkdM_L7T2GcTPAoZNnUR: Building For Scale # Reliability Patterns
+  Xzkvf4naveszLGV9b-8ih: Building For Scale # Availability
+  wPe7Xlwqws7tEpTAVvYjr: Building For Scale # High Availability
+  wlAWMjxZF6yav3ZXOScxH: Building For Scale # Resiliency
+  ZvYpE6-N5dAtRDIwqcAu6: Web Security # Security
+
+# Roadmap node → real lessons (in order) that fill that slot instead of a planned topic.
+existing:
+  y-xkHFE9YzhNIX3EiWspL: # Database Indexes
+    - be-01-database-indexes
+    - be-02-clustered-index
+    - be-03-composite-covering-index
+    - be-04-index-cost-explain
+
+# ---- decisions per roadmap node (grouped as on the map) ----
+backend:
+  # ── Internet (Introduction)
+  SiYUdtYMDImRPmV2_XPkH: { keep: true, title: "What is Backend Development?", slug: backend-development } # Introduction
+  yCnn-NfSxIybUQ2iTuUGq: keep # How does the internet work?
+  R12sArWVpbIs_PHxBqVaR: keep # What is HTTP?
+  ZhSuu2VArnzPDp6dPQQSC: { merge: hkxw9jPGYphmjhTjw8766 } # What is Domain Name?  → DNS and how it works?
+  aqMaEY8gkKMikiqleV5EP: keep # What is hosting?
+  hkxw9jPGYphmjhTjw8766: { keep: true, title: "Domain Names & DNS", slug: dns } # DNS and how it works?
+  P82WFaTPgQEPNp5IIuZ1Y: keep # Browsers and how they work?
+  # ── Frontend Basics
+  oyg5g4-cY5EBEUgVkjnL3: keep # Frontend Basics
+  9-pCsW650T1mfj5dmRB9L: { merge: oyg5g4-cY5EBEUgVkjnL3 } # HTML  → Frontend Basics
+  utA1W2O6pzoV_LbtDE5DN: { merge: oyg5g4-cY5EBEUgVkjnL3 } # CSS  → Frontend Basics
+  An2lMuJEkkpL0cfw4RrSl: { merge: oyg5g4-cY5EBEUgVkjnL3 } # JavaScript  → Frontend Basics
+  # ── Pick a Backend Language
+  2f0ZO6GJElfZ2Eis28Hzg: keep # Pick a Backend Language
+  8-lO-v6jCYYoklEJXULxN: { merge: 2f0ZO6GJElfZ2Eis28Hzg } # JavaScript  → Pick a Backend Language
+  BdXbcz4-ar3XOX0wIKzBp: { merge: 2f0ZO6GJElfZ2Eis28Hzg } # Go  → Pick a Backend Language
+  J_sVHsD72Yzyqb9KCIvAY: { merge: 2f0ZO6GJElfZ2Eis28Hzg } # Python  → Pick a Backend Language
+  SlH0Rl07yURDko2nDPfFy: { merge: 2f0ZO6GJElfZ2Eis28Hzg } # Ruby  → Pick a Backend Language
+  ANeSwxJDJyQ-49pO2-CCI: { merge: 2f0ZO6GJElfZ2Eis28Hzg } # Java  → Pick a Backend Language
+  rImbMHLLfJwjf3l25vBkc: { merge: 2f0ZO6GJElfZ2Eis28Hzg } # C#  → Pick a Backend Language
+  l9Wrq_Ad9-Ju4NIB0m5Ha: { merge: 2f0ZO6GJElfZ2Eis28Hzg } # PHP  → Pick a Backend Language
+  CWwh2abwqx4hAxpAGvhIx: { merge: 2f0ZO6GJElfZ2Eis28Hzg } # Rust  → Pick a Backend Language
+  # ── Version Control Systems
+  ezdqQW9wTUw93F6kjOzku: { keep: true, title: "Version Control & Git" } # Version Control Systems
+  _I1E__wCIVrhjMk6IMieE: { merge: ezdqQW9wTUw93F6kjOzku } # Git  → Version Control Systems
+  # ── Repo Hosting Services
+  NvUcSDWBhzJZ31nzT4UlE: keep # Repo Hosting Services
+  ptD8EVqwFUYr4W5A_tABY: { merge: NvUcSDWBhzJZ31nzT4UlE } # GitHub  → Repo Hosting Services
+  Wcp-VDdFHipwa7hNAp1z_: { merge: NvUcSDWBhzJZ31nzT4UlE } # GitLab  → Repo Hosting Services
+  # ── Relational Databases
+  r45b461NxLN6wBODJ5CNP: keep # Relational Databases
+  MOLAXgs0CMCT7o84L0EaK: { keep: true, title: "Database Migrations" } # Migrations
+  VPxOdjJtKAqmM5V0LR5OC: { merge: r45b461NxLN6wBODJ5CNP } # MySQL  → Relational Databases
+  FihTrMO56kj9jT8O_pO2T: { merge: r45b461NxLN6wBODJ5CNP } # PostgreSQL  → Relational Databases
+  tD3i-8gBpMKCHB-ITyDiU: { merge: r45b461NxLN6wBODJ5CNP } # MariaDB  → Relational Databases
+  kdulE3Z_BdbtRmq6T2KmR: { merge: r45b461NxLN6wBODJ5CNP } # SQLite  → Relational Databases
+  dEsTje8kfHwWjCI3zcgLC: { merge: r45b461NxLN6wBODJ5CNP } # MS SQL  → Relational Databases
+  h1SAjQltHtztSt8QmRgab: { merge: r45b461NxLN6wBODJ5CNP } # Oracle  → Relational Databases
+  bQnOAu863hsHdyNMNyJop: keep # N+1 Problem
+  # ── APIs (Learn about APIs)
+  EwvLPSI6AlZ4TnNIJTZA4: { keep: true, title: "APIs", slug: apis } # Learn about APIs
+  lfNFDZZNdrB0lbEaMtU71: { keep: true, title: "REST APIs" } # REST
+  sNceS4MpSIjRkWhNDmrFg: { merge: lfNFDZZNdrB0lbEaMtU71 } # JSON APIs  → REST
+  sSNf93azjuyMzQqIHE0Rh: { merge: EwvLPSI6AlZ4TnNIJTZA4 } # SOAP  → Learn about APIs
+  J-TOE2lT4At1mSdNoxPS1: { keep: true, title: "RPC & gRPC" } # gRPC
+  zp3bq38tMnutT2N0tktOW: keep # GraphQL
+  9cD5ag1L0GqHx4_zxc5JX: { keep: true, title: "OpenAPI Specs" } # Open API Specs
+  # ── Authentication
+  PY9G7KQy8bF6eIdr1ydHf: keep # Authentication
+  UxS_mzVUjLigEwKrXnEeB: keep # JWT
+  vp-muizdICcmU0gN8zmkS: keep # OAuth
+  yRiJgjjv2s1uV9vgo3n8m: { merge: PY9G7KQy8bF6eIdr1ydHf } # Basic Authentication  → Authentication
+  0rGj7FThLJZouSQUhnqGW: keep # Token Authentication
+  ffzsh8_5yRq85trFt9Xhk: { keep: true, title: "Cookie-based Auth" } # Cookie Based Auth
+  z3EJBpgGm0_Uj3ymhypbX: { keep: true, title: "OpenID Connect" } # OpenID
+  UCHtaePVxS-0kpqlYxbfC: keep # SAML
+  # ── Caching
+  uPjCrDGA2MHylWXbZvMBM: keep # Caching
+  g8GjkJAhvnSxXTZks0V1g: { merge: 5Ux_JBDOkflCaIm4tVBgO } # Redis  → Application Caching (SD)
+  xPvVwGQw28uMeLYIWn8yn: { merge: 5Ux_JBDOkflCaIm4tVBgO } # Memcached  → Application Caching (SD)
+  KWTbEVX_WxS8jmSaAX3Fe: keep # HTTP Caching
+  # ── Web Servers (Learn about Web Servers)
+  fekyMpEnaGqjh1Cu4Nyc4: { keep: true, title: "Web Servers", slug: web-servers } # Learn about Web Servers
+  z5AdThp9ByulmM9uekgm-: { merge: fekyMpEnaGqjh1Cu4Nyc4 } # Nginx  → Learn about Web Servers
+  jjjonHTHHo-NiAf6p9xPv: { merge: fekyMpEnaGqjh1Cu4Nyc4 } # Apache  → Learn about Web Servers
+  Op-PSPNoyj6Ss9CS09AXh: { merge: fekyMpEnaGqjh1Cu4Nyc4 } # Caddy  → Learn about Web Servers
+  0NJDgfe6eMa7qPUOI6Eya: { merge: fekyMpEnaGqjh1Cu4Nyc4 } # MS IIS  → Learn about Web Servers
+  # ── Web Security
+  RBrIP5KbVQ2F0ly7kMfTo: keep # Web Security
+  jWwA6yX4Zjx-r_KpDaD3c: { keep: true, title: "Hashing Algorithms (MD5, SHA, scrypt, bcrypt)", slug: hashing-algorithms } # MD5
+  JVN38r5jENoteia3YeIQ3: { merge: jWwA6yX4Zjx-r_KpDaD3c } # SHA  → MD5
+  kGTALrvCpxyVCXHRmkI7s: { merge: jWwA6yX4Zjx-r_KpDaD3c } # scrypt  → MD5
+  dlG1bVkDmjI3PEGpkm1xH: { merge: jWwA6yX4Zjx-r_KpDaD3c } # bcrypt  → MD5
+  AAgciyxuDvS2B_c6FRMvT: keep # OWASP Risks
+  x-WBJjBd8u93ym5gtxGsR: { keep: true, title: "HTTPS & TLS" } # HTTPS
+  0v3OsaghJEGHeXX0c5kqn: { merge: x-WBJjBd8u93ym5gtxGsR } # SSL/TLS  → HTTPS
+  LU6WUbkWKbPM1rb2_gEqa: keep # CORS
+  TZ0BWOENPv6pQm8qYB8Ow: keep # Server Security
+  HgQBde1zLUFtlwB66PR6_: { keep: true, title: "Content Security Policy (CSP)" } # CSP
+  # ── AI in Development (Learn the Basics)
+  UTupdqjOyLh7-56_0SXJ8: { keep: true, title: "AI in Backend Development", slug: ai-in-backend-development } # Learn the Basics
+  tUNP5VRKvrPcufPDPPEo8: keep # How LLMs work
+  IZKl6PxbvgNkryAkdy3-p: { merge: UTupdqjOyLh7-56_0SXJ8 } # AI vs Traditional Coding  → Learn the Basics
+  Ofv__kXuBk-Vv2jVhaFss: { keep: true, title: "Embeddings & Vectors" } # Embeddings
+  yKNdBbahm_h81xdMDT-qx: { merge: Ofv__kXuBk-Vv2jVhaFss } # Vectors  → Embeddings
+  6PCOCzCbx7jo9wO2Hl2gy: { keep: true, title: "RAG (Retrieval-Augmented Generation)" } # RAGs
+  # ── AI in Development (Applications)
+  Nx7mjvYgqLpmJ0_iSx5of: { merge: fA3yi9puMbTFmbPpo6OjN } # Applications  → AI Assisted Coding
+  0TMdly8yiqnNR8sx36iqc: { merge: fA3yi9puMbTFmbPpo6OjN } # Code Reviews  → AI Assisted Coding
+  EYT2rTLZ8tUW2u8DOnAWF: { merge: fA3yi9puMbTFmbPpo6OjN } # Refactoring  → AI Assisted Coding
+  q7NpwqQXUp4wt2to-yFiP: { merge: fA3yi9puMbTFmbPpo6OjN } # Documentation Generation  → AI Assisted Coding
+  # ── AI in Development (AI Assisted Coding)
+  fA3yi9puMbTFmbPpo6OjN: keep # AI Assisted Coding
+  RcC1fVuePQZ59AsJfeTdR: { drop: "tên công cụ/sản phẩm AI cụ thể, không có khái niệm riêng" } # Claude Code
+  CKlkVK_7GZ7xzIUHJqZr8: { drop: "tên công cụ/sản phẩm AI cụ thể, không có khái niệm riêng" } # Grok Build
+  E7-LveK7jO2npxVTLUDfw: { drop: "tên công cụ/sản phẩm AI cụ thể, không có khái niệm riêng" } # Codex
+  HQrxxDxKN8gizvXRU5psW: { drop: "tên công cụ/sản phẩm AI cụ thể, không có khái niệm riêng" } # Copilot
+  xL8d-uHMpJKwUvT8z-Jia: keep # Prompting Techniques
+  w1D3-bSg93ndKK9XJTu7z: { keep: true, title: "AI Agents" } # Agents
+  mHnI19RgZ57XDEIDaHxD0: { keep: true, title: "MCP (Model Context Protocol)" } # MCP
+  IWubGe3oquSj882QVnhLU: { merge: w1D3-bSg93ndKK9XJTu7z } # Skills  → Agents
+  # ── AI in Development (Integration Patterns)
+  iatQ3RCxESHt1CwN3PSfx: { keep: true, title: "AI Integration Patterns", slug: ai-integration-patterns } # Integration Patterns
+  Bic4PHhz-YqzPWRimJO83: { drop: "tên nhà cung cấp model, không có khái niệm riêng" } # Gemini
+  9f-aWi3_7USy4XpNzrTL6: { merge: iatQ3RCxESHt1CwN3PSfx } # Streaming  → Integration Patterns
+  "-ye5ZtYFDoYGpj-UJaBP8": { drop: "tên nhà cung cấp model, không có khái niệm riêng" } # OpenAI
+  GMxPmyatxYmIPRFHfRAnr: { merge: iatQ3RCxESHt1CwN3PSfx } # Structured Outputs  → Integration Patterns
+  Lw2nR7x8PYgq1P5CxPAxi: { drop: "tên nhà cung cấp model, không có khái niệm riêng" } # Anthropic
+  Uve-UObgOBfrd-cLayVWe: { merge: iatQ3RCxESHt1CwN3PSfx } # Function Calling  → Integration Patterns
+  # ── CI / CD
+  mGfD7HfuP184lFkXZzGjG: { keep: true, title: "CI/CD", slug: ci-cd } # CI / CD
+  # ── Databases (More about Databases)
+  LJt27onEOeIBomiEMTyKd: { merge: r45b461NxLN6wBODJ5CNP } # More about Databases  → Relational Databases
+  rq_y_OBMD9AH_4aoecvAi: keep # Transactions
+  Z7jp_Juj5PffSxV7UZcBb: keep # ORMs
+  qSAdfaGUfn8mtmDjHJi3z: keep # ACID
+  Ge2SnKBrQQrU-oGLz6TmT: { keep: true, title: "Database Normalization" } # Normalization
+  GwApfL4Yx-b5Y8dB9Vy__: { keep: true, title: "Database Failure Modes" } # Failure Modes
+  SYXJhanu0lFmGj2m2XXhS: keep # Profiling Performance
+  # ── Testing
+  STQQbPa7PE3gbjMdL6P-t: keep # Testing
+  381Kw1IMRv7CJp-Uf--qd: keep # Integration Testing
+  3OYm6b9f6WOrKi4KTOZYK: keep # Unit Testing
+  NAGisfq2CgeK3SsuRjnMw: keep # Functional Testing
+  # ── Containerization (LXC)
+  31ZlpfIPr9-5vYZqvjUeL: { keep: true, title: "Containerization (LXC, Docker, Kubernetes)", slug: containerization } # LXC
+  # ── Message Brokers
+  nJ5FpFgGCRaALcWmAKBKT: { keep: true, title: "Message Brokers & Queues" } # Message Brokers
+  VoYSis1F1ZfTxMlQlXQKB: { merge: nJ5FpFgGCRaALcWmAKBKT } # Kafka  → Message Brokers
+  GPFRMcY1DEtRgnaZwJ3vW: { merge: nJ5FpFgGCRaALcWmAKBKT } # RabbitMQ  → Message Brokers
+  # ── Architectural Patterns
+  tHiUpG9LN35E5RaHddMv5: keep # Architectural Patterns
+  Ke522R-4k6TDeiDRyZbbU: { keep: true, title: "Monolithic Apps" } # Monolith
+  K55h3aqOGe6-hgVhiFisT: keep # Microservices
+  tObmzWpjsJtK4GWhx6pwB: { keep: true, title: "SOA (Service-Oriented Architecture)" } # SOA
+  nkmIv3dNwre4yrULMgTh3: keep # Serverless
+  n14b7sfTOwsjKTpFC9EZ2: keep # Service Mesh
+  8DmabQJXlrT__COZrDVTV: keep # Twelve Factor Apps
+  # ── Search Engines
+  gKTSe9yQFVbPVlLzWB0hC: { keep: true, title: "Search Engines (Elasticsearch, Solr)" } # Search Engines
+  NulaE1isWqn-feYHg4YQT: { merge: gKTSe9yQFVbPVlLzWB0hC } # Elasticsearch  → Search Engines
+  iN_1EuIwCx_7lRBw1Io4U: { merge: gKTSe9yQFVbPVlLzWB0hC } # Solr  → Search Engines
+  # ── Real-Time Data
+  5XGvep2qoti31bsyqNzrU: keep # Real-Time Data
+  RUSdlokJUcEYbCvq5FJBJ: keep # Server Sent Events
+  sVuIdAe08IWJVqAt4z-ag: keep # WebSockets
+  osvajAJlwGI3XnX0fE-kA: keep # Long / Short Polling
+  # ── Scaling Databases
+  95d9itpUZ4s9roZN8kG9x: keep # Scaling Databases
+  y-xkHFE9YzhNIX3EiWspL: keep # Database Indexes
+  wrl7HHWXOaxoKVlNZxZ6d: keep # Data Replication
+  zWstl08R4uzqve4BdYurp: keep # Sharding Strategies
+  LAdKDJ4LcMaDWqslMvE8X: keep # CAP Theorem
+  # ── NoSQL Databases
+  F8frGuv1dunOdcVJ_IiGs: keep # NoSQL Databases
+  M0iaSSdVPWaCUpyTG50Vf: { merge: KFtdmmce4bRkDyvFXZzLN } # Redis  → Key-Value Store (SD)
+  28U6q_X-NTYf7OSKHjoWH: { merge: didEznSlVHqqlijtyOSr3 } # MongoDB  → Document Store (SD)
+  RyJFLLGieJ8Xjt-DlIayM: { merge: F8frGuv1dunOdcVJ_IiGs } # Firebase  → NoSQL Databases
+  dwfEHInbX2eFiafM-nRMX: { merge: KFtdmmce4bRkDyvFXZzLN } # DynamoDB  → Key-Value Store (SD)
+  qOlNzZ7U8LhIGukb67n7U: { merge: didEznSlVHqqlijtyOSr3 } # CouchDB  → Document Store (SD)
+  5T0ljwlHL0545ICCeehcQ: { merge: F8frGuv1dunOdcVJ_IiGs } # RethinkDB  → NoSQL Databases
+  BTNJfWemFKEeNeTyENXui: { merge: 6RLgnL8qLBzYkllHeaI-Z } # Neo4j  → Graph Databases (SD)
+  ZyGLSvx17p7QmYDy1LFbM: { merge: WHq1AdISkcgthaugE9uY7 } # ClickHouse  → Wide Column Store (SD)
+  XbM4TDImSH-56NsITjyHK: { merge: F8frGuv1dunOdcVJ_IiGs } # Influx DB  → NoSQL Databases
+  5xy66yQrz1P1w7n6PcAFq: { merge: 6RLgnL8qLBzYkllHeaI-Z } # AWS Neptune  → Graph Databases (SD)
+  zsiZLWJ2bMvrjuHch5fX_: { merge: WHq1AdISkcgthaugE9uY7 } # Cassandra  → Wide Column Store (SD)
+  WiAK70I0z-_bzbWNwiHUd: { merge: F8frGuv1dunOdcVJ_IiGs } # TimescaleDB  → NoSQL Databases
+  GKrcTsUi5XWj_pP1TOK0S: { merge: 6RLgnL8qLBzYkllHeaI-Z } # DGraph  → Graph Databases (SD)
+  aArZ3gKwObzafCkTOd-Hj: { merge: WHq1AdISkcgthaugE9uY7 } # ScyllaDB  → Wide Column Store (SD)
+  # ── Building For Scale
+  SHmbcMRsc3SygEDksJQBD: keep # Building For Scale
+  Z01E67D6KjrShvQCHjGR7: keep # Observability
+  G9AI_i3MkUE1BsO3_-PH7: keep # Graceful Degradation
+  4X-sbqpP0NDhM99bKdqIa: { keep: true, title: "Instrumentation & Telemetry" } # Instrumentation
+  qAu-Y4KI2Z_y-EqiG86cR: keep # Throttling
+  QvMEEsXh0-rzn5hDGcmEv: keep # Monitoring
+  JansCqGDyXecQkD1K7E7e: keep # Backpressure
+  HoQdX7a4SnkFRU4RPQ-D5: { keep: true, title: "Load Shifting" } # Loadshifting
+  neVRtPjIHP_VG7lHwfah0: { merge: 4X-sbqpP0NDhM99bKdqIa } # Telemetry  → Instrumentation
+  spkiQTPvXY4qrhhVUkoPV: keep # Circuit Breaker
+
+system-design:
+  # ── System Design Basics (Introduction)
+  _hYN0gEi9BL24nptEtXWU: { merge: idLHBxhvcIqZTqmh_E8Az } # Introduction  → What is System Design?
+  idLHBxhvcIqZTqmh_E8Az: keep # What is System Design?
+  os3Pa6W9SSNEzgmlBbglQ: keep # How to approach System Design?
+  # ── System Design Basics (Performance vs Scalability)
+  e_15lymUjFc6VWqzPnKxG: keep # Performance vs Scalability
+  # ── System Design Basics (Latency vs Throughput)
+  O3wAHLnzrkvLWr4afHDdr: keep # Latency vs Throughput
+  # ── Availability & Consistency (Availability vs Consistency)
+  uJc27BNAuP321HQNbjftn: keep # Availability vs Consistency
+  tcGdVQsCEobdV9hgOq3eG: { merge: LAdKDJ4LcMaDWqslMvE8X } # CAP Theorem  → CAP Theorem (BE)
+  # ── Availability & Consistency (Consistency Patterns)
+  GHe8V-REu1loRpDnHbyUn: { keep: true, title: "Consistency Patterns (weak, eventual, strong)" } # Consistency Patterns
+  EKD5AikZtwjtsEYRPJhQ2: { merge: GHe8V-REu1loRpDnHbyUn } # Weak Consistency  → Consistency Patterns
+  rRDGVynX43inSeQ9lR_FS: { merge: GHe8V-REu1loRpDnHbyUn } # Eventual Consistency  → Consistency Patterns
+  JjB7eB8gdRCAYf5M0RcT7: { merge: GHe8V-REu1loRpDnHbyUn } # Strong Consistency  → Consistency Patterns
+  # ── Availability & Consistency (Availability Patterns)
+  ezptoTqeaepByegxS5kHL: { keep: true, title: "Availability Patterns (fail-over, replication)" } # Availability Patterns
+  L_jRfjvMGjFbHEbozeVQl: { merge: ezptoTqeaepByegxS5kHL } # Fail-Over  → Availability Patterns
+  0RQ5jzZKdadYY0h_QZ0Bb: { merge: wrl7HHWXOaxoKVlNZxZ6d } # Replication  → Data Replication (BE)
+  uHdrZllrZFAnVkwIB3y5-: keep # Availability in Numbers
+  # ── Background Jobs
+  DOESIlBThd_wp2uOSd_CS: keep # Background Jobs
+  NEsPjQifNDlZJE-2YLVl1: { merge: DOESIlBThd_wp2uOSd_CS } # Event-Driven  → Background Jobs
+  zoViI4kzpKIxpU20T89K_: { merge: DOESIlBThd_wp2uOSd_CS } # Schedule Driven  → Background Jobs
+  2gRIstNT-fTkv5GZ692gx: { merge: DOESIlBThd_wp2uOSd_CS } # Returning Results  → Background Jobs
+  # ── Internet (Domain Name System)
+  Uk6J8JRcKVEFz4_8rLfnQ: { merge: hkxw9jPGYphmjhTjw8766 } # Domain Name System  → DNS and how it works? (BE)
+  # ── Content Delivery Networks
+  O730v5Ww3ByAiBSs6fwyM: { keep: true, title: "Content Delivery Networks (CDN)", slug: cdn } # Content Delivery Networks
+  HkXiEMLqxJoQyAHav3ccL: { merge: O730v5Ww3ByAiBSs6fwyM } # Pull CDNs  → Content Delivery Networks
+  uIerrf_oziiLg-KEyz8WM: { merge: O730v5Ww3ByAiBSs6fwyM } # Push CDNs  → Content Delivery Networks
+  # ── Application Layer
+  XXuzTrP5UNVwSpAk-tAGr: keep # Application Layer
+  UKTiaHCzYXnrNw31lHriv: { merge: K55h3aqOGe6-hgVhiFisT } # Microservices  → Microservices (BE)
+  Nt0HUWLOl4O77elF8Is1S: keep # Service Discovery
+  # ── Load Balancers
+  14KqLKgh090Rb3MDwelWY: keep # Load Balancers
+  ocdcbhHrwjJX0KWgmsOL6: { keep: true, title: "Load Balancer vs Reverse Proxy" } # LB vs Reverse Proxy
+  urSjLyLTE5IIz0TFxMBWL: keep # Load Balancing Algorithms
+  e69-JVbDj7dqV_p1j1kML: { keep: true, title: "Layer 4 vs Layer 7 Load Balancing", slug: layer-4-vs-layer-7-load-balancing } # Layer 7 Load Balancing
+  MpM9rT1-_LGD7YbnBjqOk: { merge: e69-JVbDj7dqV_p1j1kML } # Layer 4 Load Balancing  → Layer 7 Load Balancing
+  IkUCfSWNY-02wg2WCo1c6: keep # Horizontal Scaling
+  # ── Databases
+  5FXwwRMNBhG7LT5ub6t2L: { merge: r45b461NxLN6wBODJ5CNP } # Databases  → Relational Databases (BE)
+  KFtdmmce4bRkDyvFXZzLN: { keep: true, title: "Key-Value Stores" } # Key-Value Store
+  didEznSlVHqqlijtyOSr3: { keep: true, title: "Document Stores" } # Document Store
+  WHq1AdISkcgthaugE9uY7: { keep: true, title: "Wide-Column Stores" } # Wide Column Store
+  6RLgnL8qLBzYkllHeaI-Z: keep # Graph Databases
+  dc-aIbBwUdlwgwQKGrq49: { merge: wrl7HHWXOaxoKVlNZxZ6d } # Replication  → Data Replication (BE)
+  FX6dcV_93zOfbZMdM_-li: { merge: zWstl08R4uzqve4BdYurp } # Sharding  → Sharding Strategies (BE)
+  KLnpMR2FxlQkCHZP6-tZm: keep # SQL vs NoSQL
+  DGmVRI7oWdSOeIUn_g0rI: { keep: true, title: "Federation (functional partitioning)" } # Federation
+  Zp9D4--DgtlAjE2nIfaO_: keep # Denormalization
+  fY8zgbB13wxZ1CFtMSdZZ: keep # SQL Tuning
+  # ── Caching
+  "-X4g8kljgVBOBcf1DDzgi": { merge: uPjCrDGA2MHylWXbZvMBM } # Caching  → Caching (BE)
+  Bgqgl67FK56ioLNFivIsc: { merge: bffJlvoLHFldS0CluWifP } # Refresh Ahead  → Cache Aside
+  vNndJ-MWetcbaF2d-3-JP: { merge: bffJlvoLHFldS0CluWifP } # Write-behind  → Cache Aside
+  RNITLR1FUQWkRbSBXTD_z: { merge: bffJlvoLHFldS0CluWifP } # Write-through  → Cache Aside
+  bffJlvoLHFldS0CluWifP: { keep: true, title: "Caching Strategies (cache-aside, write-through, write-behind, refresh-ahead)", slug: caching-strategies } # Cache Aside
+  RHNRb6QWiGvCK3KQOPK3u: { merge: KWTbEVX_WxS8jmSaAX3Fe } # Client Caching  → HTTP Caching (BE)
+  Kisvxlrjb7XnKFCOdxRtb: { merge: O730v5Ww3ByAiBSs6fwyM } # CDN Caching  → Content Delivery Networks
+  o532nPnL-d2vXJn9k6vMl: { merge: 5Ux_JBDOkflCaIm4tVBgO } # Web Server Caching  → Application Caching
+  BeIg4jzbij2cwc_a_VpYG: { merge: 5Ux_JBDOkflCaIm4tVBgO } # Database Caching  → Application Caching
+  5Ux_JBDOkflCaIm4tVBgO: { keep: true, title: "Server-side Caching (application, database, web server)", slug: server-side-caching } # Application Caching
+  # ── Asynchronism
+  84N4XY31PwXRntXX1sdCU: keep # Asynchronism
+  YiYRZFE_zwPMiCZxz9FnP: { merge: JansCqGDyXecQkD1K7E7e } # Back Pressure  → Backpressure (BE)
+  a9wGW_H1HpvvdYCXoS-Rf: keep # Task Queues
+  37X1_9eCmkZkz5RDudE5N: { merge: nJ5FpFgGCRaALcWmAKBKT } # Message Queues  → Message Brokers (BE)
+  # ── Communication
+  uQFzD_ryd-8Dr1ppjorYJ: { merge: 2nF5uC6fYKbf0RFgGNHiP } # Communication  → TCP
+  I_nR6EwjNXSG7_hw-_VhX: { merge: R12sArWVpbIs_PHxBqVaR } # HTTP  → What is HTTP? (BE)
+  2nF5uC6fYKbf0RFgGNHiP: { keep: true, title: "TCP & UDP", slug: tcp-udp } # TCP
+  LC5aTmUKNiw9RuSUt3fSE: { merge: 2nF5uC6fYKbf0RFgGNHiP } # UDP  → TCP
+  ixqucoAkgnphWYAFnsMe-: { merge: J-TOE2lT4At1mSdNoxPS1 } # RPC  → gRPC (BE)
+  Hw2v1rCYn24qxBhhmdc28: { merge: J-TOE2lT4At1mSdNoxPS1 } # gRPC  → gRPC (BE)
+  6-bgmfDTAQ9zABhpmVoHV: { merge: lfNFDZZNdrB0lbEaMtU71 } # REST  → REST (BE)
+  jwv2g2Yeq-6Xv5zSd746R: { merge: zp3bq38tMnutT2N0tktOW } # GraphQL  → GraphQL (BE)
+  # ── Idempotent Operations
+  3pRi8M4xQXsehkdfUNtYL: keep # Idempotent Operations
+  # ── Performance Antipatterns
+  p--uEm6klLx_hKxKJiXE5: keep # Performance Antipatterns
+  hxiV2uF7tvhZKe4K-4fTn: keep # Busy Database
+  lwMs4yiUHF3nQwcvauers: keep # Improper Instantiation
+  i_2M3VloG-xTgWDWp4ngt: keep # Busy Frontend
+  p1QhCptnwzTGUXVMnz_Oz: keep # Monolithic Persistence
+  0IzQwuYi_E00bJwxDuw2B: keep # Chatty I/O
+  r7uQxmurvfsYtTCieHqly: keep # Noisy Neighbor
+  LNmAJmh2ndFtOQIpvX_ga: keep # Retry Storm
+  Ihnmxo_bVgZABDwg1QGGk: keep # Synchronous I/O
+  klvHk1_e03Jarn5T46QNi: keep # No Caching
+  6u3XmtJFWyJnyZUnJcGYb: keep # Extraneous Fetching
+  # ── Monitoring
+  hDFYlGFYwcwWXLmrxodFX: { merge: QvMEEsXh0-rzn5hDGcmEv } # Monitoring  → Monitoring (BE)
+  hkjYvLoVt9xKDzubm0Jy3: { merge: QvMEEsXh0-rzn5hDGcmEv } # Health Monitoring  → Monitoring (BE)
+  rVrwaioGURvrqNBufF2dj: { merge: QvMEEsXh0-rzn5hDGcmEv } # Availability Monitoring  → Monitoring (BE)
+  x1i3qWFtNNjd00-kAvFHw: { merge: QvMEEsXh0-rzn5hDGcmEv } # Performance Monitoring  → Monitoring (BE)
+  I_NfmDcBph8-oyFVFTknL: { merge: QvMEEsXh0-rzn5hDGcmEv } # Security Monitoring  → Monitoring (BE)
+  eSZq74lROh5lllLyTBK5a: { merge: QvMEEsXh0-rzn5hDGcmEv } # Usage Monitoring  → Monitoring (BE)
+  Q0fKphqmPwjTD0dhqiP6K: { merge: 4X-sbqpP0NDhM99bKdqIa } # Instrumentation  → Instrumentation (BE)
+  IwMOTpsYHApdvHZOhXtIw: keep # Visualization & Alerts
+  # ── Cloud Design Patterns
+  THlzcZTNnPGLRiHPWT-Jv: keep # Cloud Design Patterns
+  # ── Design & Implementation
+  PtJ7-v1VCLsyaWWYHYujV: { merge: THlzcZTNnPGLRiHPWT-Jv } # Design & Implementation  → Cloud Design Patterns
+  VIbXf7Jh9PbQ9L-g6pHUG: keep # Strangler Fig
+  AAgOGrra5Yz3_eG6tD2Fx: keep # Sidecar
+  izPT8NfJy1JC6h3i7GJYl: keep # Static Content Hosting
+  beWKUIB6Za27yhxQwEYe3: keep # Leader Election
+  ivr3mh0OES5n86FI1PN4N: { keep: true, title: "CQRS" } # CQRS
+  WkoFezOXLf1H2XI9AtBtv: { keep: true, title: "Pipes and Filters", slug: pipes-and-filters } # Pipes & Filters
+  Hja4YF3JcgM6CPwB1mxmo: keep # Ambassador
+  LXH_mDlILqcyIKtMYTWqy: { keep: true, title: "Gateway Routing, Offloading & Aggregation", slug: gateway-patterns } # Gateway Routing
+  0SOWAA8hrLM-WsG5k66fd: { merge: LXH_mDlILqcyIKtMYTWqy } # Gateway Offloading  → Gateway Routing
+  bANGLm_5zR9mqMd6Oox8s: { merge: LXH_mDlILqcyIKtMYTWqy } # Gateway Aggregation  → Gateway Routing
+  BrgXwf7g2F-6Rqfjryvpj: { keep: true, title: "External Configuration Store" } # External Config Store
+  ODjVoXnvJasPvCS2A5iMO: keep # Compute Resource Consolidation
+  n4It-lr7FFtSY83DcGydX: { keep: true, title: "Backends for Frontends (BFF)" } # Backends for Frontend
+  4hi7LvjLcv8eR6m-uk8XQ: keep # Anti-Corruption Layer
+  # ── Data Management
+  W0cUCrhiwH_Nrzxw50x3L: { merge: THlzcZTNnPGLRiHPWT-Jv } # Data Management  → Cloud Design Patterns
+  stZOcr8EUBOK_ZB48uToj: { merge: VltZgIrApHOwZ8YHvdmHB } # Valet Key  → Valet Key
+  "-lKq-LT7EPK7r3xbXLgwS": { merge: izPT8NfJy1JC6h3i7GJYl } # Static Content Hosting  → Static Content Hosting
+  R6YehzA3X6DDo6oGBoBAx: { merge: zWstl08R4uzqve4BdYurp } # Sharding  → Sharding Strategies (BE)
+  WB7vQ4IJ0TPh2MbZvxP6V: keep # Materialized View
+  AH0nVeVsfYOjcI3vZvcdz: keep # Index Table
+  7OgRKlwFqrk3XO2z49EI1: keep # Event Sourcing
+  LTD3dn05c0ruUJW0IQO7z: { merge: ivr3mh0OES5n86FI1PN4N } # CQRS  → CQRS
+  PK4V9OWNVi8StdA2N13X2: { merge: bffJlvoLHFldS0CluWifP } # Cache-Aside  → Cache Aside
+  # ── Messaging
+  dsWpta3WIBvv2K9pNVPo0: { merge: THlzcZTNnPGLRiHPWT-Jv } # Messaging  → Cloud Design Patterns
+  VgvUWAC6JYFyPZKBRoEqf: keep # Sequential Convoy
+  uR1fU6pm7zTtdBcNgSRi4: keep # Scheduling Agent Supervisor
+  LncTxPg-wx8loy55r5NmV: keep # Queue-Based Load Leveling
+  2ryzJhRDTo98gGgn9mAxR: keep # Publisher/Subscriber
+  DZcZEOi7h3u0744YhASet: keep # Priority Queue
+  siXdR3TB9-4wx_qWieJ5w: { merge: WkoFezOXLf1H2XI9AtBtv } # Pipes and Filters  → Pipes & Filters
+  9Ld07KLOqP0ICtXEjngYM: keep # Competing Consumers
+  aCzRgUkVBvtHUeLU6p5ZH: keep # Choreography
+  kl4upCnnZvJSf2uII1Pa0: keep # Claim Check
+  eNFNXPsFiryVxFe4unVxk: keep # Async Request Reply
+  # ── Reliability Patterns
+  DYkdM_L7T2GcTPAoZNnUR: { merge: THlzcZTNnPGLRiHPWT-Jv } # Reliability Patterns  → Cloud Design Patterns
+  # ── Reliability Patterns (Availability)
+  Xzkvf4naveszLGV9b-8ih: { merge: THlzcZTNnPGLRiHPWT-Jv } # Availability  → Cloud Design Patterns
+  FPPJw-I1cw8OxKwmDh0dT: keep # Deployment Stamps
+  6YVkguDOtwveyeP4Z1NL3: { merge: qAu-Y4KI2Z_y-EqiG86cR } # Throttling  → Throttling (BE)
+  Ml9lPDGjRAJTHkBnX51Un: keep # Geodes
+  cNJQoMNZmxNygWAJIA8HI: keep # Health Endpoint Monitoring
+  "-M3Zd8w79sKBAY6_aJRE8": { merge: LncTxPg-wx8loy55r5NmV } # Queue-Based Load Leveling  → Queue-Based Load Leveling
+  # ── Reliability Patterns (High Availability)
+  wPe7Xlwqws7tEpTAVvYjr: { merge: THlzcZTNnPGLRiHPWT-Jv } # High Availability  → Cloud Design Patterns
+  Ze471tPbAwlwZyU4oIzH9: { merge: FPPJw-I1cw8OxKwmDh0dT } # Deployment Stamps  → Deployment Stamps
+  6hOSEZJZ7yezVN67h5gmS: { merge: Ml9lPDGjRAJTHkBnX51Un } # Geodes  → Geodes
+  IR2_kgs2U9rnAJiDBmpqK: keep # Bulkhead
+  uK5o7NgDvr2pV0ulF0Fh9: { merge: cNJQoMNZmxNygWAJIA8HI } # Health Endpoint Monitoring  → Health Endpoint Monitoring
+  D1OmCoqvd3-_af3u0ciHr: { merge: spkiQTPvXY4qrhhVUkoPV } # Circuit Breaker  → Circuit Breaker (BE)
+  # ── Reliability Patterns (Resiliency)
+  wlAWMjxZF6yav3ZXOScxH: { merge: THlzcZTNnPGLRiHPWT-Jv } # Resiliency  → Cloud Design Patterns
+  PLn9TF9GYnPcbpTdDMQbG: { merge: IR2_kgs2U9rnAJiDBmpqK } # Bulkhead  → Bulkhead
+  O4zYDqvVWD7sMI27k_0Nl: { merge: spkiQTPvXY4qrhhVUkoPV } # Circuit Breaker  → Circuit Breaker (BE)
+  MNlWNjrG8eh5OzPVlbb9t: keep # Compensating Transaction
+  CKCNk3obx4u43rBqUj2Yf: { merge: cNJQoMNZmxNygWAJIA8HI } # Health Endpoint Monitoring  → Health Endpoint Monitoring
+  AJLBFyAsEdQYF6ygO0MmQ: { merge: beWKUIB6Za27yhxQwEYe3 } # Leader Election  → Leader Election
+  NybkOwl1lgaglZPRJQJ_Z: { merge: LncTxPg-wx8loy55r5NmV } # Queue-Based Load Leveling  → Queue-Based Load Leveling
+  xX_9VGUaOkBYFH3jPjnww: keep # Retry
+  RTEJHZ26znfBLrpQPtNvn: { merge: uR1fU6pm7zTtdBcNgSRi4 } # Scheduler Agent Supervisor  → Scheduling Agent Supervisor
+  # ── Security Patterns (Security)
+  ZvYpE6-N5dAtRDIwqcAu6: { merge: RBrIP5KbVQ2F0ly7kMfTo } # Security  → Web Security (BE)
+  lHPl-kr1ArblR7bJeQEB9: { merge: z3EJBpgGm0_Uj3ymhypbX } # Federated Identity  → OpenID (BE)
+  DTQJu0AvgWOhMFcOYqzTD: keep # Gatekeeper
+  VltZgIrApHOwZ8YHvdmHB: keep # Valet Key
