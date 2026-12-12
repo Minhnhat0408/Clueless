@@ -1,0 +1,66 @@
+cards:
+  - id: be-008-c01
+    kind: qa
+    front: "Trong một Single Page App, 'hợp đồng' giữa frontend và backend nằm ở đâu?"
+    back: "Ở **HTTP response của API**: status code, header và body **JSON**; JS gọi `fetch()` rồi tự dựng DOM từ JSON đó."
+    extra: "Với server-side rendering, hợp đồng là HTML do server đổ dữ liệu vào template."
+  - id: be-008-c02
+    kind: qa
+    front: "API trả `404 Not Found`. Promise của `fetch()` phía frontend reject hay resolve?"
+    back: "**Resolve**. `fetch()` chỉ reject khi request thất bại (lỗi mạng, URL hỏng, bị CORS chặn); code phải tự kiểm tra `res.ok` (200–299) hoặc `res.status`."
+  - id: be-008-c03
+    kind: qa
+    front: "Vì sao trả `200 OK` kèm body `{\"error\": \"...\"}` là một lỗi thiết kế API với frontend?"
+    back: "Vì `res.ok` là `true`, frontend đi **nhánh thành công** và vỡ khi đọc dữ liệu; status code phải nói thật để client phân nhánh đúng."
+  - id: be-008-c04
+    kind: qa
+    front: "Vì sao API nên trả lỗi có cấu trúc ổn định như `{\"error\": {\"code\": \"ORDER_NOT_FOUND\", \"message\": \"...\"}}` thay vì chỉ một chuỗi message?"
+    back: "Để frontend **phân nhánh theo `code`** ổn định (hiện đúng thông báo, đúng chỗ), thay vì so khớp chuỗi message vốn có thể đổi bất cứ lúc nào."
+  - id: be-008-c05
+    kind: qa
+    front: "Frontend `https://app.example.com` gọi API `https://api.example.com`. curl chạy được nhưng JS trong browser không đọc được response. Vì sao?"
+    back: "Hai origin khác nhau (khác host), browser áp **same-origin policy**; backend thiếu `Access-Control-Allow-Origin` cho origin đó nên browser giấu response khỏi JS. curl không áp chính sách này."
+  - id: be-008-c06
+    kind: qa
+    front: "Frontend gửi `POST` với `Content-Type: application/json` sang origin khác. Browser gửi gì trước request thật?"
+    back: "Một **preflight `OPTIONS`**; server phải trả `Access-Control-Allow-Origin` và `Access-Control-Allow-Headers` chứa `content-type` thì request thật mới được gửi."
+    extra: "POST là method safelisted nên không bắt buộc có trong `Access-Control-Allow-Methods`; với PUT/DELETE thì cần. Request 'simple' (GET/HEAD/POST với Content-Type form-urlencoded, multipart/form-data hoặc text/plain) không cần preflight."
+  - id: be-008-c07
+    kind: qa
+    front: "API cần nhận cookie từ frontend khác origin (`credentials: 'include'`). Có dùng được `Access-Control-Allow-Origin: *` không?"
+    back: "Không. Request có credentials thì phải ghi **origin cụ thể** và kèm `Access-Control-Allow-Credentials: true`; browser từ chối response dùng `*`."
+    extra: "Khi Allow-Origin đổi theo request, thêm `Vary: Origin` để cache không trộn response giữa các origin."
+
+questions:
+  - id: be-008-q01
+    kind: mcq
+    prompt: "Form tạo đơn hàng gửi thiếu field bắt buộc `address` (JSON hợp lệ). Response nào giúp frontend hiện lỗi đúng chỗ nhất?"
+    choices:
+      - "422 kèm `{\"fields\": {\"address\": \"required\"}}`"
+      - "200 kèm `{\"success\": false, \"message\": \"Thiếu địa chỉ\"}`"
+      - "500 kèm stack trace để dev frontend dễ debug"
+      - "401 vì dữ liệu người dùng nhập không hợp lệ"
+    answerIndex: 0
+    explanation: "422 nói request đúng cú pháp nhưng sai ngữ nghĩa, và lỗi có cấu trúc theo field cho UI hiện cạnh ô nhập (400 cũng chấp nhận được). 200 làm `res.ok` true nên frontend đi nhánh thành công. 500 là lỗi server, sai bản chất và lộ stack trace. 401 dành cho chưa xác thực."
+    relatedCards: [be-008-c02, be-008-c03]
+  - id: be-008-q02
+    kind: mcq
+    prompt: "Frontend báo \"CORS error\" khi `PUT /orders/1`, còn `GET /orders/1` thì chạy. Nguyên nhân khả dĩ nhất phía backend?"
+    choices:
+      - "Preflight `OPTIONS` không trả `Allow-Methods` có `PUT`"
+      - "Route `PUT /orders/1` bị lỗi 500 nên browser báo thành lỗi CORS"
+      - "Thiếu header `Content-Length` nên browser huỷ request PUT"
+      - "Frontend phải tự bỏ header `Origin` khỏi request PUT"
+    answerIndex: 0
+    explanation: "PUT không phải method 'simple' nên browser gửi preflight trước; nếu server không trả đúng Allow-Methods thì browser không gửi request thật. Route lỗi 500 vẫn là response; nếu response đó có header CORS thì JS đọc được status, không thành lỗi CORS. Origin do browser tự đặt, JS không bỏ được."
+    relatedCards: [be-008-c06]
+  - id: be-008-q03
+    kind: free
+    prompt: "Bạn sắp viết một API cho một SPA chạy ở domain khác. Hãy nêu những gì backend phải làm đúng để frontend dùng được API một cách ổn định, và giải thích vì sao từng điều quan trọng."
+    modelAnswer: "Thứ nhất, trả JSON nhất quán: đúng Content-Type, cùng tên và kiểu field, lỗi có cấu trúc ổn định có mã lỗi để UI xử lý. Thứ hai, status code phải đúng (2xx khi thành công, 4xx/5xx khi lỗi, vd 422 cho dữ liệu sai thay vì 200 kèm error), vì fetch không reject với 4xx/5xx và frontend phân nhánh theo res.ok/res.status. Thứ ba, vì khác origin nên phải gửi header CORS: Access-Control-Allow-Origin đúng origin, xử lý preflight OPTIONS với Allow-Headers (và Allow-Methods cho PUT/DELETE), và nếu dùng cookie thì Allow-Credentials: true và không dùng *. Thiếu CORS thì browser giấu response khỏi JS dù server chạy đúng."
+    rubric:
+      - "Nêu được JSON nhất quán và lỗi có cấu trúc ổn định"
+      - "Nêu được status code đúng vì fetch không reject với 4xx/5xx, kèm một ví dụ cụ thể (vd 422 thay vì 200 kèm error)"
+      - "Nêu được header CORS: Allow-Origin cụ thể và xử lý preflight OPTIONS"
+      - "Nêu được ràng buộc credentials: Allow-Credentials true và không dùng *"
+    relatedCards: [be-008-c02, be-008-c04, be-008-c05]

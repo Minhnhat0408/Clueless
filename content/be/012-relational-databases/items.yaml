@@ -1,0 +1,91 @@
+cards:
+  - id: be-012-c01
+    kind: qa
+    front: "Bảng `orders` chép `customer_city` vào mỗi đơn. Khách có 500 đơn rồi chuyển nhà: điều gì có thể hỏng?"
+    back: "**Update anomaly**: phải sửa cả 500 dòng; sửa sót một dòng là database chứa hai sự thật trái ngược về cùng một khách."
+    extra: "Cách chữa: lưu city đúng một chỗ (bảng `customers`) và để `orders` trỏ tới bằng `customer_id`."
+  - id: be-012-c02
+    kind: qa
+    front: "Trong PostgreSQL, khai báo `PRIMARY KEY` trên một cột kéo theo những gì?"
+    back: "Cột phải **unique và NOT NULL**, và PostgreSQL **tự tạo một unique B-tree index** trên cột đó."
+  - id: be-012-c03
+    kind: qa
+    front: "Trong PostgreSQL, khai báo foreign key `orders.customer_id REFERENCES customers` có tự tạo index trên `orders.customer_id` không? Vì sao điều đó quan trọng?"
+    back: "**Không**. Thiếu index thì mỗi lần xoá/sửa một customer, database phải **scan cả bảng `orders`** để tìm dòng trỏ tới nó."
+    extra: "Cột được tham chiếu (`customers.id`) luôn có index vì là PK/unique; cột tham chiếu thì phải tự tạo."
+  - id: be-012-c04
+    kind: qa
+    front: "Trong PostgreSQL, FK khai báo `ON DELETE RESTRICT` khác mặc định `NO ACTION` ở điểm nào?"
+    back: "Cả hai đều chặn xoá dòng cha còn dòng con, nhưng **NO ACTION cho phép hoãn kiểm tra tới cuối transaction**, còn RESTRICT báo lỗi ngay."
+    extra: "Việc hoãn chỉ xảy ra khi FK được khai báo `DEFERRABLE`; không thì NO ACTION cũng kiểm tra ở cuối mỗi câu lệnh."
+  - id: be-012-c05
+    kind: qa
+    front: "Bảng `order_items` có khoá ghép `(order_id, product_id)` và cột `product_name`. Bảng vi phạm dạng chuẩn nào, vì sao?"
+    back: "**2NF**: `product_name` chỉ phụ thuộc **một phần** của khoá (`product_id`), gọi là partial dependency."
+    extra: "Chữa: tách `products(product_id, product_name)`. Câu nhớ của Kent: \"the key, the whole key, and nothing but the key\"."
+  - id: be-012-c06
+    kind: qa
+    front: "Bảng `orders(order_id PK, customer_id, customer_city)` vi phạm dạng chuẩn nào, vì sao?"
+    back: "**3NF**: `customer_city` phụ thuộc `order_id` **qua trung gian** `customer_id` (transitive dependency); nó là sự thật về khách chứ không phải về đơn."
+  - id: be-012-c07
+    kind: qa
+    front: "`customers` có 3 dòng, 1 người chưa có order. `customers LEFT JOIN orders` khác `INNER JOIN` thế nào với người đó?"
+    back: "INNER JOIN **bỏ** người đó; LEFT JOIN **giữ** người đó thành một dòng với **NULL** ở các cột của `orders`."
+  - id: be-012-c08
+    kind: qa
+    front: "Với `customers c LEFT JOIN orders o ON ...`, thêm `WHERE o.total > 100` thì điều gì xảy ra với khách chưa có order?"
+    back: "Bị loại, vì `WHERE` chạy **sau** join và `NULL > 100` không đúng: LEFT JOIN thành inner join trên thực tế. Muốn giữ họ thì đặt điều kiện vào `ON`."
+  - id: be-012-c09
+    kind: qa
+    front: "PostgreSQL: bảng bên phải có index trên cột join; chiến lược join vật lý nào thường hợp, vì sao?"
+    back: "**Nested loop**: mỗi dòng bên trái = một lần tra B-tree bên phải."
+    extra: "PostgreSQL có ba chiến lược vật lý: nested loop, hash join, merge join. Planner chọn theo ước tính chi phí."
+  - id: be-012-c10
+    kind: qa
+    front: "Vì sao nói SQL là ngôn ngữ **declarative**?"
+    back: "Bạn chỉ mô tả **kết quả muốn có**; **planner/optimizer** tự chọn thứ tự join, chiến lược join và index nào dùng, theo plan ước tính rẻ nhất."
+    extra: "Hệ quả: plan có thể đổi khi dữ liệu đổi mà không sửa SQL. Xem plan bằng EXPLAIN."
+
+questions:
+  - id: be-012-q01
+    kind: mcq
+    prompt: "Bảng `customers` có 4 dòng, `orders` có 6 dòng. `SELECT * FROM customers CROSS JOIN orders` trả về bao nhiêu dòng?"
+    choices:
+      - "24"
+      - "10"
+      - "6"
+      - "4"
+    answerIndex: 0
+    explanation: "CROSS JOIN là tích Descartes: mọi tổ hợp, N × M = 4 × 6 = 24. 6 là số dòng bạn có thể nhận từ một INNER JOIN theo FK (mỗi order khớp đúng một customer), không phải cross join."
+  - id: be-012-q02
+    kind: mcq
+    prompt: "Bảng `enrollments(student_id, course_id, student_name, grade)` có khoá ghép `(student_id, course_id)`. Cột nào làm bảng vi phạm 2NF?"
+    choices:
+      - "`student_name`"
+      - "`grade`"
+      - "`course_id`"
+      - "Không cột nào, vì bảng đã có khoá chính"
+    answerIndex: 0
+    explanation: "`student_name` chỉ phụ thuộc `student_id`, một phần của khoá ghép: partial dependency, vi phạm 2NF. `grade` phụ thuộc cả cặp (điểm của sinh viên ở một môn) nên đúng chỗ; có khoá chính không đủ để đạt 2NF."
+    relatedCards: [be-012-c05]
+  - id: be-012-q03
+    kind: mcq
+    prompt: "Bạn xoá một customer trong PostgreSQL và lệnh chạy rất lâu, dù `customers` chỉ có vài nghìn dòng. `orders` có 50 triệu dòng và FK `orders.customer_id`. Nguyên nhân khả dĩ nhất?"
+    choices:
+      - "Thiếu index trên `orders.customer_id`, nên kiểm tra FK phải scan"
+      - "Primary key của `customers` thiếu index nên tra dòng cần xoá chậm"
+      - "FK luôn khoá cả bảng `orders` cho tới khi lệnh xoá kết thúc"
+      - "DELETE trong PostgreSQL luôn ghi lại toàn bộ bảng có dòng bị xoá"
+    answerIndex: 0
+    explanation: "PostgreSQL không tự index cột FK; khi xoá dòng cha, nó phải tìm dòng con trỏ tới, và thiếu index thì là full scan 50 triệu dòng. PK thì luôn có unique B-tree index tự động nên không phải thủ phạm."
+    relatedCards: [be-012-c03, be-012-c02]
+  - id: be-012-q04
+    kind: free
+    prompt: "Một đồng nghiệp đề xuất bỏ bảng `customers`, chép `customer_name` và `customer_city` thẳng vào bảng `orders` \"cho khỏi phải JOIN\". Hãy phân tích đề xuất này: vi phạm gì, hậu quả cụ thể, và vì sao JOIN không đắt như họ nghĩ."
+    modelAnswer: "Đề xuất tạo transitive dependency: city và name là sự thật về khách, phụ thuộc order_id qua customer_id, nên bảng vi phạm 3NF. Hậu quả là update anomaly: khách đổi địa chỉ phải sửa mọi đơn của họ, sửa sót thì dữ liệu mâu thuẫn; dữ liệu lặp cũng tốn chỗ, và không lưu được khách chưa có đơn. JOIN không đắt như tưởng vì SQL là declarative: planner chọn nested loop dùng index PK, hash join hoặc merge join, tra PK qua B-tree chỉ vài page. Chỉ nên denormalize có chủ đích sau khi đo được JOIN là nút cổ chai, và phải có cách giữ các bản sao đồng bộ."
+    rubric:
+      - "Nêu được bảng vi phạm 3NF / transitive dependency (city phụ thuộc khách, không phụ thuộc đơn)"
+      - "Nêu được update anomaly cụ thể: đổi địa chỉ phải sửa nhiều dòng, sót thì mâu thuẫn"
+      - "Giải thích JOIN rẻ nhờ planner chọn chiến lược (nested loop + index PK, hash, merge) chứ không phải ghép thô từng dòng"
+      - "Nêu được denormalize chỉ nên làm có chủ đích, sau khi đo, và phải xử lý đồng bộ bản sao"
+    relatedCards: [be-012-c01, be-012-c06, be-012-c09]

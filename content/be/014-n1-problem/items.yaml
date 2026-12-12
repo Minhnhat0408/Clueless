@@ -1,0 +1,81 @@
+cards:
+  - id: be-014-c01
+    kind: qa
+    front: "Vì sao một dòng `book.author.name` trong vòng lặp ORM có thể sinh ra một câu SQL mỗi vòng?"
+    back: "ORM mặc định **lazy loading**: association chỉ được query khi code chạm vào nó lần đầu, nên mỗi book chạm `author` = một query riêng."
+  - id: be-014-c02
+    kind: cloze
+    front: "Trong Rails Guides, `Book.limit(10)` rồi đọc `book.author.last_name` cho từng book chạy tổng cộng {{c1::11}} query."
+    back: "11 = 1 query lấy 10 book + 10 query, mỗi book một query lấy author. Đó là N+1 với N = 10."
+  - id: be-014-c03
+    kind: qa
+    front: "Các query trong N+1 thường là tra theo primary key, rất nhanh. Vậy cái gì làm trang chậm?"
+    back: "Số **round-trip** tuần tự giữa app và database: mỗi query phải chờ đi-về mạng và chờ câu trước xong, nên thời gian tăng **tuyến tính theo N**."
+    extra: "Ví dụ với giả định 1 ms mỗi round-trip: N = 1.000 ⇒ ~1 giây, trong khi 2 query batch ⇒ ~2 ms."
+  - id: be-014-c04
+    kind: qa
+    front: "N+1 không báo lỗi. Dấu hiệu nào trong query log cho thấy bạn đang bị N+1?"
+    back: "**Cùng một câu SQL lặp lại liên tục, chỉ khác tham số** (`WHERE id = 3`, `WHERE id = 7`, …) sau một câu lấy danh sách."
+    extra: "PostgreSQL: `log_statement = 'all'` (mặc định `none`). Django: `connection.queries` khi `DEBUG=True`. Rails: `strict_loading` ném lỗi khi lazy load."
+  - id: be-014-c05
+    kind: qa
+    front: "Chữa N+1 bằng batch `IN (...)` (Rails `preload`/`includes`, Django `prefetch_related`) thì số query còn lại bao nhiêu?"
+    back: "**1 + số loại quan hệ** cần nạp (ví dụ 2), **không còn phụ thuộc N**: một query lấy danh sách, một query `WHERE id IN (...)` cho mỗi quan hệ."
+  - id: be-014-c06
+    kind: qa
+    front: "Vì sao Django chỉ cho `select_related` (JOIN) với quan hệ foreign key / one-to-one, không cho quan hệ to-many?"
+    back: "JOIN theo quan hệ to-many **làm phình kết quả**: dữ liệu bên 'one' bị lặp trên mỗi dòng bên 'many'; với to-many nên dùng `prefetch_related` (query riêng, ghép trong Python)."
+  - id: be-014-c07
+    kind: qa
+    front: "DataLoader gom các lời gọi `load(id)` riêng lẻ thành một batch bằng cách nào?"
+    back: "Nó trả Promise ngay rồi **gom mọi `load` trong cùng một frame of execution** (một tick của event loop), hết tick mới gọi batch function **một lần** với cả mảng key."
+  - id: be-014-c10
+    kind: qa
+    front: "Đã chữa xong N+1 cho một trang. Làm sao để nó không âm thầm quay lại khi ai đó sửa code sau này?"
+    back: "Viết **test assert số query** của trang (Django `assertNumQueries`): N+1 quay lại thì số query tăng và test đỏ."
+    extra: "Rails còn có `strict_loading`: chạm vào association chưa nạp thì ném lỗi thay vì âm thầm query."
+
+questions:
+  - id: be-014-q01
+    kind: mcq
+    prompt: "Trang hiển thị 50 post; với mỗi post hiện 20 comment mới nhất, với mỗi comment hiện tên người viết. Code ORM dùng lazy loading toàn bộ. Số query xấp xỉ là bao nhiêu?"
+    choices:
+      - "≈ 1.051"
+      - "≈ 1.001"
+      - "≈ 51"
+      - "3"
+    answerIndex: 0
+    explanation: "N+1 lồng nhau: 1 query lấy post, 50 query lấy comment (mỗi post một câu), rồi 50 × 20 = 1.000 query lấy author (mỗi comment một câu). 1 + 50 + 1.000 = 1.051. 51 là con số nếu chỉ nhìn tầng đầu; 1.001 là quên 50 query lấy comment; 3 là kết quả sau khi đã eager load cả hai tầng."
+    relatedCards: [be-014-c01, be-014-c05]
+  - id: be-014-q02
+    kind: mcq
+    prompt: "Bạn cần danh sách 100 author, mỗi author kèm toàn bộ book của họ (trung bình 200 book/author). Trong Django, cách nạp nào hợp lý nhất?"
+    choices:
+      - "`Author.objects.prefetch_related(\"books\")`"
+      - "`select_related(\"books\")` để gộp mọi thứ vào một JOIN"
+      - "Lazy loading, vì 100 query vẫn nhanh"
+      - "Thêm index lên `books.author_id` là đủ để hết N+1"
+    answerIndex: 0
+    explanation: "Quan hệ author → books là to-many; `prefetch_related` làm một query `IN (...)` riêng và ghép trong Python: tổng cộng 2 query. `select_related` chỉ hỗ trợ FK/one-to-one, vì JOIN theo to-many làm phình kết quả. Index làm mỗi query nhanh hơn nhưng không giảm số round-trip."
+    relatedCards: [be-014-c05, be-014-c06]
+  - id: be-014-q03
+    kind: mcq
+    prompt: "Một đồng nghiệp đề xuất chữa N+1 bằng cách thêm index cho cột FK. Vì sao chưa đủ?"
+    choices:
+      - "Vẫn còn N+1 round-trip tuần tự tới database"
+      - "Index không dùng được với query theo foreign key"
+      - "Index chỉ có tác dụng khi dùng JOIN"
+      - "Thêm index sẽ khiến ORM tự chuyển sang eager loading"
+    answerIndex: 0
+    explanation: "Chi phí chính của N+1 là số lần đi-về giữa app và database, tăng tuyến tính theo N; index chỉ làm từng query nhanh hơn, không giảm số lần đó. Index vẫn dùng được cho `WHERE author_id = ?`, nên 'không dùng được' là sai."
+    relatedCards: [be-014-c03]
+  - id: be-014-q04
+    kind: free
+    prompt: "Log của trang danh sách post cho thấy 1 câu `SELECT posts` rồi 300 câu `SELECT comments WHERE post_id = ?`. Hãy chẩn đoán, chọn cách chữa (JOIN hay batch `IN (...)`) và giải thích theo loại quan hệ, rồi nói cách kiểm chứng đã chữa xong."
+    modelAnswer: "Một câu lấy danh sách rồi cùng một câu SQL lặp lại chỉ khác tham số là dấu hiệu N+1: ORM lazy load `comments` cho từng post. Mỗi câu có thể rất nhanh, nhưng 300 round-trip tuần tự giữa app và database cộng dồn tuyến tính theo N, nên trang chậm dần khi danh sách dài. Post → comments là quan hệ to-many, nên JOIN làm phình kết quả (dữ liệu post bị lặp trên mỗi dòng comment); nên batch bằng một câu `WHERE post_id IN (...)` (Rails `preload`, Django `prefetch_related`) để tổng còn 2 query. Kiểm chứng bằng cách đếm query trong log trước và sau, hoặc viết test assert số query như `assertNumQueries` để N+1 không quay lại."
+    rubric:
+      - "Nhận ra dấu hiệu N+1: một câu danh sách rồi cùng câu SQL lặp lại chỉ khác tham số"
+      - "Giải thích chi phí nằm ở số round-trip tuần tự tăng theo N, không phải từng query chậm"
+      - "Chọn batch IN (...)/prefetch cho quan hệ to-many vì JOIN làm phình/lặp dòng"
+      - "Nêu cách kiểm chứng: đếm query trong log hoặc test assert số query (assertNumQueries)"
+    relatedCards: [be-014-c04, be-014-c06, be-014-c10]

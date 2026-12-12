@@ -1,0 +1,90 @@
+cards:
+  - id: be-004-c01
+    kind: qa
+    front: "Bỏ qua mọi công cụ CI/CD, \"deploy một web app lên server\" về mặt vật lý gồm những bước nào?"
+    back: "Đưa **artifact** lên máy → **chạy process** lắng nghe một port (có trình giám sát khởi động lại) → **mở đường cho traffic** (firewall, proxy/LB) → **trỏ DNS** vào IP."
+  - id: be-004-c02
+    kind: qa
+    front: "Laptop của bạn chạy được web server. Vì sao vẫn cần thuê hosting cho người dùng thật?"
+    back: "Server thật cần **luôn bật, luôn nối mạng**, có **public IP ổn định** để DNS trỏ vào, cùng điện, làm mát và mạng dự phòng của datacenter."
+  - id: be-004-c03
+    kind: qa
+    front: "Trên shared hosting, vì sao site của bạn có thể chậm dù code không đổi?"
+    back: "Nhiều site chung **một server và một OS**; site khác có traffic đột biến chiếm tài nguyên chung (**noisy neighbor**)."
+    extra: "Shared hosting cũng thường không cho quyền root hay cài phần mềm tuỳ ý."
+  - id: be-004-c04
+    kind: cloze
+    front: "Một VPS là máy ảo trên một máy vật lý dùng chung; phần mềm cấp CPU/RAM cho từng VM và cách ly chúng với nhau gọi là {{c1::hypervisor}}."
+    back: "**Hypervisor**: đứng giữa phần cứng và các OS khách, nên khách khác không đọc được VM của bạn dù chung phần cứng."
+  - id: be-004-c05
+    kind: qa
+    front: "Thuê VPS thay vì shared hosting: bạn được thêm gì và phải gánh thêm gì?"
+    back: "Được **OS riêng và quyền root**, cài gì cũng được; phải tự lo **vá OS, firewall, backup**."
+  - id: be-004-c06
+    kind: qa
+    front: "Khi nào cần dedicated server (cả máy vật lý cho riêng mình) thay vì VM?"
+    back: "Khi cần **không có hàng xóm trên phần cứng**: tải nặng ổn định, yêu cầu tuân thủ, hoặc phần mềm tính **license theo socket/core vật lý**."
+  - id: be-004-c07
+    kind: qa
+    front: "EC2 và VPS đều là máy ảo. Đặc điểm nào của cloud (theo NIST) cho phép tạo 50 máy lúc 8 giờ tối rồi xoá lúc 11 giờ mà không cần gọi ai?"
+    back: "**On-demand self-service + rapid elasticity**: tự tạo/xoá máy qua API, co giãn theo tải."
+    extra: "NIST còn liệt kê broad network access, resource pooling và measured service (đo lường mức dùng)."
+  - id: be-004-c08
+    kind: qa
+    front: "Theo NIST, trên PaaS bạn quản lý gì và không quản lý gì?"
+    back: "Bạn quản lý **ứng dụng đã deploy** (và cấu hình môi trường chạy); **không quản lý** server, OS, storage, mạng bên dưới."
+  - id: be-004-c09
+    kind: qa
+    front: "Trong AWS Lambda, cold start gồm những việc gì và vì sao nó làm request chậm hơn?"
+    back: "Nền tảng phải **tạo execution environment mới**: tải code, khởi động runtime, chạy code khởi tạo; request phải chờ xong hết mới tới handler."
+    extra: "Tài liệu Lambda ghi cold start từ dưới 100 ms tới hơn 1 giây, xảy ra ở dưới 1% số lần gọi."
+  - id: be-004-c10
+    kind: qa
+    front: "Vì sao code AWS Lambda không được dựa vào biến global để giữ state (vd giỏ hàng) giữa các lần gọi?"
+    back: "Environment có thể được dùng lại (warm start) nhưng **có thể bị huỷ bất cứ lúc nào**, nên state trong bộ nhớ không đáng tin; state thật phải nằm ở ngoài (database, cache)."
+    extra: "Cache kết nối DB khởi tạo ngoài handler để tái dùng thì AWS khuyến khích, miễn code chịu được việc nó biến mất."
+
+questions:
+  - id: be-004-q01
+    kind: mcq
+    prompt: "Bạn thuê VPS. Một khách khác chạy job rất nặng trên cùng máy vật lý. Điều nào đúng?"
+    choices:
+      - "Không đọc được dữ liệu của bạn, nhưng có thể làm bạn chậm đi"
+      - "Họ đọc được file của bạn, vì mọi VPS trên một máy vật lý dùng chung một hệ điều hành"
+      - "Hoàn toàn không ảnh hưởng gì vì mỗi VPS có phần cứng vật lý riêng"
+      - "VM của bạn sẽ bị tắt cho tới khi job của họ xong"
+    answerIndex: 0
+    explanation: "Hypervisor cách ly các VM (mỗi VM một OS riêng) nhưng chúng vẫn chung phần cứng vật lý. Cùng một OS là đặc điểm của shared hosting; phần cứng riêng là dedicated server."
+    relatedCards: [be-004-c04, be-004-c05]
+  - id: be-004-q02
+    kind: mcq
+    prompt: "API nội bộ chỉ được gọi vài lần mỗi giờ, mỗi lần chạy 200 ms, chấp nhận thỉnh thoảng chậm thêm vài trăm ms. Lựa chọn hosting hợp lý nhất?"
+    choices:
+      - "Serverless function"
+      - "Dedicated server"
+      - "VPS chạy 24/7 cấu hình lớn"
+      - "Shared hosting"
+    answerIndex: 0
+    explanation: "Traffic thưa và ngắn: serverless chỉ tính tiền khi chạy, cold start vài trăm ms được chấp nhận. VPS/dedicated phải trả cả lúc rảnh. Shared hosting phục vụ website, thường không hợp để chạy một API tuỳ ý."
+    relatedCards: [be-004-c09, be-004-c10]
+  - id: be-004-q03
+    kind: mcq
+    prompt: "Team hai người muốn ship app nhanh, không ai muốn vá OS hay cấu hình firewall. Mô hình nào hợp nhất?"
+    choices:
+      - "PaaS"
+      - "VPS"
+      - "Dedicated server"
+      - "Cloud VM (IaaS)"
+    answerIndex: 0
+    explanation: "PaaS nhận app và lo server, OS, mạng. Cloud VM nghe 'cloud' nên dễ chọn nhầm, nhưng ở IaaS bạn vẫn quản lý OS và mọi thứ trên đó, giống VPS."
+    relatedCards: [be-004-c07, be-004-c08]
+  - id: be-004-q04
+    kind: free
+    prompt: "Một bạn junior hỏi: \"Deploy lên server rốt cuộc là làm gì? VPS với serverless khác nhau thế nào, chọn cái nào?\" Hãy giải thích."
+    modelAnswer: "Deploy về bản chất là đưa artifact (file, binary, container image) lên một máy luôn bật có public IP, chạy một process lắng nghe port, mở đường cho traffic qua firewall/proxy, rồi trỏ DNS vào. Với VPS, bạn thuê một máy ảo (cách ly bằng hypervisor trên máy vật lý dùng chung), có root và tự làm các bước đó, tự lo vá OS và backup; máy chạy 24/7 nên trả tiền cả lúc rảnh. Với serverless, bạn chỉ đưa lên một hàm, nền tảng tạo execution environment khi có request, tính tiền theo lần gọi và thời gian chạy; đổi lại có cold start, giới hạn thời gian chạy và không dựa được vào state trong bộ nhớ. Traffic thất thường thì serverless thường rẻ hơn, traffic cao và đều hoặc cần kiểm soát môi trường thì VPS/VM hợp hơn."
+    rubric:
+      - "Nêu được các bước vật lý của deploy: đưa artifact lên, chạy process lắng nghe port, trỏ DNS/traffic vào"
+      - "Nêu được VPS là máy ảo có root, tự quản lý OS, trả tiền cho máy chạy liên tục"
+      - "Nêu được serverless chỉ nhận hàm, tính tiền theo lần gọi, kèm ít nhất một đánh đổi (cold start, giới hạn thời gian, không dựa được vào state trong bộ nhớ)"
+      - "Đưa ra tiêu chí chọn dựa trên hình dạng traffic hoặc mức kiểm soát cần có"
+    relatedCards: [be-004-c01, be-004-c05, be-004-c09]

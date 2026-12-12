@@ -1,0 +1,90 @@
+cards:
+  - id: be-019-c01
+    kind: qa
+    front: "Vì sao một HTTP API nên có tài liệu OpenAPI **máy đọc được** thay vì chỉ có trang wiki mô tả endpoint?"
+    back: "Vì máy đọc được thì từ **một file** sinh ra được tài liệu, code client, server stub, mock và test; wiki chỉ người đọc được và không kiểm tra được code có khớp không."
+  - id: be-019-c02
+    kind: qa
+    front: "Trong tài liệu OpenAPI 3.1, hai field nào bắt buộc ở cấp cao nhất, và cần thêm ít nhất một trong những field nào?"
+    back: "Bắt buộc **`openapi`** (phiên bản spec) và **`info`**; cần thêm ít nhất một trong `paths`, `components`, `webhooks`."
+    extra: "`info` bắt buộc có `title` và `version`; `info.version` là phiên bản của chính tài liệu, khác phiên bản OAS."
+  - id: be-019-c03
+    kind: cloze
+    front: "Trong OpenAPI, `$ref: \"#/components/schemas/User\"` trỏ tới định nghĩa `User` nằm trong mục {{c1::components}} của cùng file."
+    back: "**components**: kho đồ dùng lại (schemas, responses, parameters, securitySchemes…); `#` là file hiện tại, phần sau là đường đi trong cây YAML."
+  - id: be-019-c04
+    kind: qa
+    front: "Trong OpenAPI, path `/users/{id}` cần khai báo gì thêm để hợp lệ, và vì sao?"
+    back: "Một **parameter `in: path`, tên `id`, `required: true`** kèm schema: `{id}` là path templating, phần URL thay được phải được mô tả kiểu dữ liệu."
+  - id: be-019-c05
+    kind: qa
+    front: "Vì sao nên chuyển schema `User` dùng ở 5 endpoint vào `components/schemas` và `$ref` tới nó?"
+    back: "Để có **một định nghĩa duy nhất**: sửa `User` một lần là mọi endpoint đổi theo, không có 5 bản copy lệch nhau (DRY)."
+  - id: be-019-c06
+    kind: qa
+    front: "Khác biệt cốt lõi giữa **design-first** và **code-first** khi làm OpenAPI là gì?"
+    back: "Design-first: **viết và review file spec trước**, rồi code theo; code-first: **viết code trước, sinh spec từ code** (annotation/thư viện)."
+    extra: "OpenAPI Initiative khuyên design-first vì code viết được nhiều kiểu API hơn những gì OpenAPI mô tả được. Design-first cho phép frontend làm song song bằng mock sinh từ spec."
+  - id: be-019-c07
+    kind: qa
+    front: "Team có file OpenAPI sửa tay, đồng thời code server cũng sửa tay độc lập. Vấn đề gì sẽ xảy ra?"
+    back: "Hai nguồn sự thật **lệch nhau dần**, tài liệu bắt đầu nói dối; nguyên tắc là giữ **một nguồn sự thật duy nhất** (file sinh code hoặc code sinh file)."
+  - id: be-019-c08
+    kind: qa
+    front: "Backend đổi `name` thành `fullName` trong spec OpenAPI, frontend dùng client TypeScript sinh từ spec. Lỗi lộ ra ở đâu?"
+    back: "Ở **lúc compile** của frontend (sau khi sinh lại client): interface `User` không còn `name`, nên code dùng `user.name` báo lỗi kiểu."
+    extra: "Lệnh minh hoạ: `openapi-generator-cli generate -i openapi.yaml -g typescript-fetch -o ./client`."
+  - id: be-019-c09
+    kind: qa
+    front: "**Contract testing** khác integration test đầy đủ ở điểm nào?"
+    back: "Kiểm tra **từng bên độc lập** xem request/response của nó có khớp hợp đồng không, không cần dựng cả hệ thống chạy cùng lúc."
+  - id: be-019-c10
+    kind: qa
+    front: "Trong Pact (consumer-driven contract testing), phía provider kiểm tra hợp đồng thế nào?"
+    back: "Chạy **verification**: gửi lại từng request trong **pact file** (do test phía consumer sinh ra) vào server thật và so response với kỳ vọng tối thiểu của consumer."
+    extra: "Chỉ phần consumer thực sự dùng bị khoá, provider vẫn đổi được phần không ai dùng."
+
+questions:
+  - id: be-019-q01
+    kind: mcq
+    prompt: "Trong một tài liệu OpenAPI 3.1, `info.version: 2.3.0` và `openapi: 3.1.0`. Phát biểu nào đúng?"
+    choices:
+      - "`openapi`: bản spec file tuân theo; `info.version`: bản của API"
+      - "Cả hai phải bằng nhau, nếu lệch thì công cụ sẽ từ chối file"
+      - "`info.version` là phiên bản OpenAPI, còn `openapi` là phiên bản API"
+      - "`info.version` không bắt buộc; chỉ `openapi` là field bắt buộc"
+    answerIndex: 0
+    explanation: "`openapi` cho công cụ biết cách đọc file (3.1.0); `info.version` (bắt buộc) là phiên bản tài liệu của bạn, spec ghi rõ nó khác phiên bản OAS. Nhầm hai field này là lỗi hay gặp vì cả hai đều tên 'version'."
+    relatedCards: [be-019-c02]
+  - id: be-019-q02
+    kind: mcq
+    prompt: "Frontend và backend muốn làm song song một tính năng mới cần 3 endpoint. Cách nào giúp frontend bắt đầu ngay mà không chờ backend?"
+    choices:
+      - "Design-first: chốt file OpenAPI trước, frontend dùng mock server"
+      - "Code-first: backend viết xong endpoint rồi sinh spec gửi frontend"
+      - "Frontend đoán trước response, rồi sửa lại khi tích hợp với backend"
+      - "Viết integration test end-to-end trước, rồi hai bên code cho pass"
+    answerIndex: 0
+    explanation: "Design-first tạo hợp đồng trước khi có code, nên frontend có thể dùng mock và client sinh từ spec ngay. Code-first chỉ có spec sau khi backend xong, nên frontend phải chờ. Integration test end-to-end cần cả hai bên chạy được, nên không giúp frontend bắt đầu sớm."
+    relatedCards: [be-019-c06]
+  - id: be-019-q03
+    kind: mcq
+    prompt: "Ứng dụng mobile chỉ dùng `id` và `name` của `GET /users/{id}`. Backend muốn xoá field `legacyCode` không ai dùng. Với consumer-driven contract testing (Pact), chuyện gì xảy ra?"
+    choices:
+      - "Vẫn xanh: pact file chỉ chứa những gì mobile thực sự dùng"
+      - "Verification đỏ vì mọi field trong response đều bị khoá"
+      - "Không kiểm tra được vì Pact chỉ chạy ở phía consumer"
+      - "Phải dựng cả hệ thống mobile + backend mới biết được"
+    answerIndex: 0
+    explanation: "Pact là 'contract by example': consumer khai báo response tối thiểu nó cần, provider verification chỉ so phần đó. Field không ai dùng có thể đổi tự do. Dựng cả hệ thống là cách của integration test, thứ contract testing thay thế."
+    relatedCards: [be-019-c09, be-019-c10]
+  - id: be-019-q04
+    kind: free
+    prompt: "Đồng nghiệp nói: \"Mình đã có file OpenAPI rồi, vậy là đủ hợp đồng.\" Giải thích vì sao chỉ có file là chưa đủ, và cần gì để hợp đồng thực sự được giữ."
+    modelAnswer: "File OpenAPI chỉ là lời hứa; nếu file và code được sửa tay độc lập thì chúng lệch dần và tài liệu bắt đầu nói dối. Trước hết cần một nguồn sự thật duy nhất: design-first thì code (hoặc stub) được sinh hay kiểm tra theo file, code-first thì file được sinh từ code. Thứ hai, dùng codegen cho client để thay đổi hợp đồng biến thành lỗi compile ở phía gọi thay vì lỗi lúc chạy. Thứ ba, đưa contract test vào CI: validate response thật của server với schema trong spec, hoặc dùng Pact để provider verification gửi lại các request trong pact file của consumer. Khi đó vi phạm hợp đồng làm test đỏ trước khi merge."
+    rubric:
+      - "Nêu được file và code sửa độc lập sẽ lệch nhau, cần một nguồn sự thật duy nhất"
+      - "Nêu được codegen client biến thay đổi hợp đồng thành lỗi compile ở phía gọi"
+      - "Nêu được contract test trong CI (validate response theo schema hoặc Pact provider verification)"
+      - "Nêu được mục tiêu: phát hiện vi phạm hợp đồng trước khi deploy/merge thay vì khi người dùng gặp lỗi"
+    relatedCards: [be-019-c07, be-019-c08, be-019-c10]

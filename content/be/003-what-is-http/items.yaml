@@ -1,0 +1,91 @@
+cards:
+  - id: be-003-c01
+    kind: qa
+    front: "HTTP là giao thức **stateless** theo nghĩa nào, và app giữ phiên đăng nhập bằng cách nào?"
+    back: "Mỗi request được hiểu **một mình**, server không nhớ request trước; client phải gửi kèm danh tính trong **mỗi request** (cookie, token trong header)."
+  - id: be-003-c02
+    kind: qa
+    front: "Một HTTP/1.1 message gồm những phần nào, theo thứ tự?"
+    back: "**Start-line** (request-line hoặc status-line), các dòng **header**, một **dòng trống**, rồi **body** (có thể không có)."
+    extra: "Mỗi dòng kết thúc bằng CRLF."
+  - id: be-003-c03
+    kind: qa
+    front: "Vì sao HTTP/1.1 bắt buộc header `Host`?"
+    back: "Vì **một IP có thể phục vụ nhiều domain**; `Host` cho server biết request dành cho site nào. Thiếu `Host` thì server phải trả **400**."
+    extra: "HTTP/2 và HTTP/3 dùng pseudo-header `:authority` thay cho Host."
+  - id: be-003-c04
+    kind: qa
+    front: "Kết nối đứt trước khi nhận response. Vì sao tự gửi lại `PUT /orders/42` thì an toàn còn `POST /orders` thì không?"
+    back: "PUT là **idempotent**: gửi N lần có cùng hiệu ứng như 1 lần. POST **không idempotent**: gửi lại có thể **tạo hai đơn**."
+    extra: "Muốn retry POST an toàn phải tự thiết kế thêm, vd idempotency key."
+  - id: be-003-c05
+    kind: cloze
+    front: "Theo RFC 9110, các method **safe** (chỉ đọc) là GET, HEAD, OPTIONS, TRACE; các method idempotent là mọi method safe cộng thêm {{c1::PUT và DELETE}}."
+    back: "**PUT và DELETE**: thay toàn bộ hay xoá một resource nhiều lần vẫn cho cùng trạng thái cuối. POST và PATCH không idempotent."
+  - id: be-003-c06
+    kind: qa
+    front: "`DELETE /orders/42` lần đầu trả 204, lần hai trả 404. Vậy DELETE có còn idempotent không?"
+    back: "**Có**: idempotent nói về **trạng thái server** (đơn 42 đã bị xoá sau 1 hay 2 lần), không yêu cầu response giống nhau."
+  - id: be-003-c07
+    kind: qa
+    front: "Một HTTP client nhận status code `472`, mã mà nó không biết. Theo RFC 9110, client nên hiểu mã này thế nào?"
+    back: "Như mã **x00 cùng nhóm**: `472` được xử lý như **400**, tức một lỗi phía client."
+    extra: "Chữ số đầu mang nghĩa của cả nhóm, nên client cũ vẫn phản ứng hợp lý với mã mới được định nghĩa sau này."
+  - id: be-003-c08
+    kind: qa
+    front: "Sau load balancer, khi nào user nhận `502` và khi nào nhận `504`?"
+    back: "**502**: load balancer nhận **response không hợp lệ hoặc không nhận được response** từ server phía sau (app crash, từ chối kết nối). **504**: nó **chờ quá lâu** không thấy server phía sau trả lời."
+  - id: be-003-c09
+    kind: qa
+    front: "HTTP/2 đã ghép nhiều stream trên một kết nối. Vì sao vẫn còn head-of-line blocking?"
+    back: "Vì chạy trên **TCP**, TCP giao byte đúng thứ tự: **một packet mất làm mọi stream cùng chờ** gửi lại."
+    extra: "HTTP/3 chạy trên QUIC (trong UDP datagram), tin cậy theo từng stream, nên mất packet của một stream không chặn stream khác."
+  - id: be-003-c10
+    kind: qa
+    front: "Trong HTTP/1.1, parser biết phần header đã hết nhờ đâu, và biết body dài bao nhiêu nhờ đâu?"
+    back: "Header hết ở **một dòng trống** (CRLF CRLF); độ dài body lấy từ **`Content-Length`** hoặc body được gửi theo **`Transfer-Encoding: chunked`**."
+
+questions:
+  - id: be-003-q01
+    kind: mcq
+    prompt: "Một thư viện HTTP client tự động retry khi kết nối đứt trước khi có response. Request nào retry tự động có thể gây hậu quả xấu?"
+    choices:
+      - "`POST /payments` với body số tiền"
+      - "`PUT /users/7` với toàn bộ thông tin user"
+      - "`DELETE /sessions/abc`"
+      - "`GET /orders?page=2`"
+    answerIndex: 0
+    explanation: "POST không idempotent: server có thể đã xử lý lần đầu, retry sẽ tạo thanh toán thứ hai. PUT và DELETE là idempotent (gửi lại vẫn cùng trạng thái cuối), GET còn là safe. Nhiều người nghĩ DELETE nguy hiểm vì 'xoá', nhưng xoá hai lần vẫn chỉ là đã xoá."
+    relatedCards: [be-003-c04, be-003-c05]
+  - id: be-003-q02
+    kind: mcq
+    prompt: "Load balancer có timeout 60 giây. App phía sau vẫn chạy nhưng đang kẹt chờ một query database mất 2 phút. User nhận status code nào?"
+    choices:
+      - "504 Gateway Timeout"
+      - "502 Bad Gateway"
+      - "503 Service Unavailable"
+      - "500 Internal Server Error"
+    answerIndex: 0
+    explanation: "Load balancer chờ quá thời hạn mà upstream không trả lời: 504. 502 là khi nó nhận về response không hợp lệ hoặc không kết nối được (vd app đã chết, từ chối kết nối); ở đây app vẫn sống, chỉ chậm. 503 là server báo tạm không phục vụ (quá tải, bảo trì)."
+    relatedCards: [be-003-c08]
+  - id: be-003-q03
+    kind: mcq
+    prompt: "Với HTTP/1.1, browser mở nhiều kết nối TCP song song tới cùng một host để tải CSS, JS, ảnh. Vì sao với HTTP/2 thì thường một kết nối là đủ?"
+    choices:
+      - "HTTP/2 xen kẽ nhiều stream trên một kết nối, không phải xếp hàng chờ nhau"
+      - "HTTP/2 nén header bằng HPACK nên các request đủ nhỏ để gửi lần lượt rất nhanh"
+      - "HTTP/2 chạy trên UDP nên không tốn bắt tay cho mỗi kết nối"
+      - "HTTP/1.1 không dùng lại kết nối, mỗi request phải mở một kết nối TCP mới"
+    answerIndex: 0
+    explanation: "Trên một kết nối HTTP/1.1, response phải về theo thứ tự request nên một response chậm chặn phía sau; browser lách bằng nhiều kết nối. HTTP/2 chia message thành frame và xen kẽ nhiều stream trên một kết nối. HPACK chỉ làm header nhỏ hơn, không bỏ được việc xếp hàng. HTTP/2 vẫn chạy trên TCP (UDP là HTTP/3), và HTTP/1.1 vốn đã dùng lại kết nối (persistent) mặc định."
+    relatedCards: [be-003-c09]
+  - id: be-003-q04
+    kind: free
+    prompt: "Bạn chạy `curl -v --http1.1 http://example.com/` và đưa output cho một bạn junior. Giải thích cho bạn ấy cấu trúc request/response bạn ấy đang thấy, và vì sao `Host` bắt buộc."
+    modelAnswer: "Các dòng `>` là request curl gửi đi: request-line `GET / HTTP/1.1` gồm method, đường dẫn và phiên bản, rồi các header như Host, User-Agent, Accept, cuối cùng là một dòng trống báo hết header (GET này không có body). Các dòng `<` là response: status-line `HTTP/1.1 200 OK` gồm phiên bản, status code và reason phrase, rồi các header như Content-Type cho biết body là HTML, rồi dòng trống và body. `Host` bắt buộc vì một IP có thể phục vụ nhiều domain, server cần biết request dành cho site nào; thiếu Host thì server phải trả 400."
+    rubric:
+      - "Nêu được request-line gồm method, request-target, phiên bản"
+      - "Nêu được header kết thúc bằng một dòng trống, sau đó là body (có thể không có)"
+      - "Nêu được status-line gồm phiên bản, status code, reason phrase, và vai trò của một header response (vd Content-Type)"
+      - "Giải thích Host bắt buộc vì một IP phục vụ nhiều domain"
+    relatedCards: [be-003-c02, be-003-c03, be-003-c10]

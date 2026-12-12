@@ -1,0 +1,89 @@
+cards:
+  - id: be-016-c01
+    kind: qa
+    front: "Theo Fielding, ràng buộc **stateless** của REST yêu cầu gì, và đổi lại được những tính chất nào?"
+    back: "Mỗi request phải **chứa mọi thông tin cần để hiểu nó**, session state nằm hoàn toàn ở client; đổi lại được **visibility, reliability, scalability**."
+    extra: "Giá phải trả: dữ liệu lặp lại trong mọi request (ví dụ token gửi kèm mỗi lần). Stateless không có nghĩa server không có database."
+  - id: be-016-c02
+    kind: qa
+    front: "Fielding thừa nhận cái giá nào của ràng buộc **uniform interface** trong REST?"
+    back: "Nó **làm giảm hiệu quả**: thông tin luôn truyền ở dạng chuẩn hoá chung, không tối ưu cho nhu cầu riêng của từng ứng dụng."
+    extra: "Đây là chỗ gRPC (binary, schema riêng) và GraphQL (client chọn field) đánh đổi khác REST."
+  - id: be-016-c03
+    kind: qa
+    front: "Trong REST của Fielding, ràng buộc nào là **tuỳ chọn**, và vì sao?"
+    back: "**Code-on-demand** (server gửi script cho client chạy), vì nó **làm giảm visibility** của tương tác."
+  - id: be-016-c04
+    kind: qa
+    front: "Trong REST, **resource** khác **representation** thế nào?"
+    back: "Resource là **thứ được đặt tên** (một ánh xạ thay đổi theo thời gian); representation là **chuỗi byte + metadata** thật sự đi qua mạng, ví dụ JSON của `/users/42` kèm `Content-Type`."
+  - id: be-016-c05
+    kind: qa
+    front: "Gửi `DELETE /orders/7` hai lần: lần đầu 200, lần hai 404. Theo RFC 9110, `DELETE` có còn idempotent không?"
+    back: "**Có**: idempotent nói về **tác động dự định lên trạng thái server** (đơn 7 không còn), không phải response giống nhau."
+  - id: be-016-c06
+    kind: qa
+    front: "`PUT` và `POST` khác nhau thế nào về ngữ nghĩa và tính idempotent (RFC 9110)?"
+    back: "`PUT` **tạo hoặc thay thế toàn bộ** state ở URI đích nên **idempotent**; `POST` để resource tự xử lý theo ngữ nghĩa riêng (thường tạo mới) nên **không idempotent**."
+    extra: "PUT tạo mới phải trả 201; thay thế trả 200 hoặc 204. PATCH (RFC 5789) không safe, không idempotent."
+  - id: be-016-c07
+    kind: qa
+    front: "Vì sao API có thể trả **404** thay vì 403 khi user hỏi đơn hàng của người khác?"
+    back: "RFC 9110 cho phép 404 khi server **không muốn tiết lộ** là resource tồn tại."
+    extra: "Trả 403 tức là xác nhận đơn hàng đó có thật. 401 và 403 được học kỹ ở bài Authentication."
+  - id: be-016-c08
+    kind: cloze
+    front: "Theo RFC 9110, response 405 Method Not Allowed phải kèm header {{c1::Allow}} liệt kê các method resource hỗ trợ."
+    back: "Allow: để client biết nên dùng method nào thay thế."
+  - id: be-016-c09
+    kind: qa
+    front: "`POST /orders` tạo thành công một đơn mới. Response chuẩn theo RFC 9110 nên trông thế nào?"
+    back: "**201 Created** kèm header **`Location`** trỏ tới resource mới (ví dụ `/orders/42`)."
+  - id: be-016-c10
+    kind: qa
+    front: "Theo Fielding (2008), vì sao một API JSON qua HTTP với URL đẹp nhưng client phải hard-code URL từ tài liệu vẫn **không** phải REST?"
+    back: "Vì thiếu **HATEOAS**: REST API phải vào được chỉ với **URI ban đầu**, không định nghĩa sẵn cấu trúc URL; client đi tiếp bằng **link trong response**."
+
+questions:
+  - id: be-016-q01
+    kind: mcq
+    prompt: "API của bạn lưu \"giỏ hàng đang xem\" trong RAM của từng instance và dựa vào sticky session để request sau quay về đúng instance. Ràng buộc REST nào bị vi phạm, và hậu quả trực tiếp là gì?"
+    choices:
+      - "Stateless: request bị trói vào một instance"
+      - "Cache: response chứa state phiên nên không cache được"
+      - "Layered system: client phải biết có load balancer đứng giữa"
+      - "Uniform interface: URI không còn định danh duy nhất resource"
+    answerIndex: 0
+    explanation: "Stateless yêu cầu mỗi request tự chứa đủ thông tin, session state ở client; giữ state phiên trên server khiến request bị trói vào một instance: không gửi được tới instance bất kỳ, khó scale ngang và mất giỏ hàng khi instance chết. Layered system không bị phá: client vẫn không cần biết có load balancer, chỉ là load balancer phải định tuyến cứng."
+    relatedCards: [be-016-c01]
+  - id: be-016-q02
+    kind: mcq
+    prompt: "Client gửi JSON đúng cú pháp nhưng `email` sai định dạng và `age` âm. Status code nào hợp nhất theo RFC 9110?"
+    choices:
+      - "422 Unprocessable Content"
+      - "400 Bad Request"
+      - "409 Conflict"
+      - "415 Unsupported Media Type"
+    answerIndex: 0
+    explanation: "422: server hiểu content type và cú pháp đúng, nhưng không xử lý được nội dung. 400 hợp với request sai cú pháp hay framing (JSON hỏng). 409 dành cho xung đột với trạng thái hiện tại của resource; 415 khi content type không được hỗ trợ."
+  - id: be-016-q03
+    kind: mcq
+    prompt: "Theo RFC 9110 và RFC 5789, nhóm method nào **vừa không safe vừa không idempotent**?"
+    choices:
+      - "POST và PATCH"
+      - "PUT và DELETE"
+      - "POST và PUT"
+      - "PATCH và DELETE"
+    answerIndex: 0
+    explanation: "PUT và DELETE không safe nhưng idempotent: lặp lại cho cùng trạng thái cuối. POST không idempotent; RFC 5789 ghi PATCH không safe cũng không idempotent (có thể viết cho idempotent nhưng chuẩn không bảo đảm)."
+    relatedCards: [be-016-c05, be-016-c06]
+  - id: be-016-q04
+    kind: free
+    prompt: "Một đồng nghiệp nói: \"REST chỉ là dùng JSON qua HTTP với GET/POST/PUT/DELETE.\" Dựa trên chương 5 luận án của Fielding, hãy giải thích REST thật sự là gì và chỉ ra chỗ phát biểu trên thiếu."
+    modelAnswer: "REST là một architectural style, tập ràng buộc Fielding thêm dần từ null style: client-server, stateless, cache, uniform interface, layered system và code-on-demand tuỳ chọn; mỗi ràng buộc đổi lấy một tính chất như scalability, visibility hay khả năng tiến hoá độc lập. Nó không gắn với JSON hay cả HTTP: chương 5 nói REST không giới hạn ở một giao thức, còn ngữ nghĩa safe/idempotent của method đến từ RFC 9110. Phát biểu trên bỏ qua stateless, cacheable response, và nhất là uniform interface với HATEOAS: client lẽ ra chỉ cần URI ban đầu và đi theo link trong response. Thực tế phần lớn API gọi là REST chỉ là HTTP API theo hướng resource, vì client hard-code URL từ tài liệu."
+    rubric:
+      - "Nêu được REST là architectural style, tập ràng buộc chứ không phải giao thức/định dạng"
+      - "Kể được ít nhất 4 ràng buộc (client-server, stateless, cache, uniform interface, layered, code-on-demand tuỳ chọn)"
+      - "Nêu được HATEOAS / hypermedia là phần bị thiếu: client vào từ URI đầu và đi theo link"
+      - "Nêu được REST không gắn với JSON hay một giao thức; ngữ nghĩa method là của HTTP (RFC 9110)"
+    relatedCards: [be-016-c01, be-016-c02, be-016-c10]

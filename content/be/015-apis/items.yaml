@@ -1,0 +1,82 @@
+cards:
+  - id: be-015-c01
+    kind: qa
+    front: "Vì sao app mobile nên gọi API của backend thay vì đọc thẳng database?"
+    back: "API là một **contract che cách cài đặt bên trong**: backend đổi schema, ngôn ngữ, logic mà client không gãy, miễn contract giữ nguyên; backend cũng kiểm soát được quyền truy cập."
+  - id: be-015-c02
+    kind: qa
+    front: "Ngoài URL và hình dạng JSON, vì sao API contract phải ghi rõ **ngữ nghĩa** như endpoint có idempotent không?"
+    back: "Để client biết **gọi lại khi lỗi mạng có an toàn không**."
+    extra: "Contract đầy đủ còn ghi lỗi trả về thế nào và điều kiện phi chức năng (xác thực, rate limit, timeout)."
+  - id: be-015-c03
+    kind: qa
+    front: "Server nhận yêu cầu xuất báo cáo mất 5 phút qua HTTP. Nên trả status code gì ngay, và client biết kết quả bằng cách nào?"
+    back: "**202 Accepted** kèm URL trạng thái; client **polling** URL đó, hoặc server gọi **webhook** khi xong."
+    extra: "RFC 9110: 202 cố ý không cam kết kết quả, và HTTP không có cách gửi lại status code khi việc async chạy xong."
+  - id: be-015-c04
+    kind: qa
+    front: "Client gửi request, mạng đứt trước khi nhận response. Vì sao client không thể biết server đã xử lý hay chưa?"
+    back: "Vì có hai khả năng không phân biệt được: **request mất trên đường đi**, hoặc server **đã xử lý xong nhưng response bị mất**."
+  - id: be-015-c05
+    kind: qa
+    front: "Theo RFC 9110, một HTTP method là **idempotent** nghĩa là gì?"
+    back: "Tác động **dự định** lên server của nhiều request giống hệt nhau **bằng** tác động của một request; vì vậy có thể tự động gửi lại khi lỗi kết nối."
+    extra: "Idempotent: PUT, DELETE và các method safe (GET, HEAD, OPTIONS, TRACE)."
+  - id: be-015-c06
+    kind: qa
+    front: "Làm thế nào để `POST /payments` retry được mà không trừ tiền hai lần?"
+    back: "Dùng **idempotency key**: client sinh một UUID cho mỗi ý định, gửi trong header `Idempotency-Key` và dùng **lại đúng key đó** khi retry; server gặp key cũ thì trả kết quả đã lưu."
+    extra: "Header đang là IETF draft (draft-09), chưa phải RFC. Stripe API v1: lưu cả response 500, key xoá sau ít nhất 24 giờ."
+  - id: be-015-c07
+    kind: qa
+    front: "Với idempotency key, client retry với **cùng key nhưng payload khác**. Bản nháp IETF đề xuất server trả gì?"
+    back: "**422**: key đã gắn với một request khác, nên từ chối thay vì làm lại hay trả nhầm kết quả. (Retry khi request gốc còn đang chạy ⇒ 409.)"
+  - id: be-015-c08
+    kind: qa
+    front: "Đổi tên field `name` thành `full_name` trong response API có phải breaking change không?"
+    back: "**Có**: đổi tên tương đương **xoá field cũ + thêm field mới**, client cũ đọc `name` sẽ nhận giá trị rỗng/undefined hoặc lỗi parse, tuỳ ngôn ngữ. Còn thêm field mới thì không breaking."
+
+questions:
+  - id: be-015-q01
+    kind: mcq
+    prompt: "HTTP client library của bạn có tuỳ chọn tự động retry khi lỗi kết nối. Request nào an toàn nhất để bật retry tự động mà không cần cơ chế gì thêm?"
+    choices:
+      - "`PUT /users/42/avatar` thay ảnh đại diện"
+      - "`POST /orders` tạo đơn hàng"
+      - "`POST /payments` trừ tiền, nhưng chỉ retry 1 lần"
+      - "`PATCH /counters/7` với body `{\"op\": \"increment\"}`"
+    answerIndex: 0
+    explanation: "PUT là idempotent theo RFC 9110: gửi lại thì trạng thái cuối giống nhau. POST không idempotent, retry dù 1 lần vẫn có thể tạo đơn hoặc trừ tiền hai lần nếu không có idempotency key. PATCH tăng counter cũng không idempotent."
+    relatedCards: [be-015-c05, be-015-c06]
+  - id: be-015-q02
+    kind: mcq
+    prompt: "Thay đổi nào sau đây trên response của một API public **không** buộc phải ra version mới?"
+    choices:
+      - "Thêm field `avatar_url`"
+      - "Đổi `price` từ number sang string"
+      - "Đổi tên `name` thành `full_name`"
+      - "Đổi giá trị mặc định của `page_size` từ 20 thành 50"
+    answerIndex: 0
+    explanation: "Thêm field là backward-compatible: client cũ bỏ qua field lạ. Đổi kiểu, đổi tên (= xoá + thêm) và đổi hành vi mặc định đều breaking theo Google AIP-180. Đổi default dễ bị bỏ sót vì contract 'trông' không đổi."
+    relatedCards: [be-015-c08]
+  - id: be-015-q03
+    kind: mcq
+    prompt: "Stripe (API v1) nhận `POST` có idempotency key, lần đầu server lỗi 500. Client retry với cùng key. Điều gì xảy ra?"
+    choices:
+      - "Stripe trả lại đúng response 500 đã lưu"
+      - "Stripe chạy lại request vì lần trước thất bại"
+      - "Stripe trả 409 vì key đã tồn tại"
+      - "Stripe bỏ qua key vì chỉ lưu response thành công"
+    answerIndex: 0
+    explanation: "Tài liệu Stripe: với API v1, kết quả đầu tiên (status code và body) được lưu khi endpoint đã bắt đầu chạy, và retry với cùng key trả lại response đã lưu, kể cả 500. 409 trong bản nháp IETF dành cho lúc request gốc còn đang xử lý."
+    relatedCards: [be-015-c06]
+  - id: be-015-q04
+    kind: free
+    prompt: "Bạn thiết kế endpoint chuyển tiền giữa hai tài khoản, gọi từ app mobile qua mạng 4G chập chờn. Hãy giải thích vấn đề khi mạng đứt giữa chừng và thiết kế contract để client retry an toàn."
+    modelAnswer: "Khi mạng đứt sau lúc gửi, client không phân biệt được request mất trên đường hay server đã chuyển tiền và chỉ mất response. Chuyển tiền dùng POST, không idempotent, nên retry mù có thể chuyển hai lần. Contract nên yêu cầu client sinh một idempotency key (UUID) cho mỗi lần chuyển, gửi trong header Idempotency-Key và dùng lại đúng key đó khi retry. Server lưu key cùng kết quả: gặp lại key với cùng payload thì trả lại kết quả cũ, cùng key khác payload thì từ chối (422), request gốc còn đang chạy thì báo 409. Key được giữ trong một khoảng thời gian (Stripe: ít nhất 24 giờ), và contract phải ghi rõ các hành vi này."
+    rubric:
+      - "Nêu được sự mơ hồ: client không biết request bị mất hay response bị mất"
+      - "Nêu được POST không idempotent nên retry mù có thể chuyển tiền hai lần"
+      - "Đề xuất idempotency key do client sinh, gửi kèm và dùng lại khi retry; server lưu và trả lại kết quả cũ"
+      - "Xử lý trường hợp biên: cùng key khác payload bị từ chối, hoặc request gốc đang chạy, hoặc thời hạn giữ key"
+    relatedCards: [be-015-c04, be-015-c06, be-015-c07]

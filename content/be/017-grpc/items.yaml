@@ -1,0 +1,95 @@
+cards:
+  - id: be-017-c01
+    kind: qa
+    front: "Trong protobuf, vì sao một field đã dùng thì **không được đổi field number** (ví dụ `int32 id = 1` thành `= 4`)?"
+    back: "Trên dây, field được nhận diện bằng **field number** chứ không bằng tên; đổi số thì bên còn chạy code cũ đọc nhầm hoặc bỏ qua dữ liệu."
+    extra: "Đổi *tên* field không ảnh hưởng dạng nhị phân (nhưng làm gãy JSON mapping, vì JSON của protobuf dùng tên field). Xoá field thì nên `reserved` số đó để không ai tái dùng."
+  - id: be-017-c02
+    kind: cloze
+    front: "Protobuf mã hoá `GetUserRequest { id: 150 }` (field 1, `int32`) thành đúng 3 byte: {{c1::08 96 01}}."
+    back: "**08 96 01**: `08` là tag `(1 << 3) | 0` (field 1, wire type VARINT), `96 01` là varint của 150."
+  - id: be-017-c03
+    kind: qa
+    front: "Trong varint của protobuf, bit cao nhất (MSB) của mỗi byte dùng để làm gì?"
+    back: "Là **continuation bit**: bằng 1 nghĩa là còn byte tiếp theo, bằng 0 là byte cuối; 7 bit còn lại chứa dữ liệu, nhóm thấp đi trước (little-endian)."
+    extra: "150 = 1001 0110 ⇒ nhóm thấp 0010110 + MSB 1 = 0x96, nhóm sau 1 + MSB 0 = 0x01. Số nhỏ (< 128) chỉ tốn 1 byte."
+  - id: be-017-c04
+    kind: qa
+    front: "Server gRPC thêm field mới (field 3) vào message, client cũ chưa cập nhật `.proto`. Client cũ đọc response thế nào?"
+    back: "Field 3 thành **unknown field**: client cũ bỏ qua nó và đọc các field còn lại bình thường, nên hai bên nâng cấp lệch nhau vẫn chạy."
+    extra: "Ngược lại, field bị thiếu trong dữ liệu thì đọc ra giá trị mặc định: 0, chuỗi rỗng, false."
+  - id: be-017-c05
+    kind: qa
+    front: "Một lời gọi gRPC được ánh xạ lên HTTP/2 như thế nào (method, path, nơi chứa status)?"
+    back: "Mỗi lời gọi là **một HTTP/2 stream**: `POST /Service/Method`, `content-type: application/grpc`, và kết quả nằm ở **trailers** (`grpc-status`, `grpc-message`)."
+    extra: "Spec yêu cầu `grpc-status` luôn nằm trong trailers, kể cả khi OK (0). Body là các Length-Prefixed-Message: 1 byte cờ nén + 4 byte độ dài big-endian + message."
+  - id: be-017-c06
+    kind: qa
+    front: "Vì sao HTTP/2 chạy được nhiều request song song trên **một** kết nối TCP mà không lẫn dữ liệu?"
+    back: "Mỗi request/response là một **stream** riêng; mỗi frame mang **stream id** trong header 9 byte, nên frame của nhiều stream xen kẽ mà bên nhận vẫn tách đúng."
+    extra: "RFC 9113: stream do client mở dùng số lẻ. HTTP/2 không giải quyết head-of-line blocking ở tầng TCP: mất một gói thì mọi stream cùng chờ."
+  - id: be-017-c07
+    kind: qa
+    front: "Trong gRPC, khi nào bạn chọn **client streaming** thay vì unary?"
+    back: "Khi client cần gửi **nhiều message** (ví dụ upload từng chunk, đẩy loạt metric) rồi nhận **một** response tổng kết ở cuối."
+    extra: "Khai báo: `rpc Upload(stream Chunk) returns (Summary)`. Server streaming là ngược lại; bidirectional là hai chiều độc lập, thứ tự trong mỗi chiều được giữ."
+  - id: be-017-c08
+    kind: qa
+    front: "Client gRPC không đặt deadline, server bị treo. Chuyện gì xảy ra?"
+    back: "Mặc định gRPC **không có deadline**, nên client có thể chờ gần như mãi mãi; phải luôn tự đặt deadline, hết hạn thì nhận `DEADLINE_EXCEEDED`."
+    extra: "Khi hết hạn, server tự đánh dấu lời gọi `CANCELLED`, nhưng code server phải tự dừng việc đang làm. Cancel không rollback thay đổi đã xảy ra."
+  - id: be-017-c09
+    kind: qa
+    front: "Vì sao gRPC gửi deadline dưới dạng **timeout còn lại** (`grpc-timeout: 500m`) chứ không phải thời điểm tuyệt đối?"
+    back: "Để tránh **lệch đồng hồ** giữa các máy; mỗi hop trừ thời gian đã trôi qua rồi chuyển phần còn lại cho lời gọi tiếp theo (deadline propagation)."
+    extra: "Java và Go lan truyền deadline mặc định; một số ngôn ngữ như C++ phải bật tay."
+  - id: be-017-c10
+    kind: qa
+    front: "Vì sao JavaScript trong trình duyệt không gọi thẳng được gRPC server, và giải pháp là gì?"
+    back: "Trình duyệt không cho điều khiển **frame HTTP/2** (và trailers) ở mức gRPC cần; dùng **gRPC-Web** qua một proxy (mặc định Envoy) dịch sang gRPC thật."
+    extra: "gRPC-Web đặt trailers vào body, đánh dấu bằng MSB của byte cờ. Hỗ trợ unary và server streaming (chế độ grpcwebtext); client streaming và bidi chưa hỗ trợ."
+
+questions:
+  - id: be-017-q01
+    kind: mcq
+    prompt: "Message protobuf `message Req { int32 id = 1; }` với `id = 150`. Ba byte trên dây `08 96 01` có nghĩa gì?"
+    choices:
+      - "`08` là tag của field 1, `96 01` là varint của 150"
+      - "`08` là độ dài message, `96 01` là 150 viết big-endian"
+      - "`08` là mã kiểu int32, `96 01` là tên field đã nén"
+      - "`08 96` là giá trị 150, còn `01` là field number của id"
+    answerIndex: 0
+    explanation: "Tag = (field_number << 3) | wire_type = (1 << 3) | 0 = 8 (field 1, wire type VARINT). 150 dạng varint: 7 bit thấp + continuation bit = 0x96, phần còn lại = 0x01. Đáp án 'độ dài + big-endian' nhầm với lớp gRPC: tiền tố độ dài 4 byte big-endian nằm ở Length-Prefixed-Message, bọc ngoài message protobuf."
+    relatedCards: [be-017-c02, be-017-c03]
+  - id: be-017-q02
+    kind: mcq
+    prompt: "Team frontend muốn gọi trực tiếp một gRPC service bằng bidirectional streaming từ trình duyệt qua gRPC-Web. Nhận xét nào đúng?"
+    choices:
+      - "Không được: gRPC-Web chưa hỗ trợ client/bidi streaming"
+      - "Được, vì trình duyệt hiện đại đều đã hỗ trợ HTTP/2"
+      - "Được, chỉ cần bật header `te: trailers` khi gọi fetch"
+      - "Không được, vì gRPC-Web chỉ hỗ trợ đúng kiểu gọi unary"
+    answerIndex: 0
+    explanation: "Trình duyệt nói HTTP/2 nhưng không mở frame HTTP/2 cho JavaScript, nên gRPC-Web là giao thức riêng qua proxy. Theo README grpc-web, unary được hỗ trợ, server streaming được hỗ trợ ở chế độ grpcwebtext, còn client và bidi streaming chưa. 'Chỉ unary' sai vì server streaming vẫn được."
+    relatedCards: [be-017-c10]
+  - id: be-017-q03
+    kind: mcq
+    prompt: "Chuỗi gọi A → B → C bằng gRPC. A đặt deadline 1 giây và hết hạn sau khi B đã gọi sang C. Nếu deadline được lan truyền, C nhận được gì?"
+    choices:
+      - "Deadline còn lại, sau khi trừ thời gian đã trôi qua"
+      - "Deadline mới 1 giây, tính lại từ lúc B gọi sang C"
+      - "Không có deadline, vì deadline chỉ áp cho hop đầu tiên"
+      - "Thời điểm hết hạn tuyệt đối theo đồng hồ của A"
+    answerIndex: 0
+    explanation: "gRPC chuyển deadline thành timeout đã trừ phần thời gian trôi qua và gửi trong grpc-timeout, nên C biết còn bao lâu và bị huỷ cùng lúc. Gửi thời điểm tuyệt đối thì dễ sai vì lệch đồng hồ giữa các máy, đó là lý do gRPC không làm vậy."
+    relatedCards: [be-017-c08, be-017-c09]
+  - id: be-017-q04
+    kind: free
+    prompt: "Đồng nghiệp đề xuất chuyển toàn bộ API (kể cả API public cho web app và đối tác) từ REST + JSON sang gRPC \"vì nhanh hơn\". Hãy giải thích vì sao gRPC nhanh hơn, và vì sao không nên chuyển toàn bộ."
+    modelAnswer: "gRPC nhanh hơn chủ yếu vì protobuf mã hoá nhị phân: gửi field number + varint thay cho tên field và số dạng text, nên payload nhỏ và parse nhanh (id=150 chỉ 3 byte). Nó chạy trên HTTP/2, nhiều lời gọi multiplex thành các stream trên một kết nối TCP và hỗ trợ streaming hai chiều. Nhưng trình duyệt không điều khiển được frame HTTP/2, nên web app phải dùng gRPC-Web qua proxy, và gRPC-Web chưa hỗ trợ client/bidi streaming. Đối tác bên ngoài cũng cần file .proto và công cụ riêng, không thử nhanh bằng curl, byte nhị phân khó debug, và mọi lời gọi đều là POST nên không tận dụng được cache HTTP theo URL. Hợp lý là dùng gRPC cho service-to-service nội bộ và giữ REST/JSON cho API public."
+    rubric:
+      - "Nêu được protobuf nhị phân (field number + varint, không gửi tên field) làm payload nhỏ, parse nhanh"
+      - "Nêu được HTTP/2 multiplex nhiều lời gọi thành stream trên một kết nối và hỗ trợ streaming"
+      - "Nêu được trình duyệt cần gRPC-Web + proxy (và giới hạn streaming), không gọi gRPC trực tiếp"
+      - "Nêu được ít nhất một nhược điểm khác cho API public: khó debug/curl, cần .proto, hoặc khó cache HTTP vì mọi lời gọi là POST"
+    relatedCards: [be-017-c02, be-017-c05, be-017-c10]

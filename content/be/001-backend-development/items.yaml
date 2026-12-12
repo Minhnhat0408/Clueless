@@ -1,0 +1,60 @@
+cards:
+  - id: be-001-c01
+    kind: qa
+    front: "Frontend đã kiểm tra số lượng và giá trong form. Vì sao backend vẫn phải kiểm tra lại?"
+    back: "Vì code frontend chạy trên **máy người dùng**, ai cũng sửa được (DevTools, gọi API trực tiếp); chỉ backend chạy trên server bạn kiểm soát nên mới đáng tin."
+  - id: be-001-c02
+    kind: qa
+    front: "Authentication và authorization khác nhau thế nào trong một request tới backend?"
+    back: "**Authentication**: xác định *đây là ai* (từ token, cookie). **Authorization**: kiểm tra *người đó có được làm việc này không*."
+  - id: be-001-c03
+    kind: qa
+    front: "Vì sao gửi email xác nhận đơn hàng thường được đưa vào queue cho background job, thay vì gửi trong request đặt hàng?"
+    back: "Để người dùng **không phải chờ** server mail chậm, và nếu gửi lỗi thì job **thử lại** được mà không làm hỏng việc đặt hàng."
+  - id: be-001-c04
+    kind: qa
+    front: "Khi đặt hàng, \"trừ tồn kho\" và \"tạo đơn\" phải cùng thành công hoặc cùng thất bại. Backend dùng cơ chế gì của database để đảm bảo?"
+    back: "**Transaction**: gom nhiều thao tác thành một đơn vị; lỗi giữa chừng thì rollback toàn bộ."
+  - id: be-001-c05
+    kind: qa
+    front: "Trong backend, \"API\" đóng vai trò gì giữa client và server?"
+    back: "Là **hợp đồng**: URL, method, định dạng request/response (thường JSON) và status code mà client dựa vào để gọi và xử lý kết quả."
+  - id: be-001-c06
+    kind: qa
+    front: "Một API backend đang chạy trả JSON có field `total`. Vì sao đổi tên nó thành `totalPrice` có thể làm hỏng app mobile đang dùng API?"
+    back: "Vì API là **hợp đồng**: app cũ vẫn đọc `total` và giờ không thấy nó, nên đây là **breaking change**."
+    extra: "Cách an toàn: thêm field mới song song, giữ field cũ đến khi client cũ hết dùng, hoặc tách version API."
+
+questions:
+  - id: be-001-q01
+    kind: mcq
+    prompt: "Một API tạo đơn hàng mất 4 giây, chủ yếu vì chờ tạo hoá đơn PDF và gửi email. Cách cải thiện hợp lý nhất?"
+    choices:
+      - "Trả response ngay sau khi ghi đơn, đẩy PDF và email vào queue"
+      - "Chuyển việc tạo PDF và gửi email sang frontend để server nhẹ bớt"
+      - "Tăng timeout của client lên 10 giây để request không bị cắt giữa chừng"
+      - "Bỏ transaction để ghi database nhanh hơn"
+    answerIndex: 0
+    explanation: "Việc chậm và có thể thử lại nên chạy sau khi đã trả response, qua queue. Đưa sang frontend làm lộ logic và không đáng tin. Tăng timeout chỉ che triệu chứng. Bỏ transaction đánh đổi tính đúng của dữ liệu và không đụng tới nguyên nhân chậm."
+    relatedCards: [be-001-c03, be-001-c04]
+  - id: be-001-q02
+    kind: mcq
+    prompt: "Form đặt hàng chỉ cho chọn số lượng 1–10 và hiển thị giá lấy từ server. Một người dùng gọi thẳng `POST /orders` với `quantity: -5` và `price: 1`. Chỗ nào phải chặn?"
+    choices:
+      - "Backend: kiểm tra lại số lượng và tự tính giá từ database"
+      - "Frontend: thêm validation chặt hơn và làm rối (minify) code JavaScript"
+      - "Không cần: request không đi qua form thì app không gửi được"
+      - "Database: cột `quantity` kiểu số nên tự từ chối số âm"
+    answerIndex: 0
+    explanation: "Ai cũng gọi được API trực tiếp (curl, DevTools), nên validation ở frontend chỉ là tiện cho người dùng; giá và số lượng phải được backend kiểm tra và tính lại. Làm rối code frontend không ngăn được việc gọi API. Kiểu số không chặn số âm, và giá do client gửi lên thì không bao giờ được tin."
+    relatedCards: [be-001-c01]
+  - id: be-001-q03
+    kind: free
+    prompt: "Giải thích cho một bạn mới vào nghề: khi người dùng bấm \"Đặt hàng\", backend làm những gì từ lúc nhận request tới lúc trả kết quả? Nêu ít nhất các mảnh chính và vai trò của chúng."
+    modelAnswer: "Request đi qua mạng (DNS, kết nối TCP/TLS, HTTPS) tới server, nơi API định tuyến nó tới đúng handler. Backend xác thực người dùng (authentication) và kiểm tra quyền (authorization), vì frontend không đáng tin. Business logic kiểm tra giỏ, tính giá, rồi ghi đơn và trừ tồn kho vào database trong một transaction để không bị nửa vời. Việc chậm như gửi email được đẩy vào queue cho background job xử lý sau, rồi API trả 201 kèm JSON với status code đúng."
+    rubric:
+      - "Nêu được request tới API/server qua HTTP(S) và được định tuyến tới handler"
+      - "Nêu được bước auth: xác định là ai và có quyền không, làm ở backend vì frontend không đáng tin"
+      - "Nêu được ghi database (lý tưởng: trong transaction để tránh dữ liệu nửa vời)"
+      - "Nêu được việc chậm như email đưa sang queue/background job, trả response không chờ"
+    relatedCards: [be-001-c02, be-001-c03, be-001-c04]

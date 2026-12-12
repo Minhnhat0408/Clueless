@@ -1,0 +1,85 @@
+cards:
+  - id: be-002-c01
+    kind: qa
+    front: "Vì sao Internet chặt dữ liệu thành packet thay vì giữ một đường dây riêng cho mỗi kết nối như điện thoại cổ?"
+    back: "Để nhiều kết nối **chia sẻ chung đường truyền**: không ai giữ chỗ khi đang im lặng."
+    extra: "Thêm lợi ích: router quyết định đường cho từng packet, nên một đoạn cáp hỏng thì packet sau được đẩy sang đường khác. Hệ quả: packet của cùng một file có thể đi đường khác nhau và tới không theo thứ tự."
+  - id: be-002-c02
+    kind: qa
+    front: "Trong mô hình TCP/IP, router đọc tới tầng nào của packet để quyết định gửi đi đâu?"
+    back: "Tầng **Internet (IP)**: router đọc **IP đích** trong IP header; nó không cần hiểu TCP hay HTTP bên trong."
+  - id: be-002-c03
+    kind: qa
+    front: "Encapsulation là gì khi một HTTP request được gửi đi?"
+    back: "Mỗi tầng **bọc dữ liệu của tầng trên vào header của mình**: HTTP trong TCP segment (port), trong IP packet (IP, TTL), trong frame của link (MAC chặng kế); bên nhận bóc ngược lại."
+  - id: be-002-c04
+    kind: qa
+    front: "Routing table có cả `104.0.0.0/8` và `104.20.0.0/16`. Packet tới `104.20.23.154` đi theo dòng nào và vì sao?"
+    back: "Dòng **`104.20.0.0/16`**: router chọn prefix **khớp dài nhất** (cụ thể nhất)."
+  - id: be-002-c05
+    kind: qa
+    front: "Điều gì xảy ra với trường TTL trong IP header mỗi khi packet đi qua một router, và vì sao cần nó?"
+    back: "Router **giảm TTL ít nhất 1**; về 0 thì packet bị **vứt bỏ**. Nhờ vậy packet lạc vào vòng lặp định tuyến không sống mãi."
+  - id: be-002-c06
+    kind: qa
+    front: "Một router quá tải vứt bỏ packet của bạn. Ai phát hiện và gửi lại?"
+    back: "**TCP ở hai đầu** (dựa vào số thứ tự và ACK); IP là **best effort**, không có cơ chế bảo đảm tin cậy, router không gửi lại."
+  - id: be-002-c07
+    kind: cloze
+    front: "`traceroute` gửi packet với TTL = 1, 2, 3…; router làm TTL về 0 gửi lại thông báo ICMP {{c1::time exceeded}}, lộ ra địa chỉ của hop đó."
+    back: "**Time exceeded**: đó là cách traceroute 'nhìn thấy' từng router trên đường đi."
+    extra: "Dòng `*` thường chỉ là router không trả ICMP, không có nghĩa là mất kết nối."
+  - id: be-002-c08
+    kind: qa
+    front: "Vì sao laptop có IP `192.168.1.15` vẫn vào được Internet, dù dải này không được định tuyến trên Internet?"
+    back: "Router nhà làm **NAT**: đổi IP nguồn private (và port) thành **public IP** của router khi packet ra ngoài, rồi dịch ngược khi response về."
+    extra: "Nhiều máy chung một public IP được phân biệt nhờ port mới mà router gán (NAPT/PAT). RFC 1918 dành ba dải private: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16."
+  - id: be-002-c09
+    kind: qa
+    front: "Giữa các nhà mạng (Autonomous System), BGP chọn đường cho packet dựa trên gì?"
+    back: "Dựa trên **AS path** (đi qua những AS nào) và **chính sách** của từng AS (giá, đối tác), không nhất thiết là đường ngắn nhất về địa lý."
+
+questions:
+  - id: be-002-q01
+    kind: mcq
+    prompt: "Một file 10 MB được gửi qua Internet. Phát biểu nào đúng về các packet của nó?"
+    choices:
+      - "Các packet có thể đi đường khác nhau và tới không theo thứ tự; TCP ở máy nhận sắp xếp lại"
+      - "Mọi packet bắt buộc đi cùng một đường đã được dành riêng từ đầu kết nối"
+      - "Router cuối cùng trước server ghép lại file hoàn chỉnh rồi mới chuyển cho server"
+      - "IP bảo đảm packet tới đúng thứ tự, TCP chỉ lo mã hoá"
+    answerIndex: 0
+    explanation: "Router xử lý từng packet độc lập nên đường đi và thứ tự tới có thể khác nhau; TCP ở hai đầu dùng số thứ tự để sắp lại và gửi lại phần mất. 'Đường dành riêng' là mô hình chuyển mạch kênh của điện thoại cổ, không phải Internet; IP là best effort, không bảo đảm thứ tự."
+    relatedCards: [be-002-c01, be-002-c06]
+  - id: be-002-q02
+    kind: mcq
+    prompt: "Kết quả `traceroute` có một dòng `6  *` rồi các hop 7, 8 vẫn hiện bình thường và tới đích. Kết luận hợp lý nhất?"
+    choices:
+      - "Router ở hop 6 không trả ICMP, nhưng vẫn chuyển packet bình thường"
+      - "Mạng bị đứt ở hop 6, packet từ hop 7 trở đi là đi đường vòng qua AS khác"
+      - "Hop 6 là firewall chặn mọi traffic tới server"
+      - "TTL của packet đã hết ở hop 6 nên traceroute dừng tại đó"
+    answerIndex: 0
+    explanation: "Các hop sau vẫn trả lời và tới được đích, nên packet có đi qua hop 6; chỉ là router đó không trả ICMP (cấu hình phổ biến). Nếu đứt hay bị chặn thật thì các hop sau cũng không hiện ra."
+    relatedCards: [be-002-c07]
+  - id: be-002-q03
+    kind: mcq
+    prompt: "Router nhận packet tới `10.1.2.3`. Routing table có `0.0.0.0/0 → ISP`, `10.0.0.0/8 → R1`, `10.1.0.0/16 → R2`. Packet đi đâu?"
+    choices:
+      - "R2, vì `10.1.0.0/16` là prefix khớp dài nhất"
+      - "R1, vì `10.0.0.0/8` là dòng khớp đầu tiên trong bảng"
+      - "ISP, vì `0.0.0.0/0` khớp mọi địa chỉ"
+      - "Bị vứt vì có nhiều dòng cùng khớp"
+    answerIndex: 0
+    explanation: "Cả ba dòng đều khớp, router chọn dòng cụ thể nhất (/16). Thứ tự dòng trong bảng không quyết định; `0.0.0.0/0` là default route, chỉ dùng khi không có dòng nào cụ thể hơn."
+    relatedCards: [be-002-c04]
+  - id: be-002-q04
+    kind: free
+    prompt: "Giải thích cho một bạn mới vào nghề: từ lúc laptop ở nhà gửi một HTTP request tới server ở nước khác, packet đi qua những gì và mỗi chặng làm gì? Ai lo việc packet bị mất?"
+    modelAnswer: "HTTP request được bọc qua các tầng: TCP thêm port, IP thêm IP nguồn/đích và TTL, tầng link thêm frame để đi chặng đầu. Packet tới router nhà, router làm NAT đổi IP private (và port nguồn) thành public IP rồi đẩy lên mạng ISP. Mỗi router dọc đường chỉ đọc IP đích, tra routing table theo prefix khớp dài nhất, giảm TTL và chuyển sang hop kế; giữa các nhà mạng (AS), đường đi được chọn nhờ BGP theo AS path và chính sách. Tới server, các tầng được bóc ra để ứng dụng đọc HTTP. IP là best effort nên packet có thể mất; TCP ở hai đầu phát hiện qua số thứ tự/ACK và gửi lại."
+    rubric:
+      - "Nêu được encapsulation qua các tầng (HTTP trong TCP trong IP trong frame)"
+      - "Nêu được NAT ở router nhà đổi private IP (và port) thành public IP để ra ISP"
+      - "Nêu được mỗi router chỉ quyết định hop kế dựa trên IP đích và routing table (có thể nhắc TTL hoặc BGP giữa các AS)"
+      - "Nêu được IP là best effort, TCP ở hai đầu lo phát hiện mất và gửi lại"
+    relatedCards: [be-002-c03, be-002-c06, be-002-c08]

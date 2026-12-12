@@ -1,0 +1,67 @@
+cards:
+  - id: be-011-c01
+    kind: qa
+    front: "`git fetch origin` thay đổi những gì trong repo local?"
+    back: "Tải object mới và dời **remote-tracking branch** (`origin/main`…); **không đụng** branch local và thư mục làm việc."
+    extra: "`git pull` về cơ bản là `git fetch` rồi `git merge` vào branch hiện tại (hoặc rebase, tuỳ cấu hình `pull.rebase`; khi hai bên rẽ nhánh mà chưa cấu hình, Git bắt bạn chọn)."
+  - id: be-011-c02
+    kind: qa
+    front: "`origin/main` trong repo local của bạn thực chất là gì?"
+    back: "Một ref **chỉ đọc** ghi nhớ `main` trên remote `origin` ở commit nào **tại lần giao tiếp mạng gần nhất**; nó có thể đã cũ."
+  - id: be-011-c03
+    kind: qa
+    front: "Pull request (GitHub) / merge request (GitLab) có phải tính năng của Git không?"
+    back: "**Không**: là tính năng của **nền tảng hosting**, một đề xuất gộp head/source branch vào base branch kèm diff, comment, approve và kết quả CI."
+  - id: be-011-c04
+    kind: qa
+    front: "Với GitHub Actions event `pull_request`, workflow chạy trên commit nào?"
+    back: "Trên **merge commit thử** của PR (`refs/pull/<số>/merge`), tức kết quả nếu gộp vào base, không chỉ đầu head branch."
+    extra: "Muốn commit đầu head branch thì dùng `github.event.pull_request.head.sha`. Mặc định chạy khi PR `opened`, `synchronize`, `reopened`."
+  - id: be-011-c05
+    kind: qa
+    front: "Vì sao PR từ fork trên GitHub không lấy được secret của repo qua workflow CI?"
+    back: "Workflow từ fork **không được truyền secret** và `GITHUB_TOKEN` chỉ có **quyền đọc**, để người ngoài không trích xuất credential bằng cách sửa workflow trong PR."
+    extra: "Riêng event `pull_request_target` chạy với quyền và secret của repo gốc, nên không được checkout và chạy code từ fork trong đó."
+  - id: be-011-c06
+    kind: qa
+    front: "Protected branch `main` bật \"require status checks\". PR có test đỏ nhưng đủ approve thì sao?"
+    back: "**Không merge được**: status check bắt buộc phải successful, skipped hoặc neutral, độc lập với số approve."
+  - id: be-011-c07
+    kind: qa
+    front: "GitHub có ba cách merge PR. Cách nào giữ lịch sử thẳng mà vẫn giữ từng commit riêng?"
+    back: "**Rebase and merge**: áp từng commit lên base, không có merge commit (commit có hash mới)."
+    extra: "Merge commit: giữ mọi commit + merge commit. Squash and merge: gom thành một commit."
+
+questions:
+  - id: be-011-q01
+    kind: mcq
+    prompt: "Bạn chạy `git fetch origin` rồi mở file trong editor. Nội dung file so với trước khi fetch thế nào?"
+    choices:
+      - "Không đổi; chỉ remote-tracking branch như `origin/main` bị dời"
+      - "Đã có code mới nhất từ server vì fetch tự merge vào branch hiện tại"
+      - "Đã có code mới, nhưng ở dạng thay đổi chưa commit"
+      - "Bị đánh dấu conflict nếu server có thay đổi cùng file"
+    answerIndex: 0
+    explanation: "Fetch chỉ tải object và dời remote-tracking branch; nó không sửa working directory. Merge vào branch hiện tại là việc của `git pull` (fetch + merge) hoặc `git merge origin/main`."
+    relatedCards: [be-011-c01, be-011-c02]
+  - id: be-011-q02
+    kind: mcq
+    prompt: "Branch `feature` của bạn chạy test xanh ở local, nhưng CI của PR (GitHub Actions, event `pull_request`) báo đỏ. Giải thích hợp lý nhất?"
+    choices:
+      - "CI chạy trên merge commit thử với `main` mới nhất"
+      - "CI chạy trên commit đầu tiên của branch, nên bỏ sót bản sửa sau"
+      - "GitHub chạy test trên bản `main` cũ, chụp lúc bạn tạo branch"
+      - "Event `pull_request` chỉ chạy lint và build, không chạy test"
+    answerIndex: 0
+    explanation: "Với `pull_request`, GITHUB_SHA là merge commit của merge branch `refs/pull/N/merge`: code của bạn đã gộp với `main` hiện tại, và thay đổi mới trên `main` có thể xung đột về logic với code của bạn. Không phải bản `main` cũ: đó chính là lý do CI có thể bắt lỗi mà local không thấy."
+    relatedCards: [be-011-c04]
+  - id: be-011-q03
+    kind: free
+    prompt: "Team mới chuyển sang GitHub và hỏi: \"Làm sao để không ai đẩy code chưa review hoặc làm hỏng test vào `main`?\" Hãy mô tả quy trình và cơ chế nền tảng hỗ trợ."
+    modelAnswer: "Mọi thay đổi đi qua branch riêng và pull request vào `main`: PR cho thấy diff, cho reviewer comment từng dòng và approve. Khi PR được mở hoặc có commit mới, nền tảng phát event để CI chạy test trên kết quả gộp thử với base. Bật protected branch cho `main`: bắt buộc số approve tối thiểu, bắt buộc status check CI phải pass, có thể bắt resolve mọi conversation. Đồng thời giới hạn quyền push trực tiếp, giữ force push và xoá branch ở trạng thái tắt, để không ai đi vòng qua PR."
+    rubric:
+      - "Nêu được luồng branch riêng → pull request vào main, review và approve trên PR"
+      - "Nêu được CI tự chạy khi PR mở/cập nhật (event, chạy trên kết quả gộp)"
+      - "Nêu được protected branch bắt buộc approve và status check pass trước khi merge"
+      - "Nêu được chặn push trực tiếp/force push vào main"
+    relatedCards: [be-011-c03, be-011-c04, be-011-c06]

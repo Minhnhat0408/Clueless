@@ -1,0 +1,90 @@
+cards:
+  - id: be-005-c01
+    kind: qa
+    front: "Trong DNS, stub resolver trong OS khác recursive resolver (vd `8.8.8.8`) ở điểm nào?"
+    back: "**Stub resolver** không tự đi hỏi cây DNS, chỉ gửi câu hỏi tới một resolver và chờ đáp án; **recursive resolver** tự đi hỏi root → TLD → authoritative giùm nó rồi cache kết quả."
+  - id: be-005-c02
+    kind: qa
+    front: "Recursive resolver hỏi root server về `example.com`. Root trả lời gì?"
+    back: "Một **referral**: danh sách name server của TLD `.com` (vd `a.gtld-servers.net`), không phải IP của `example.com`."
+    extra: "Root và TLD trả lời theo iterative mode: 'tôi không biết, hỏi server kia'. Chỉ authoritative server của domain mới có bản ghi A thật."
+  - id: be-005-c03
+    kind: cloze
+    front: "Một lần resolve `example.com` không có cache đi qua ba chặng: root server → {{c1::TLD server}} → authoritative server của domain."
+    back: "**TLD server** (của `.com`): root chỉ biết ai quản lý `.com`, server `.com` mới biết name server của `example.com`."
+  - id: be-005-c04
+    kind: qa
+    front: "\"Thế giới chỉ có 13 root DNS server\": câu này sai ở đâu?"
+    back: "Có **13 identity** (a đến m.root-servers.net) do 12 tổ chức vận hành, nhưng mỗi identity chạy ở rất nhiều nơi: tổng cộng **hơn 2000 instance**."
+    extra: "root-servers.org ghi 2058 instance (12/2026); con số thay đổi theo thời gian."
+  - id: be-005-c05
+    kind: qa
+    front: "Bạn đổi bản ghi A sang IP mới, TTL cũ là 3600. Vì sao vài phút sau vẫn có người vào server cũ?"
+    back: "Resolver nào đã cache bản ghi cũ được phép giữ nó tới **hết TTL (3600 giây)**; không có cách xoá cache của mọi resolver."
+    extra: "Cách làm chuẩn: hạ TTL xuống thấp (vd 60) trước khi đổi ít nhất bằng TTL cũ, đổi IP, giữ server cũ chạy thêm một lúc, rồi nâng TTL lại."
+  - id: be-005-c06
+    kind: cloze
+    front: "TTL của một DNS record là số nguyên 32 bit tính bằng {{c1::giây}}; TTL = 0 nghĩa là không được cache."
+    back: "**Giây** (RFC 1035): thời gian tối đa bản ghi được nằm trong cache trước khi phải hỏi lại."
+  - id: be-005-c07
+    kind: qa
+    front: "Bạn tra `new.shop.vn` khi chưa tạo nó, rồi tạo bản ghi ngay sau đó. Vì sao resolver vẫn báo NXDOMAIN thêm một lúc?"
+    back: "**Negative caching**: câu trả lời 'không tồn tại' cũng bị cache, thời gian lấy theo giá trị nhỏ hơn giữa TTL của SOA và trường MINIMUM của SOA."
+  - id: be-005-c08
+    kind: qa
+    front: "Vì sao không đặt được bản ghi CNAME ở zone apex (`shop.vn` trần) theo chuẩn DNS?"
+    back: "Một tên có CNAME thì **không được có record nào khác**, mà apex bắt buộc có **SOA và NS**."
+    extra: "Provider có tính năng riêng để lách (ALIAS, CNAME flattening), tuỳ provider."
+  - id: be-005-c09
+    kind: qa
+    front: "Trong output `dig`, cờ `aa` trong dòng `flags` cho biết điều gì?"
+    back: "**Authoritative answer**: câu trả lời đến từ authoritative server của zone, không phải từ cache của resolver."
+  - id: be-005-c10
+    kind: qa
+    front: "Domain có hai bản ghi MX: `10 mx1.shop.vn` và `20 mx2.shop.vn`. Mail server gửi tới sẽ thử server nào trước?"
+    back: "**`mx1`** (preference 10): với MX, **số nhỏ hơn được ưu tiên**; `mx2` là dự phòng."
+
+questions:
+  - id: be-005-q01
+    kind: mcq
+    prompt: "Trong một lần resolve không có cache, server nào trả về bản ghi A chứa IP thật của `api.shop.vn`?"
+    choices:
+      - "Authoritative name server của zone `shop.vn`"
+      - "Root server, nơi giữ bản sao của mọi zone"
+      - "TLD server của `.vn`, vì nó quản lý mọi tên dưới `.vn`"
+      - "Stub resolver trong OS"
+    answerIndex: 0
+    explanation: "Chỉ authoritative server của zone giữ dữ liệu gốc. Root và TLD chỉ trả referral (name server của tầng dưới); TLD `.vn` biết ai quản lý `shop.vn` chứ không biết IP của `api.shop.vn`. Stub resolver không tự tra, nó chỉ hỏi recursive resolver."
+    relatedCards: [be-005-c02, be-005-c03]
+  - id: be-005-q02
+    kind: mcq
+    prompt: "Bản ghi A của `shop.vn` có TTL 86400. Sáng nay bạn chuyển sang server mới và đổi IP. Điều gì có thể xảy ra?"
+    choices:
+      - "Một số người dùng vẫn vào IP cũ tới tối đa khoảng một ngày"
+      - "Mọi người dùng thấy IP mới ngay vì authoritative server đã đổi"
+      - "Mọi người dùng thấy IP mới sau đúng 86400 giây kể từ lúc đổi, không sớm hơn"
+      - "DNS provider sẽ tự gửi lệnh xoá cache tới mọi resolver"
+    answerIndex: 0
+    explanation: "Mỗi resolver giữ bản ghi theo TTL tính từ lúc nó cache, nên tuỳ resolver mà có người thấy IP mới ngay, có người phải chờ gần 86400 giây (1 ngày). Ý 'mọi người thấy ngay' sai vì resolver không hỏi lại authoritative trước khi TTL hết; DNS không có cơ chế đẩy lệnh xoá cache."
+    relatedCards: [be-005-c05, be-005-c06]
+  - id: be-005-q03
+    kind: mcq
+    prompt: "Bạn chạy `dig @a.root-servers.net example.com A +norecurse`. Phần chính của kết quả là gì?"
+    choices:
+      - "Các bản ghi NS của `com.` (referral tới TLD server)"
+      - "Bản ghi A của `example.com`"
+      - "Lỗi REFUSED vì root không trả lời truy vấn không đệ quy"
+      - "Bản ghi NS của `example.com` trỏ tới Cloudflare"
+    answerIndex: 0
+    explanation: "Root chỉ biết delegation cho TLD, nên trả referral là các NS của `com.` (gtld-servers.net). NS của `example.com` nằm ở TLD server `.com`, đó là bước tiếp theo, không phải root trả."
+    relatedCards: [be-005-c02]
+  - id: be-005-q04
+    kind: free
+    prompt: "Đồng nghiệp hỏi: \"Từ lúc mình gõ `example.com` tới khi có IP, DNS làm gì? Và vì sao mình đổi DNS rồi mà vẫn có user vào server cũ?\" Hãy giải thích."
+    modelAnswer: "Stub resolver trong OS (sau khi tra cache của trình duyệt, OS và /etc/hosts) gửi câu hỏi tới recursive resolver. Nếu resolver chưa cache, nó hỏi root server và nhận referral tới TLD `.com`, hỏi TLD và nhận referral tới name server của `example.com`, rồi hỏi authoritative server đó để lấy bản ghi A. Resolver trả IP cho stub và cache bản ghi theo TTL (tính bằng giây). Khi bạn đổi IP, resolver nào đã cache bản ghi cũ sẽ tiếp tục trả IP cũ tới khi TTL hết, nên một số user vẫn vào server cũ; muốn chuyển nhanh thì hạ TTL trước khi đổi."
+    rubric:
+      - "Nêu được vai trò stub resolver → recursive resolver (resolver đi hỏi giùm)"
+      - "Nêu đúng thứ tự root → TLD → authoritative, trong đó root và TLD chỉ trả referral"
+      - "Nêu được kết quả được cache theo TTL (giây) ở resolver"
+      - "Giải thích user vào server cũ vì cache chưa hết TTL, và cách giảm: hạ TTL trước khi đổi"
+    relatedCards: [be-005-c01, be-005-c03, be-005-c05]

@@ -1,0 +1,66 @@
+cards:
+  - id: be-009-c01
+    kind: qa
+    front: "Trong Node.js, một request chạy vòng lặp tính toán 2 giây thì các request khác tới cùng process ra sao?"
+    back: "**Phải chờ**: mọi JavaScript chạy trên **một thread event loop**, callback dài chặn tất cả client."
+    extra: "Cách tránh: tách việc nặng sang worker thread, process khác hoặc service khác; chia nhỏ tác vụ."
+  - id: be-009-c02
+    kind: cloze
+    front: "Node.js đẩy một số API như `fs`, `dns.lookup`, `crypto.pbkdf2` sang worker pool của libuv, mặc định có {{c1::4}} thread."
+    back: "4 thread, chỉnh bằng biến môi trường `UV_THREADPOOL_SIZE` trước khi pool được dùng lần đầu."
+  - id: be-009-c03
+    kind: qa
+    front: "CPython bản thường: 8 thread cùng làm tính toán thuần CPU trên máy 8 core dùng được khoảng bao nhiêu core? Vì sao?"
+    back: "Khoảng **1 core**: **GIL** chỉ cho một thread chạy Python bytecode tại một thời điểm."
+    extra: "GIL được nhả khi làm I/O, nên thread vẫn có ích cho việc chờ mạng. Cách dùng nhiều core: nhiều process, hoặc bản build free-threaded (`--disable-gil`, từ Python 3.13)."
+  - id: be-009-c04
+    kind: qa
+    front: "Vì sao goroutine trong Go bị block chờ I/O không làm đứng các goroutine khác?"
+    back: "Goroutine được runtime Go **ghép (multiplex) lên nhiều OS thread**; khi một cái block, các goroutine khác vẫn được chạy trên thread khác."
+    extra: "Goroutine rẻ: chi phí chỉ hơn việc cấp phát stack một chút, stack bắt đầu nhỏ và tự lớn."
+  - id: be-009-c05
+    kind: qa
+    front: "Java 21 virtual thread giúp gì cho server, và nó có làm code chạy nhanh hơn không?"
+    back: "Cho **scale** (nhiều request chờ I/O đồng thời với ít OS thread) nhờ nhả carrier thread khi blocking I/O; nó **không** chạy code nhanh hơn hay giảm latency."
+  - id: be-009-c06
+    kind: qa
+    front: "JVM (HotSpot) chạy code theo kiểu nào, và hệ quả cho service mới khởi động là gì?"
+    back: "Bắt đầu bằng **interpreter**, đo các đoạn \"nóng\" rồi **compile riêng chúng** sang mã máy ⇒ lúc mới khởi động chậm hơn, chạy lâu thì nhanh."
+  - id: be-009-c07
+    kind: qa
+    front: "Khi chọn ngôn ngữ cho một backend chủ yếu chờ I/O (API gọi database và service khác), câu hỏi runtime quan trọng nhất là gì?"
+    back: "**Trong lúc một request chờ I/O, runtime phục vụ request khác bằng cơ chế gì** (event loop, OS thread, goroutine/virtual thread) và giới hạn của cơ chế đó."
+
+questions:
+  - id: be-009-q01
+    kind: mcq
+    prompt: "Một service Python (CPython bản thường) xử lý ảnh bằng code Python thuần trong 16 thread, nhưng CPU chỉ lên khoảng 1 core trên máy 16 core. Hướng xử lý hợp lý nhất?"
+    choices:
+      - "Chạy nhiều process, mỗi process có GIL riêng"
+      - "Tăng số thread lên 64 để chia ảnh thành phần nhỏ hơn"
+      - "Chuyển sang asyncio để các ảnh được tính song song"
+      - "Tăng RAM để các thread không phải chờ swap"
+    answerIndex: 0
+    explanation: "GIL chỉ cho một thread chạy Python bytecode tại một thời điểm, nên thêm thread không giúp việc CPU. asyncio là event loop trên một thread: tốt cho chờ I/O, không làm tính toán song song. Cách khác cũng đúng: dùng thư viện native nhả GIL khi tính toán."
+    relatedCards: [be-009-c03]
+  - id: be-009-q02
+    kind: mcq
+    prompt: "Server Node.js chậm hẳn mọi endpoint mỗi khi có người gọi `/report` (sinh báo cáo bằng vòng lặp JS dài). Nguyên nhân?"
+    choices:
+      - "Vòng lặp chiếm thread event loop duy nhất"
+      - "Worker pool 4 thread bị đầy vì vòng lặp JS chạy trong đó"
+      - "Node tạo một OS thread mới cho mỗi request nên bị cạn thread"
+      - "Garbage collector luôn dừng hẳn mỗi khi có vòng lặp dài"
+    answerIndex: 0
+    explanation: "Code JavaScript chạy trên event loop, không trên worker pool; worker pool chỉ nhận một số API như fs, dns.lookup, crypto, zlib. Một callback dài chặn mọi client, nên mọi request khác phải chờ."
+    relatedCards: [be-009-c01, be-009-c02]
+  - id: be-009-q03
+    kind: free
+    prompt: "Đồng nghiệp hỏi: \"Go, Node.js và Java truyền thống khác nhau thế nào khi server phải giữ 10.000 request đang chờ database cùng lúc?\" Hãy giải thích."
+    modelAnswer: "Node.js dùng một thread event loop: request chờ I/O chỉ là callback đã đăng ký, nên 10.000 kết nối chờ tốn rất ít tài nguyên, nhưng bất kỳ đoạn tính toán dài nào cũng chặn tất cả. Java truyền thống dùng một OS thread cho mỗi request: code đồng bộ dễ đọc, nhưng OS thread tốn bộ nhớ stack và có giới hạn, nên 10.000 thread chờ là tốn kém; Java 21 virtual thread khắc phục bằng cách nhả OS thread khi blocking I/O. Go dùng goroutine nhẹ được ghép lên vài OS thread: viết code đồng bộ nhưng một goroutine chờ I/O không chặn các goroutine khác, và tính toán vẫn dùng được nhiều core."
+    rubric:
+      - "Nêu được Node: một thread event loop, chờ I/O rẻ nhưng tính toán dài chặn mọi request"
+      - "Nêu được Java truyền thống: một OS thread mỗi request, OS thread tốn và có giới hạn"
+      - "Nêu được Go: goroutine nhẹ multiplex lên OS thread, goroutine block không chặn cái khác"
+      - "Nhắc tới virtual thread Java 21 hoặc nêu đúng rằng khác biệt là ở chi phí chờ I/O chứ không phải tốc độ tính toán"
+    relatedCards: [be-009-c01, be-009-c04, be-009-c05]

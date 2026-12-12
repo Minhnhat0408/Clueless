@@ -1,0 +1,92 @@
+cards:
+  - id: sd-007-c01
+    kind: qa
+    front: "Mở một kết nối TCP mới tới server có RTT 200 ms. Phải chờ ít nhất bao lâu trước khi byte dữ liệu đầu tiên của client được gửi đi, và vì sao?"
+    back: "**1 RTT ≈ 200 ms**: phải xong bắt tay SYN → SYN-ACK; client gửi dữ liệu được ngay cùng gói ACK cuối."
+    extra: "HTTPS cộng thêm bắt tay TLS (TLS 1.3: thêm 1 RTT). Đó là lý do dùng connection pool / keep-alive."
+  - id: sd-007-c02
+    kind: qa
+    front: "Trong bắt tay TCP, hai bên trao đổi SYN để làm gì?"
+    back: "Để mỗi bên báo **ISN** (initial sequence number) của mình và xác nhận số của bên kia (ack = ISN + 1); từ đó mọi byte được đánh số để ACK và sắp xếp."
+    extra: "RFC 9293 yêu cầu ISN không đoán được từ bên ngoài, để chống chèn gói giả."
+  - id: sd-007-c03
+    kind: qa
+    front: "Trong TCP, segment chứa byte 3001–4000 bị mất nhưng các segment chứa byte 4001–6000 đã tới máy nhận. Ứng dụng phía nhận có đọc được byte 4001–6000 ngay không?"
+    back: "Không. Kernel giữ chúng trong buffer tới khi đoạn 3001–4000 được gửi lại, vì TCP hứa byte stream **đúng thứ tự**: đó là **head-of-line blocking**."
+    extra: "TCP đánh số theo byte (sequence number), không theo gói."
+  - id: sd-007-c04
+    kind: cloze
+    front: "Theo RFC 5681, bên gửi TCP coi {{c1::3 duplicate ACK}} liên tiếp là dấu hiệu mất gói và gửi lại ngay (fast retransmit) mà không chờ timeout."
+    back: "**3 duplicate ACK**: bên nhận cứ báo lại 'vẫn chờ byte X', nên ACK trùng lặp nghĩa là có lỗ hổng phía sau."
+  - id: sd-007-c05
+    kind: qa
+    front: "TCP flow control (rwnd) và congestion control (cwnd) khác nhau ở chỗ bảo vệ cái gì?"
+    back: "**rwnd** do bên nhận quảng bá, bảo vệ **buffer của máy nhận**; **cwnd** do bên gửi tự ước lượng, bảo vệ **mạng ở giữa**. Bên gửi không vượt min(rwnd, cwnd)."
+  - id: sd-007-c06
+    kind: qa
+    front: "Vì sao một kết nối TCP mới tải response 1 MB chậm hơn nhiều so với cùng kết nối đó sau khi đã 'ấm'?"
+    back: "Vì **slow start**: cwnd bắt đầu nhỏ (tới ~10 segment ≈ 14 KB theo RFC 6928) và chỉ gấp đôi mỗi RTT, nên cần nhiều RTT mới đạt tốc độ cao."
+    extra: "Sau ssthresh, congestion avoidance chỉ tăng ~1 segment/RTT. Mất gói do timeout làm cwnd tụt về 1 segment."
+  - id: sd-007-c07
+    kind: qa
+    front: "Server API mở rồi đóng hàng nghìn kết nối TCP ngắn mỗi giây. `ss -tan state time-wait` hiện rất nhiều socket. Vì sao?"
+    back: "Bên đóng kết nối trước phải ở **TIME-WAIT** trong **2×MSL** để gói cũ trễ không lẫn vào kết nối mới; kết nối ngắn liên tục sinh ra nhiều socket chờ như vậy."
+    extra: "RFC 9293 lấy MSL = 2 phút (tức 4 phút); hệ điều hành thật thường ngắn hơn (tuỳ hệ điều hành). Cách chữa: keep-alive, connection pool."
+  - id: sd-007-c08
+    kind: qa
+    front: "Game realtime gửi vị trí người chơi 30 lần/giây. Vì sao thường dùng UDP thay vì TCP?"
+    back: "Vị trí cũ là **dữ liệu vô dụng**: TCP sẽ gửi lại gói cũ và chặn các gói mới sau nó (head-of-line blocking), còn UDP cứ để mất và dùng gói mới nhất."
+  - id: sd-007-c09
+    kind: qa
+    front: "Điện thoại đổi từ Wi-Fi sang 4G giữa chừng: vì sao kết nối TCP đứt, còn kết nối QUIC thì có thể giữ được?"
+    back: "Kết nối TCP được nhận diện bằng **bộ 4** (IP và port hai đầu): đổi IP là thành kết nối khác. QUIC nhận diện kết nối bằng **connection ID**, nên đổi IP vẫn tiếp tục được (**connection migration**)."
+    extra: "HTTP/3 = HTTP trên QUIC, nên app dùng HTTP/3 hưởng luôn điều này."
+  - id: sd-007-c10
+    kind: qa
+    front: "Client gửi hai message 300 byte liên tiếp qua TCP. Bên nhận gọi `read()` một lần có thể nhận được gì, và UDP khác thế nào?"
+    back: "TCP là **byte stream, không có ranh giới message**: có thể nhận 600 byte một lần hoặc bị cắt bất kỳ, nên ứng dụng tự đóng khung (length prefix, newline). UDP giữ nguyên ranh giới: mỗi datagram nhận nguyên một lần."
+
+questions:
+  - id: sd-007-q01
+    kind: mcq
+    prompt: "Một service gửi metrics tới collector theo kiểu fire-and-forget, chấp nhận mất vài điểm dữ liệu, không muốn bị chậm khi collector chết. Giao thức transport nào hợp nhất?"
+    choices:
+      - "UDP"
+      - "TCP với keep-alive"
+      - "TCP vì cần đảm bảo thứ tự"
+      - "TCP, vì collector cần nhận đủ mọi điểm metrics mới tính đúng"
+    answerIndex: 0
+    explanation: "UDP không bắt tay, không chờ ACK: collector chết thì datagram chỉ mất, service không bị chặn. TCP với keep-alive vẫn phải bắt tay, giữ buffer gửi lại và bị chặn khi bên kia không ACK; thứ tự không quan trọng với metrics độc lập. Đề bài đã chấp nhận mất vài điểm, nên trả giá bằng bắt tay, gửi lại và bị chặn cho một cam kết 'đủ hết' là không đáng."
+    relatedCards: [sd-007-c08]
+  - id: sd-007-q02
+    kind: mcq
+    prompt: "Consumer đọc từ socket TCP rất chậm vì xử lý nặng. Cơ chế nào làm bên gửi tự dừng lại?"
+    choices:
+      - "Receive window (rwnd) của bên nhận co về 0"
+      - "Congestion window (cwnd) giảm do mạng tắc"
+      - "Bên nhận gửi RST để từ chối dữ liệu"
+      - "Bên gửi hết thời gian TIME-WAIT"
+    answerIndex: 0
+    explanation: "Buffer nhận đầy vì ứng dụng đọc chậm, nên bên nhận quảng bá rwnd nhỏ dần về 0: đó là flow control. cwnd là congestion control, phản ứng với mất gói trên mạng, không phải với ứng dụng đọc chậm. RST là huỷ kết nối, còn TIME-WAIT chỉ xảy ra sau khi đóng."
+    relatedCards: [sd-007-c05]
+  - id: sd-007-q03
+    kind: mcq
+    prompt: "Trang dùng HTTP/2 tải 50 file song song trên một kết nối TCP, mạng di động mất gói 2%. Vì sao HTTP/3 thường cải thiện được trường hợp này?"
+    choices:
+      - "QUIC giữ thứ tự riêng từng stream, TCP thì giữ chung cho cả kết nối"
+      - "UDP không gửi lại gói nên không bao giờ phải chờ một gói bị mất"
+      - "HTTP/3 nén header bằng QPACK nên tổng số gói ít hơn hẳn, ít gói để mất"
+      - "QUIC bỏ congestion control nên không giảm tốc khi mất gói"
+    answerIndex: 0
+    explanation: "HTTP/2 ghép nhiều stream vào một byte stream TCP, nên một gói mất gây head-of-line blocking cho tất cả (RFC 9114 mô tả đúng vấn đề này). QUIC đảm bảo thứ tự riêng từng stream. UDP vẫn mất gói như thường và QUIC tự gửi lại phần mất; nén header không xoá được head-of-line blocking; QUIC vẫn có congestion control."
+    relatedCards: [sd-007-c03]
+  - id: sd-007-q04
+    kind: free
+    prompt: "Đồng nghiệp đề xuất: \"Mỗi request từ service A sang service B (RTT 50 ms) cứ mở kết nối TCP mới rồi đóng, cho đơn giản.\" Hãy giải thích cái giá của cách này về độ trễ và tài nguyên, và đề xuất cách làm tốt hơn."
+    modelAnswer: "Mỗi kết nối mới phải bắt tay 3 bước, tốn 1 RTT (50 ms) trước khi gửi được byte đầu tiên, cộng thêm bắt tay TLS nếu có. Kết nối mới còn bắt đầu bằng slow start: cwnd nhỏ (~10 segment) và chỉ gấp đôi mỗi RTT, nên response lớn cần nhiều RTT. Bên đóng trước phải giữ socket ở TIME-WAIT trong 2×MSL, nên hàng nghìn kết nối ngắn mỗi giây làm tích tụ nhiều socket TIME-WAIT, tốn tài nguyên và port. Cách tốt hơn là tái dùng kết nối: HTTP keep-alive hoặc connection pool, để chỉ trả chi phí bắt tay một lần và giữ cwnd đã 'ấm'."
+    rubric:
+      - "Nêu được bắt tay tốn 1 RTT (≈50 ms) cho mỗi request, chưa kể TLS"
+      - "Nêu được slow start: kết nối mới có cwnd nhỏ nên truyền dữ liệu lớn chậm"
+      - "Nêu được TIME-WAIT tích tụ khi đóng nhiều kết nối ngắn"
+      - "Đề xuất tái dùng kết nối: keep-alive hoặc connection pool"
+    relatedCards: [sd-007-c01, sd-007-c06, sd-007-c07]
