@@ -286,18 +286,16 @@ function GraphView() {
     return <p className="slab-recess px-4 py-10 text-center text-sm text-muted">Chưa có bài nào để nối.</p>;
   }
   return (
-    <div className="lib-graph-bleed">
-      <ChunkBoundary>
-        <Suspense fallback={<GraphSkeleton />}>
-          <LibraryGraph lib={data} />
-        </Suspense>
-      </ChunkBoundary>
-    </div>
+    <ChunkBoundary>
+      <Suspense fallback={<GraphSkeleton />}>
+        <LibraryGraph lib={data} />
+      </Suspense>
+    </ChunkBoundary>
   );
 }
 
 function GraphSkeleton() {
-  return <div aria-busy="true" aria-label="Đang tải graph" className="h-[calc(100dvh-14rem)] min-h-[420px] md:h-[calc(100dvh-13rem)] rounded-[14px_16px_14px_12px] border border-line/50 motion-safe:animate-pulse" />;
+  return <div aria-busy="true" aria-label="Đang tải graph" className="h-[min(68vh,620px)] min-h-[380px] rounded-[14px_16px_14px_12px] border border-line/50 motion-safe:animate-pulse" />;
 }
 
 /** The graph chunk is fetched on demand (not precached): offline before the first visit it cannot load.
