@@ -37,6 +37,17 @@ cards:
     back: "Mỗi key mới đều rẽ phải nên cây thoái hoá thành **linked list** cao n tầng; tìm kiếm thành O(n) như full scan."
     extra: "B-tree tránh được vì lớn lên bằng split và thêm tầng ở root, không nối dài một nhánh ở đáy."
 
+  - id: be-idx-c11
+    kind: qa
+    front: "\"Node\", root, internal node, leaf: cái nào là tên chung, và mỗi cái tương ứng mấy page?"
+    back: "**Node** là tên chung cho mọi ô trong cây; root, internal, leaf là ba **loại** node theo vị trí. Mỗi node, kể cả root, là **đúng một page**."
+    extra: "Cây 3 tầng, fan-out ~300: 1 page root, tối đa ~300 page internal, tối đa ~90.000 page leaf. Cây 2 tầng thì không có internal, chỉ root + leaf."
+  - id: be-idx-c12
+    kind: qa
+    front: "B-tree cổ điển (trong sách) khác B+tree (database dùng) ở đâu, và vì sao database chọn B+tree?"
+    back: "B-tree cổ điển giữ key thật + dữ liệu ở **mọi** node; B+tree chỉ giữ dữ liệu ở **leaf**, root/internal chỉ có bản sao key làm separator, và leaf nối nhau. Nhờ vậy fan-out cao hơn (cây thấp hơn) và range scan chỉ cần đi ngang qua leaf."
+    extra: "Lợi thế \"dừng sớm ở tầng trên\" của B-tree cổ điển gần như vô nghĩa vì >99% page là leaf. InnoDB: leaf của primary key chứa cả dòng, nên đặt dòng ở internal sẽ làm fan-out tụt mạnh."
+
 questions:
   - id: be-idx-q01
     kind: mcq

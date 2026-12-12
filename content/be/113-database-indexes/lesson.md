@@ -29,22 +29,22 @@ Không có index, `WHERE email = 'an@x.vn'` chỉ có một cách: **full table 
 
 Hầu hết index trong PostgreSQL và InnoDB là **B-tree** (chính xác hơn là biến thể B+tree, xem phần cuối). Mấy thuật ngữ cần nắm:
 
-- **Node**: một ô trong cây. Trong B-tree của database, **mỗi node chính là một page** trên đĩa. Một node chứa *nhiều* key đã sắp xếp, không phải một key như cây nhị phân.
+- **Node**: tên chung cho *mọi* ô trong cây. Root, internal và leaf bên dưới là ba **loại** node, phân theo vị trí. Trong B-tree của database, **mỗi node, kể cả root, chính là đúng một page** trên đĩa. Một node chứa *nhiều* key đã sắp xếp, không phải một key như cây nhị phân.
 - **Root**: node trên cùng, điểm bắt đầu của mọi lần tìm.
 - **Internal node** (còn gọi branch node): node ở giữa. Nó chỉ chứa các key làm **separator** (vạch phân chia) và con trỏ xuống page con. Nó không chứa dữ liệu, chỉ làm "biển chỉ đường".
 - **Leaf**: node ở tầng thấp nhất. Leaf chứa key thật kèm thứ dẫn tới dòng dữ liệu. Dòng dữ liệu thật sự nằm ở đâu thì tuỳ engine, xem [[be-02-clustered-index|bài 2]].
 
 ```mermaid
 flowchart TD
-  R["Root page 1: 40 | 80"] -->|"< 40"| A["Internal page 2: 15 | 28"]
-  R -->|"40 đến 79"| B["Internal page 3: 52 | 66"]
-  R -->|">= 80"| C["Internal page 4: 91"]
-  B -->|"< 52"| L1["Leaf page 7: 40 42 47"]
-  B -->|"52 đến 65"| L2["Leaf page 8: 52 58 61"]
-  B -->|">= 66"| L3["Leaf page 9: 66 70 75"]
-  L1 -.-> L2
-  L2 -.-> L3
+  R["Tầng 1, root, page 1: 40 | 80"] -->|"< 40"| A["Tầng 2, internal, page 2: 15 | 28"]
+  R -->|"40 đến 79"| B["Tầng 2, internal, page 3: 52 | 66"]
+  R -->|">= 80"| C["Tầng 2, internal, page 4: 91"]
+  B -->|"< 52"| L1["Tầng 3, leaf, page 7: 40 42 47"]
+  B -->|"52 đến 65"| L2["Tầng 3, leaf, page 8: 52 58 61"]
+  B -->|">= 66"| L3["Tầng 3, leaf, page 9: 66 70 75"]
 ```
+
+Mỗi ô là một node, tức một page riêng. Tầng 2 có ba page internal riêng biệt. Để hình gọn, chỉ vẽ leaf dưới page 3, các page khác cũng có leaf riêng. Các leaf cạnh nhau còn được nối với nhau, xem phần B+tree.
 
 ### Đi từ root xuống leaf: tìm key 42
 
@@ -97,12 +97,41 @@ Hệ quả phụ: gần như toàn bộ index là leaf. Tài liệu PostgreSQL g
 
 ## B+tree: leaf nối nhau cho range scan
 
-Biến thể database dùng là **B+tree**: mọi key thật nằm ở leaf, và các leaf cùng tầng được **nối với nhau thành danh sách liên kết hai chiều** (đường nét đứt trong hình đầu). Nhờ vậy, `WHERE created_at BETWEEN ... AND ...` hay `ORDER BY` chỉ cần:
+Biến thể database dùng là **B+tree**: mọi key thật nằm ở leaf, và các leaf cùng tầng được **nối với nhau thành danh sách liên kết hai chiều**:
+
+```mermaid
+flowchart LR
+  L7["leaf page 7: 40 42 47"] <--> L8["leaf page 8: 52 58 61"] <--> L9["leaf page 9: 66 70 75"]
+```
+
+Nhờ vậy, `WHERE created_at BETWEEN ... AND ...` hay `ORDER BY` chỉ cần:
 
 1. Đi root → leaf để tìm điểm bắt đầu (vài page).
 2. Đi ngang sang leaf kế bên, đọc key theo thứ tự cho tới khi vượt quá điểm cuối.
 
 Không cần quay lại root cho mỗi key, và kết quả đã sẵn thứ tự, nên đọc xuôi hay ngược đều được.
+
+### So với B-tree "cổ điển" trong sách
+
+Sách cấu trúc dữ liệu định nghĩa **B-tree cổ điển** khác: *mọi* node, kể cả root và internal, đều giữ key thật kèm dữ liệu, và mỗi key xuất hiện đúng một lần trong cả cây.
+
+```mermaid
+flowchart TD
+  R["root: 40* | 80*"] --> A["15* | 28*"]
+  R --> B["52* | 66*"]
+  R --> C["91*"]
+```
+
+Dấu `*` nghĩa là key thật, có con trỏ tới dòng. Tìm 40 thì dừng ngay ở root. Trong B+tree, 40 ở root chỉ là *bản sao* làm separator, key thật nằm ở leaf page 7, nên lần tìm nào cũng đi tới leaf. Xoá dòng có key 40 thì separator 40 ở root vẫn có thể ở lại, vì nó vẫn chia đúng hai nhánh.
+
+| | B-tree cổ điển | B+tree |
+|---|---|---|
+| Dữ liệu nằm ở | mọi tầng | chỉ leaf |
+| Range scan | phải đi lên xuống giữa các tầng | xuống leaf một lần rồi đi ngang |
+| Fan-out internal | thấp hơn, vì page còn chứa dữ liệu | cao nhất, chỉ key + con trỏ |
+| Chi phí mỗi lần tìm | có lúc dừng sớm | luôn đúng bằng chiều cao cây |
+
+Lợi thế "dừng sớm" gần như vô nghĩa vì hơn 99% page là leaf. Lý do mạnh nhất nằm ở InnoDB: leaf của primary key chứa cả dòng, nếu internal cũng phải chứa dòng thì fan-out tụt mạnh và cây cao lên. Vì vậy khi tài liệu PostgreSQL hay MySQL nói "B-tree index", cấu trúc thật là B+tree.
 
 ```sql
 CREATE INDEX idx_users_email ON users (email);
@@ -128,3 +157,4 @@ Index không miễn phí: mỗi lần ghi thường phải cập nhật thêm c�
 - Cây luôn cân bằng vì nó lớn bằng split và chỉ cao thêm ở root.
 - Fan-out hàng trăm ⇒ m^h ≥ n ⇒ chiều cao ≈ log_m(n), khoảng 3–5 tầng cho hàng trăm triệu dòng.
 - Leaf nối nhau ⇒ range scan và `ORDER BY` rẻ.
+- "B-tree index" trong database thực chất là B+tree: dữ liệu chỉ ở leaf, root/internal chỉ là biển chỉ đường.
