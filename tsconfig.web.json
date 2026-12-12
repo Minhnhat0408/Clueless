@@ -1,10 +1,10 @@
 {
-  // React SPA. DOM only: no Workers or Node globals. src/core is reachable for types (never ts-fsrs at runtime).
+  // React SPA (+ its component tests in test/web). DOM only: no Workers or Node globals. src/core is reachable for types (never ts-fsrs at runtime).
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "vite-plugin-pwa/vanillajs"]
   },
-  "include": ["src/web"],
+  "include": ["src/web", "test/web"],
   "exclude": ["src/web/sw.ts"]
 }

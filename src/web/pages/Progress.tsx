@@ -99,7 +99,18 @@ function ProgressBody({ data }: { data: ProgressData }) {
               <div className="flex items-end justify-between gap-3">
                 <span className="min-w-0 leading-snug">
                   <span className="block text-[15px] font-semibold">{d.name}</span>
-                  <span className="block text-[13px] text-muted">{d.trackName}</span>
+                  <span className="block text-[13px] text-muted">
+                    {d.trackName}
+                    {d.planned > 0 && (
+                      <>
+                        {" · "}
+                        <span className="tabular-nums">
+                          đã soạn {d.total} / {d.total + d.planned}
+                        </span>{" "}
+                        mục lộ trình
+                      </>
+                    )}
+                  </span>
                 </span>
                 <span className="shrink-0 font-display text-base font-bold tabular-nums">
                   {d.done}

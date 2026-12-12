@@ -1,4 +1,4 @@
-// Library graph: lessons as nodes, wikilinks and domain membership as edges, laid out once with d3-force.
+// Library graph: lessons as nodes, wikilinks and roadmap-section (or domain) membership as edges, laid out with d3-force.
 // Only the lazy LibraryGraph chunk imports this module, so d3 never reaches the precached bundle.
 import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
 import type { SimulationLinkDatum, SimulationNodeDatum } from "d3-force";
@@ -6,16 +6,20 @@ import type { LibraryResponse, TopicStatus } from "./types";
 
 export interface GraphNode {
   id: string;
+  /** "domain" = a group hub: a roadmap section of one domain, or the domain itself for topics without a section. */
   kind: "topic" | "domain";
   label: string;
   domainId: string;
   status?: TopicStatus;
+  /** Topics only: the hub this topic hangs off. */
+  hubId?: string;
 }
 
 export interface GraphEdge {
   source: string;
   target: string;
-  kind: "link" | "domain";
+  /** link = wikilink; domain = topic → its hub; path = hub → next hub of the same domain (the roadmap's spine). */
+  kind: "link" | "domain" | "path";
 }
 
 export interface Graph {
@@ -24,10 +28,14 @@ export interface Graph {
 }
 
 export const domainNodeId = (domainId: string) => `domain:${domainId}`;
+/** A section hub belongs to one domain: the same section name in two domains gives two hubs (two colours). */
+export const sectionHubId = (domainId: string, section: string) => `section:${domainId}:${section}`;
 
 /**
- * Domains (with at least one topic) become hub nodes; every topic gets one `domain` edge to its hub and one `link`
- * edge per wikilinked lesson. A–B and B–A are the same edge; self-links and links to unknown ids are dropped.
+ * Topics gather around group hubs: one per roadmap section of a domain, or the domain hub for topics without a
+ * section. Hubs come in first-appearance (roadmap) order, each joined to the next by a `path` edge; a domain with
+ * no topics has none. Every topic gets one `domain` edge to its hub and one `link` edge per wikilinked lesson. A–B and B–A are the same edge; self-links
+ * and links to unknown ids are dropped.
  */
 export function buildGraph(lib: LibraryResponse): Graph {
   const nodes: GraphNode[] = [];
@@ -36,12 +44,17 @@ export function buildGraph(lib: LibraryResponse): Graph {
   const known = new Set(topics.map((t) => t.id));
 
   for (const domain of lib.tracks.flatMap((t) => t.domains)) {
-    if (domain.topics.length === 0) continue;
-    nodes.push({ id: domainNodeId(domain.id), kind: "domain", label: domain.name, domainId: domain.id });
+    const hubs = new Map<string, GraphNode>();
+    const topicNodes: GraphNode[] = [];
     for (const t of domain.topics) {
-      nodes.push({ id: t.id, kind: "topic", label: t.title, domainId: domain.id, status: t.status });
-      edges.push({ source: t.id, target: domainNodeId(domain.id), kind: "domain" });
+      const hubId = t.section ? sectionHubId(domain.id, t.section) : domainNodeId(domain.id);
+      if (!hubs.has(hubId)) hubs.set(hubId, { id: hubId, kind: "domain", label: t.section ?? domain.name, domainId: domain.id });
+      topicNodes.push({ id: t.id, kind: "topic", label: t.title, domainId: domain.id, status: t.status, hubId });
+      edges.push({ source: t.id, target: hubId, kind: "domain" });
     }
+    const hubIds = [...hubs.keys()];
+    for (let i = 1; i < hubIds.length; i++) edges.push({ source: hubIds[i - 1]!, target: hubIds[i]!, kind: "path" });
+    nodes.push(...hubs.values(), ...topicNodes);
   }
 
   const seen = new Set<string>();
@@ -57,7 +70,7 @@ export function buildGraph(lib: LibraryResponse): Graph {
   return { nodes, edges };
 }
 
-/** Direct neighbours of `id` through any edge (link or domain). */
+/** Direct neighbours of `id` through any edge (link, domain or path). */
 export function neighbors(g: Graph, id: string): Set<string> {
   const out = new Set<string>();
   for (const e of g.edges) {
@@ -75,12 +88,16 @@ export const linkDegree = (g: Graph, id: string) =>
 export const TOPIC_R_MIN = 7;
 export const TOPIC_R_MAX = 17;
 export const nodeRadius = (degree: number) => Math.min(TOPIC_R_MAX, TOPIC_R_MIN + 3 * Math.sqrt(Math.max(0, degree)));
-/** Domain hubs keep their own fixed size. */
+/** Group hubs keep their own fixed size: a domain hub, or a smaller section hub (there are many). */
 export const DOMAIN_R = 15;
+export const SECTION_R = 10;
+export const hubRadius = (id: string) => (id.startsWith("section:") ? SECTION_R : DOMAIN_R);
+/** A planned (not yet written) topic is a small dot, whatever links to it. */
+export const PLANNED_R = 4;
 
-/** The graph without domain hubs or their edges; link edges are kept as they are. */
+/** The graph without group hubs (section and domain) or their edges; link edges are kept as they are. */
 export function withoutDomains(g: Graph): Graph {
-  return { nodes: g.nodes.filter((n) => n.kind !== "domain"), edges: g.edges.filter((e) => e.kind !== "domain") };
+  return { nodes: g.nodes.filter((n) => n.kind !== "domain"), edges: g.edges.filter((e) => e.kind === "link") };
 }
 
 /** `id` plus its depth-1 neighbours, with only the edges among those nodes. Unknown id → empty graph. */
@@ -93,37 +110,64 @@ export function localSubgraph(g: Graph, id: string): Graph {
   };
 }
 
-export type SimNode = SimulationNodeDatum & { id: string; kind: GraphNode["kind"]; r: number };
+/**
+ * Roadmap physics (tuned on ~340 nodes, ~85% planned, ~40 hubs): hubs push each other apart and sit PATH_LEN apart
+ * along their domain's path; planned dots barely push and hug their hub, so each section reads as one cluster.
+ * A whole roadmap then fits a 672 px panel at zoom ~0.35 and a phone at ~0.23; titles fill in as you zoom.
+ */
+const PATH_LEN = 130;
+const HUB_CHARGE = -400;
+const P_DIST = 18;
+const P_CHARGE = -8;
+/** Share of the panel's long axis between the first and the last domain anchor. */
+const DOMAIN_SPREAD = 0.6;
+/** Hubs keep this much room (graph units) so their titles have space once zoomed in. */
+const HUB_COLLIDE = 60;
+
+export type SimNode = SimulationNodeDatum & { id: string; kind: GraphNode["kind"]; r: number; planned: boolean; domainId: string };
 export type SimLink = SimulationLinkDatum<SimNode> & { kind: GraphEdge["kind"] };
 
 /**
  * The graph's physics, shared by the static layout and the live (animated) view. The simulation is returned
  * stopped; nodes without x/y are placed by d3. The pull towards the centre follows the panel's shape: a tall phone
- * panel squeezes the layout sideways and lets it grow downwards, so it fits at a readable zoom.
+ * panel squeezes the layout sideways and lets it grow downwards, so it fits at a readable zoom. With several
+ * domains, each is pulled towards its own anchor along the panel's long axis, so two roadmaps don't tangle.
  */
 export function makeSimulation(g: Graph, nodes: SimNode[], { width, height }: { width: number; height: number }) {
   const links: SimLink[] = g.edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind }));
   const cx = width / 2;
   const cy = height / 2;
+  const order = [...new Set(nodes.map((n) => n.domainId))];
+  const wide = width >= height;
+  const span = (wide ? width : height) * DOMAIN_SPREAD;
+  /** Anchor offset from the centre along the long axis: domains in library order, evenly spaced. */
+  const offset = (n: SimNode) => (order.length < 2 ? 0 : span * (order.indexOf(n.domainId) / (order.length - 1) - 0.5));
   return forceSimulation(nodes)
     .stop()
     .force(
       "link",
       forceLink<SimNode, SimLink>(links)
         .id((n) => n.id)
-        .distance((l) => (l.kind === "domain" ? 80 : 95))
-        .strength((l) => (l.kind === "domain" ? 0.5 : 0.3)),
+        // A planned dot sits close to its hub, so a section reads as one cluster; path edges space the hubs out
+        // along the roadmap.
+        .distance((l) => (l.kind === "link" ? 95 : l.kind === "path" ? PATH_LEN : (l.source as SimNode).planned ? P_DIST : 80))
+        .strength((l) => (l.kind === "domain" ? 0.5 : l.kind === "path" ? 0.4 : 0.3)),
     )
-    .force("charge", forceManyBody<SimNode>().strength((n) => (n.kind === "domain" ? -600 : -280)))
-    .force("collide", forceCollide<SimNode>((n) => (n.kind === "domain" ? 40 : n.r + 16)))
-    .force("x", forceX(cx).strength(0.05 * Math.min(2.5, Math.max(0.6, height / width))))
-    .force("y", forceY(cy).strength(0.05 * Math.min(2.5, Math.max(0.6, width / height))))
+    // Planned dots push less and pack tighter: a roadmap of ~300 entries still fits the panel at a usable zoom.
+    .force("charge", forceManyBody<SimNode>().strength((n) => (n.kind === "domain" ? HUB_CHARGE : n.planned ? P_CHARGE : -280)))
+    .force("collide", forceCollide<SimNode>((n) => (n.kind === "domain" ? HUB_COLLIDE : n.planned ? n.r + 6 : n.r + 16)))
+    .force("x", forceX<SimNode>((n) => cx + (wide ? offset(n) : 0)).strength(0.05 * Math.min(2.5, Math.max(0.6, height / width))))
+    .force("y", forceY<SimNode>((n) => cy + (wide ? 0 : offset(n))).strength(0.05 * Math.min(2.5, Math.max(0.6, width / height))))
     .force("center", forceCenter(cx, cy));
 }
 
-/** Simulation nodes for `g`, sized by link degree. */
+/** Simulation nodes for `g`: hubs fixed, planned topics small, written topics sized by link degree. */
 export const simNodes = (g: Graph): SimNode[] =>
-  g.nodes.map((n) => ({ id: n.id, kind: n.kind, r: n.kind === "domain" ? DOMAIN_R : nodeRadius(linkDegree(g, n.id)) }));
+  g.nodes.map((n) => {
+    const planned = n.status === "planned";
+    const r = n.kind === "domain" ? hubRadius(n.id) : planned ? PLANNED_R : nodeRadius(linkDegree(g, n.id));
+    return { id: n.id, kind: n.kind, r, planned, domainId: n.domainId };
+  });
 
 /**
  * Runs the force simulation synchronously for at most `maxTicks` ticks (no timer, no animation) and returns each

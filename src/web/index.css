@@ -1036,6 +1036,14 @@ a.stone:active {
   opacity: 0.75;
   pointer-events: none;
 }
+/* A planned roadmap entry: a stone not laid yet. Thinner, translucent, no shadow; it still lifts on hover. */
+.stone.lib-stone[data-state="planned"] {
+  min-height: 2.75rem;
+  padding-block: 0.4rem 0.45rem;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--stone-top) 38%, transparent);
+  box-shadow: inset 0 0 0 1px var(--stone-edge);
+}
 .stone[data-state="blocked"] {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--line);

@@ -1,14 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { buildGraph, layoutGraph, linkDegree, localSubgraph, neighbors, nodeRadius, withoutDomains, TOPIC_R_MAX } from "../../src/core/graph-layout";
+import {
+  buildGraph,
+  layoutGraph,
+  linkDegree,
+  localSubgraph,
+  neighbors,
+  nodeRadius,
+  sectionHubId,
+  simNodes,
+  withoutDomains,
+  PLANNED_R,
+  TOPIC_R_MAX,
+  TOPIC_R_MIN,
+} from "../../src/core/graph-layout";
 import type { LibraryResponse, LibraryTopic, TopicStatus } from "../../src/core/types";
 
-const topic = (id: string, domainId: string, links: string[] = [], status: TopicStatus = "new"): LibraryTopic => ({
+const topic = (
+  id: string,
+  domainId: string,
+  links: string[] = [],
+  status: TopicStatus = "new",
+  section: string | null = null,
+): LibraryTopic => ({
   id,
   title: `Title ${id}`,
   domainId,
   order: 1,
   status,
-  section: null,
+  section,
   links,
 });
 
@@ -51,6 +70,69 @@ describe("buildGraph", () => {
     expect(g).toEqual({ nodes: [], edges: [] });
   });
 
+  it("groups topics with a section around a section hub; a topic without one falls back to the domain hub", () => {
+    const g = buildGraph(
+      lib([
+        {
+          id: "be",
+          topics: [
+            topic("a", "be", [], "new", "Internet"),
+            topic("b", "be", [], "planned", "Internet"),
+            topic("c", "be", [], "planned", "Databases"),
+            topic("d", "be"),
+          ],
+        },
+      ]),
+    );
+    const hubOf = (id: string) => g.edges.find((e) => e.kind === "domain" && e.source === id)!.target;
+    expect(hubOf("a")).toBe(sectionHubId("be", "Internet"));
+    expect(hubOf("b")).toBe(sectionHubId("be", "Internet"));
+    expect(hubOf("c")).toBe(sectionHubId("be", "Databases"));
+    expect(hubOf("d")).toBe("domain:be");
+    // Hubs in first-appearance order; a section hub is labelled with the section and keeps its domain (colour).
+    expect(g.nodes.filter((n) => n.kind === "domain").map((n) => [n.id, n.label, n.domainId])).toEqual([
+      [sectionHubId("be", "Internet"), "Internet", "be"],
+      [sectionHubId("be", "Databases"), "Databases", "be"],
+      ["domain:be", "Domain be", "be"],
+    ]);
+    expect(g.nodes.find((n) => n.id === "a")!.hubId).toBe(sectionHubId("be", "Internet"));
+    expect(g.nodes.find((n) => n.id === "d")!.hubId).toBe("domain:be");
+    // No domain hub when every topic of the domain has a section.
+    const onlySections = buildGraph(lib([{ id: "sd", topics: [topic("x", "sd", [], "planned", "Caching")] }]));
+    expect(onlySections.nodes.map((n) => n.id)).toEqual([sectionHubId("sd", "Caching"), "x"]);
+  });
+
+  it("joins consecutive hubs of a domain with path edges, in roadmap order", () => {
+    const g = buildGraph(
+      lib([
+        { id: "be", topics: [topic("a", "be", [], "new", "Internet"), topic("b", "be", [], "planned", "Git"), topic("c", "be", [], "planned", "APIs")] },
+        { id: "sd", topics: [topic("x", "sd", [], "planned", "Caching")] },
+      ]),
+    );
+    expect(g.edges.filter((e) => e.kind === "path")).toEqual([
+      { source: sectionHubId("be", "Internet"), target: sectionHubId("be", "Git"), kind: "path" },
+      { source: sectionHubId("be", "Git"), target: sectionHubId("be", "APIs"), kind: "path" },
+    ]);
+    // Topics never get path edges, and hiding the hubs drops the path with them.
+    expect(withoutDomains(g).edges).toEqual([]);
+    expect(linkDegree(g, sectionHubId("be", "Git"))).toBe(0);
+  });
+
+  it("keeps the same section name in two domains as two hubs", () => {
+    const g = buildGraph(
+      lib([
+        { id: "be", topics: [topic("a", "be", [], "new", "Caching")] },
+        { id: "sd", topics: [topic("b", "sd", [], "new", "Caching")] },
+      ]),
+    );
+    expect(g.nodes.filter((n) => n.kind === "domain").map((n) => n.id)).toEqual([sectionHubId("be", "Caching"), sectionHubId("sd", "Caching")]);
+  });
+
+  it("a planned topic is a topic node with status planned", () => {
+    const g = buildGraph(lib([{ id: "be", topics: [topic("p", "be", [], "planned", "Internet")] }]));
+    expect(g.nodes.find((n) => n.id === "p")).toMatchObject({ kind: "topic", status: "planned", domainId: "be" });
+  });
+
   it("an empty library gives an empty graph and an empty layout", () => {
     const g = buildGraph({ tracks: [] });
     expect(g).toEqual({ nodes: [], edges: [] });
@@ -76,6 +158,49 @@ describe("layoutGraph", () => {
     for (const { x, y } of pos.values()) {
       expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
     }
+  });
+
+  it("lays out a roadmap-sized library (300 topics, mostly planned, ~20 sections) in under 2 s", () => {
+    let seed = 7;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    const domains = [
+      { id: "be", topics: [] as LibraryTopic[] },
+      { id: "sd", topics: [] as LibraryTopic[] },
+    ];
+    for (let i = 0; i < 300; i++) {
+      const d = i < 210 ? 0 : 1; // 14 sections in be, 6 in sd
+      const planned = i % 7 !== 0; // ~85% planned
+      const links = planned ? [] : Array.from({ length: 1 + Math.floor(rand() * 3) }, () => `t${7 * Math.floor(rand() * 43)}`);
+      domains[d]!.topics.push(topic(`t${i}`, domains[d]!.id, links, planned ? "planned" : "new", `S${Math.floor(i / 15)}`));
+    }
+    const g = buildGraph(lib(domains));
+    expect(g.nodes.filter((n) => n.kind === "domain")).toHaveLength(20);
+    const started = performance.now();
+    const pos = layoutGraph(g, { width: 1200, height: 620 });
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(pos.size).toBe(320);
+    for (const { x, y } of pos.values()) expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+    // Small planned nodes pack tighter, so the whole roadmap stays within a few panel widths (fit zoom ≥ 0.3).
+    const xs = [...pos.values()].map((p) => p.x);
+    const ys = [...pos.values()].map((p) => p.y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(1200 / 0.3);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(620 / 0.3);
+  });
+
+  it("gives each domain its own region: side by side on a wide panel, stacked on a tall one", () => {
+    const domains = ["be", "sd"].map((d) => ({
+      id: d,
+      topics: Array.from({ length: 30 }, (_, i) => topic(`${d}${i}`, d, [], "planned", `${d}-S${Math.floor(i / 6)}`)),
+    }));
+    const g = buildGraph(lib(domains));
+    const mean = (pos: Map<string, { x: number; y: number }>, d: string, axis: "x" | "y") => {
+      const ps = g.nodes.filter((n) => n.domainId === d).map((n) => pos.get(n.id)![axis]);
+      return ps.reduce((a, b) => a + b, 0) / ps.length;
+    };
+    const wide = layoutGraph(g, { width: 1200, height: 600 });
+    expect(mean(wide, "be", "x")).toBeLessThan(mean(wide, "sd", "x"));
+    const tall = layoutGraph(g, { width: 390, height: 700 });
+    expect(mean(tall, "be", "y")).toBeLessThan(mean(tall, "sd", "y"));
   });
 
   it("stops after maxTicks and does not mutate the graph", () => {
@@ -120,6 +245,22 @@ describe("graph helpers", () => {
     }
     expect(nodeRadius(1)).toBeGreaterThan(nodeRadius(0));
     expect(nodeRadius(1000)).toBe(TOPIC_R_MAX);
+  });
+
+  it("a planned node gets the small fixed radius whatever its links; written topics size by degree", () => {
+    const pg = buildGraph(
+      lib([{ id: "be", topics: [topic("p", "be", ["a", "b"], "planned", "Internet"), topic("a", "be"), topic("b", "be")] }]),
+    );
+    const r = new Map(simNodes(pg).map((n) => [n.id, n]));
+    expect(r.get("p")).toMatchObject({ r: PLANNED_R, planned: true });
+    expect(PLANNED_R).toBeLessThan(TOPIC_R_MIN);
+    expect(r.get("a")).toMatchObject({ r: nodeRadius(1), planned: false });
+  });
+
+  it("withoutDomains also drops section hubs", () => {
+    const sg = buildGraph(lib([{ id: "be", topics: [topic("a", "be", [], "new", "Internet"), topic("b", "be")] }]));
+    expect(ids(withoutDomains(sg))).toEqual(["a", "b"]);
+    expect(withoutDomains(sg).edges).toEqual([]);
   });
 
   it("localSubgraph keeps the node and its depth-1 neighbours only", () => {

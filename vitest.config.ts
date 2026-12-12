@@ -9,7 +9,7 @@ export default defineConfig({
         test: {
           name: "core",
           environment: "node",
-          include: ["test/core/**/*.test.ts", "test/content/**/*.test.ts"],
+          include: ["test/core/**/*.test.ts", "test/content/**/*.test.ts", "test/web/**/*.test.ts"],
         },
       },
       {

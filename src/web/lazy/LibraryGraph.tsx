@@ -10,9 +10,9 @@ import type { LibraryResponse, TopicStatus } from "../../core/types";
 import { StatusChip } from "../components/StatusChip";
 import {
   buildGraph,
-  domainNodeId,
   DOMAIN_R,
   layoutGraph,
+  PLANNED_R,
   localSubgraph,
   makeSimulation,
   neighbors,
@@ -33,6 +33,14 @@ const STATUS_LABEL: Record<TopicStatus, string> = { done: "đã học", started:
 
 /** Tap target radius (≥ 44 px across). Node sizes are in screen pixels: nodes, like titles, keep their size at any zoom. */
 const HIT_R = 22;
+/** Planned dots crowd their section: a smaller target, drawn under the written lessons so those win a tap. */
+const PLANNED_HIT_R = 12;
+/** A planned dot (and its title) at this opacity: present on the roadmap, clearly not written yet. */
+const PLANNED_OPACITY = 0.35;
+/** Planned titles appear only from this zoom up (or when highlighted): ~250 of them would bury the lessons. */
+const PLANNED_LABEL_K = 1.2;
+/** Furthest zoom out (also the fit-to-view floor): a whole roadmap on a phone fits at about 0.3. */
+const MIN_K = 0.2;
 /** Fit-to-view never zooms in further than this, so a small library fills the panel without huge gaps. */
 const MAX_FIT_K = 2.5;
 /** Every topic shows its title cut to this many characters; the highlighted one is shown in full. */
@@ -49,6 +57,13 @@ const EDGE = 8;
 /** Live physics: cools from WARM_ALPHA to alphaMin in ~1.5 s at 60 fps. */
 const WARM_ALPHA = 0.6;
 const ALPHA_DECAY = 0.065;
+/**
+ * A roadmap-sized graph (hundreds of nodes) draws a frame in ~30 ms, not 16: it blooms from closer in and cools
+ * about twice as fast, so it still settles within ~1.5 s instead of ~3 s.
+ */
+const BIG_GRAPH = 150;
+const BIG_PULL = 0.8;
+const BIG_ALPHA_DECAY = 0.13;
 /** Dimmed (not highlighted) nodes and edges. */
 const DIM = 0.15;
 /** A press that moves less than this (screen px) is a click, not a drag. */
@@ -61,10 +76,10 @@ const fade = "motion-safe:transition-opacity motion-safe:duration-150";
 
 /**
  * Titles sit straight on the sky. The halo is the page background of the current tone (light on a day sky,
- * dark at night), so ink text stays readable on either without a box behind it. `--lf` (set by the zoom handler)
- * fades titles out when zoomed far out; highlighted titles ignore it.
+ * dark at night), so ink text stays readable on either without a box behind it. Crowded titles are hidden by
+ * declutter() rather than faded.
  */
-const labelStyle = (px: number, weight: number, always: boolean) =>
+const labelStyle = (px: number, weight: number) =>
   ({
     fill: "var(--ink)",
     stroke: "var(--bg)",
@@ -74,7 +89,6 @@ const labelStyle = (px: number, weight: number, always: boolean) =>
     paintOrder: "stroke",
     fontSize: px,
     fontWeight: weight,
-    opacity: always ? 1 : "var(--lf, 1)",
   }) as const;
 
 /** Title offset (y, screen px) below or above a node of radius r. */
@@ -92,6 +106,8 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const [hideDomains, setHideDomains] = useState(false);
+  /** Zoomed in far enough for planned titles; flips only when crossing PLANNED_LABEL_K, not on every zoom event. */
+  const [near, setNear] = useState(false);
   const [local, setLocal] = useState<string | null>(null);
 
   const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
@@ -107,11 +123,19 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     () => new Map(lib.tracks.flatMap((t) => t.domains).map((d) => [d.id, d.name])),
     [lib],
   );
+  /** One colour per domain (every section hub of a domain shares it), in library order. */
+  const domainColours = useMemo(
+    () =>
+      lib.tracks
+        .flatMap((t) => t.domains)
+        .filter((d) => d.topics.length > 0)
+        .map((d, i) => ({ id: d.id, name: d.name, colour: `var(${DOMAIN_COLOURS[i % DOMAIN_COLOURS.length]})` })),
+    [lib],
+  );
   const colourOf = useMemo(() => {
-    const domains = graph.nodes.filter((n) => n.kind === "domain");
-    const m = new Map(domains.map((d, i) => [d.domainId, `var(${DOMAIN_COLOURS[i % DOMAIN_COLOURS.length]})`]));
+    const m = new Map(domainColours.map((d) => [d.id, d.colour]));
     return (n: GraphNode) => m.get(n.domainId) ?? "var(--muted)";
-  }, [graph]);
+  }, [domainColours]);
 
   // Imperative state: the simulation moves nodes by writing SVG attributes, never through React.
   const simRef = useRef<Simulation<SimNode, SimLink> | null>(null);
@@ -119,6 +143,9 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const nodeEls = useRef(new Map<string, SVGGElement>());
   const edgeEls = useRef(new Map<string, SVGLineElement>());
   const labelEls = useRef(new Map<string, SVGTextElement>());
+  const hubLabelEls = useRef(new Map<string, SVGTextElement>());
+  /** Measured title widths, re-measured when an element's text changes (a hub shows its full name when highlighted). */
+  const labelWidth = useRef(new WeakMap<SVGTextElement, { text: string; w: number }>());
   const viewGraphRef = useRef(view);
   viewGraphRef.current = view;
   const activeRef = useRef<string | null>(null);
@@ -130,6 +157,60 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const suppressClickUntil = useRef(0);
   const lastPointer = useRef<string>("mouse");
 
+  /**
+   * Hides titles that would overlap a title already shown, in priority order (data-prio: highlighted, lesson, hub,
+   * planned), so a roadmap of ~40 hubs stays readable at overview zoom and fills in as you zoom. Screen-space boxes.
+   */
+  const declutter = useCallback(() => {
+    const byId = nodesById.current;
+    const { x: tx, y: ty, k } = tRef.current;
+    const items: { el: SVGTextElement; prio: number; x0: number; x1: number; y0: number; y1: number }[] = [];
+    const add = (id: string, el: SVGTextElement) => {
+      const n = byId.get(id);
+      if (!n) return;
+      const text = el.textContent ?? "";
+      let m = labelWidth.current.get(el);
+      if (m?.text !== text) {
+        m = { text, w: el.getComputedTextLength() };
+        labelWidth.current.set(el, m);
+      }
+      const w = m.w;
+      const size = parseFloat(el.style.fontSize) || 12;
+      const cx = tx + k * (n.x ?? 0);
+      const base = ty + k * (n.y ?? 0) + Number(el.getAttribute("y") ?? 0);
+      items.push({ el, prio: Number(el.dataset.prio ?? 3), x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: base - size, y1: base + 3 });
+    };
+    for (const [id, el] of hubLabelEls.current) add(id, el);
+    for (const [id, el] of labelEls.current) add(id, el);
+    items.sort((a, b) => a.prio - b.prio);
+    type Box = { x0: number; x1: number; y0: number; y1: number };
+    const hit = (a: Box, list: Box[]) => list.some((o) => a.x0 < o.x1 && o.x0 < a.x1 && a.y0 < o.y1 && o.y0 < a.y1);
+    // Hub and lesson dots are obstacles (planned dots are too small to matter).
+    const dots: Box[] = [];
+    for (const n of byId.values()) {
+      if (n.planned) continue;
+      const sx = tx + k * (n.x ?? 0);
+      const sy = ty + k * (n.y ?? 0);
+      dots.push({ x0: sx - n.r, x1: sx + n.r, y0: sy - n.r, y1: sy + n.r });
+    }
+    // The highlighted node's full title (top layer) is always shown, so it comes first.
+    const kept: Box[] = [];
+    const top = activeLabelRef.current?.querySelector("text");
+    if (top) {
+      const r = top.getBoundingClientRect();
+      const o = svgRef.current?.getBoundingClientRect();
+      if (o) kept.push({ x0: r.left - o.left, x1: r.right - o.left, y0: r.top - o.top, y1: r.bottom - o.top });
+    }
+    for (const it of items) {
+      // Highlighted and lesson titles may cross a dot (the halo keeps them readable), never another title;
+      // hub and planned titles also keep clear of dots.
+      const clash = hit(it, kept) || (it.prio > 1 && hit(it, dots));
+      const v = clash ? "hidden" : "visible";
+      if (it.el.getAttribute("visibility") !== v) it.el.setAttribute("visibility", v);
+      if (!clash) kept.push(it);
+    }
+  }, []);
+
   /** Writes every node / edge / title position from the simulation nodes into the DOM. */
   const ticked = useCallback(() => {
     const byId = nodesById.current;
@@ -137,10 +218,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       const n = byId.get(id);
       if (!n) continue;
       el.setAttribute("transform", `translate(${n.x ?? 0},${n.y ?? 0})`);
-      // Titles sit on the side away from the domain hub, whose own name is drawn below it.
+      // Titles sit on the side away from the group hub, whose own name is drawn below it.
       const label = labelEls.current.get(id);
       if (label) {
-        const hub = byId.get(domainNodeId(el.dataset.domain ?? ""));
+        const hub = byId.get(el.dataset.hub ?? "");
         const y = String(labelY(n.r, !hub || (n.y ?? 0) > (hub.y ?? 0)));
         if (label.getAttribute("y") !== y) label.setAttribute("y", y);
       }
@@ -159,7 +240,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     const act = activeRef.current ? byId.get(activeRef.current) : undefined;
     if (top && act) {
       top.setAttribute("transform", `translate(${act.x},${act.y})`);
-      const hub = byId.get(domainNodeId(top.dataset.domain ?? ""));
+      const hub = byId.get(top.dataset.hub ?? "");
       const text = top.querySelector("text");
       if (text) {
         text.setAttribute("y", String(labelY(act.r, !hub || (act.y ?? 0) > (hub.y ?? 0))));
@@ -174,7 +255,8 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
         text.setAttribute("x", String(dx));
       }
     }
-  }, []);
+    declutter();
+  }, [declutter]);
 
   /** Zooms so every node in the current view fits the panel. */
   const fit = useCallback(
@@ -190,7 +272,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       const k = Math.min(MAX_FIT_K, (size.w - 2 * PAD_X) / Math.max(x1 - x0, 1), (size.h - PAD_TOP - bottom) / Math.max(y1 - y0, 1));
       const t = zoomIdentity
         .translate(size.w / 2, PAD_TOP + (size.h - PAD_TOP - bottom) / 2)
-        .scale(Math.max(k, 0.3))
+        .scale(Math.max(k, MIN_K))
         .translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
       const sel = select(svg);
       if (animate && !reduced) sel.transition().duration(450).call(z.transform, t);
@@ -211,7 +293,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     const svg = svgRef.current;
     if (!svg || !layout) return;
     const behaviour = d3zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.3, 4])
+      .scaleExtent([MIN_K, 4])
       // A click that moved a pixel or two is still a click (d3 swallows clicks after any movement by default).
       .clickDistance(CLICK_PX)
       .duration(reduced ? 0 : 250)
@@ -223,10 +305,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
         tRef.current = e.transform as unknown as { x: number; y: number; k: number };
         v.setAttribute("transform", e.transform.toString());
         v.style.setProperty("--gk", String(e.transform.k));
-        // Titles fade out between zoom 0.7 and 0.45.
-        v.style.setProperty("--lf", String(Math.min(1, Math.max(0, (e.transform.k - 0.45) / 0.25))));
+        setNear(e.transform.k >= PLANNED_LABEL_K);
         // Keeps the highlighted title inside the panel as the camera moves.
         if (activeRef.current) ticked();
+        else declutter();
       });
     zoomRef.current = behaviour;
     const sel = select(svg);
@@ -234,12 +316,13 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     return () => {
       sel.on(".zoom", null);
     };
-  }, [layout, reduced, ticked]);
+  }, [layout, reduced, ticked, declutter]);
 
   // The simulation: rebuilt whenever the visible graph changes, keeping every node where it was.
   useLayoutEffect(() => {
     if (!layout || !size) return;
     const first = nodesById.current.size === 0;
+    const big = view.nodes.length > BIG_GRAPH;
     const prev = nodesById.current;
     const cx = size.w / 2;
     const cy = size.h / 2;
@@ -248,11 +331,11 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       const old = prev.get(n.id);
       const p = old ?? layout.get(n.id) ?? { x: cx, y: cy };
       // First open: start from the finished layout pulled halfway in, so the graph visibly blooms out into place.
-      const pull = first && !reduced ? 0.5 : 1;
+      const pull = first && !reduced ? (big ? BIG_PULL : 0.5) : 1;
       return Object.assign(n, { x: cx + ((p.x ?? cx) - cx) * pull, y: cy + ((p.y ?? cy) - cy) * pull, vx: old?.vx, vy: old?.vy });
     });
     nodesById.current = new Map(nodes.map((n) => [n.id, n]));
-    const sim = makeSimulation(view, nodes, { width: size.w, height: size.h }).alphaDecay(ALPHA_DECAY);
+    const sim = makeSimulation(view, nodes, { width: size.w, height: size.h }).alphaDecay(big ? BIG_ALPHA_DECAY : ALPHA_DECAY);
     simRef.current = sim;
     sim.on("tick", ticked).on("end", () => {
       if (pendingFit.current) {
@@ -381,7 +464,11 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const activeNode = activeId ? nodeById.get(activeId) : undefined;
   const selectedNode = selected ? nodeById.get(selected) : undefined;
   const domains = view.nodes.filter((n) => n.kind === "domain");
-  const topics = view.nodes.filter((n) => n.kind === "topic");
+  // Planned dots first: drawn underneath, so a written lesson on top of a crowded section wins the tap.
+  const topics = view.nodes
+    .filter((n) => n.kind === "topic")
+    .sort((a, b) => Number(b.status === "planned") - Number(a.status === "planned"));
+  const hasPlanned = graph.nodes.some((n) => n.status === "planned");
 
   return (
     <div>
@@ -406,7 +493,8 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
             }}
           >
             <g ref={viewRef}>
-              {view.edges.map((e) => {
+              {/* The roadmap path first, so it lies under the section spokes and wikilinks. */}
+              {[...view.edges].sort((a, b) => Number(b.kind === "path") - Number(a.kind === "path")).map((e) => {
                 const on = activeId !== null && (e.source === activeId || e.target === activeId);
                 const base = e.kind === "link" ? 0.75 : 0.45;
                 return (
@@ -421,7 +509,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                     style={
                       e.kind === "link"
                         ? { stroke: on ? "var(--accent)" : "var(--muted)", strokeWidth: on ? 2 : 1.4, opacity: activeId && !on ? DIM * base : base }
-                        : { stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "3 4", opacity: activeId && !on ? DIM * base : base }
+                        : e.kind === "path"
+                          ? // The roadmap's spine: section to section, in the domain's colour, under everything else.
+                            { stroke: colourOf(nodeById.get(e.source)!), strokeWidth: 3, strokeLinecap: "round", opacity: activeId ? DIM * 0.5 : 0.5 }
+                          : { stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "3 4", opacity: activeId && !on ? DIM * base : base }
                     }
                   />
                 );
@@ -431,7 +522,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                 <g
                   key={n.id}
                   data-id={n.id}
-                  data-domain={n.domainId}
+                  data-hub={n.id}
                   ref={(el) => {
                     if (el) nodeEls.current.set(n.id, el);
                     else nodeEls.current.delete(n.id);
@@ -443,11 +534,20 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                   onClick={() => onNodeClick(n.id, "domain")}
                 >
                   <g style={unscale}>
-                    <circle r={DOMAIN_R + 6} style={{ fill: "transparent", pointerEvents: "all" }} />
-                    <circle r={DOMAIN_R} style={{ fill: "var(--bg)", stroke: colourOf(n), strokeWidth: 3.5 }} />
-                    <circle r={DOMAIN_R - 7} style={{ fill: colourOf(n) }} />
-                    <text textAnchor="middle" y={DOMAIN_R + 21} style={labelStyle(14, 700, isLit(n.id) && !!activeId)}>
-                      {n.label}
+                    <circle r={Math.max(HIT_R, rOf(n.id) + 6)} style={{ fill: "transparent", pointerEvents: "all" }} />
+                    <circle r={rOf(n.id)} style={{ fill: "var(--bg)", stroke: colourOf(n), strokeWidth: rOf(n.id) > 12 ? 3.5 : 3 }} />
+                    <circle r={rOf(n.id) * 0.5} style={{ fill: colourOf(n) }} />
+                    <text
+                      ref={(el) => {
+                        if (el) hubLabelEls.current.set(n.id, el);
+                        else hubLabelEls.current.delete(n.id);
+                      }}
+                      data-prio={activeId && isLit(n.id) ? 0 : 2}
+                      textAnchor="middle"
+                      y={rOf(n.id) + 17}
+                      style={labelStyle(13, 700)}
+                    >
+                      {activeId === n.id ? n.label : short(n.label)}
                     </text>
                   </g>
                 </g>
@@ -455,12 +555,15 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
 
               {topics.map((n) => {
                 const status = n.status ?? "new";
+                const planned = status === "planned";
                 const r = rOf(n.id);
+                // A planned title shows only zoomed in, or while it is lit by a highlight.
+                const showLabel = activeId !== n.id && (!planned || near || (!!activeId && isLit(n.id)));
                 return (
                   <g
                     key={n.id}
                     data-id={n.id}
-                    data-domain={n.domainId}
+                    data-hub={n.hubId}
                     ref={(el) => {
                       if (el) nodeEls.current.set(n.id, el);
                       else nodeEls.current.delete(n.id);
@@ -483,7 +586,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                   >
                     <title>{n.label}</title>
                     <g style={unscale}>
-                      <circle r={Math.max(HIT_R, r + 4)} style={{ fill: "transparent", pointerEvents: "all" }} />
+                      <circle r={planned ? PLANNED_HIT_R : Math.max(HIT_R, r + 4)} style={{ fill: "transparent", pointerEvents: "all" }} />
                       {(focused === n.id || selected === n.id) && (
                         <circle r={r + 5} style={{ fill: "none", stroke: focused === n.id ? "var(--focus)" : "var(--ink)", strokeWidth: 2 }} />
                       )}
@@ -491,19 +594,27 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                         r={r}
                         style={{
                           fill: colourOf(n),
+                          opacity: planned ? PLANNED_OPACITY : 1,
                           fillOpacity: status === "new" ? 0.3 : status === "started" ? 0.7 : 1,
                           // A "new" node keeps a solid rim in its domain colour so it still reads on a pale sky.
                           stroke: status === "started" ? "var(--accent)" : status === "new" ? colourOf(n) : "none",
                           strokeWidth: 3,
                         }}
                       />
-                      {activeId !== n.id && (
+                      {showLabel && (
                         <text
                           ref={(el) => {
                             if (el) labelEls.current.set(n.id, el);
                             else labelEls.current.delete(n.id);
                           }}
-                          textAnchor="middle" style={labelStyle(12.5, 600, !!activeId && isLit(n.id))}>
+                          data-prio={activeId && isLit(n.id) ? 0 : planned ? 3 : 1}
+                          textAnchor="middle"
+                          style={
+                            planned
+                              ? { ...labelStyle(11, 500), fill: "var(--muted)" }
+                              : labelStyle(12.5, 600)
+                          }
+                        >
                           {short(n.label)}
                         </text>
                       )}
@@ -515,9 +626,9 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               {/* Nodes are never reordered (moving one between mousedown and mouseup cancels the click), so the
                   highlighted title, in full, is drawn in its own top layer. */}
               {activeNode?.kind === "topic" && (
-                <g ref={activeLabelRef} data-domain={activeNode.domainId} aria-hidden="true" style={{ pointerEvents: "none" }}>
+                <g ref={activeLabelRef} data-hub={activeNode.hubId} aria-hidden="true" style={{ pointerEvents: "none" }}>
                   <g style={unscale}>
-                    <text textAnchor="middle" style={{ ...labelStyle(13.5, 700, true), strokeOpacity: 1, strokeWidth: 6 }}>
+                    <text textAnchor="middle" style={{ ...labelStyle(13.5, 700), strokeOpacity: 1, strokeWidth: 6 }}>
                       {activeNode.label}
                     </text>
                   </g>
@@ -537,8 +648,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
             aria-pressed={hideDomains}
             onClick={() => setHideDomains(!hideDomains)}
           >
-            <span className="sm:hidden">Ẩn domain</span>
-            <span className="hidden sm:inline">Ẩn nhóm domain</span>
+            Ẩn nhóm
           </button>
           <button
             type="button"
@@ -562,7 +672,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               </p>
             </div>
             <Link to={`/library/${encodeURIComponent(selectedNode.id)}`} className="btn-primary !min-h-10 shrink-0 px-4 text-sm">
-              Đọc bài
+              {selectedNode.status === "planned" ? "Xem tóm tắt" : "Đọc bài"}
             </Link>
           </div>
         )}
@@ -573,8 +683,19 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
         <Legend fill="var(--ink)" label="Đã học" />
         <Legend fill="var(--ink)" opacity={0.7} stroke="var(--accent)" label="Đang học" />
         <Legend fill="var(--ink)" opacity={0.3} stroke="var(--ink)" label="Chưa học" />
+        {hasPlanned && <Legend fill="var(--ink)" dot={PLANNED_R} groupOpacity={PLANNED_OPACITY} label="Sắp có" />}
+        {domainColours.length > 1 && (
+          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:ml-auto">
+            {domainColours.map((d) => (
+              <span key={d.id} className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: d.colour }} />
+                {d.name}
+              </span>
+            ))}
+          </span>
+        )}
         <span className="w-full">
-          Bài càng nhiều liên kết, chấm càng to. Kéo nền để di chuyển, kéo một bài để kéo theo các bài nối với nó, chụm hoặc cuộn để phóng to. Bấm vào bài để đọc; trên điện thoại, chạm để xem trước.
+          Mỗi nhóm là một phần của lộ trình. Bài càng nhiều liên kết, chấm càng to; chấm nhỏ, mờ là mục sắp có, phóng to để thấy tên. Kéo nền để di chuyển, kéo một bài để kéo theo các bài nối với nó, chụm hoặc cuộn để phóng to. Bấm vào bài để đọc; trên điện thoại, chạm để xem trước.
         </span>
       </div>
     </div>
@@ -590,11 +711,25 @@ function isFocusVisible(el: Element) {
   }
 }
 
-function Legend({ fill, opacity = 1, stroke, label }: { fill: string; opacity?: number; stroke?: string; label: string }) {
+function Legend({
+  fill,
+  opacity = 1,
+  stroke,
+  dot = 5.5,
+  groupOpacity = 1,
+  label,
+}: {
+  fill: string;
+  opacity?: number;
+  stroke?: string;
+  dot?: number;
+  groupOpacity?: number;
+  label: string;
+}) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <svg width="16" height="16" aria-hidden="true">
-        <circle cx="8" cy="8" r="5.5" style={{ fill, fillOpacity: opacity, stroke: stroke ?? "none", strokeWidth: 2 }} />
+        <circle cx="8" cy="8" r={dot} style={{ fill, fillOpacity: opacity, opacity: groupOpacity, stroke: stroke ?? "none", strokeWidth: 2 }} />
       </svg>
       {label}
     </span>

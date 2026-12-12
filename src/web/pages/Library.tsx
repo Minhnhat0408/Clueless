@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import type { LibraryDomain, LibraryResponse, SearchHit } from "../../core/types";
+import { domainCounts, groupBySection } from "../../core/library-sections";
+import type { LibraryDomain, LibraryResponse, LibraryTopic, SearchHit } from "../../core/types";
 import { StatusChip } from "../components/StatusChip";
 import { useApiQuery } from "../useApi";
 
@@ -198,7 +199,9 @@ function TopicList() {
 }
 
 function DomainBlock({ domain }: { domain: LibraryDomain }) {
-  const done = domain.topics.filter((t) => t.status === "done").length;
+  const { done, written, planned } = domainCounts(domain.topics);
+  const groups = groupBySection(domain.topics);
+  const sectioned = groups.some((g) => g.section !== null);
   return (
     <section aria-labelledby={`domain-${domain.id}`}>
       <div className="mb-2.5 flex items-baseline justify-between gap-3">
@@ -207,28 +210,67 @@ function DomainBlock({ domain }: { domain: LibraryDomain }) {
         </h3>
         {domain.topics.length > 0 && (
           <span className="shrink-0 text-[13px] tabular-nums text-muted">
-            {done}/{domain.topics.length} đã học
+            {written > 0 && `${done}/${written} đã học`}
+            {written > 0 && planned > 0 && " · "}
+            {planned > 0 && `${planned} sắp có`}
           </span>
         )}
       </div>
       {domain.topics.length === 0 ? (
         <p className="slab-recess px-4 py-3 text-sm text-muted">Chưa có bài. Bảo Claude soạn đợt mới.</p>
+      ) : !sectioned ? (
+        <TopicRows topics={domain.topics} />
       ) : (
-        <ol className="lib-stones flex flex-col gap-2.5">
-          {domain.topics.map((t) => (
-            <li key={t.id}>
-              <Link to={topicHref(t.id)} className="stone lib-stone">
-                <span aria-hidden="true" className="w-7 shrink-0 text-center font-display text-lg font-extrabold tabular-nums text-muted">
-                  {String(t.order).padStart(2, "0")}
-                </span>
-                <span className="min-w-0 flex-1 text-[15.5px] font-semibold leading-snug [overflow-wrap:anywhere]">{t.title}</span>
-                <StatusChip status={t.status} />
-              </Link>
-            </li>
-          ))}
-        </ol>
+        <div className="flex flex-col gap-5">
+          {groups.map((g, i) => {
+            const headingId = `domain-${domain.id}-s${i}`;
+            const gPlanned = g.topics.filter((t) => t.status === "planned").length;
+            return (
+              <section key={g.section ?? ""} aria-labelledby={headingId}>
+                <h4 id={headingId} className="mb-2 flex items-baseline gap-2 pl-1 text-[13px] font-semibold text-muted">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{g.section ?? "Khác"}</span>
+                  <span aria-hidden="true" className="h-px flex-1 self-center bg-line/70" />
+                  <span className="shrink-0 font-normal tabular-nums">
+                    {gPlanned === g.topics.length ? `${gPlanned} sắp có` : `${g.topics.length - gPlanned}/${g.topics.length} đã soạn`}
+                  </span>
+                </h4>
+                <TopicRows topics={g.topics} />
+              </section>
+            );
+          })}
+        </div>
       )}
     </section>
+  );
+}
+
+function TopicRows({ topics }: { topics: LibraryTopic[] }) {
+  // A roadmap runs past 99 entries: the number column widens for every row of the group, so titles stay aligned.
+  const wide = topics.some((t) => t.order >= 100);
+  return (
+    <ol className="lib-stones flex flex-col gap-2.5">
+      {topics.map((t) => {
+        const planned = t.status === "planned";
+        return (
+          <li key={t.id}>
+            <Link to={topicHref(t.id)} className="stone lib-stone" data-state={planned ? "planned" : undefined}>
+              <span
+                aria-hidden="true"
+                className={`${wide ? "w-10" : "w-7"} shrink-0 text-center font-display font-extrabold tabular-nums text-muted ${planned ? "text-[15px] opacity-70" : "text-lg"}`}
+              >
+                {String(t.order).padStart(2, "0")}
+              </span>
+              <span
+                className={`min-w-0 flex-1 leading-snug [overflow-wrap:anywhere] ${planned ? "text-[14.5px] font-medium" : "text-[15.5px] font-semibold"}`}
+              >
+                {t.title}
+              </span>
+              <StatusChip status={t.status} />
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

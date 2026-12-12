@@ -5,6 +5,7 @@ import { api, ApiError } from "../api";
 import { BackLink } from "../components/BackLink";
 import { Backlinks } from "../components/Backlinks";
 import { InlineMarkdown, Markdown } from "../components/Markdown";
+import { PlannedSummary } from "../components/PlannedSummary";
 import { StatusChip } from "../components/StatusChip";
 import { notifyError } from "../errors";
 import { markdownToHtml } from "../lesson";
@@ -17,7 +18,7 @@ type Load = { state: "loading" } | { state: "ok"; detail: LibraryTopicDetail } |
 
 /**
  * Free reading of any live lesson (/library/:id): body, its cards with answers shown, and backlinks. Read-only:
- * starting/completing a topic stays on Today's answer-first flow.
+ * starting/completing a topic stays on Today's answer-first flow. A planned roadmap entry shows its summary instead.
  */
 export function LibraryTopic() {
   const { id = "" } = useParams();
@@ -70,7 +71,6 @@ function LibraryTopicPage({ id }: { id: string }) {
 }
 
 function Reading({ detail }: { detail: LibraryTopicDetail }) {
-  const render = useLessonRender();
   const { topic } = detail;
   return (
     <article>
@@ -94,44 +94,54 @@ function Reading({ detail }: { detail: LibraryTopicDetail }) {
           )}
         </header>
 
-        <Markdown source={detail.lessonMd} render={render} />
-
-        {detail.cards.length > 0 && (
-          <section aria-labelledby="cards-title" className="mt-10 border-t border-line pt-6">
-            <h2 id="cards-title" className="text-lg font-bold tracking-[-0.01em]">
-              Thẻ của bài này
-            </h2>
-            <ul className="mt-4 flex flex-col gap-3">
-              {detail.cards.map((c) => (
-                <li key={c.id} className="slab px-4 py-3.5">
-                  <Markdown
-                    source={c.front}
-                    render={c.kind === "cloze" ? clozeRevealedHtml : markdownToHtml}
-                    lang={JA.test(c.front) ? "ja" : undefined}
-                    className="card-face card-face-sm font-medium"
-                  />
-                  <div className="mt-2.5 border-t border-line/70 pt-2.5">
-                    <Markdown
-                      source={c.back}
-                      render={markdownToHtml}
-                      lang={JA.test(c.back) ? "ja" : undefined}
-                      className="card-face card-face-sm"
-                    />
-                  </div>
-                  {c.extra && (
-                    <p className="mt-2 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">
-                      <InlineMarkdown source={c.extra} />
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <Backlinks links={detail.backlinks} />
+        {detail.status === "planned" ? <PlannedSummary detail={detail} /> : <LessonBody detail={detail} />}
       </div>
     </article>
+  );
+}
+
+/** A written lesson: body, its cards with answers shown, backlinks. */
+function LessonBody({ detail }: { detail: LibraryTopicDetail }) {
+  const render = useLessonRender();
+  return (
+    <>
+      <Markdown source={detail.lessonMd} render={render} />
+
+      {detail.cards.length > 0 && (
+        <section aria-labelledby="cards-title" className="mt-10 border-t border-line pt-6">
+          <h2 id="cards-title" className="text-lg font-bold tracking-[-0.01em]">
+            Thẻ của bài này
+          </h2>
+          <ul className="mt-4 flex flex-col gap-3">
+            {detail.cards.map((c) => (
+              <li key={c.id} className="slab px-4 py-3.5">
+                <Markdown
+                  source={c.front}
+                  render={c.kind === "cloze" ? clozeRevealedHtml : markdownToHtml}
+                  lang={JA.test(c.front) ? "ja" : undefined}
+                  className="card-face card-face-sm font-medium"
+                />
+                <div className="mt-2.5 border-t border-line/70 pt-2.5">
+                  <Markdown
+                    source={c.back}
+                    render={markdownToHtml}
+                    lang={JA.test(c.back) ? "ja" : undefined}
+                    className="card-face card-face-sm"
+                  />
+                </div>
+                {c.extra && (
+                  <p className="mt-2 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">
+                    <InlineMarkdown source={c.extra} />
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Backlinks links={detail.backlinks} />
+    </>
   );
 }
 
