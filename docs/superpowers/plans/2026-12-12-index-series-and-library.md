@@ -269,3 +269,20 @@ Mỗi agent đọc `.claude/skills/clueless-content/SKILL.md` + `authoring-rules
 - [ ] **Step 3:** Seed local và xem thử 4 bài cùng Thư viện (list + graph) bằng chrome-live.
 - [ ] **Step 4:** Gửi user: bản tóm tắt theo SKILL.md bước (5), kèm cách đọc bản nháp (chạy local hoặc đọc file markdown). **Dừng, chờ OK.**
 - [ ] **Step 5:** Sau OK: commit content, `npm run db:migrate:remote` (cho `0001`), `npm run deploy`, `npm run seed:remote`. Kiểm tra trên production: Thư viện hiện 4 bài và graph có cạnh.
+
+### Task 11: Graph tương tác hơn (kiểu Obsidian, gọn) — thêm sau khi user xem bản nháp
+
+User: "sao nó k interactive như của obsidian … không cần full option customize như obsidian nhưng cũng phải interactive hơn tí". Tham chiếu: obsidian.md/help/Plugins/Graph+view (hover highlights connections, click opens, node size ∝ backlinks, text fade threshold, forces, local graph).
+
+**Files:** Modify `src/web/lazy/LibraryGraph.tsx`, `src/core/graph-layout.ts` (+ tests), `src/web/pages/Library.tsx` (nếu cần cho thanh điều khiển); thêm `d3-drag` nếu cần.
+
+- [ ] **Live physics:** mở tab → simulation chạy có animation (warm start từ layout tính sẵn hoặc từ tâm), lắng trong ~1–2 s rồi dừng (alpha < alphaMin). Kéo một node (chuột + touch) → node theo con trỏ (fx/fy), simulation chạy lại (alphaTarget ~0.3) nên các node nối với nó bị kéo theo; thả → bỏ fx/fy, graph lắng lại. Pan/zoom vẫn hoạt động khi kéo nền. Kéo không được tính là click (không mở bài).
+- [ ] **Highlight:** hover (desktop) hoặc chọn (touch) một node → node đó + hàng xóm trực tiếp + cạnh giữa chúng giữ nguyên độ đậm, phần còn lại mờ ~15%; chuyển tiếp ~150 ms.
+- [ ] **Cỡ node:** bán kính topic = base + k·sqrt(số backlinks + links) (giới hạn trên), hub domain giữ cỡ riêng.
+- [ ] **Nhãn:** hiện đủ ở zoom fit mặc định; mờ dần khi zoom < ~0.7 (opacity theo zoom); node đang highlight luôn hiện nhãn đầy đủ (không cắt …).
+- [ ] **Tương tác chạm:** touch tap node lần 1 → chọn + thẻ preview nổi ở đáy panel (tên đầy đủ, domain, chip trạng thái, nút "Đọc bài" → `/library/<id>`); tap nền → bỏ chọn. Desktop click → mở bài ngay; Enter/Space trên node đang focus → mở bài.
+- [ ] **Thanh điều khiển nhỏ** (góc panel, nút `btn-quiet` cỡ nhỏ, có `aria-pressed`): "Căn giữa" (fit có animation), "Ẩn nhóm domain" (bỏ hub + cạnh domain, simulation chạy lại), "Chỉ xem quanh bài này" (chỉ bật khi có node được chọn: lọc còn node + hàng xóm depth 1).
+- [ ] **Reduced motion:** không animation simulation (layout tĩnh như hiện tại), kéo node vẫn di chuyển node nhưng không mô phỏng; highlight không có transition.
+- [ ] **Hiệu năng:** dừng simulation khi tab ẩn / khi lắng; ~300 node vẫn mượt (không re-render React mỗi tick: cập nhật thuộc tính SVG trực tiếp qua ref hoặc d3 selection).
+- [ ] Tests (core, thuần): `neighbors(graph, id)` trả đúng hàng xóm; `nodeRadius(degree)` đơn điệu và có trần; `localSubgraph(graph, id)` đúng depth 1; filter bỏ hub giữ nguyên cạnh link.
+- [ ] Xem thử chrome-live 1440 + 390 (touch), ngày + đêm: kéo node, hover, chọn trên mobile + preview, 3 nút. Screenshots vào `shots-task11/`. `npm run build` precache check pass.
