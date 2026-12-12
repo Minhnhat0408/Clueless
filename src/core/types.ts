@@ -109,6 +109,58 @@ export interface TopicDetail {
   lessonMd: string | null;
   preQuestions: string[];
   progress: TopicProgress | null;
+  /** Live topics whose lesson links here with [[id]], by order_index. */
+  backlinks: TopicLink[];
+}
+
+// ---------------------------------------------------------------------------
+// Library: free browsing of every live lesson (never writes topic_progress).
+// ---------------------------------------------------------------------------
+
+export type TopicStatus = "new" | "started" | "done";
+
+export interface TopicLink {
+  id: string;
+  title: string;
+}
+
+export interface LibraryTopic {
+  id: string;
+  title: string;
+  domainId: string;
+  order: number;
+  status: TopicStatus;
+  /** Ids of live topics this lesson links to. */
+  links: string[];
+}
+
+export interface LibraryDomain {
+  id: string;
+  name: string;
+  trackId: string;
+  topics: LibraryTopic[];
+}
+
+/** GET /api/library, in domains.yaml order (track, domain, then topic order_index). */
+export interface LibraryResponse {
+  tracks: { id: string; name: string; domains: LibraryDomain[] }[];
+}
+
+export interface SearchHit {
+  id: string;
+  title: string;
+  domainName: string;
+  status: TopicStatus;
+  snippet: string | null;
+}
+
+/** GET /api/library/topics/:id: the lesson and cards, readable without starting the topic. */
+export interface LibraryTopicDetail {
+  topic: TopicDetail["topic"];
+  status: TopicStatus;
+  lessonMd: string;
+  cards: { id: string; kind: "qa" | "cloze" | "produce"; front: string; back: string; extra: string | null }[];
+  backlinks: TopicLink[];
 }
 
 export interface CompleteResult {

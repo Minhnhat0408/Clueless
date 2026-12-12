@@ -6,6 +6,7 @@ import type { CompleteResult, TopicDetail, TopicProgress } from "../../core/type
 import { cards, cardState, domains, topicProgress, topics, tracks } from "../db/schema";
 import { badRequest, notFound } from "./errors";
 import { isBusy } from "./days";
+import { backlinksQuery } from "./library";
 import { getSettings } from "./settings";
 
 /** A live (non-retired, in a live domain and track) topic, or 404. */
@@ -46,7 +47,10 @@ async function loadProgress(db: D1Database, userId: number, topicId: string): Pr
 /** Lesson body is withheld until the user has answered the pre-questions (FR3, anti-peek). */
 export async function getTopic(db: D1Database, userId: number, topicId: string): Promise<TopicDetail> {
   const t = await loadTopic(db, topicId);
-  const progress = await loadProgress(db, userId, topicId);
+  const [progress, backlinks] = await Promise.all([
+    loadProgress(db, userId, topicId),
+    backlinksQuery(drizzle(db), topicId),
+  ]);
   return {
     topic: {
       id: t.id,
@@ -59,6 +63,7 @@ export async function getTopic(db: D1Database, userId: number, topicId: string):
     lessonMd: progress?.startedAt ? t.lessonMd : null,
     preQuestions: JSON.parse(t.preQuestionsJson) as string[],
     progress,
+    backlinks,
   };
 }
 

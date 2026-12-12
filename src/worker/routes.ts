@@ -5,6 +5,7 @@ import { z } from "zod";
 import { accessAuth } from "./auth";
 import { type AppEnv, isConfigured } from "./env";
 import { ApiError, badRequest } from "./services/errors";
+import { getLibrary, getLibraryTopic, searchLibrary } from "./services/library";
 import { completeTopic, getTopic, startTopic } from "./services/lessons";
 import { getHeatmap, getMastery, getProgress } from "./services/progress";
 import { flagCard, getReviewQueue, submitReview } from "./services/review";
@@ -98,6 +99,15 @@ api.post("/today/busy", async (c) => {
 });
 
 api.get("/topics/:id", async (c) => c.json(await getTopic(c.env.DB, c.var.userId, c.req.param("id"))));
+
+// Library: free reading of every live lesson. These routes only read; they never touch topic_progress.
+api.get("/library", async (c) => c.json(await getLibrary(c.env.DB, c.var.userId)));
+
+api.get("/library/search", async (c) => c.json(await searchLibrary(c.env.DB, c.var.userId, c.req.query("q") ?? "")));
+
+api.get("/library/topics/:id", async (c) =>
+  c.json(await getLibraryTopic(c.env.DB, c.var.userId, c.req.param("id"))),
+);
 
 api.post("/topics/:id/start", async (c) => {
   const { preAnswers } = await parseBody(c, StartBody);
