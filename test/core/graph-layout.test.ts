@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGraph, layoutGraph } from "../../src/core/graph-layout";
+import { buildGraph, layoutGraph, linkDegree, localSubgraph, neighbors, nodeRadius, withoutDomains, TOPIC_R_MAX } from "../../src/core/graph-layout";
 import type { LibraryResponse, LibraryTopic, TopicStatus } from "../../src/core/types";
 
 const topic = (id: string, domainId: string, links: string[] = [], status: TopicStatus = "new"): LibraryTopic => ({
@@ -83,5 +83,56 @@ describe("layoutGraph", () => {
     const pos = layoutGraph(g, { width: 400, height: 300, maxTicks: 1 });
     expect(pos.size).toBe(3);
     expect(JSON.stringify(g)).toBe(before);
+  });
+});
+
+describe("graph helpers", () => {
+  // a–b–c chain of wikilinks, d alone; a, b, d in "be", c in "jp".
+  const g = buildGraph(
+    lib([
+      { id: "be", topics: [topic("a", "be", ["b"]), topic("b", "be", ["c"]), topic("d", "be")] },
+      { id: "jp", topics: [topic("c", "jp")] },
+    ]),
+  );
+  const ids = (x: { nodes: { id: string }[] }) => x.nodes.map((n) => n.id).sort();
+
+  it("neighbors returns direct neighbours through link and domain edges", () => {
+    expect([...neighbors(g, "b")].sort()).toEqual(["a", "c", "domain:be"]);
+    expect([...neighbors(g, "d")]).toEqual(["domain:be"]);
+    expect([...neighbors(g, "domain:jp")]).toEqual(["c"]);
+    expect(neighbors(g, "nope").size).toBe(0);
+  });
+
+  it("linkDegree counts link edges only", () => {
+    expect(linkDegree(g, "b")).toBe(2);
+    expect(linkDegree(g, "a")).toBe(1);
+    expect(linkDegree(g, "d")).toBe(0);
+  });
+
+  it("nodeRadius grows with degree and stops at a cap", () => {
+    let prev = 0;
+    for (let d = 0; d <= 40; d++) {
+      const r = nodeRadius(d);
+      expect(r).toBeGreaterThanOrEqual(prev);
+      expect(r).toBeLessThanOrEqual(TOPIC_R_MAX);
+      prev = r;
+    }
+    expect(nodeRadius(1)).toBeGreaterThan(nodeRadius(0));
+    expect(nodeRadius(1000)).toBe(TOPIC_R_MAX);
+  });
+
+  it("localSubgraph keeps the node and its depth-1 neighbours only", () => {
+    const sub = localSubgraph(g, "a");
+    expect(ids(sub)).toEqual(["a", "b", "domain:be"]);
+    // b–c and the other domain edges are gone; only edges among kept nodes remain.
+    expect(sub.edges.every((e) => ["a", "b", "domain:be"].includes(e.source) && ["a", "b", "domain:be"].includes(e.target))).toBe(true);
+    expect(sub.edges).toHaveLength(3); // a–b, a–hub, b–hub
+    expect(localSubgraph(g, "nope")).toEqual({ nodes: [], edges: [] });
+  });
+
+  it("withoutDomains drops hubs and domain edges and keeps every link edge", () => {
+    const w = withoutDomains(g);
+    expect(ids(w)).toEqual(["a", "b", "c", "d"]);
+    expect(w.edges).toEqual(g.edges.filter((e) => e.kind === "link"));
   });
 });
