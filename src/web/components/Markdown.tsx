@@ -44,9 +44,16 @@ function sanitize(html: string, extraForbid: string[] = []): string {
   });
 }
 
-/** The app is night-only, so diagrams always render with mermaid's dark theme. */
+/** Diagrams follow the sky's tone (<html data-tone>, set by ambient.ts), not the OS colour scheme. */
 function useDarkMode(): boolean {
-  return true;
+  const read = () => document.documentElement.dataset.tone !== "light";
+  const [dark, setDark] = useState(read);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setDark(read()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tone"] });
+    return () => mo.disconnect();
+  }, []);
+  return dark;
 }
 
 let renderSeq = 0;

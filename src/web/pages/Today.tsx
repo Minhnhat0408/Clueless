@@ -567,7 +567,7 @@ function Moon({ fraction }: { fraction: number }) {
           <circle cx="50" cy="50" r="41" fill="#000" className="moon-shadow" style={{ transform: `translateX(${-82 * f}px)` }} />
         </mask>
       </defs>
-      <circle cx="50" cy="50" r="40" fill="var(--moon)" opacity="0.1" />
+      <circle cx="50" cy="50" r="40" fill="var(--moon-dark)" />
       <g mask={`url(#${id}-m)`}>
         <circle cx="50" cy="50" r="40" fill="var(--moon)" />
         <circle cx="38" cy="40" r="7" fill="#d9cfae" opacity="0.55" />

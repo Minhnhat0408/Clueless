@@ -12,6 +12,7 @@ import { deletePushSubscription, isAllowedPushEndpoint, savePushSubscription } f
 import { getSettings, updateSettings } from "./services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
 import { getToday, setBusy } from "./services/today";
+import { getWeather } from "./services/weather";
 
 /** Authenticated API, mounted at /api. Guarded here (exactly once) so every route below requires Access. */
 const api = new Hono<AppEnv>();
@@ -145,6 +146,12 @@ api.get("/progress/heatmap", async (c) => {
 });
 
 api.get("/progress/mastery", async (c) => c.json(await getMastery(c.env.DB, c.var.userId)));
+
+// The sky over the well: weather at the request's IP location. Browsers may cache it for 15 minutes.
+api.get("/weather", async (c) => {
+  c.header("Cache-Control", "private, max-age=900");
+  return c.json(await getWeather(c.req.raw.cf));
+});
 
 api.get("/push/key", (c) => {
   const publicKey = c.env.VAPID_PUBLIC_KEY;

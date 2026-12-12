@@ -16,13 +16,38 @@ const NAV: NavItem[] = [
   { to: "/settings", label: "Cài đặt", Icon: SettingsIcon },
 ];
 
-/** The scene behind every page, full bleed: a night sky with stars, top to bottom. Decorative. */
+/** The scene behind every page, full bleed: the real sky above (weather + time of day), still water below. Decorative. */
 function Ambient() {
   return (
     <div className="ambient" aria-hidden="true">
       <div className="ambient-milky" />
       <div className="ambient-stars" />
+      <div className="ambient-sun" />
+      <div className="ambient-clouds">
+        <span />
+        <span />
+      </div>
       <div className="ambient-glow" />
+      <div className="ambient-rain">
+        <span />
+        <span />
+      </div>
+      <div className="ambient-snow">
+        <span />
+        <span />
+      </div>
+      <div className="ambient-fog" />
+      <div className="ambient-flash" />
+      <div className="ambient-water">
+        <div className="ambient-caustics">
+          <span />
+          <span />
+        </div>
+        <span className="ambient-ring" />
+        <span className="ambient-ring" />
+        <span className="ambient-ring" />
+        <span className="ambient-ring" />
+      </div>
       <div className="ambient-grain" />
     </div>
   );

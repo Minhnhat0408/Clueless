@@ -2,9 +2,11 @@
 @import "./fonts.css";
 
 /* ===========================================================================================================
- * "Đáy giếng": the app seen from the bottom of a well (井の中の蛙), always at night. The frog looks up at a disc of
- * starry sky; the moon above fills as the day's steps get done. One accent only: the frog's amber eye (frog, streak,
- * primary buttons). Lily green means done. Night only: there is no light theme.
+ * "Đáy giếng": the app seen from the bottom of a well (井の中の蛙). Still water below, the real sky above: weather
+ * and time of day at the learner's location (src/web/ambient.ts sets <html data-phase data-weather data-tone>).
+ * The moon over the date fills as the day's steps get done. One accent only: the frog's amber eye (frog, streak,
+ * primary buttons). Lily green means done.
+ * Tone follows the sky, not the OS: dark tokens for night / dusk / storm, light tokens otherwise.
  * Every text pairing below was checked at ≥ 4.5:1 (WCAG 2) against the surface it sits on.
  * ======================================================================================================== */
 :root {
@@ -12,7 +14,9 @@
   --lily: #8db580;
   --frog-eye: #e9a23b;
   --moon: #f4ecd0;
+  --moon-dark: rgba(244, 236, 208, 0.1);
 
+  /* dark tone (the default: night) */
   --bg: #10142f;
   --surface: #262d55;
   --surface-2: #1a1f40;
@@ -38,23 +42,223 @@
   --focus: #e9a23b;
   --code-bg: #161b3a;
 
-  /* stones on the well wall (Today, mastery): cool slate lit by moonlight */
   --stone-top: #2d3562;
   --stone-bottom: #232a50;
   --stone-edge: rgba(220, 226, 255, 0.09);
   --stone-shadow: rgba(3, 5, 20, 0.65);
   --stone-number: rgba(236, 239, 251, 0.16);
-
-  /* the sky */
-  --sky-top: #0a0e28;
-  --sky-mid: #18204c;
-  --sky-low: #131a3f;
-  --sky-bottom: #0c1029;
-  --sky-bright: rgba(244, 236, 208, 0.12);
-  --milky: rgba(170, 182, 255, 0.07);
   --grain-opacity: 0.04;
 
   color-scheme: dark;
+}
+
+:root[data-tone="light"] {
+  --moon-dark: rgba(30, 50, 80, 0.1);
+
+  --bg: #dcebf1;
+  --surface: #f7fbfa;
+  --surface-2: #e5eeed;
+  --paper: #fbfdfc;
+  --ink: #1c2924;
+  --muted: #3e5048;
+  --line: #c3d3d0;
+  --accent-text: #8a5608;
+  --accent-soft: #f6e6c6;
+  --done-text: #3d6b33;
+  --done-soft: #ddebd5;
+  --warn: #7a5a06;
+  --warn-soft: #f3e8c4;
+  --danger: #a8333a;
+  --danger-soft: #f5dedd;
+  --info: #1f6662;
+  --info-soft: #d5eae7;
+  --mark: #f7e3a3;
+  --focus: #1f5c5a;
+  --code-bg: #e9f0ef;
+
+  --stone-top: #f3f7f4;
+  --stone-bottom: #dfe9e4;
+  --stone-edge: rgba(31, 92, 90, 0.18);
+  --stone-shadow: rgba(24, 58, 56, 0.22);
+  --stone-number: rgba(28, 41, 36, 0.16);
+  --grain-opacity: 0.035;
+
+  color-scheme: light;
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Sky scenes. Phase sets the base sky, sun and water; weather overrides on top. Each layer's strength is a
+ * variable (0 = hidden). Headers sit on the upper sky, so every light-tone sky keeps its top light enough for dark
+ * ink and every dark-tone sky dark enough for light ink.
+ * ------------------------------------------------------------------------------------------------------ */
+:root,
+:root[data-phase="night"] {
+  --sky-top: #0a0e28;
+  --sky-mid: #18204c;
+  --sky-low: #161d45;
+  --sky-bottom: #1b2350;
+  --stars: 0.75;
+  --milky: 0.07;
+  --sun: 0;
+  --sun-x: 80%;
+  --sun-y: 14%;
+  --sun-color: 255, 248, 220;
+  --clouds: 0;
+  --cloud-color: 120, 130, 165;
+  --water-top: #1a2c52;
+  --water-bottom: #0f1c3a;
+  --water-line: rgba(191, 210, 255, 0.35);
+  --ring: rgba(214, 226, 255, 0.4);
+  --caustic: rgba(191, 220, 255, 0.05);
+  --sky-bright: rgba(244, 236, 208, 0.12);
+}
+:root[data-phase="dawn"] {
+  --sky-top: #8fa2d4;
+  --sky-mid: #b9b6d6;
+  --sky-low: #e9bfa9;
+  --sky-bottom: #f6d7b8;
+  --stars: 0;
+  --milky: 0;
+  --sun: 0.85;
+  --sun-x: 10%;
+  --sun-y: 75%;
+  --sun-color: 255, 214, 160;
+  --cloud-color: 255, 236, 225;
+  --water-top: #a9c4c8;
+  --water-bottom: #86a9b0;
+  --water-line: rgba(255, 240, 220, 0.85);
+  --ring: rgba(40, 70, 80, 0.3);
+  --caustic: rgba(255, 245, 230, 0.4);
+  --sky-bright: rgba(255, 246, 214, 0.6);
+}
+:root[data-phase="day"] {
+  --sky-top: #7cb8e0;
+  --sky-mid: #a5d2ec;
+  --sky-low: #bfe0f0;
+  --sky-bottom: #d8eef6;
+  --stars: 0;
+  --milky: 0;
+  --sun: 0.95;
+  --sun-x: 82%;
+  --sun-y: 12%;
+  --sun-color: 255, 250, 225;
+  --cloud-color: 255, 255, 255;
+  --water-top: #a9d8d6;
+  --water-bottom: #8cc5c3;
+  --water-line: rgba(255, 255, 255, 0.85);
+  --ring: rgba(31, 92, 90, 0.35);
+  --caustic: rgba(255, 255, 255, 0.42);
+  --sky-bright: rgba(255, 251, 228, 0.7);
+}
+:root[data-phase="dusk"] {
+  --sky-top: #1c1f52;
+  --sky-mid: #3b2c66;
+  --sky-low: #7b3f74;
+  --sky-bottom: #e07a5f;
+  --stars: 0.3;
+  --milky: 0;
+  --sun: 0.9;
+  --sun-x: 90%;
+  --sun-y: 75%;
+  --sun-color: 255, 150, 90;
+  --cloud-color: 255, 170, 140;
+  --water-top: #43375f;
+  --water-bottom: #262649;
+  --water-line: rgba(255, 180, 130, 0.6);
+  --ring: rgba(255, 205, 175, 0.4);
+  --caustic: rgba(255, 170, 120, 0.08);
+  --sky-bright: rgba(255, 190, 140, 0.18);
+}
+
+/* weather over the base sky */
+:root[data-weather="cloudy"],
+:root[data-weather="fog"] {
+  --clouds: 0.85;
+  --stars: 0.12;
+  --sun: 0.3;
+}
+:root[data-weather="cloudy"][data-phase="day"],
+:root[data-weather="fog"][data-phase="day"] {
+  --sky-top: #9fb4c3;
+  --sky-mid: #b9c8d2;
+  --sky-low: #cad5dc;
+  --sky-bottom: #dde4e8;
+  --water-top: #b2c9c9;
+  --water-bottom: #98b4b5;
+}
+:root[data-weather="cloudy"][data-phase="night"],
+:root[data-weather="fog"][data-phase="night"] {
+  --sky-top: #131826;
+  --sky-mid: #1f2638;
+  --sky-low: #252c3f;
+  --sky-bottom: #2b3246;
+  --cloud-color: 110, 120, 145;
+  --water-top: #1f2a3c;
+  --water-bottom: #151d2c;
+}
+:root[data-weather="rain"],
+:root[data-weather="storm"] {
+  --clouds: 0.95;
+  --stars: 0;
+  --sun: 0;
+  --milky: 0;
+  --rain: 0.4;
+}
+:root[data-weather="rain"][data-phase="day"],
+:root[data-weather="rain"][data-phase="dawn"] {
+  --sky-top: #93a3b1;
+  --sky-mid: #a9b6c1;
+  --sky-low: #bcc6ce;
+  --sky-bottom: #ccd4da;
+  --cloud-color: 225, 230, 236;
+  --rain-color: 70, 90, 110;
+  --water-top: #9fb3b6;
+  --water-bottom: #83999d;
+}
+:root[data-weather="rain"][data-phase="night"],
+:root[data-weather="rain"][data-phase="dusk"],
+:root[data-weather="storm"] {
+  --sky-top: #0d1220;
+  --sky-mid: #18202f;
+  --sky-low: #1f2737;
+  --sky-bottom: #283142;
+  --cloud-color: 70, 78, 96;
+  --rain-color: 180, 200, 230;
+  --water-top: #1c2838;
+  --water-bottom: #121b28;
+  --water-line: rgba(180, 200, 230, 0.3);
+  --caustic: rgba(180, 200, 230, 0.04);
+}
+:root[data-weather="storm"] {
+  --rain: 0.5;
+}
+:root[data-weather="snow"] {
+  --clouds: 0.8;
+  --stars: 0;
+  --sun: 0.15;
+  --milky: 0;
+}
+:root[data-weather="snow"][data-phase="day"],
+:root[data-weather="snow"][data-phase="dawn"] {
+  --sky-top: #a9bccb;
+  --sky-mid: #c2cfd9;
+  --sky-low: #d5dee5;
+  --sky-bottom: #e6ecf0;
+  --cloud-color: 245, 248, 250;
+  --snow-color: 255, 255, 255;
+  --water-top: #bdd0d4;
+  --water-bottom: #a4bcc1;
+}
+:root[data-weather="snow"][data-phase="night"],
+:root[data-weather="snow"][data-phase="dusk"] {
+  --sky-top: #161c2c;
+  --sky-mid: #222a3c;
+  --sky-low: #2a3245;
+  --sky-bottom: #333b4f;
+  --cloud-color: 110, 120, 145;
+  --snow-color: 225, 235, 255;
+  --water-top: #222e40;
+  --water-bottom: #172131;
 }
 
 @theme inline {
@@ -133,10 +337,11 @@ h3,
 }
 
 /* ---------------------------------------------------------------------------------------------------------
- * Ambient scene (components/Layout.tsx): fixed, full bleed, behind everything, procedural. A night sky from top to
- * bottom: a faint milky band, two fields of four-point sparkles (never round dots: a dot near Vietnamese text reads
- * as a diacritic), one of them twinkling. Only opacity animates; the loop pauses when the tab is hidden
- * (html[data-hidden]) and stops under prefers-reduced-motion.
+ * Ambient scene (components/Layout.tsx): fixed, full bleed, behind everything, procedural. Sky on top (stars, sun,
+ * clouds, rain, snow, fog, lightning per the scene variables above), still water along the bottom with drifting
+ * caustic light and slow ripple rings. Only transform/opacity animate; the loops pause when the tab is hidden
+ * (html[data-hidden]) and stop under prefers-reduced-motion. Weather layers are display:none unless that weather
+ * is on, so idle layers cost nothing.
  * ------------------------------------------------------------------------------------------------------ */
 .ambient {
   position: fixed;
@@ -147,18 +352,31 @@ h3,
   background:
     radial-gradient(120% 70% at 50% -10%, var(--sky-mid), transparent 70%),
     linear-gradient(180deg, var(--sky-top) 0%, var(--sky-low) 55%, var(--sky-bottom) 100%);
+  transition: background 1.2s ease;
 }
-/* the milky band, slanting across the upper sky */
 .ambient-milky {
   position: absolute;
   left: -20%;
   right: -20%;
   top: 8%;
   height: 46%;
-  background: radial-gradient(50% 30% at 50% 50%, var(--milky), transparent 70%);
+  background: radial-gradient(50% 30% at 50% 50%, rgba(170, 182, 255, 1), transparent 70%);
+  opacity: var(--milky);
   transform: rotate(-14deg);
 }
-/* Moonlight pouring in; brightens when every step of the day is done. */
+/* The sun (or the low sun at dawn / dusk): a soft disc inside a wide glow. */
+.ambient-sun {
+  position: absolute;
+  left: var(--sun-x);
+  top: var(--sun-y);
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  opacity: var(--sun);
+  background:
+    radial-gradient(circle, rgba(var(--sun-color), 1) 0 34px, rgba(var(--sun-color), 0.55) 36px, rgba(var(--sun-color), 0.22) 80px, transparent 70%);
+}
+/* Light pouring in; brightens when every step of the day is done. */
 .ambient-glow {
   position: absolute;
   inset: 0 0 auto;
@@ -173,11 +391,11 @@ h3,
 .ambient-stars {
   position: absolute;
   inset: 0;
-  opacity: 0.7;
+  opacity: var(--stars);
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='420' fill='white'><path transform='translate(262 10)' opacity='0.9' d='M0 -3L0.66 -0.66L3 0L0.66 0.66L0 3L-0.66 0.66L-3 0L-0.66 -0.66Z'/><path transform='translate(96 150)' opacity='0.7' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(140 6)' opacity='1' d='M0 -3.2L0.70 -0.70L3.2 0L0.70 0.70L0 3.2L-0.70 0.70L-3.2 0L-0.70 -0.70Z'/><path transform='translate(236 170)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(300 196)' opacity='0.85' d='M0 -3L0.66 -0.66L3 0L0.66 0.66L0 3L-0.66 0.66L-3 0L-0.66 -0.66Z'/><path transform='translate(352 140)' opacity='0.75' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/><path transform='translate(130 232)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(420 138)' opacity='0.9' d='M0 -3.4L0.75 -0.75L3.4 0L0.75 0.75L0 3.4L-0.75 0.75L-3.4 0L-0.75 -0.75Z'/><path transform='translate(470 8)' opacity='0.7' d='M0 -2.4L0.53 -0.53L2.4 0L0.53 0.53L0 2.4L-0.53 0.53L-2.4 0L-0.53 -0.53Z'/><path transform='translate(520 210)' opacity='0.8' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(590 150)' opacity='0.9' d='M0 -3.2L0.70 -0.70L3.2 0L0.70 0.70L0 3.2L-0.70 0.70L-3.2 0L-0.70 -0.70Z'/><path transform='translate(40 300)' opacity='0.6' d='M0 -2.2L0.48 -0.48L2.2 0L0.48 0.48L0 2.2L-0.48 0.48L-2.2 0L-0.48 -0.48Z'/><path transform='translate(190 360)' opacity='0.8' d='M0 -2.8L0.62 -0.62L2.8 0L0.62 0.62L0 2.8L-0.62 0.62L-2.8 0L-0.62 -0.62Z'/><path transform='translate(380 320)' opacity='0.55' d='M0 -2L0.44 -0.44L2 0L0.44 0.44L0 2L-0.44 0.44L-2 0L-0.44 -0.44Z'/><path transform='translate(560 390)' opacity='0.75' d='M0 -2.6L0.57 -0.57L2.6 0L0.57 0.57L0 2.6L-0.57 0.57L-2.6 0L-0.57 -0.57Z'/></svg>");
   background-size: 640px 420px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 45%, rgba(0, 0, 0, 0.45));
-  mask-image: linear-gradient(to bottom, #000 45%, rgba(0, 0, 0, 0.45));
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 78%);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent 78%);
 }
 .ambient-stars::after {
   /* a second, twinkling field */
@@ -196,6 +414,287 @@ h3,
     opacity: 0.85;
   }
 }
+/* Clouds: soft overlapping puffs drifting sideways, two speeds. */
+.ambient-clouds {
+  position: absolute;
+  inset: -4% -30% 40%;
+  opacity: var(--clouds);
+}
+.ambient-clouds > span {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(18% 12% at 12% 22%, rgba(var(--cloud-color), 0.9), transparent 70%),
+    radial-gradient(14% 9% at 20% 18%, rgba(var(--cloud-color), 0.8), transparent 70%),
+    radial-gradient(22% 13% at 48% 34%, rgba(var(--cloud-color), 0.75), transparent 70%),
+    radial-gradient(16% 10% at 58% 28%, rgba(var(--cloud-color), 0.85), transparent 70%),
+    radial-gradient(20% 12% at 84% 16%, rgba(var(--cloud-color), 0.8), transparent 70%);
+  will-change: transform;
+  animation: cloud-drift 140s linear infinite alternate;
+}
+.ambient-clouds > span + span {
+  top: 18%;
+  opacity: 0.7;
+  transform: scaleX(-1);
+  animation: cloud-drift-b 200s linear infinite alternate;
+}
+@keyframes cloud-drift {
+  from {
+    transform: translate3d(-8%, 0, 0);
+  }
+  to {
+    transform: translate3d(8%, 0, 0);
+  }
+}
+@keyframes cloud-drift-b {
+  from {
+    transform: scaleX(-1) translate3d(-6%, 0, 0);
+  }
+  to {
+    transform: scaleX(-1) translate3d(6%, 0, 0);
+  }
+}
+/* Rain: slanted streaks falling over the whole sky (two tile sizes for depth). */
+.ambient-rain {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: var(--rain, 0);
+}
+:root[data-weather="rain"] .ambient-rain,
+:root[data-weather="storm"] .ambient-rain {
+  display: block;
+}
+.ambient-rain > span {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: -160px;
+  bottom: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' stroke='white' stroke-width='1.3' stroke-linecap='round'><path d='M20 10l-4 18' opacity='.8'/><path d='M70 60l-4 18' opacity='.6'/><path d='M120 20l-4 18' opacity='.9'/><path d='M40 110l-4 18' opacity='.7'/><path d='M100 120l-4 18' opacity='.8'/><path d='M150 80l-4 18' opacity='.6'/></svg>");
+  background-size: 160px 160px;
+  will-change: transform;
+  animation: rain-fall 0.55s linear infinite;
+}
+.ambient-rain > span + span {
+  top: -220px;
+  background-size: 220px 220px;
+  opacity: 0.55;
+  animation-duration: 0.8s;
+  animation-name: rain-fall-b;
+}
+:root[data-tone="light"] .ambient-rain {
+  opacity: calc(var(--rain, 0) * 0.6);
+}
+:root[data-tone="light"] .ambient-rain > span {
+  filter: brightness(0.35);
+}
+@keyframes rain-fall {
+  to {
+    transform: translate3d(-36px, 160px, 0);
+  }
+}
+@keyframes rain-fall-b {
+  to {
+    transform: translate3d(-49px, 220px, 0);
+  }
+}
+/* Snow: small flakes drifting down slowly. */
+.ambient-snow {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+:root[data-weather="snow"] .ambient-snow {
+  display: block;
+}
+.ambient-snow > span {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: -240px;
+  bottom: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='white'><circle cx='20' cy='30' r='2.2'/><circle cx='90' cy='80' r='1.6'/><circle cx='170' cy='20' r='2.6'/><circle cx='60' cy='160' r='2'/><circle cx='140' cy='130' r='1.4'/><circle cx='210' cy='190' r='2.2'/><circle cx='110' cy='220' r='1.8'/></svg>");
+  background-size: 240px 240px;
+  opacity: 0.85;
+  will-change: transform;
+  animation: snow-fall 12s linear infinite;
+}
+.ambient-snow > span + span {
+  background-size: 340px 340px;
+  top: -340px;
+  opacity: 0.5;
+  animation: snow-fall-b 18s linear infinite;
+}
+:root[data-tone="light"] .ambient-snow > span {
+  filter: drop-shadow(0 0 1px rgba(60, 80, 100, 0.5));
+}
+@keyframes snow-fall {
+  to {
+    transform: translate3d(30px, 240px, 0);
+  }
+}
+@keyframes snow-fall-b {
+  to {
+    transform: translate3d(-40px, 340px, 0);
+  }
+}
+/* Fog: a pale band settling over the lower sky and the water. */
+.ambient-fog {
+  display: none;
+  position: absolute;
+  inset: 30% -10% 0;
+  background: linear-gradient(180deg, transparent, rgba(var(--cloud-color), 0.55) 45%, rgba(var(--cloud-color), 0.7));
+  animation: fog-breathe 18s ease-in-out infinite alternate;
+}
+:root[data-weather="fog"] .ambient-fog {
+  display: block;
+}
+@keyframes fog-breathe {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* Lightning: the whole sky flickers now and then during a storm. */
+.ambient-flash {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(220, 228, 255, 0.5);
+  opacity: 0;
+  animation: lightning 11s linear infinite;
+}
+:root[data-weather="storm"] .ambient-flash {
+  display: block;
+}
+@keyframes lightning {
+  0%,
+  61%,
+  63.5%,
+  65%,
+  100% {
+    opacity: 0;
+  }
+  62%,
+  64% {
+    opacity: 0.55;
+  }
+}
+/* Still water along the bottom of every page, tinted by the sky above it. */
+.ambient-water {
+  position: absolute;
+  inset: auto 0 0;
+  height: 24vh;
+  min-height: 150px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--water-top), var(--water-bottom));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px);
+}
+.ambient-water::before {
+  /* the surface: a soft line of reflected sky */
+  content: "";
+  position: absolute;
+  inset: 18px 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--water-line) 20%, var(--water-line) 80%, transparent);
+  opacity: 0.8;
+}
+.ambient-caustics {
+  position: absolute;
+  inset: 20px -20% -10%;
+}
+.ambient-caustics > span {
+  position: absolute;
+  inset: 0;
+  background: var(--caustic);
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='c' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='.016 .022' numOctaves='1' seed='3' stitchTiles='stitch'/><feComponentTransfer><feFuncR type='table' tableValues='1 .55 .15 0 0 0 0 0 0 0'/></feComponentTransfer><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0'/></filter><rect width='420' height='420' filter='url(%23c)'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='c' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='.016 .022' numOctaves='1' seed='3' stitchTiles='stitch'/><feComponentTransfer><feFuncR type='table' tableValues='1 .55 .15 0 0 0 0 0 0 0'/></feComponentTransfer><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0'/></filter><rect width='420' height='420' filter='url(%23c)'/></svg>");
+  -webkit-mask-size: 420px 420px;
+  mask-size: 420px 420px;
+  will-change: transform;
+  animation: caustic-a 34s ease-in-out infinite alternate;
+}
+.ambient-caustics > span + span {
+  -webkit-mask-size: 520px 520px;
+  mask-size: 520px 520px;
+  -webkit-mask-position: 130px 60px;
+  mask-position: 130px 60px;
+  animation: caustic-b 47s ease-in-out infinite alternate;
+}
+@keyframes caustic-a {
+  from {
+    transform: translate3d(-4%, 0, 0) scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: translate3d(4%, -3%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+@keyframes caustic-b {
+  from {
+    transform: translate3d(5%, -2%, 0) scale(1.04);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(-5%, 1%, 0) scale(1);
+    opacity: 0.5;
+  }
+}
+.ambient-ring {
+  position: absolute;
+  width: 220px;
+  height: 44px;
+  margin: -22px 0 0 -110px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ring);
+  opacity: 0;
+  animation: water-ring 9s ease-out infinite;
+}
+.ambient-ring:nth-child(1) {
+  left: 22%;
+  top: 46%;
+}
+.ambient-ring:nth-child(2) {
+  left: 22%;
+  top: 46%;
+  animation-delay: 1.4s;
+}
+.ambient-ring:nth-child(3) {
+  left: 74%;
+  top: 64%;
+  animation-delay: 4.5s;
+}
+.ambient-ring:nth-child(4) {
+  left: 74%;
+  top: 64%;
+  animation-delay: 5.9s;
+}
+/* Raindrops land on the water: rings come faster. */
+:root[data-weather="rain"] .ambient-ring,
+:root[data-weather="storm"] .ambient-ring {
+  animation-duration: 2.6s;
+}
+@keyframes water-ring {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.9;
+  }
+  70%,
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
 .ambient-grain,
 .grain::before {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/></filter><rect width='180' height='180' filter='url(%23g)'/></svg>");
@@ -205,6 +704,9 @@ h3,
   position: absolute;
   inset: 0;
   opacity: var(--grain-opacity);
+}
+:root[data-tone="light"] .moon:not(.moon-full) {
+  filter: drop-shadow(0 2px 8px rgba(30, 50, 80, 0.22));
 }
 
 /* Ambient loops stop when the tab is hidden. */
@@ -940,6 +1442,18 @@ a.stone:active {
   --mastery-2-ink: #0e2422;
   --mastery-3-ink: #0e2422;
   --mastery-4-ink: #0e2422;
+}
+
+:root[data-tone="light"] {
+  --pond: #1d4a48;
+  --mastery-1: #69b0a6;
+  --mastery-2: #479a90;
+  --mastery-3: #256c65;
+  --mastery-4: #153f3d;
+  --mastery-1-ink: #0e2422;
+  --mastery-2-ink: #0a1c1a;
+  --mastery-3-ink: #ffffff;
+  --mastery-4-ink: #ffffff;
 }
 
 .pond {
