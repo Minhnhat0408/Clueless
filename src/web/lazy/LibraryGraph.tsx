@@ -4,35 +4,49 @@ import { useNavigate } from "react-router";
 import { select } from "d3-selection";
 import { zoom as d3zoom, zoomIdentity } from "d3-zoom";
 import type { LibraryResponse, TopicStatus } from "../../core/types";
-import { buildGraph, layoutGraph, type GraphNode } from "../../core/graph-layout";
+import { buildGraph, domainNodeId, layoutGraph, type GraphNode } from "../../core/graph-layout";
 
-/** Domain colours, rotated in domain order. Existing tokens only, so both tones follow data-tone. */
-const DOMAIN_COLOURS = ["--lily", "--accent", "--info", "--mastery-3", "--warn", "--mastery-2", "--danger"];
+/**
+ * Domain colours, rotated in domain order. Existing tokens only, so both tones follow data-tone. --accent is
+ * left out (it is the "đang học" ring) and so is --danger (it reads as an error).
+ */
+const DOMAIN_COLOURS = ["--lily", "--info", "--mastery-3", "--warn", "--mastery-2"];
 const STATUS_LABEL: Record<TopicStatus, string> = { done: "đã học", started: "đang học", new: "chưa học" };
 
-const TOPIC_R = 7;
-const DOMAIN_R = 12;
-const HIT_R = 14;
-/** Hit circles grow when zoomed out so the tap target stays ≥ 26 px on screen. */
-const MIN_HIT_PX = 13;
-/** At or above this zoom every topic title is shown, not only the hovered / focused one. */
-const LABELS_AT = 1.6;/** Titles shown because of zoom are cut to this many characters; the hovered / focused one is shown in full. */
-const SHORT_LABEL = 26;
+/** Node sizes are in screen pixels: nodes, like titles, keep their size at any zoom. */
+const TOPIC_R = 10;
+const DOMAIN_R = 15;
+/** Tap target radius (≥ 44 px across). */
+const HIT_R = 22;
+/** Fit-to-view never zooms in further than this, so a small library fills the panel without huge gaps. */
+const MAX_FIT_K = 2.5;
+/** Every topic shows its title cut to this many characters; the hovered / focused one is shown in full. */
+const SHORT_LABEL = 20;
 const short = (s: string) => (s.length > SHORT_LABEL ? `${s.slice(0, SHORT_LABEL - 1).trimEnd()}…` : s);
-const PAD = 48;
+/** Fit-to-view margins: wider across, since a short title (~140 px) is centred on its node. */
+const PAD_X = 84;
+const PAD_Y = 48;
 
-/** Titles keep their on-screen size at any zoom (--gk is the zoom scale, set by the zoom handler). */
+/** Undoes the zoom scale (--gk, set by the zoom handler) so a node group is drawn in screen pixels. */
+const unscale = { transform: "scale(calc(1 / var(--gk, 1)))" } as const;
+
+/**
+ * Titles sit straight on the sky. The halo is the page background of the current tone (light on a day sky,
+ * dark at night), so ink text stays readable on either without a box behind it.
+ */
 const labelStyle = (px: number, weight: number, gapPx: number) =>
   ({
-    transform: `translateY(calc(${gapPx}px / var(--gk, 1)))`,
+    transform: `translateY(${gapPx}px)`,
     fill: "var(--ink)",
-    stroke: "var(--surface-2)",
-    strokeWidth: "calc(4px / var(--gk, 1))",
+    stroke: "var(--bg)",
+    strokeOpacity: 0.85,
+    strokeWidth: 4,
     strokeLinejoin: "round",
     paintOrder: "stroke",
-    fontSize: `calc(${px}px / var(--gk, 1))`,
+    fontSize: px,
     fontWeight: weight,
   }) as const;
+
 export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const navigate = useNavigate();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -41,7 +55,6 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
-  const [allLabels, setAllLabels] = useState(false);
 
   const graph = useMemo(() => buildGraph(lib), [lib]);
   const colourOf = useMemo(() => {
@@ -82,9 +95,6 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
         if (!view) return;
         view.setAttribute("transform", e.transform.toString());
         view.style.setProperty("--gk", String(e.transform.k));
-        const r = String(Math.max(HIT_R, MIN_HIT_PX / e.transform.k));
-        for (const c of view.querySelectorAll("circle[data-hit]")) c.setAttribute("r", r);
-        setAllLabels(e.transform.k >= LABELS_AT);
       });
     const sel = select(svg);
     sel.call(behaviour);
@@ -92,7 +102,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     const xs = [...pos.values()].map((p) => p.x);
     const ys = [...pos.values()].map((p) => p.y);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const k = Math.min(1.4, (size.w - 2 * PAD) / Math.max(x1 - x0, 1), (size.h - 2 * PAD) / Math.max(y1 - y0, 1));
+    const k = Math.min(MAX_FIT_K, (size.w - 2 * PAD_X) / Math.max(x1 - x0, 1), (size.h - 2 * PAD_Y) / Math.max(y1 - y0, 1));
     sel.call(
       behaviour.transform,
       zoomIdentity
@@ -124,7 +134,8 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
 
   return (
     <div>
-      <div ref={wrapRef} className="slab-recess relative h-[min(68vh,620px)] min-h-[380px] overflow-hidden">
+      {/* No panel fill: the graph floats on the sky (the page background shows through). */}
+      <div ref={wrapRef} className="relative h-[min(68vh,620px)] min-h-[380px] overflow-hidden">
         {pos && (
           <svg
             ref={svgRef}
@@ -161,11 +172,13 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                 const p = pos.get(n.id)!;
                 return (
                   <g key={n.id} transform={`translate(${p.x},${p.y})`} style={{ opacity: dim(n.id) }}>
-                    <circle r={DOMAIN_R} style={{ fill: "var(--surface-2)", stroke: colourOf(n), strokeWidth: 3 }} />
-                    <circle r={DOMAIN_R - 6} style={{ fill: colourOf(n) }} />
-                    <text y={DOMAIN_R} textAnchor="middle" style={labelStyle(14, 700, 17)}>
-                      {n.label}
-                    </text>
+                    <g style={unscale}>
+                      <circle r={DOMAIN_R} style={{ fill: "var(--bg)", stroke: colourOf(n), strokeWidth: 3.5 }} />
+                      <circle r={DOMAIN_R - 7} style={{ fill: colourOf(n) }} />
+                      <text textAnchor="middle" style={labelStyle(14, 700, DOMAIN_R + 17)}>
+                        {n.label}
+                      </text>
+                    </g>
                   </g>
                 );
               })}
@@ -173,7 +186,9 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               {topics.map((n) => {
                 const p = pos.get(n.id)!;
                 const status = n.status ?? "new";
-                const label = active !== n.id && allLabels ? short(n.label) : null;
+                const label = active !== n.id ? short(n.label) : null;
+                // Titles sit on the side away from the domain hub, whose own name is drawn below it.
+                const below = p.y > (pos.get(domainNodeId(n.domainId))?.y ?? p.y);
                 return (
                   <g
                     key={n.id}
@@ -197,35 +212,39 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                     }}
                   >
                     <title>{n.label}</title>
-                    <circle data-hit="" r={HIT_R} style={{ fill: "transparent", pointerEvents: "all" }} />
-                    {focused === n.id && <circle r={TOPIC_R + 5} style={{ fill: "none", stroke: "var(--focus)", strokeWidth: 2 }} />}
-                    <circle
-                      r={TOPIC_R}
-                      style={{
-                        fill: colourOf(n),
-                        fillOpacity: status === "new" ? 0.4 : status === "started" ? 0.7 : 1,
-                        stroke: status === "started" ? "var(--accent)" : "none",
-                        strokeWidth: 2.5,
-                      }}
-                    />
-                    {label && (
-                      <text y={-TOPIC_R} textAnchor="middle" style={labelStyle(13, 600, -7)}>
-                        {label}
-                      </text>
-                    )}
+                    <g style={unscale}>
+                      <circle r={HIT_R} style={{ fill: "transparent", pointerEvents: "all" }} />
+                      {focused === n.id && <circle r={TOPIC_R + 5} style={{ fill: "none", stroke: "var(--focus)", strokeWidth: 2 }} />}
+                      <circle
+                        r={TOPIC_R}
+                        style={{
+                          fill: colourOf(n),
+                          fillOpacity: status === "new" ? 0.3 : status === "started" ? 0.7 : 1,
+                          // A "new" node keeps a solid rim in its domain colour so it still reads on a pale sky.
+                          stroke: status === "started" ? "var(--accent)" : status === "new" ? colourOf(n) : "none",
+                          strokeWidth: 3,
+                        }}
+                      />
+                      {label && (
+                        <text textAnchor="middle" style={labelStyle(12.5, 600, below ? TOPIC_R + 16 : -(TOPIC_R + 7))}>
+                          {label}
+                        </text>
+                      )}
+                    </g>
                   </g>
                 );
               })}
               {activeNode && activePos && (
-                <text
-                  x={activePos.x}
-                  y={activePos.y - TOPIC_R}
-                  textAnchor="middle"
-                  aria-hidden="true"
-                  style={{ ...labelStyle(13, 600, -7), pointerEvents: "none" }}
-                >
-                  {activeNode.label}
-                </text>
+                <g transform={`translate(${activePos.x},${activePos.y})`} aria-hidden="true" style={{ pointerEvents: "none" }}>
+                  <g style={unscale}>
+                    <text
+                      textAnchor="middle"
+                      style={labelStyle(13.5, 700, activePos.y > (pos.get(domainNodeId(activeNode.domainId))?.y ?? activePos.y) ? TOPIC_R + 16 : -(TOPIC_R + 7))}
+                    >
+                      {activeNode.label}
+                    </text>
+                  </g>
+                </g>
               )}
             </g>
           </svg>
@@ -233,9 +252,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-muted">
-        <Legend fill="var(--lily)" label="Đã học" />
-        <Legend fill="var(--lily)" opacity={0.7} stroke="var(--accent)" label="Đang học" />
-        <Legend fill="var(--lily)" opacity={0.4} label="Chưa học" />
+        {/* Status only, so a neutral fill: the node colour is the domain, named on its hub. */}
+        <Legend fill="var(--ink)" label="Đã học" />
+        <Legend fill="var(--ink)" opacity={0.7} stroke="var(--accent)" label="Đang học" />
+        <Legend fill="var(--ink)" opacity={0.3} stroke="var(--ink)" label="Chưa học" />
         <span className="w-full">Kéo để di chuyển, chụm hoặc cuộn để phóng to. Chạm vào bài để đọc.</span>
       </div>
     </div>
@@ -246,7 +266,7 @@ function Legend({ fill, opacity = 1, stroke, label }: { fill: string; opacity?: 
   return (
     <span className="inline-flex items-center gap-1.5">
       <svg width="16" height="16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6" style={{ fill, fillOpacity: opacity, stroke: stroke ?? "none", strokeWidth: 2 }} />
+        <circle cx="8" cy="8" r="5.5" style={{ fill, fillOpacity: opacity, stroke: stroke ?? "none", strokeWidth: 2 }} />
       </svg>
       {label}
     </span>

@@ -87,8 +87,10 @@ export function layoutGraph(
     )
     .force("charge", forceManyBody<SimNode>().strength((n) => (n.kind === "domain" ? -600 : -280)))
     .force("collide", forceCollide<SimNode>((n) => (n.kind === "domain" ? 40 : 26)))
-    .force("x", forceX(cx).strength(0.04))
-    .force("y", forceY(cy).strength(0.06))
+    // The pull towards the centre follows the panel's shape: a tall phone panel squeezes the layout sideways and
+    // lets it grow downwards, so it fits at a readable zoom instead of shrinking to the panel's width.
+    .force("x", forceX(cx).strength(0.05 * Math.min(2.5, Math.max(0.6, height / width))))
+    .force("y", forceY(cy).strength(0.05 * Math.min(2.5, Math.max(0.6, width / height))))
     .force("center", forceCenter(cx, cy));
 
   const ticks = Math.min(maxTicks, Math.ceil(Math.log(sim.alphaMin()) / Math.log(1 - sim.alphaDecay())));

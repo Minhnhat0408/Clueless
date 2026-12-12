@@ -120,7 +120,7 @@ function ListView() {
     <>
       <div className="mb-7">
         <label htmlFor="library-search" className="mb-1.5 block text-[13px] font-semibold text-muted">
-          Tìm trong bài đã học
+          Tìm trong thư viện
         </label>
         <input
           id="library-search"
@@ -134,7 +134,7 @@ function ListView() {
           className="field min-h-12 px-3.5 text-base"
         />
       </div>
-      {q ? <SearchResults q={q} /> : <TopicList />}
+      {q ? <SearchResults key={q} q={q} /> : <TopicList />}
     </>
   );
 }
@@ -253,7 +253,7 @@ function GraphView() {
 }
 
 function GraphSkeleton() {
-  return <div aria-busy="true" aria-label="Đang tải graph" className="slab-recess h-[min(68vh,620px)] min-h-[380px] motion-safe:animate-pulse" />;
+  return <div aria-busy="true" aria-label="Đang tải graph" className="h-[min(68vh,620px)] min-h-[380px] rounded-[14px_16px_14px_12px] border border-line/50 motion-safe:animate-pulse" />;
 }
 
 /** The graph chunk is fetched on demand (not precached): offline before the first visit it cannot load.
