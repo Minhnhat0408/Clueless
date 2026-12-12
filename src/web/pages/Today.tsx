@@ -578,6 +578,53 @@ function Moon({ fraction }: { fraction: number }) {
   );
 }
 
+/** The sun by day: rays light up one by one as today's steps get done; all lit = full glow. */
+const RAYS = 12;
+function Sun({ fraction }: { fraction: number }) {
+  const f = Math.min(1, Math.max(0, fraction));
+  const lit = Math.round(f * RAYS);
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true" className={`moon${f >= 1 ? " moon-full" : ""}`}>
+      {Array.from({ length: RAYS }, (_, i) => {
+        const a = (i / RAYS) * Math.PI * 2 - Math.PI / 2;
+        return (
+          <line
+            key={i}
+            className="sun-ray"
+            data-on={i < lit ? "" : undefined}
+            x1={50 + Math.cos(a) * 33}
+            y1={50 + Math.sin(a) * 33}
+            x2={50 + Math.cos(a) * 45}
+            y2={50 + Math.sin(a) * 45}
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+        );
+      })}
+      <circle cx="50" cy="50" r="24" fill="#f7c95c" />
+      <circle cx="50" cy="50" r="24" fill="url(#sun-shine)" />
+      <defs>
+        <radialGradient id="sun-shine" cx="0.38" cy="0.35" r="0.7">
+          <stop offset="0" stopColor="#fff3c4" />
+          <stop offset="1" stopColor="#f2a93b" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+    </svg>
+  );
+}
+
+/** Follows <html data-phase> (set by ambient.ts) so the header orb matches the sky. */
+function useSkyPhase(): string | undefined {
+  const read = () => document.documentElement.dataset.phase;
+  const [phase, setPhase] = useState(read);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setPhase(read()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-phase"] });
+    return () => mo.disconnect();
+  }, []);
+  return phase;
+}
+
 /** The day's header, straight in the sky. `streak` undefined = still loading (space kept, no layout shift). */
 function SkyHeader({
   day,
@@ -591,9 +638,10 @@ function SkyHeader({
   /** Share of today's steps done, for the moon. */
   moon?: number;
 }) {
+  const phase = useSkyPhase();
   return (
     <header className="sky-header">
-      <Moon fraction={moon} />
+      {phase === "night" ? <Moon fraction={moon} /> : <Sun fraction={moon} />}
       <h1 className="mt-3 text-[15px] font-semibold leading-none text-muted lg:mt-7 lg:text-[17px]">Hôm nay</h1>
       <p className="mt-1.5 font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em] md:text-[38px] lg:mt-2 lg:text-[64px] lg:leading-[0.98] lg:tracking-[-0.035em]">
         {formatStudyDay(day)}

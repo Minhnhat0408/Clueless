@@ -373,8 +373,8 @@ h3,
   height: 520px;
   margin: -260px 0 0 -260px;
   opacity: var(--sun);
-  background:
-    radial-gradient(circle, rgba(var(--sun-color), 1) 0 34px, rgba(var(--sun-color), 0.55) 36px, rgba(var(--sun-color), 0.22) 80px, transparent 70%);
+  /* glow only: the sun itself is the progress orb in the Today header, so there is never a second disc */
+  background: radial-gradient(circle, rgba(var(--sun-color), 0.5) 0, rgba(var(--sun-color), 0.22) 90px, transparent 70%);
 }
 /* Light pouring in; brightens when every step of the day is done. */
 .ambient-glow {
@@ -889,6 +889,16 @@ h3,
 }
 .moon-shadow {
   transition: transform 900ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.sun-ray {
+  stroke: var(--sun-ray-off, rgba(233, 162, 59, 0.28));
+  transition: stroke 600ms ease;
+}
+.sun-ray[data-on] {
+  stroke: #f2b44c;
+}
+:root[data-tone="dark"] .sun-ray:not([data-on]) {
+  stroke: rgba(255, 214, 150, 0.22);
 }
 .moon-full {
   filter: drop-shadow(0 0 18px rgba(244, 236, 208, 0.55)) drop-shadow(0 0 48px rgba(244, 236, 208, 0.25));
