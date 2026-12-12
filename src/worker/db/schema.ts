@@ -49,6 +49,7 @@ export const topics = sqliteTable(
     lessonMd: text("lesson_md").notNull(),
     preQuestionsJson: text("pre_questions_json").notNull(),
     sourcesJson: text("sources_json").notNull(),
+    linksJson: text("links_json").notNull().default("[]"),
     retired: retired(),
     seedRev: seedRev(),
   },

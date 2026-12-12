@@ -17,6 +17,7 @@ const BUNDLE: ContentBundle = {
       sources: [],
       preQuestions: ["Why?"],
       lessonMd: "# L",
+      links: [],
     },
   ],
   cards: [{ id: "ta-c01", topic: "ta", kind: "qa", front: "f", back: "b" }],

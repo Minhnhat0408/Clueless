@@ -21,6 +21,7 @@ function bundleWith(cards: Card[]): ContentBundle {
         sources: ["https://example.com"],
         preQuestions: ["Why?"],
         lessonMd: "# Indexes\n\nIt's fast.",
+        links: ["t2", "t3"],
       },
     ],
     cards,
@@ -80,6 +81,19 @@ describe("seed", () => {
     expect(await env.DB.prepare("SELECT lesson_md FROM topics WHERE id = 't1'").first("lesson_md")).toBe(
       "# Indexes\n\nIt's fast.",
     );
+  });
+
+  it("round-trips topic links through links_json", async () => {
+    await seed(bundleWith([card("c1")]), 1);
+    const raw = await env.DB.prepare("SELECT links_json FROM topics WHERE id = 't1'").first<string>("links_json");
+    expect(JSON.parse(raw!)).toEqual(["t2", "t3"]);
+  });
+
+  it("defaults links_json to '[]' for rows inserted without it", async () => {
+    await env.DB.prepare(
+      "INSERT INTO topics (id, domain_id, title, order_index, lesson_md, pre_questions_json, sources_json) VALUES ('nolinks', 'be', 'x', 9, '', '[]', '[]')",
+    ).run();
+    expect(await env.DB.prepare("SELECT links_json FROM topics WHERE id = 'nolinks'").first("links_json")).toBe("[]");
   });
 
   it("writes relatedCards of free and mcq questions to related_card_ids_json", async () => {

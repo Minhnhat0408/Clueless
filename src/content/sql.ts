@@ -69,6 +69,7 @@ export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {
           lesson_md: t.lessonMd,
           pre_questions_json: json(t.preQuestions),
           sources_json: json(t.sources),
+          links_json: json(t.links),
         },
         seedRev,
       ),

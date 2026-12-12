@@ -20,6 +20,7 @@ import {
   type Question,
   type Topic,
 } from "./schema";
+import { extractWikilinks } from "../core/wikilinks";
 
 export { ContentError } from "./schema";
 export type { ContentBundle } from "./schema";
@@ -93,6 +94,7 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
   const cards: Card[] = [];
   const questions: Question[] = [];
   const related: { file: string; qid: string; ids: string[] }[] = [];
+  const lessonFiles = new Map<string, string>(); // topic id → lesson.md path
 
   for (const domainDir of await subdirs(rootDir)) {
     for (const topicDir of await subdirs(join(rootDir, domainDir))) {
@@ -112,7 +114,8 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       if (body.trim() === "") throw new ContentError(lessonPath, "lesson body is empty");
       if (CONTROL_CHAR.test(body)) throw new ContentError(lessonPath, "lesson body contains a control character (only \\n, \\r, \\t allowed)");
       claim(fm.id, lessonPath);
-      topics.push({ ...fm, lessonMd: body });
+      topics.push({ ...fm, lessonMd: body, links: extractWikilinks(body) });
+      lessonFiles.set(fm.id, lessonPath);
 
       const items = check(itemsPath, ItemsFile, parseYamlText(itemsPath, await readText(itemsPath)) ?? {});
       for (const c of items.cards) {
@@ -124,6 +127,14 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
         questions.push({ ...q, topic: fm.id });
         if (q.relatedCards) related.push({ file: itemsPath, qid: q.id, ids: q.relatedCards });
       }
+    }
+  }
+
+  const topicIds = new Set(topics.map((t) => t.id));
+  for (const t of topics) {
+    for (const id of t.links) {
+      if (id === t.id) throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: link tới chính nó: ${id}`);
+      if (!topicIds.has(id)) throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: link tới topic không tồn tại: ${id}`);
     }
   }
 

@@ -30,6 +30,7 @@ const BUNDLE: ContentBundle = {
       sources: ["https://example.com"],
       preQuestions: ["Why?"],
       lessonMd: "# L",
+      links: [],
     },
   ],
   cards: [],

@@ -20,7 +20,8 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 - **Pre-questions (1–2)** must make the learner commit to a concrete answer before reading: a prediction, a choice or a "what happens if". Do not ask "what is X?". They must be answerable by guessing from experience, and the lesson must resolve them.
   - Good: "Bảng 10 triệu dòng, không có index — `WHERE email = ?` phải làm gì?"
   - Bad: "Index là gì?"
-- Length: 400–1200 words of body. If it needs more, split the topic.
+- Length: 400–1600 words of body. If it needs more, split the topic.
+- Liên kết giữa bài: `[[topic-id|chữ]]`, chỉ trỏ tới topic có thật (id trong frontmatter của bài đó, không phải id card), tối đa khoảng 5 liên kết mỗi bài, đặt ở chỗ thật sự cần đọc thêm. `[[topic-id]]` không có chữ sẽ hiện tiêu đề bài. Không tự trỏ vào chính bài đang viết. `content:validate` báo lỗi nếu id không tồn tại. Wikilink trong code span hoặc fenced code bị bỏ qua.
 - Every claim that carries a number (limits, defaults, complexities, timeouts, version-specific behavior) must be checked against the primary doc first. If you cannot verify a number, drop it or mark it "(tuỳ engine/phiên bản)".
 - `sources`: primary docs first (official manuals, RFCs, vendor docs, the original paper), then 1–2 high-quality secondary sources. Use real, public URLs you actually read. JP topics drawn from private sources (meetings, Slack, Anki) use `sources: []`. Never put Gmail or Slack URLs, permalinks or message ids in `sources`, `extra` or anywhere else in content.
 

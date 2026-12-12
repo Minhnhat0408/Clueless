@@ -26,6 +26,7 @@ const topicOf = (id: string, domain: string, order: number): Topic => ({
   sources: ["https://example.com"],
   preQuestions: [`Why ${id}?`],
   lessonMd: `# Lesson ${id}`,
+  links: [],
 });
 
 const cardsFor = (topic: string, n: number): Card[] =>

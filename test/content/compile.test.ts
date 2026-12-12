@@ -250,6 +250,39 @@ describe("loadContent", () => {
     }
   });
 
+  it("collects wikilinks into topic.links (unique, in order, code ignored)", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace(
+        "It's a lesson body.",
+        "Xem [[b|bài b]] và [[b]]. `[[nope]]`\n\n```\n[[nope2]]\n```\n",
+      ),
+    });
+    const b = await loadContent(root);
+    expect(b.topics.find((t) => t.id === "a")!.links).toEqual(["b"]);
+    expect(b.topics.find((t) => t.id === "b")!.links).toEqual([]);
+  });
+
+  it("rejects a wikilink to a topic that does not exist", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[ghost|bài ma]]."),
+    });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /^.*a: link tới topic không tồn tại: ghost$/);
+  });
+
+  it("rejects a wikilink to a card id (only topic ids are linkable)", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[b-c1]]."),
+    });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: link tới topic không tồn tại: b-c1/);
+  });
+
+  it("rejects a wikilink to itself", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[a]]."),
+    });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: link tới chính nó: a/);
+  });
+
   it("ignores <domain>/assets", async () => {
     const root = await tree({ "be/assets/diagram.svg": "<svg/>" });
     const b = await loadContent(root);
@@ -333,6 +366,18 @@ describe("toSeedSql", () => {
     expect(mcq).toContain(`'["x","y","z"]', 2, 'z is right', NULL, NULL, NULL`);
     const free = stmts.find((s) => s.includes("'a-q2'"))!;
     expect(free).toContain(`NULL, NULL, NULL, 'Because', '["p1","p2","p3"]', '["a-c1"]'`);
+  });
+
+  it("writes topic links as links_json (JSON array text)", async () => {
+    const b = await bundle();
+    const withLinks: ContentBundle = { ...b, topics: b.topics.map((t) => (t.id === "a" ? { ...t, links: ["b"] } : t)) };
+    const stmts = toSeedSql(withLinks, N);
+    const topicA = stmts.find((s) => s.startsWith("INSERT INTO topics") && s.includes("'a'"))!;
+    expect(topicA).toMatch(/INSERT INTO topics \([^)]*\blinks_json\b[^)]*\)/);
+    expect(topicA).toContain(`'["b"]'`);
+    expect(topicA).toContain("links_json = excluded.links_json");
+    const topicB = stmts.find((s) => s.startsWith("INSERT INTO topics") && s.includes("'b'"))!;
+    expect(topicB).toContain(`'[]'`);
   });
 
   it("throws when a statement would be >= 90,000 bytes", async () => {

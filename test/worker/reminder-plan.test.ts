@@ -16,6 +16,7 @@ const topicOf = (id: string, domain: string, order: number): Topic => ({
   sources: [],
   preQuestions: ["?"],
   lessonMd: "# L",
+  links: [],
 });
 const cardsFor = (topic: string, n: number): Card[] =>
   Array.from({ length: n }, (_, i) => ({ id: `${topic}-c${String(i + 1).padStart(2, "0")}`, topic, kind: "qa", front: "f", back: "b" }));
