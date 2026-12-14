@@ -1,0 +1,142 @@
+cards:
+  - id: aws-057-c01
+    kind: qa
+    front: "How does Aurora Global Database replicate data to secondary Regions, and why does that barely affect the primary's performance?"
+    back: "At the **storage layer**, over **dedicated infrastructure**, with lag **typically under 1 second**. The primary's DB instances don't run the replication, so their resources stay on your workload."
+    extra: "Engine-level cross-Region replicas, such as binlog replicas, run on the instances and lag more as the write rate grows."
+  - id: aws-057-c02
+    kind: cloze
+    front: "An Aurora global database has one primary Region and up to {{c1::10}} read-only secondary Regions."
+    back: "**10.** Older material and the exam era say **5**. AWS raised the limit in May 2025."
+    extra: "Each secondary uses up one of the primary's reader slots: the primary can have at most 15 minus the number of secondaries."
+  - id: aws-057-c03
+    kind: qa
+    front: "In Aurora Global Database, what is the difference in data loss between a switchover and a managed failover?"
+    back: "A **switchover** waits until the secondary is fully synchronized, so **RPO = 0**. A **failover** (`--allow-data-loss`) doesn't wait, so the last **seconds** of unreplicated commits can be lost."
+    extra: "Switchover is for planned moves with healthy Regions. Failover is for a Region outage."
+  - id: aws-057-c04
+    kind: qa
+    front: "The primary Region of an Aurora global database fails. Does Aurora promote a secondary Region automatically?"
+    back: "**No.** You or your automation must start a **managed failover** (or a manual detach-and-promote). The **global writer endpoint** then follows the new primary."
+  - id: aws-057-c05
+    kind: qa
+    front: "Why use the Aurora global writer endpoint instead of the primary cluster's own endpoint?"
+    back: "It **always points to the current primary cluster**, even after a cross-Region switchover or failover, so apps don't change connection strings."
+    extra: "AWS recommends a low DNS cache TTL, such as 5 seconds."
+  - id: aws-057-c06
+    kind: qa
+    front: "What is a headless secondary cluster in Aurora Global Database, and what must you do before failing over to it?"
+    back: "A secondary with **replicated storage but no DB instances**, a cheap DR standby. You must **add a DB instance** before you can switch over or fail over to it."
+  - id: aws-057-c07
+    kind: qa
+    front: "With Aurora Global Database write forwarding enabled, where is an INSERT sent to a secondary cluster executed?"
+    back: "On the **primary cluster**. The secondary forwards the statement, the primary runs it, and the change **replicates back** to all secondaries."
+    extra: "The write still pays the cross-Region round trip. The primary stays the single source of truth."
+  - id: aws-057-c08
+    kind: qa
+    front: "In an Aurora PostgreSQL global database, rds.global_db_rpo is set and every secondary lags beyond it. What happens on the primary?"
+    back: "**Commits block** until at least one secondary is back within the RPO. It trades **write availability** for a guaranteed bound on data loss."
+  - id: aws-057-c09
+    kind: qa
+    front: "What was Aurora Multi-Master, and can you choose it in 2026?"
+    back: "Several **read-write instances in one Region** across AZs on **Aurora MySQL 5.6**, so writes continued without a failover. AWS says it has been **no longer available since 28 February 2023**."
+    extra: "Older SAA material may still mention it. It never spanned Regions."
+  - id: aws-057-c10
+    kind: qa
+    front: "A requirement says every Region must accept writes locally (multi-Region active-active). Which AWS database fits, and why not Aurora?"
+    back: "**DynamoDB global tables.** Aurora always has **one writer Region**. Global Database secondaries are read-only, and write forwarding still executes in the primary."
+questions:
+  - id: aws-057-q01
+    kind: mcq
+    prompt: >-
+      A trading platform runs Aurora PostgreSQL in us-east-1. Users in Europe and Asia need low-latency reads. The
+      business also requires cross-Region disaster recovery with an RPO measured in seconds and an RTO of minutes.
+      Which solution BEST meets these requirements?
+    choices:
+      - "RDS for PostgreSQL cross-Region read replicas in Europe and Asia"
+      - "Aurora Global Database with secondary clusters in Europe and Asia"
+      - "Aurora Replicas in three Availability Zones behind the reader endpoint"
+      - "Cross-Region replication of automated backups to Europe and Asia"
+    answerIndex: 1
+    explanation: >-
+      Aurora Global Database replicates at the storage layer with lag typically under a second, serves local reads
+      from each secondary, and offers managed failover in minutes. RDS cross-Region replicas use engine replication,
+      would mean leaving Aurora, and need a manual promotion. Aurora Replicas in three AZs stay in one Region, so they
+      neither shorten distance nor survive a Regional outage. Backup replication gives an RPO of minutes or more, needs a
+      slow restore, and serves no reads.
+    relatedCards: [aws-057-c01, aws-057-c03]
+  - id: aws-057-q02
+    kind: mcq
+    prompt: >-
+      A company rotates the primary Region of its Aurora MySQL global database between us-east-1 and us-west-2 every
+      quarter for compliance testing. Both Regions are healthy during the rotation, and no committed transaction may be
+      lost. Which operation should they use?
+    choices:
+      - "A managed failover to the us-west-2 cluster using the allow-data-loss option"
+      - "Detach the us-west-2 cluster from the global database and promote it to a standalone cluster"
+      - "Copy the latest cluster snapshot to us-west-2 and restore it as the new primary"
+      - "A switchover to the us-west-2 secondary cluster"
+    answerIndex: 3
+    explanation: >-
+      A switchover waits for the target secondary to fully synchronize before promoting it, so the RPO is 0 and the
+      global topology is kept. A failover with allow-data-loss doesn't wait for synchronization and is meant for
+      outages. Detach-and-promote breaks the global database, which you then have to rebuild, and it can lose
+      unreplicated writes. A snapshot restore loses everything written after the snapshot and takes far longer.
+    relatedCards: [aws-057-c03, aws-057-c05]
+  - id: aws-057-q03
+    kind: mcq
+    prompt: >-
+      A company needs a disaster-recovery copy of its Aurora MySQL database in a second Region with an RPO of seconds.
+      Reads in that Region are not needed day to day, and an RTO of tens of minutes is acceptable. Which option is the
+      MOST cost-effective?
+    choices:
+      - "An Aurora global database with a headless secondary cluster in the DR Region"
+      - "An Aurora global database with a secondary cluster running two reader instances"
+      - "Hourly cluster snapshots copied to the DR Region"
+      - "A cross-Region Aurora read replica cluster with one instance, based on binlog replication"
+    answerIndex: 0
+    explanation: >-
+      A headless secondary keeps the storage-level replica, with an RPO of seconds, without paying for DB instances.
+      You add an instance before failing over, which fits an RTO of tens of minutes. A secondary with two readers meets
+      the RPO but pays for compute that nobody uses. Hourly snapshot copies give an RPO of up to an hour. A binlog
+      replica cluster still runs an instance, and engine replication lags more under heavy writes.
+    relatedCards: [aws-057-c06, aws-057-c01]
+  - id: aws-057-q04
+    kind: mcq
+    prompt: >-
+      A design document from 2020 proposes Aurora Multi-Master so that users in three Regions can all write locally
+      with the lowest possible latency. The data is key-value session and cart data. Which service should replace this
+      proposal today?
+    choices:
+      - "Aurora Multi-Master clusters in each Region"
+      - "Aurora Global Database with write forwarding enabled on all secondaries"
+      - "Amazon DynamoDB global tables with a replica in each Region"
+      - "RDS for MySQL with cross-Region read replicas promoted in each Region"
+    answerIndex: 2
+    explanation: >-
+      DynamoDB global tables give multi-Region, multi-writer replication, which fits key-value data written locally in
+      every Region. Aurora Multi-Master is no longer available (since February 2023) and only ever worked within one
+      Region. Write forwarding accepts writes in secondaries, but they execute in the primary Region, so remote writes
+      pay the cross-Region round trip. Promoting replicas would create independent databases that no longer replicate
+      to each other.
+    relatedCards: [aws-057-c09, aws-057-c10, aws-057-c07]
+  - id: aws-057-q05
+    kind: free
+    prompt: >-
+      The primary Region of your Aurora global database has just become unavailable. Explain what you do to recover,
+      what data you might lose and why, and how applications find the new primary.
+    modelAnswer: >-
+      Aurora does not change the primary Region on its own, so I start a managed failover (failover-global-cluster
+      with allow-data-loss), choosing the secondary with the lowest replication lag. Replication to secondaries is
+      asynchronous, typically under a second behind, so commits that hadn't reached that secondary are lost. That
+      means an RPO of seconds, unlike a switchover, which waits for sync and has an RPO of 0. Aurora tries to fence
+      writes on the old primary to prevent split brain and snapshots the old volume, so unreplicated transactions can
+      be recovered later. Applications that use the global writer endpoint, with a low DNS TTL, follow the new primary
+      without configuration changes. When the old Region returns, it rejoins as a secondary, and I can switch over back
+      with no data loss.
+    rubric:
+      - "States that cross-Region promotion is not automatic, and names a managed failover (or detach and promote) to a secondary"
+      - "Explains the data loss: asynchronous replication means the last seconds of commits may be lost, unlike a switchover with RPO 0"
+      - "Mentions the global writer endpoint (or repointing the connection) so apps reach the new primary"
+      - "Mentions one safeguard: write fencing or split-brain avoidance, the snapshot of the old volume, or choosing the least-lagged secondary"
+    relatedCards: [aws-057-c03, aws-057-c04, aws-057-c05]

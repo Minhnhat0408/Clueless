@@ -1,0 +1,103 @@
+cards:
+  - id: aws-042-c01
+    kind: qa
+    front: "In an ECS capacity provider strategy, FARGATE has base 2, weight 1 and FARGATE_SPOT has weight 3. How are 10 tasks placed?"
+    back: "**4 on FARGATE, 6 on FARGATE_SPOT.** The base puts the first 2 on FARGATE, and the remaining 8 split 1:3 (2 and 6)."
+    extra: "Only one provider in a strategy can have a base."
+  - id: aws-042-c02
+    kind: qa
+    front: "An ECS service uses only FARGATE_SPOT, and Spot capacity runs out. Does ECS launch the tasks on regular Fargate instead?"
+    back: "**No.** Fargate does not replace Spot capacity with On-Demand. The service keeps retrying until Spot capacity returns."
+    extra: "To guarantee a minimum, put a base (and weight) on the FARGATE provider in the same strategy."
+  - id: aws-042-c03
+    kind: cloze
+    front: "For an ECS task on Fargate Spot, the container's `stopTimeout` can be set to at most {{c1::120}} seconds to finish work after the SIGTERM interruption warning."
+    back: "**120 seconds**, matching the two-minute warning. The default is 30 seconds, then SIGKILL."
+  - id: aws-042-c04
+    kind: qa
+    front: "Can one ECS capacity provider strategy mix an Auto Scaling group provider and FARGATE_SPOT?"
+    back: "**No.** A strategy holds only **one provider type** (Fargate, ASG or Managed Instances). A *cluster* can hold several types."
+  - id: aws-042-c05
+    kind: qa
+    front: "With ECS cluster auto scaling and targetCapacity at 100%, a service scales out and the instances are full. What happens to the new tasks?"
+    back: "They wait in **PENDING** while the ASG launches instances, then start when the instances register."
+    extra: "A targetCapacity below 100% keeps spare headroom so tasks start faster, at extra cost. The metric is CapacityProviderReservation = instances needed / instances running × 100. Scaling out from 0 instances launches 2."
+  - id: aws-042-c06
+    kind: qa
+    front: "In ECS on EC2, what stops cluster auto scaling from terminating an instance that still runs tasks during scale-in?"
+    back: "**Managed termination protection** on the ASG capacity provider. It keeps instance scale-in protection on instances that still run tasks."
+  - id: aws-042-c11
+    kind: qa
+    front: "Which ECS workload needs force you onto EC2 capacity instead of Fargate?"
+    back: "**GPUs, privileged containers, a custom AMI, or a DAEMON service** (one task per host). Fargate supports none of these."
+    extra: "As of 2026, ECS Managed Instances also offers GPU instance types and optional privileged Linux capabilities (CAP_SYS_ADMIN and others), but no custom AMI and no SSH. On the exam, the answer is still EC2 capacity. Placement strategies and constraints also need EC2."
+  - id: aws-042-c08
+    kind: qa
+    front: "Why is ECS Managed Instances a poor fit for a task that must run for three weeks without restarting?"
+    back: "ECS **drains each Managed Instance after 14 days** to keep it patched. AWS says tasks longer than 14 days are not suitable."
+    extra: "Managed Instances launched in September 2025. It uses an AWS-owned AMI: no custom AMI and no SSH."
+  - id: aws-042-c09
+    kind: qa
+    front: "Why is ECS Anywhere the wrong choice for an on-premises web API that must sit behind a load balancer managed by ECS?"
+    back: "ECS Anywhere has **no service load balancing** (and no service discovery or `awsvpc`). AWS positions it for workloads that **generate outbound traffic or process data**."
+  - id: aws-042-c10
+    kind: qa
+    front: "A Fargate task requests 4 vCPU and 16 GB but uses 10% of it. What is billed?"
+    back: "**The full 4 vCPU and 16 GB requested**, per second with a 1-minute minimum. Fargate bills what you request, not what you use, so right-size tasks."
+    extra: "The clock starts when the image pull starts and stops when the task terminates."
+
+questions:
+  - id: aws-042-q01
+    kind: mcq
+    prompt: "A company runs image-processing workers on Amazon ECS with Fargate. Jobs are pulled from an SQS queue and can be retried if a worker stops. At least 3 workers must always be running, and the company wants to minimise cost for any workers above that. Which configuration meets these requirements?"
+    choices:
+      - "A capacity provider strategy with FARGATE_SPOT only, and a desired count of at least 3"
+      - "A capacity provider strategy with FARGATE base 3 and FARGATE_SPOT with a higher weight"
+      - "A capacity provider strategy with an EC2 Spot Auto Scaling group provider and FARGATE base 3"
+      - "The FARGATE launch type with a Compute Savings Plan covering the peak number of workers"
+    answerIndex: 1
+    explanation: "A base of 3 on FARGATE keeps three On-Demand workers that Spot reclaims cannot touch, and the higher Spot weight places most additional workers on Fargate Spot at up to 70% off. With FARGATE_SPOT only, all workers can be interrupted at once, and Fargate never falls back to On-Demand. One strategy cannot mix an ASG provider with Fargate providers. A Savings Plan sized for the peak pays for unused commitment when load is low, and it does not use the much cheaper Spot capacity."
+    relatedCards: [aws-042-c01, aws-042-c02, aws-042-c04]
+  - id: aws-042-q02
+    kind: mcq
+    prompt: "A machine learning team wants to run inference containers that need NVIDIA GPUs. They want to use Amazon ECS, and they are willing to manage the hosts. Which capacity option should they choose?"
+    choices:
+      - "AWS Fargate with the gpu parameter set in the task definition"
+      - "Fargate Spot with the largest available task size"
+      - "Amazon ECS on EC2 GPU instances through an Auto Scaling group capacity provider"
+      - "ECS Anywhere on Amazon EC2 instances registered as external instances"
+    answerIndex: 2
+    explanation: "GPU instance types are available to ECS through EC2 capacity, where you choose the instance types in the Auto Scaling group. The gpu parameter is not valid in Fargate task definitions, and Fargate Spot is still Fargate, so no task size adds a GPU. ECS Anywhere is meant for on-premises servers, and running EC2 instances as external instances loses awsvpc, load balancing and capacity providers for no benefit."
+    relatedCards: [aws-042-c11]
+  - id: aws-042-q03
+    kind: mcq
+    prompt: "An ECS service runs on EC2 instances in an Auto Scaling group. When traffic spikes, Service Auto Scaling raises the desired count, but many new tasks remain in the PENDING state for a long time. Which change resolves this with the LEAST operational overhead?"
+    choices:
+      - "Add a step scaling policy on the Auto Scaling group based on the cluster's CPU reservation alarm"
+      - "Raise the service's maximumPercent deployment setting to 400%"
+      - "Use an ASG capacity provider with managed scaling turned on for the service"
+      - "Change the service's placement strategy from binpack to spread across instances"
+    answerIndex: 2
+    explanation: "Managed scaling makes ECS launch instances based on what pending tasks need, using the CapacityProviderReservation metric and a target tracking policy it manages. A hand-built step scaling policy is more work, and AWS says not to add your own scaling policies to an ASG used by a capacity provider. maximumPercent only limits tasks during deployments and adds no instances. A different placement strategy changes where tasks go but cannot create room that does not exist."
+    relatedCards: [aws-042-c05]
+  - id: aws-042-q04
+    kind: mcq
+    prompt: "A small startup runs a containerised API whose traffic is low most of the day but spikes unpredictably several times a week. The team has no operations staff and does not want to patch or scale servers. Which option is the MOST suitable?"
+    choices:
+      - "Amazon ECS on EC2 with Reserved Instances sized for the spikes"
+      - "Amazon ECS on AWS Fargate with Service Auto Scaling enabled"
+      - "Amazon ECS Anywhere on servers in a colocation facility"
+      - "Amazon ECS on EC2 Spot Instances with cluster auto scaling"
+    answerIndex: 1
+    explanation: "Fargate has no hosts to patch or scale, and per-second billing for requested resources means quiet periods cost little while Service Auto Scaling adds tasks for spikes. Reserved Instances sized for the spikes pay for idle capacity most of the day and still need host patching. ECS Anywhere means running and maintaining physical servers. EC2 Spot with cluster auto scaling still needs host management and can be interrupted during a spike."
+    relatedCards: [aws-042-c10]
+  - id: aws-042-q05
+    kind: free
+    prompt: "Compare Fargate and EC2 capacity for an ECS workload. Explain how each is billed, which one is cheaper for a steady 24/7 load versus a spiky one and why, and name two features you can get only on EC2 capacity."
+    modelAnswer: "Fargate bills the vCPU and memory each task requests, per second with a one-minute minimum, and there are no hosts to manage. On EC2 there is no ECS fee: you pay for the instances whether tasks fill them or not, and you handle the AMI, patching and scaling. For a steady 24/7 load, well-packed EC2 instances with Reserved Instances or Savings Plans are usually cheaper, because the hosts are busy all the time and Fargate's per-resource rate carries a premium for removing host management. For spiky or unpredictable load, Fargate tends to win, because you pay only while tasks run and do not keep idle instances for the peaks. Only EC2 capacity supports GPUs, privileged containers, custom AMIs, DAEMON services and placement strategies."
+    rubric:
+      - "Fargate billing: per task for the requested vCPU/memory, per second (1-minute minimum)"
+      - "EC2 billing: pay for the instances with no ECS fee, whether or not tasks fill them"
+      - "Steady high utilisation → EC2 (with commitments) is cheaper; spiky load → Fargate, because there are no idle hosts"
+      - "Names two EC2-only features (GPU, privileged, custom AMI, DAEMON, placement strategies)"
+    relatedCards: [aws-042-c11, aws-042-c10]

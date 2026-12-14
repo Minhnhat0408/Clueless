@@ -1,0 +1,89 @@
+cards:
+  - id: aws-053-c01
+    kind: qa
+    front: "You restore an RDS snapshot (or do a point-in-time restore) for instance `shop-db`. What happens to `shop-db` itself?"
+    back: "**Nothing.** Every RDS restore creates a **new DB instance with a new endpoint**; you then repoint the application or copy data back."
+  - id: aws-053-c02
+    kind: cloze
+    front: "The RDS automated backup retention period can be set from 0 to {{c1::35}} days; 0 disables automated backups."
+    back: "**35 days** maximum. Beyond that, use manual snapshots, AWS Backup or export to S3."
+  - id: aws-053-c03
+    kind: qa
+    front: "You create an RDS instance with the AWS CLI and don't set `--backup-retention-period`. What retention do you get, and what would the console have given you?"
+    back: "**1 day** from the API/CLI; the console defaults to **7 days**."
+  - id: aws-053-c04
+    kind: qa
+    front: "What side effect does changing an RDS instance's backup retention period from 0 to 7 days (or 7 to 0) have?"
+    back: "It causes an **outage**. Changing between two non-zero values doesn't."
+    extra: "You also can't set retention to 0 while the instance has read replicas."
+  - id: aws-053-c05
+    kind: qa
+    front: "You delete an RDS instance with default settings. What happens to its automated backups and its manual snapshots?"
+    back: "The **automated backups are deleted with it** unless you chose **Retain automated backups**; **manual and final snapshots are kept** until you delete them."
+  - id: aws-053-c06
+    kind: qa
+    front: "You restore an RDS instance to a point in time using the console. Which parameter group and option group does it get?"
+    back: "The **default** parameter and option groups. Specify custom ones in the CLI/API restore call, or modify the instance after a console restore."
+  - id: aws-053-c07
+    kind: qa
+    front: "Another AWS account needs a copy of an RDS database from its automated backups. What must you do before you can share it?"
+    back: "**Copy the automated snapshot to a manual snapshot**, then share the copy. Only **manual** snapshots can be shared, with up to **20 accounts**."
+    extra: "If it's encrypted with the default aws/rds key, copy it with a customer managed key and grant the other account use of that key."
+  - id: aws-053-c08
+    kind: qa
+    front: "An account receives a shared, encrypted RDS snapshot. Can it restore a DB instance from it directly?"
+    back: "**No.** It must first **copy** the shared encrypted snapshot into its own account, then restore from the copy."
+  - id: aws-053-c09
+    kind: qa
+    front: "According to current RDS docs, how does storage loading after a snapshot restore differ from loading after a point-in-time restore?"
+    back: "A **snapshot restore** uses **lazy loading**: blocks come from S3 on first read. A **PITR** initialises its volumes in the background, at up to 4 TiB/hour on gp3 or io2 Block Express. In both cases performance is reduced until loading finishes."
+    extra: "Warm a snapshot-restored instance by running full-table scans on the tables you need."
+  - id: aws-053-c10
+    kind: qa
+    front: "You need point-in-time restore available in a second AWS Region for an RDS Multi-AZ DB instance. Which feature provides it?"
+    back: "**Cross-Region automated backup replication**: it copies both **snapshots and transaction logs** to the destination Region."
+    extra: "Not supported for Multi-AZ DB clusters. Default quota: 20 cross-Region automated backups per account."
+questions:
+  - id: aws-053-q01
+    kind: mcq
+    prompt: "A healthcare company runs Amazon RDS for PostgreSQL. Regulations require monthly backups to be kept for 7 years and restorable on request. The team wants the LEAST operational overhead. What should a solutions architect do?"
+    choices:
+      - "Set the automated backup retention period to 2,555 days"
+      - "Enable Multi-AZ so that the standby holds a long-term copy of the data"
+      - "Turn on cross-Region automated backup replication to a second Region and set the maximum retention period there"
+      - "Create an AWS Backup plan with a monthly rule that keeps recovery points for 7 years"
+    answerIndex: 3
+    explanation: "AWS Backup schedules the monthly backups and enforces 7-year retention with no scripts, and its recovery points don't count toward the 100 manual snapshot quota. Automated backup retention can't exceed 35 days. A Multi-AZ standby is a live synchronous copy, not a historical backup. Cross-Region backup replication is still bounded by the 35-day retention."
+    relatedCards: [aws-053-c02]
+  - id: aws-053-q02
+    kind: mcq
+    prompt: "A team deleted an Amazon RDS for MySQL instance that had 7-day automated backups. When deleting it, they did not choose Retain automated backups and did not create a final snapshot. A manual snapshot of the instance was taken 10 days before the deletion. Two days later they need the data back. What is the MOST recent state they can restore?"
+    choices:
+      - "The state 10 days before deletion, from the manual snapshot"
+      - "Any second in the 7 days before deletion, using point-in-time restore"
+      - "The moment of deletion, from the final snapshot RDS always takes"
+      - "Nothing, because deleting the instance also deleted its manual snapshots"
+    answerIndex: 0
+    explanation: "Without Retain automated backups, the automated backups (and so PITR) are deleted with the instance, but manual snapshots are independent and kept, so the 10-day-old manual snapshot is the newest recovery point; restoring it creates a new instance. PITR would need retained automated backups. RDS takes a final snapshot only when you ask for one at deletion. Manual snapshots never expire and survive instance deletion."
+    relatedCards: [aws-053-c05, aws-053-c01]
+  - id: aws-053-q03
+    kind: mcq
+    prompt: "A company must give its analytics partner's AWS account a copy of an Amazon RDS database. The database is encrypted with the AWS managed key aws/rds, and only automated backups exist. Which steps meet this requirement?"
+    choices:
+      - "Share the latest automated snapshot with the partner's account ID, and add the partner account to the aws/rds key policy"
+      - "Make the latest automated snapshot public so the partner can restore it, then make it private again"
+      - "Copy the snapshot to a manual one under a customer managed key, grant the partner that key, and share the copy"
+      - "Create a cross-Region read replica in the partner's account using the aws/rds key"
+    answerIndex: 2
+    explanation: "Only manual snapshots can be shared, and a snapshot encrypted with the default AWS managed key can't be shared, so you copy it with a customer managed key, grant the partner use of that key, and share the copy; the partner then copies it before restoring. Automated snapshots can't be shared directly, and you can't edit an AWS managed key's policy. Encrypted snapshots can never be public. A read replica can't be created directly in another account."
+    relatedCards: [aws-053-c07, aws-053-c08]
+  - id: aws-053-q04
+    kind: free
+    prompt: "A teammate says: \"We have 7-day automated backups on RDS, so our recovery plan is solved: if anything goes wrong we just restore, and we can keep backups as long as we like.\" Explain what automated backups really give you, what a restore actually produces and how long it takes, and what they're missing for long-term retention."
+    modelAnswer: "Automated backups are a daily snapshot plus transaction logs uploaded every 5 minutes, which allow a point-in-time restore to any second within the retention period, up to about 5 minutes ago. Retention is capped at 35 days, and the automated backups are deleted with the instance unless you choose to retain them, so long-term or post-deletion copies need manual snapshots, AWS Backup or export to S3. A restore never rolls back the existing instance: it creates a new instance with a new endpoint and default parameter and option groups unless you specify them, so the app must be repointed. Recovery time includes creating the instance and loading its storage from S3, during which performance is reduced, so restores suit RTOs of tens of minutes or more, not seconds."
+    rubric:
+      - "Explains that PITR comes from a daily snapshot plus transaction logs, to any second within the retention period"
+      - "States that retention is capped at 35 days and/or automated backups are deleted with the instance by default, so long-term retention needs manual snapshots, AWS Backup or export"
+      - "States that a restore creates a new instance with a new endpoint (and default groups), so the app must be repointed"
+      - "Notes that restore time plus storage loading means a non-trivial RTO"
+    relatedCards: [aws-053-c01, aws-053-c02, aws-053-c05, aws-053-c09]

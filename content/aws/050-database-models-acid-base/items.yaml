@@ -1,0 +1,90 @@
+cards:
+  - id: aws-050-c01
+    kind: qa
+    front: "Why do ACID databases traditionally scale vertically rather than horizontally?"
+    back: "Isolation needs **locking or coordination** on the records a transaction touches. Spreading the data across many nodes would mean coordinating those locks over the network on every write, so you **scale up** with a bigger server instead."
+    extra: "BASE systems drop the global lock and accept eventual consistency, which lets them partition data and scale out."
+  - id: aws-050-c02
+    kind: qa
+    front: "In a BASE (eventually consistent) database, what can a read return right after a successful write to the same record?"
+    back: "**The old value.** Copies converge over time (**eventual consistency**), so a read that hits a copy not yet updated is stale."
+    extra: "DynamoDB's default reads are eventually consistent; it also offers strongly consistent reads at a higher cost."
+  - id: aws-050-c03
+    kind: qa
+    front: "Why does a DynamoDB transaction that writes 3 items consume twice the write capacity of 3 ordinary writes?"
+    back: "DynamoDB performs **two underlying writes per item**, one to **prepare** and one to **commit** the transaction."
+    extra: "The same applies to reads in TransactGetItems. A TransactWriteItems call holds up to 100 actions and 4 MB (25 actions in material older than September 2022)."
+  - id: aws-050-c04
+    kind: qa
+    front: "A DynamoDB global table has replicas in two Regions. Can an app in the second Region observe a TransactWriteItems call half-applied?"
+    back: "**Yes.** Transactions are ACID **only in the Region where they ran**; changes replicate to other Regions afterwards, so a partially applied transaction can be visible there."
+  - id: aws-050-c05
+    kind: qa
+    front: "Why is a column store like Redshift fast for `SUM(price)` over a billion rows but a poor fit for an order-entry app?"
+    back: "It stores each **column** together, so an aggregate reads only the columns it needs (**OLAP**). Writing or fetching one whole order touches every column file, which is slow for many small **OLTP** transactions."
+    extra: "Row stores (RDS, Aurora) keep each row together, the opposite trade-off."
+  - id: aws-050-c06
+    kind: qa
+    front: "Comparing a database on EC2 with Amazon RDS, which responsibility stays with the customer in BOTH models?"
+    back: "**Application optimisation (query tuning)**: schema design, indexes and SQL. RDS manages the host, engine, backups and HA, but not your queries."
+  - id: aws-050-c07
+    kind: qa
+    front: "Name two legitimate reasons to run a relational database on EC2 instead of RDS."
+    back: "Any two of: you need **OS/root access** to the host, the **vendor requires** a configuration RDS can't provide, the **engine or version isn't supported** by RDS, or you need a **replication topology** RDS doesn't offer."
+    extra: "For OS access on Oracle or SQL Server only, RDS Custom is the managed middle ground."
+  - id: aws-050-c08
+    kind: qa
+    front: "A self-managed MySQL database runs on one EC2 instance. What happens to it when that instance's AZ fails?"
+    back: "**It is down** until something you built (your own replication and failover) brings up a copy in another AZ. An EC2 instance lives in **one AZ**, and nothing managed fails it over."
+  - id: aws-050-c09
+    kind: qa
+    front: "Which AWS database fits \"find fraud rings by following links between accounts, cards and devices\", and why not a relational one?"
+    back: "**Amazon Neptune** (graph). The query walks **relationships** many hops deep; in SQL every hop is another self-join, which gets slow and awkward."
+  - id: aws-050-c10
+    kind: qa
+    front: "A WordPress server runs the web app and MariaDB on the same EC2 instance. Why can't you just put it in an Auto Scaling group?"
+    back: "The data is **local to each instance**, so every new instance would have its own separate database. Move the database out first to make the web tier **stateless**."
+questions:
+  - id: aws-050-q01
+    kind: mcq
+    prompt: "A retail app stores shopping carts and inventory counts in Amazon DynamoDB. During checkout it must decrement stock on an inventory item and create an order item in a different table, and both changes must succeed or fail together. The team wants to keep DynamoDB's scale. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Migrate both tables to Amazon RDS for PostgreSQL and wrap the writes in a SQL transaction"
+      - "Use DynamoDB TransactWriteItems so both writes succeed or fail as one unit"
+      - "Write both items with BatchWriteItem and retry the batch if any item fails"
+      - "Enable DynamoDB Streams and use a Lambda function to roll back the stock if the order write fails"
+    answerIndex: 1
+    explanation: "TransactWriteItems gives ACID all-or-nothing behaviour across items and tables in the same account and Region, with no new infrastructure. Migrating to RDS gives transactions but throws away the scale requirement and adds a migration. BatchWriteItem is not atomic: some items can succeed while others fail, and there's no isolation between them. A Streams-plus-Lambda compensation is eventually consistent, leaves a window where the data is wrong, and is custom code to run."
+    relatedCards: [aws-050-c03, aws-050-c04]
+  - id: aws-050-q02
+    kind: mcq
+    prompt: "A finance team wants to run complex aggregation queries over five years of sales data, about 40 TB, to build dashboards. The production order system runs on Amazon RDS for MySQL, and the queries must not slow it down. Which service should store the data for these queries?"
+    choices:
+      - "Amazon Redshift as a data warehouse fed from the RDS database"
+      - "A larger Amazon RDS for MySQL instance with Provisioned IOPS"
+      - "Amazon DynamoDB with on-demand capacity and a global secondary index"
+      - "Amazon ElastiCache for Redis OSS loaded with the sales history"
+    answerIndex: 0
+    explanation: "Redshift is a columnar data warehouse built for OLAP aggregations over large datasets, separate from the production database. A bigger row-store MySQL still scans whole rows for aggregates and would be costly at 40 TB. DynamoDB is a key-value store with no SQL aggregations or joins, and a GSI only adds another key to look items up by. ElastiCache is an in-memory cache, far too expensive for 40 TB and not an analytics engine."
+    relatedCards: [aws-050-c05]
+  - id: aws-050-q03
+    kind: mcq
+    prompt: "A company runs a commercial relational database whose vendor requires installing a monitoring agent on the database host's operating system, and an engine version that Amazon RDS does not offer. The database must keep running on AWS. Which deployment meets these requirements?"
+    choices:
+      - "Amazon RDS Multi-AZ with a custom parameter group that loads the agent"
+      - "Amazon Aurora with an option group that enables the vendor agent"
+      - "A self-managed database on Amazon EC2 that the team runs itself"
+      - "Amazon DynamoDB with a schema that mirrors the vendor's tables"
+    answerIndex: 2
+    explanation: "Only EC2 gives full OS access and lets you install any engine version; the team then owns patching, backups and HA. RDS and Aurora give no OS access, and parameter or option groups only change engine settings and engine features, not the host or the version list. DynamoDB is a different data model and can't run the vendor's relational engine."
+    relatedCards: [aws-050-c07, aws-050-c08]
+  - id: aws-050-q04
+    kind: free
+    prompt: "A colleague says: \"ACID is always better than BASE, so every new service should use a relational database.\" Explain the trade-off between ACID and BASE in terms of how each one scales and what a client may observe, and give one workload where BASE is the better choice."
+    modelAnswer: "ACID guarantees all-or-nothing transactions, valid states and isolation, but isolation requires locking or coordination on the records a transaction touches, so ACID systems traditionally scale vertically with bigger servers. BASE gives up immediate consistency: copies converge eventually, so a read right after a write may return stale data, but without global locks the data can be partitioned across many nodes and scale horizontally with high availability. The right choice depends on whether a brief stale read is acceptable. A social-media like counter or a product catalogue read by millions is a good BASE fit, while a bank transfer needs ACID. The line is not absolute: DynamoDB transactions add ACID behaviour within one Region when a BASE store needs it for a few operations."
+    rubric:
+      - "Explains that ACID isolation needs locking or coordination, which pushes it toward vertical scaling"
+      - "Explains that BASE/eventual consistency means a read may be stale right after a write"
+      - "States that BASE allows partitioning across nodes and horizontal scaling or higher availability"
+      - "Gives a reasonable workload where a stale read is acceptable (counters, catalogue, feeds, sessions)"
+    relatedCards: [aws-050-c01, aws-050-c02]

@@ -1,0 +1,90 @@
+cards:
+  - id: aws-052-c01
+    kind: qa
+    front: "Can an application send read-only queries to the standby of an RDS Multi-AZ DB instance?"
+    back: "**No.** The standby accepts **no connections**; it exists only as a failover target. For readable copies use **read replicas** or a **Multi-AZ DB cluster**."
+  - id: aws-052-c02
+    kind: qa
+    front: "Why does an RDS Multi-AZ DB instance have higher write and commit latency than a Single-AZ instance?"
+    back: "Replication to the standby is **synchronous**: each write is acknowledged only after it is stored in **both AZs**, so every commit waits for a cross-AZ round trip."
+    extra: "The pay-off: no committed transaction is lost in a failover."
+  - id: aws-052-c03
+    kind: qa
+    front: "What exactly changes during an RDS Multi-AZ DB instance failover, and what must the application do?"
+    back: "RDS **repoints the endpoint's DNS record** to the standby; the **name stays the same**. Existing connections drop, so the app must **reconnect** and re-resolve the name."
+    extra: "AWS recommends a JVM DNS TTL of no more than 60 seconds."
+  - id: aws-052-c04
+    kind: cloze
+    front: "An RDS Multi-AZ DB instance failover typically takes {{c1::60–120 seconds}}; a Multi-AZ DB cluster failover typically takes under 35 seconds."
+    back: "**60–120 seconds.** Large transactions or a lengthy recovery can make it longer."
+  - id: aws-052-c05
+    kind: qa
+    front: "How do you deliberately trigger a failover of an RDS Multi-AZ DB instance to test it?"
+    back: "**Reboot with failover** (`reboot-db-instance --force-failover`)."
+    extra: "For a Multi-AZ DB cluster the action is `failover-db-cluster`."
+  - id: aws-052-c06
+    kind: qa
+    front: "In an RDS Multi-AZ DB cluster, what does \"semisynchronous\" replication require before a commit succeeds?"
+    back: "An acknowledgment from **at least one of the two readers**. It doesn't wait for every reader to apply the change, so readers can still lag slightly."
+  - id: aws-052-c07
+    kind: qa
+    front: "Which RDS engines support Multi-AZ DB clusters (one writer + two readable readers)?"
+    back: "Only **RDS for MySQL** and **RDS for PostgreSQL**. Db2, MariaDB, Oracle and SQL Server support only the Multi-AZ DB instance flavour."
+  - id: aws-052-c08
+    kind: qa
+    front: "Why can high replica lag make an RDS Multi-AZ DB cluster failover slower?"
+    back: "RDS must **apply the outstanding transactions** on the reader(s) before promoting a new writer, so more lag means a longer failover."
+    extra: "MySQL: both remaining readers must catch up. PostgreSQL: the reader with the lowest lag must catch up."
+  - id: aws-052-c09
+    kind: qa
+    front: "For a busy production RDS instance, what is AWS's recommended alternative to converting it in place from Single-AZ to Multi-AZ, and why?"
+    back: "**Create a read replica, convert the replica to Multi-AZ, let its volumes load, then promote it.** An in-place conversion avoids downtime, but the new standby's volumes and synchronous replication can **hurt production performance**."
+  - id: aws-052-c10
+    kind: qa
+    front: "In an RDS Multi-AZ DB instance running MySQL, why don't automated backups cause an I/O pause on the primary?"
+    back: "The backup snapshot is **taken from the standby**, not the primary."
+    extra: "This applies to MariaDB, MySQL, Oracle and PostgreSQL. RDS for SQL Server still suspends I/O briefly."
+questions:
+  - id: aws-052-q01
+    kind: mcq
+    prompt: "A company runs Amazon RDS for PostgreSQL. It needs automatic failover to another AZ in under a minute, and it wants the standby capacity to serve read-only dashboard queries instead of sitting idle. Which deployment meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "A Multi-AZ DB instance deployment, with dashboards pointed at the standby's endpoint"
+      - "A Single-AZ instance with two read replicas and a script that promotes one if the primary fails"
+      - "A Multi-AZ DB cluster deployment, with dashboards on the reader endpoint"
+      - "A Single-AZ instance with automated backups and point-in-time restore into another AZ"
+    answerIndex: 2
+    explanation: "A Multi-AZ DB cluster (supported for PostgreSQL) fails over automatically, typically in under 35 seconds, and its two readers serve reads through the reader endpoint. The standby of a Multi-AZ DB instance accepts no connections and fails over in 60–120 seconds. Read replicas plus a promotion script is custom failover code, and promotion takes minutes and changes the endpoint. Restoring from backups is recovery measured in many minutes, not failover."
+    relatedCards: [aws-052-c01, aws-052-c06, aws-052-c07]
+  - id: aws-052-q02
+    kind: mcq
+    prompt: "An RDS for Oracle database must keep running if an Availability Zone fails, with no committed transactions lost and no manual steps. Read scaling is not needed. Which option meets these requirements?"
+    choices:
+      - "A Multi-AZ DB cluster deployment with one writer and two readers"
+      - "Convert the DB instance to a Multi-AZ DB instance deployment"
+      - "A cross-Region read replica that is promoted during an outage"
+      - "Hourly manual snapshots copied to a second Availability Zone"
+    answerIndex: 1
+    explanation: "A Multi-AZ DB instance keeps a synchronous standby in another AZ and fails over automatically, so committed data isn't lost; it supports Oracle. Multi-AZ DB clusters are available only for MySQL and PostgreSQL. A read replica is asynchronous, so promotion can lose recent writes, and promotion is manual. Snapshots are Regional backups, not failover, and could lose up to an hour of data."
+    relatedCards: [aws-052-c02, aws-052-c07]
+  - id: aws-052-q03
+    kind: mcq
+    prompt: "After a planned failover test on an RDS for MySQL Multi-AZ DB instance, most microservices recovered within two minutes, but one Java service kept timing out for an hour until it was restarted. The database showed as available on the new primary the whole time. What is the MOST likely cause?"
+    choices:
+      - "The standby's storage was still loading after the failover, so every query from that service timed out"
+      - "The service's security group allowed only the old primary's AZ subnet"
+      - "The failover changed the endpoint name, and the service still used the old one"
+      - "The service's JVM cached the endpoint's old IP address and never re-resolved the DNS name"
+    answerIndex: 3
+    explanation: "Failover repoints the endpoint's DNS record to the standby. A JVM with a long or infinite DNS cache keeps connecting to the old IP until restart, which is why AWS recommends a TTL of 60 seconds or less. Storage loading would slow every client, not just one service. A security group problem would not be fixed by restarting the service, yet the restart fixed it. The endpoint name does not change during a Multi-AZ failover."
+    relatedCards: [aws-052-c03]
+  - id: aws-052-q04
+    kind: free
+    prompt: "Your team must choose between a Multi-AZ DB instance and a Multi-AZ DB cluster for a new RDS for MySQL database. Compare how each one replicates and fails over, and explain what that means for write latency, read capacity and failover time. Recommend one for a write-heavy app with read-heavy dashboards."
+    modelAnswer: "A Multi-AZ DB instance keeps one standby in a second AZ with synchronous block-level replication: every commit waits until it is stored in both AZs, which raises write latency, and the standby accepts no connections, so it adds no read capacity. Failover flips the endpoint's DNS record to the standby and typically takes 60–120 seconds. A Multi-AZ DB cluster has a writer and two readers in three AZs with semisynchronous replication, so a commit needs only one reader's acknowledgment, which usually gives lower write latency. Its readers serve reads through the reader endpoint, and failover typically completes in under 35 seconds, though replica lag can lengthen it. For a write-heavy MySQL app with dashboards, the cluster is the better fit, with monitoring of ReplicaLag; the instance flavour would need separate read replicas for the dashboards."
+    rubric:
+      - "States the instance flavour replicates synchronously to one non-readable standby"
+      - "States the cluster replicates semisynchronously (one reader ack) to two readable readers"
+      - "Compares failover times (60–120 s vs under 35 s) or notes that replica lag lengthens cluster failover"
+      - "Recommends the cluster for this workload, citing lower write latency and readable standbys"
+    relatedCards: [aws-052-c02, aws-052-c06, aws-052-c08]

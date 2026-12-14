@@ -1,0 +1,141 @@
+cards:
+  - id: aws-058-c01
+    kind: qa
+    front: "Why do Lambda functions so often cause \"too many connections\" errors on RDS, and why is a bigger instance a poor fix?"
+    back: "Each concurrent Lambda environment opens **its own connection**, so a spike means thousands of new connections and handshakes. A bigger instance only **raises the ceiling**. **RDS Proxy** pools them into a few long-lived database connections."
+  - id: aws-058-c02
+    kind: qa
+    front: "In RDS Proxy, what is multiplexing, and at what boundary does the proxy reuse a database connection?"
+    back: "Sharing one database connection among many client connections. By default the proxy reuses a connection **after each transaction**, so idle clients don't hold database connections."
+    extra: "Taking a connection from the pool for a transaction is called borrowing."
+  - id: aws-058-c03
+    kind: qa
+    front: "What is pinning in RDS Proxy, and what typically causes it?"
+    back: "The proxy **ties a client session to one database connection** until the session ends, because the session changed state that other clients mustn't see. Causes include untracked `SET`s, **temporary tables**, **prepared statements** and statements over **16 KB**."
+    extra: "Monitor DatabaseConnectionsCurrentlySessionPinned. Move identical per-session SET statements into the proxy's initialization query."
+  - id: aws-058-c04
+    kind: qa
+    front: "Why does an app recover faster from a Multi-AZ failover when it connects through RDS Proxy?"
+    back: "The **proxy endpoint's IP doesn't change**, and the proxy itself tracks the new writer, so the app avoids **DNS propagation and DNS caching**. Idle client connections stay open, and new requests are queued meanwhile."
+    extra: "AWS says up to 66% faster failover for RDS Multi-AZ DB instances. Connections in the middle of a transaction or statement are still cancelled."
+  - id: aws-058-c05
+    kind: qa
+    front: "Can an application on the internet or on premises connect directly to an RDS Proxy endpoint?"
+    back: "**No.** RDS Proxy must be in the **same VPC as the database** and is **never publicly accessible**, even when the database is. You need a network path into the VPC, such as a VPN or Direct Connect."
+  - id: aws-058-c06
+    kind: qa
+    front: "An RDS for MySQL instance has two read replicas. Which of them can be the target of an RDS Proxy?"
+    back: "**Only the writer** (the source instance). In RDS replication setups, a proxy can't target a read replica, and each proxy has **one** target database."
+    extra: "For Aurora, add read-only proxy endpoints to reach the readers."
+  - id: aws-058-c07
+    kind: qa
+    front: "Does RDS Proxy reduce database load from repeated identical SELECT queries?"
+    back: "**No.** It pools **connections**, not results. Each query still runs on the database. To cache results, use **ElastiCache**."
+  - id: aws-058-c08
+    kind: qa
+    front: "How can RDS Proxy enforce IAM authentication for clients when the database itself only uses passwords?"
+    back: "Clients authenticate to the proxy with **IAM**, and the proxy connects to the database with credentials it reads from **Secrets Manager**. The database's password authentication doesn't change."
+    extra: "On supported engines, end-to-end IAM authentication also exists: the proxy role needs rds-db:connect and no secrets are stored."
+  - id: aws-058-c09
+    kind: qa
+    front: "RDS Proxy can't serve a new client request from its pool right away. What does it do?"
+    back: "It **queues or throttles** the request, so latency rises but the database isn't overwhelmed. Beyond the limits you configure, it **rejects** connections, which AWS calls shedding load."
+    extra: "MaxConnectionsPercent caps how many of the database's max_connections the proxy may use."
+questions:
+  - id: aws-058-q01
+    kind: mcq
+    prompt: >-
+      A serverless checkout API on AWS Lambda writes to an Amazon RDS for PostgreSQL instance. During promotions,
+      concurrency jumps to several thousand executions, and the database logs "too many connections" while CPU spikes
+      from connection setup. Which solution resolves this with the LEAST operational overhead?
+    choices:
+      - "Scale the DB instance up to a class with more memory to raise max_connections"
+      - "Add two read replicas and spread the Lambda connections across all three instances"
+      - "Place an ElastiCache for Redis cluster in front of the database"
+      - "Create an RDS Proxy for the database and point the functions at its endpoint"
+    answerIndex: 3
+    explanation: >-
+      RDS Proxy pools and multiplexes the many short-lived Lambda connections onto a small set of long-lived
+      connections, and queues any excess. Usually only the endpoint changes. A larger instance raises the limit but
+      the next spike hits it again, and you pay for idle capacity. Read replicas can't take the writes, and each
+      replica has the same connection problem. ElastiCache caches data, but the writes still open database
+      connections.
+    relatedCards: [aws-058-c01, aws-058-c02, aws-058-c09]
+  - id: aws-058-q02
+    kind: mcq
+    prompt: >-
+      A Java application connects to an RDS for MySQL Multi-AZ DB instance. During failover tests, the database is
+      ready again quickly, but the application keeps failing for much longer because the JVM caches DNS lookups. The
+      team cannot change the JVM settings. Which change MOST reduces the application's recovery time?
+    choices:
+      - "Create a Route 53 CNAME record with a 5-second TTL that points to the RDS instance endpoint"
+      - "Connect through RDS Proxy, whose endpoint keeps the same IP during failover"
+      - "Add a cross-Region read replica and have an operator promote it during a failure"
+      - "Migrate to a Multi-AZ DB cluster and connect to the reader endpoint"
+    answerIndex: 1
+    explanation: >-
+      RDS Proxy keeps a stable endpoint, tracks the new writer itself and keeps idle client connections, so the
+      app's cached DNS answer stays valid. AWS cites up to 66% faster failover for Multi-AZ instances. A low-TTL CNAME
+      doesn't help when the JVM ignores TTLs, and the RDS endpoint underneath still changes. Promoting a cross-Region
+      replica is a slower, manual DR action with a new endpoint. A Multi-AZ DB cluster still fails over through DNS,
+      and its reader endpoint doesn't accept writes.
+    relatedCards: [aws-058-c04]
+  - id: aws-058-q03
+    kind: mcq
+    prompt: >-
+      A company's Lambda functions connect to Amazon RDS for SQL Server with passwords stored in environment
+      variables. Security now requires the functions to authenticate with their IAM execution roles, and wants
+      database credentials kept only in AWS Secrets Manager. The database's login configuration should stay as it is.
+      Which solution meets these requirements?
+    choices:
+      - "Enable IAM database authentication on the SQL Server instance and grant rds-db:connect"
+      - "Store the passwords in Secrets Manager and have each function read its secret when it initializes"
+      - "Put RDS Proxy in front of the database with IAM authentication required for clients"
+      - "Join the instance to AWS Managed Microsoft AD and use Windows Authentication"
+    answerIndex: 2
+    explanation: >-
+      RDS Proxy can require IAM authentication from clients while it connects to the database with credentials from
+      Secrets Manager, so the database's logins stay unchanged. RDS IAM database authentication supports only MySQL,
+      MariaDB and PostgreSQL, not SQL Server. Reading secrets in the functions removes passwords from environment
+      variables, but the functions still authenticate with passwords, not their IAM roles. Windows Authentication
+      changes the database's login model and uses AD identities, not IAM roles.
+    relatedCards: [aws-058-c08]
+  - id: aws-058-q04
+    kind: mcq
+    prompt: >-
+      After adding RDS Proxy in front of an Aurora MySQL cluster, the team sees almost no reduction in database
+      connections. The metric DatabaseConnectionsCurrentlySessionPinned is close to the total number of client
+      connections. Every client runs the same SET statement for a variable the proxy doesn't track, right after
+      connecting. What should the team do?
+    choices:
+      - "Move the SET statement into the proxy's initialization query"
+      - "Raise the proxy's maximum connections setting to 100 percent of the database limit"
+      - "Create a second proxy for the same cluster and split the clients between them"
+      - "Point the clients at a read-only proxy endpoint"
+    answerIndex: 0
+    explanation: >-
+      An untracked SET changes session state, so the proxy pins each session and multiplexing stops. When every
+      session needs the same setting, the initialization query applies it to each database connection, and clients
+      can share connections again. Raising the maximum connections lets the proxy open more pinned connections,
+      which makes the problem worse. A second proxy has the same pinning. A read-only endpoint sends traffic to
+      readers but doesn't stop pinning, and the writes would fail.
+    relatedCards: [aws-058-c03, aws-058-c02]
+  - id: aws-058-q05
+    kind: free
+    prompt: >-
+      Explain to a teammate how RDS Proxy shortens the impact of an RDS Multi-AZ failover compared with connecting
+      directly to the DB endpoint, and what the application can still lose during the failover.
+    modelAnswer: >-
+      Without a proxy, failover works by changing the DB endpoint's DNS record to the standby. Clients suffer DNS
+      propagation, local DNS caching such as a JVM cache, and timeouts on sockets to the dead primary, and every
+      connection has to be re-established. With RDS Proxy, clients connect to the proxy, whose endpoint IP doesn't
+      change. The proxy tracks which instance is the writer and connects to the new primary itself, keeping idle
+      client connections open and queueing new requests while no writer is available. AWS says this reduces failover
+      time by up to 66% for Multi-AZ DB instances. Transactions or statements in flight at the moment of failure are
+      still cancelled, so the app must retry them.
+    rubric:
+      - "Explains that a direct connection depends on a DNS change, with propagation, caching or timeout delays"
+      - "States that the proxy endpoint stays the same and the proxy itself detects and connects to the new writer"
+      - "States that idle client connections are preserved and new requests are queued during the failover"
+      - "States that in-flight transactions or statements are still cancelled and need a retry"
+    relatedCards: [aws-058-c04]

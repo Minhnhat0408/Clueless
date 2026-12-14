@@ -1,0 +1,84 @@
+cards:
+  - id: aws-051-c01
+    kind: qa
+    front: "Why must an RDS DB subnet group contain subnets in at least two AZs, even for a Single-AZ instance?"
+    back: "So RDS has **another AZ to place a standby or a replacement in**, for example when you later convert to **Multi-AZ**. The instance itself still sits in one subnet's AZ."
+    extra: "Exception: a DB subnet group for a Local Zone holds only one subnet."
+  - id: aws-051-c02
+    kind: qa
+    front: "An RDS instance has Public access = Yes. An EC2 instance in the same VPC resolves the RDS endpoint name. Which IP does it get?"
+    back: "The **private IP**. Inside the VPC the endpoint resolves to the private address; only clients **outside the VPC** get the public IP."
+  - id: aws-051-c03
+    kind: qa
+    front: "You set Public access = Yes on an RDS instance, but internet clients still can't connect. Name the other conditions that must hold."
+    back: "**All subnets in the DB subnet group must be public** (internet gateway route), the VPC needs **DNS hostnames and DNS resolution** enabled, and the **security group** must allow the client."
+  - id: aws-051-c04
+    kind: qa
+    front: "Why should applications connect to RDS by endpoint DNS name rather than by IP address?"
+    back: "The **IP behind the endpoint changes** when RDS fails over, replaces or restores the instance; the **name stays the same**, so only a name-based connection follows it."
+  - id: aws-051-c05
+    kind: cloze
+    front: "On RDS for MySQL, gp3 storage below 400 GiB has a baseline of {{c1::3,000 IOPS and 125 MiB/s}}."
+    back: "**3,000 IOPS / 125 MiB/s.** From 400 GiB (200 GiB for Oracle) RDS stripes across 4 volumes and the baseline becomes 12,000 IOPS / 500 MiB/s."
+    extra: "RDS for SQL Server doesn't stripe gp3, so it has no threshold."
+  - id: aws-051-c06
+    kind: qa
+    front: "An RDS instance has io2 storage provisioned for 64,000 IOPS but never exceeds about 40,000 IOPS under load. What is the likely cause?"
+    back: "The **DB instance class's maximum EBS IOPS** is 40,000. The instance-level limit caps the total, whatever the volumes could deliver; scale up the class."
+  - id: aws-051-c07
+    kind: qa
+    front: "Which three conditions must all hold before RDS storage autoscaling adds storage?"
+    back: "Free space **≤ 10%** of allocated storage, the low-space condition has lasted **≥ 5 minutes**, and the previous storage optimisation is done with **fewer than 4 storage modifications in the past 24 hours**."
+    extra: "Increment = the largest of 10 GiB, 10% of allocated storage, or predicted growth for the next 7 hours."
+  - id: aws-051-c08
+    kind: qa
+    front: "After a big cleanup, your RDS instance uses 200 GiB of its 800 GiB. How do you get the allocated storage down?"
+    back: "Not in place: RDS **can't reduce allocated storage**, and autoscaling never shrinks. Use a **blue/green deployment** with a smaller green database, or migrate to a new, smaller instance."
+  - id: aws-051-c09
+    kind: qa
+    front: "In RDS, where do you change `max_connections`, and where do you turn on an engine feature such as Oracle TDE?"
+    back: "`max_connections` is an engine setting, so a **parameter group**; an optional engine feature like TDE goes in an **option group**."
+questions:
+  - id: aws-051-q01
+    kind: mcq
+    prompt: "A partner's BI tool, hosted outside AWS, must query an Amazon RDS for MySQL instance over the internet for a three-month project. The team set Public access = Yes and added a security group rule allowing 3306 from the partner's IP range, but connections still time out. The VPC has DNS hostnames and DNS resolution enabled. The DB subnet group mixes one public subnet and one private subnet with no internet gateway route, and the instance sits in the private one. What should the solutions architect do?"
+    choices:
+      - "Associate an Elastic IP address from the account's pool with the DB instance"
+      - "Make every subnet in the DB subnet group public, with a route to an internet gateway"
+      - "Add a NAT gateway route to the private subnet so the instance can accept inbound connections"
+      - "Allow 3306 from 0.0.0.0/0 in the private subnet's network ACL and reboot the instance"
+    answerIndex: 1
+    explanation: "A publicly accessible DB instance needs all subnets in its DB subnet group to be public, with an internet gateway route; AWS says not to mix public and private subnets for such an instance. Public access = Yes only gives the instance a public IP, which is useless without an inbound path. RDS manages its own public IP addresses, and you can't associate one of your Elastic IPs with a DB instance. A NAT gateway only lets private resources start outbound connections; it never forwards inbound connections from the internet. A wider network ACL doesn't create a route to an internet gateway, and opening it to 0.0.0.0/0 also widens access for no benefit."
+    relatedCards: [aws-051-c03, aws-051-c02]
+  - id: aws-051-q02
+    kind: mcq
+    prompt: "A startup's Amazon RDS for MySQL database grows unpredictably as new customers onboard, and twice it filled its disk overnight, causing an outage. The team wants this to stop without manual monitoring, while capping spend. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "A CloudWatch alarm on FreeStorageSpace that runs a Lambda function to call ModifyDBInstance"
+      - "Migrate the instance from gp3 to io2 Block Express storage with higher provisioned IOPS"
+      - "Turn on RDS storage autoscaling with a maximum storage threshold"
+      - "Allocate 10 times today's data size up front so the disk never fills"
+    answerIndex: 2
+    explanation: "Storage autoscaling grows storage automatically when free space stays at or below 10% for 5 minutes, needs no reboot, and stops at the maximum threshold, which caps spend. An alarm-plus-Lambda pipeline does the same job with custom code to maintain. io2 changes performance, not capacity. Over-allocating 10 times costs far more every month and still can't be shrunk later."
+    relatedCards: [aws-051-c07, aws-051-c08]
+  - id: aws-051-q03
+    kind: mcq
+    prompt: "After a failover test of an Amazon RDS for MySQL Multi-AZ instance, one legacy application keeps failing to connect until it is restarted, while all other applications recover by themselves. The legacy application stores the database's IP address in its configuration file. What should the solutions architect change?"
+    choices:
+      - "Assign an Elastic IP address to the RDS instance and put that IP in the configuration file"
+      - "Create a Route 53 private hosted zone A record that points at the RDS primary's current private IP address"
+      - "Set the configuration to the RDS endpoint DNS name and keep the client's DNS cache TTL short"
+      - "Disable Multi-AZ so that the instance's IP never changes"
+    answerIndex: 2
+    explanation: "Failover changes the IP behind the endpoint name, so clients must connect by the endpoint name and re-resolve it, which needs a short DNS cache. RDS manages its own public IP addresses; you can't assign, modify or release them, so you can't pin one of your Elastic IPs to the instance. A hand-made A record to a private IP goes stale at the next failover, just like the config file. Disabling Multi-AZ trades away high availability to hide a client bug, and the IP can still change on replacement."
+    relatedCards: [aws-051-c04]
+  - id: aws-051-q04
+    kind: free
+    prompt: "A teammate provisioned io2 Block Express storage with 80,000 IOPS for an RDS instance on a small instance class, and benchmarks show far lower IOPS. They also turned on storage autoscaling \"so we can shrink later if we over-provisioned\". Explain both misunderstandings and what you would do instead."
+    modelAnswer: "Provisioned IOPS are only one ceiling: each DB instance class has its own maximum EBS IOPS, enforced at the instance level, so a small class caps throughput far below what the volume could deliver. The fix is to size the instance class to the IOPS you need, or provision only the IOPS the class can use, because unused provisioned IOPS are still billed. Storage autoscaling only increases storage; RDS can never reduce allocated storage in place. If storage really needs to shrink, you use a blue/green deployment with a smaller green database or migrate to a new, smaller instance. Set the maximum storage threshold carefully so autoscaling cannot grow storage beyond what you are willing to pay for."
+    rubric:
+      - "Explains that the DB instance class has a maximum EBS IOPS that caps the volume's provisioned IOPS"
+      - "Recommends scaling the instance class or matching provisioned IOPS to it (noting unused PIOPS still cost money)"
+      - "States that autoscaling only grows storage and allocated storage can't be reduced in place"
+      - "Names blue/green or migration to a new instance as the way to shrink, or the max threshold as the cost guard"
+    relatedCards: [aws-051-c06, aws-051-c07, aws-051-c08]

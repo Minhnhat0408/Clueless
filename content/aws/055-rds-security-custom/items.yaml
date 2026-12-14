@@ -1,0 +1,140 @@
+cards:
+  - id: aws-055-c01
+    kind: qa
+    front: "An RDS instance was created unencrypted. Why can't you just modify it to enable encryption at rest, and what do you end up with after you fix it?"
+    back: "RDS binds encryption to the storage **only at creation**. You take a snapshot, **copy it with encryption on**, and restore it. The result is a **new instance with a new endpoint**, so the app must be repointed."
+    extra: "AWS also lists a blue/green deployment as a way to get an encrypted green environment and switch over."
+  - id: aws-055-c02
+    kind: qa
+    front: "Can you change the KMS key used by an encrypted RDS DB instance?"
+    back: "**No.** The key is fixed for the instance's lifetime. To move to another key, **copy a snapshot with the new key and restore it**, or use a blue/green deployment."
+  - id: aws-055-c03
+    kind: qa
+    front: "In RDS, which resources does encryption at rest cover besides the instance's storage?"
+    back: "Its **logs, automated backups, snapshots and read replicas**. They are all encrypted with the instance's KMS key, or a key in the destination Region for cross-Region copies."
+    extra: "Replication traffic between a source and its read replicas is encrypted in transit even when the instance is unencrypted."
+  - id: aws-055-c04
+    kind: qa
+    front: "Which RDS engines support IAM database authentication?"
+    back: "**MySQL, MariaDB and PostgreSQL** (and the Aurora MySQL/PostgreSQL equivalents). Oracle and SQL Server don't."
+  - id: aws-055-c05
+    kind: qa
+    front: "With RDS IAM database authentication, the 15-minute token expires while a session is open. What happens to that session?"
+    back: "**Nothing.** The token is only checked at **login**. The open session continues, and only new connections need a fresh token."
+  - id: aws-055-c06
+    kind: qa
+    front: "A user logs in to RDS PostgreSQL with IAM database authentication. What decides which tables that user can read?"
+    back: "The database's own **`GRANT`s**. IAM authentication only proves identity (`rds-db:connect`). It does not authorize anything inside the database."
+  - id: aws-055-c07
+    kind: cloze
+    front: "When RDS manages the master user password in Secrets Manager, it rotates the secret every {{c1::7 days}} by default."
+    back: "**7 days.** RDS generates the password, stores it as a secret, and you can change the rotation schedule."
+    extra: "Not supported for RDS Custom or for RDS Blue/Green Deployments."
+  - id: aws-055-c08
+    kind: qa
+    front: "When would you choose RDS Custom over both standard RDS and a self-managed database on EC2?"
+    back: "When an **Oracle or SQL Server** app needs **privileged OS and database access** (agents, custom patches, file systems) but you still want **RDS automation** such as automated backups, PITR and host recovery."
+    extra: "RDS Custom supports only Oracle and SQL Server. MySQL or PostgreSQL with OS access means EC2."
+  - id: aws-055-c09
+    kind: qa
+    front: "An RDS Custom instance suddenly shows the status unsupported-configuration. What happened, and how do you avoid it during planned OS work?"
+    back: "A change moved the instance outside the **support perimeter**. Before invasive work, **pause automation** (`AutomationMode = all-paused`) for **60–1,440 minutes**, then let full automation resume."
+    extra: "The default pause is 60 minutes. The status stays until you fix the configuration manually."
+questions:
+  - id: aws-055-q01
+    kind: mcq
+    prompt: >-
+      A company runs an unencrypted Amazon RDS for MySQL DB instance in production. A new compliance rule requires
+      encryption at rest with a customer managed KMS key. A short maintenance window for the cut-over is acceptable.
+      Which approach meets the requirement?
+    choices:
+      - "Modify the DB instance, select the customer managed key, and apply the change immediately"
+      - "Create an encrypted read replica with the customer managed key, then promote the replica"
+      - "Copy a snapshot with encryption under the customer managed key, then restore it"
+      - "Turn on EBS encryption by default in the Region and reboot the DB instance"
+    answerIndex: 2
+    explanation: >-
+      RDS can only encrypt an instance at creation, so you go through a snapshot copy with encryption and restore it as a
+      new instance, then repoint the app during the window. Modifying the instance to add encryption is not possible.
+      An encrypted read replica of an unencrypted source is not allowed. EBS encryption by default applies to EC2 EBS
+      volumes you create afterwards. It does not touch RDS storage, and a reboot changes nothing.
+    relatedCards: [aws-055-c01, aws-055-c02]
+  - id: aws-055-q02
+    kind: mcq
+    prompt: >-
+      An application on EC2 instances connects to Amazon RDS for PostgreSQL. The security team says no database password
+      may be stored anywhere, including in a secrets store, and access must be controlled centrally with IAM. Which
+      solution meets these requirements with the LEAST operational overhead?
+    choices:
+      - "Enable IAM database authentication and let the instance role generate auth tokens"
+      - "Store the password in AWS Secrets Manager with automatic rotation and read it at startup"
+      - "Join the instance to AWS Managed Microsoft AD and use Kerberos authentication"
+      - "Encrypt the password with a KMS key and store the ciphertext in the user data"
+    answerIndex: 0
+    explanation: >-
+      IAM database authentication replaces the password with a 15-minute token signed with the instance role's
+      credentials, and rds-db:connect policies give central IAM control. Secrets Manager still stores a password, which
+      the requirement forbids. Kerberos through Managed Microsoft AD adds a directory to run, and access is controlled by
+      AD rather than IAM policies. A KMS-encrypted password in user data is still a stored password, and anyone who can
+      read user data and call Decrypt gets it.
+    relatedCards: [aws-055-c04, aws-055-c05, aws-055-c06]
+  - id: aws-055-q03
+    kind: mcq
+    prompt: >-
+      A vendor's packaged application runs on Microsoft SQL Server. It requires a monitoring agent installed on the
+      database host's operating system and some custom OS settings. The company wants AWS to keep handling automated
+      backups, point-in-time recovery and host replacement. Which option is the MOST suitable?
+    choices:
+      - "Amazon RDS for SQL Server with a custom option group for the agent"
+      - "Amazon RDS Custom for SQL Server, pausing automation during setup"
+      - "SQL Server on Amazon EC2 with AWS Backup for scheduled snapshots"
+      - "Amazon Aurora with Babelfish to run the SQL Server application"
+    answerIndex: 1
+    explanation: >-
+      RDS Custom gives privileged OS and database access on SQL Server and Oracle while keeping RDS automation such as
+      automated backups, PITR and host recovery. Standard RDS never gives OS access, and option groups only enable
+      AWS-supported engine features, not arbitrary agents. EC2 gives OS access but makes you own HA, patching and
+      recovery, and scheduled snapshots don't provide continuous point-in-time recovery. Babelfish is a compatibility
+      layer on Aurora PostgreSQL, gives no OS access, and the vendor app expects real SQL Server.
+    relatedCards: [aws-055-c08, aws-055-c09]
+  - id: aws-055-q04
+    kind: mcq
+    prompt: >-
+      A security engineer disables, by mistake, the customer managed KMS key that encrypts a standalone RDS for MySQL
+      instance with automated backups turned on. The instance has no read replicas. The team notices the problem three
+      days later. What is the FASTEST way to get the same instance back?
+    choices:
+      - "Restore the latest automated backup to a new instance encrypted with a new key"
+      - "Re-enable the KMS key, then start the DB instance"
+      - "Create a new KMS key and modify the instance to use it"
+      - "Copy the final rds-final snapshot with a new key and restore it"
+    answerIndex: 1
+    explanation: >-
+      An instance that can stop goes into the inaccessible-encryption-credentials-recoverable state and stays stopped
+      for 7 days. Re-enabling the key and starting the instance recovers it in place, and three days is inside that
+      window. Restoring a backup or a final snapshot creates a different instance. It is the path after the window
+      expires, and it needs the key re-enabled anyway to read the encrypted backup. You can never change the KMS key of
+      an existing encrypted instance.
+    relatedCards: [aws-055-c02, aws-055-c03]
+  - id: aws-055-q05
+    kind: free
+    prompt: >-
+      A team runs 40 Lambda functions and an EC2 API against RDS for MySQL. They must stop keeping database passwords in
+      environment variables. Compare IAM database authentication with a Secrets Manager-managed password for this
+      workload, and recommend one, with the main risk of your choice.
+    modelAnswer: >-
+      IAM database authentication removes the password entirely: each function or instance role signs a 15-minute
+      token, and access is granted with rds-db:connect policies. The token is checked only at login, and table rights
+      still come from GRANTs. Its cost is extra memory on the instance (300–1,000 MiB) and per-connection token
+      work, which hurts when many Lambda invocations open new connections at once. A Secrets Manager-managed master or
+      app password keeps normal password logins, is rotated automatically (every 7 days by default for the RDS-managed
+      master secret), and needs only a secret read at startup, but a password still exists and must be fetched and
+      cached correctly across rotations. For this bursty Lambda workload I would use IAM authentication through RDS
+      Proxy, so the proxy absorbs connection storms. The main risk is connection-rate and memory pressure if Lambda
+      connects directly without a proxy.
+    rubric:
+      - "States that IAM auth uses a short-lived (15-minute) token signed with IAM credentials, checked only at login, so no password is stored"
+      - "States that Secrets Manager still uses a password, but RDS generates and rotates it automatically (7 days by default)"
+      - "Names a concrete IAM-auth cost: extra instance memory (300–1,000 MiB) or per-connection overhead with many new connections"
+      - "Makes a recommendation that addresses Lambda connection bursts, for example RDS Proxy in front"
+    relatedCards: [aws-055-c05, aws-055-c06, aws-055-c07]

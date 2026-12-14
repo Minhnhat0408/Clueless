@@ -1,0 +1,88 @@
+cards:
+  - id: aws-040-c01
+    kind: qa
+    front: "Why does a container start in about the time it takes to start a process, while a VM takes much longer?"
+    back: "A container has **no guest OS** to boot. It is a process on the **host kernel**, fenced off by namespaces and cgroups."
+    extra: "A VM must boot its own kernel and system services before the app starts."
+  - id: aws-040-c02
+    kind: qa
+    front: "In Linux containers, what is the difference between what namespaces do and what cgroups do?"
+    back: "**Namespaces** limit what a process can *see* (its own PIDs, network, hostname, filesystem view). **cgroups** limit what it can *use* (CPU, memory, I/O)."
+  - id: aws-040-c03
+    kind: qa
+    front: "AWS's ECS docs say \"containers are not a security boundary\". What architectural fact makes that true?"
+    back: "All containers on a host **share one kernel**. A kernel flaw or a container escape can reach the other containers on that host."
+    extra: "For strict isolation between tasks, AWS recommends Fargate, where each task has its own isolation boundary and does not share a kernel."
+  - id: aws-040-c04
+    kind: qa
+    front: "A container writes files to its local filesystem, then the container is replaced. What happens to the files, and why?"
+    back: "They are **lost**. They lived in the container's **writable layer**, which is deleted with the container. A new container starts from the read-only image."
+    extra: "Store state in a volume or external service: EFS, EBS, S3 or a database."
+  - id: aws-040-c05
+    kind: qa
+    front: "An image built on an x86 laptop fails to start on a Graviton EC2 instance. Why, and what is the fix?"
+    back: "The image contains **x86 binaries** and Graviton is **arm64**. Build an arm64 image or a **multi-architecture** image."
+    extra: "Container portability also needs the same kernel family: Linux images need a Linux host, Windows images a Windows host."
+  - id: aws-040-c06
+    kind: qa
+    front: "In a Dockerfile for a Node app, why do you copy package.json and run npm ci before copying the rest of the source?"
+    back: "**Layer caching.** A rebuild reruns only from the first changed layer, so a code-only change reuses the cached dependency layer."
+  - id: aws-040-c07
+    kind: qa
+    front: "Why does AWS recommend a unique tag per build (for example the git SHA) instead of deploying the `latest` tag?"
+    back: "A **tag is movable**: `latest` can point at a different image tomorrow. A unique tag (or a **digest**) pins exactly the image you tested."
+    extra: "ECR tag immutability enforces this by rejecting a push to an existing tag."
+  - id: aws-040-c08
+    kind: qa
+    front: "Why should a containerised app handle SIGTERM?"
+    back: "When ECS stops a task it sends **SIGTERM** first, then **SIGKILL** after a timeout. Handling SIGTERM lets the app stop taking work and finish or save in-flight work."
+  - id: aws-040-c09
+    kind: qa
+    front: "What does a container orchestrator such as ECS or EKS add that `docker run` on one host does not?"
+    back: "It **schedules containers across many hosts** and **replaces failed ones** automatically, which a single `docker run` never does."
+    extra: "It also handles scaling, rolling deployments, load balancer registration, IAM credentials, secrets and logs."
+
+questions:
+  - id: aws-040-q01
+    kind: mcq
+    prompt: "A SaaS company runs workloads for several customers. A compliance review requires that code from one customer must never share an operating system kernel with code from another customer. The team wants to keep using containers and avoid managing servers. Which solution meets these requirements?"
+    choices:
+      - "Run each customer's workloads as separate Amazon ECS tasks on AWS Fargate capacity"
+      - "Run all containers on one large EC2 instance with a separate Docker network per customer"
+      - "Run all containers on shared EC2 container instances and give each customer its own IAM task role"
+      - "Run all containers on EC2 instances in a cluster placement group with per-customer security groups"
+    answerIndex: 0
+    explanation: "On Fargate, each task has its own isolation boundary and does not share the kernel with other tasks, and there are no servers to manage. Separate Docker networks isolate traffic, but every container still shares the instance's kernel. Task roles separate AWS permissions, not the kernel, and AWS states that containers are not a security boundary. A placement group and security groups control physical placement and traffic, and the containers still share kernels on each instance."
+    relatedCards: [aws-040-c03]
+  - id: aws-040-q02
+    kind: mcq
+    prompt: "A team moves a web app into containers on Amazon ECS across three Availability Zones. Users upload profile pictures, which the app saves to a local directory. After a deployment replaces the tasks, all previously uploaded pictures are missing. Which change fixes this with the LEAST operational overhead?"
+    choices:
+      - "Increase the Fargate ephemeral storage of each task to the maximum size"
+      - "Mount an Amazon EFS file system at the upload directory in the task definition"
+      - "Bake the uploads directory into the image at build time and rebuild nightly"
+      - "Attach an EBS volume to one container instance and pin all tasks to that instance"
+    answerIndex: 1
+    explanation: "EFS is a shared, multi-AZ file system that outlives any task, so every task sees the same uploads. More ephemeral storage is still deleted when the task stops. Baking files into the image cannot capture uploads made between builds and turns the image into a data store. Pinning all tasks to one instance with an EBS volume removes multi-AZ availability and adds manual placement work."
+    relatedCards: [aws-040-c04]
+  - id: aws-040-q03
+    kind: mcq
+    prompt: "A company wants to cut compute costs by moving its containerised Java service from x86 EC2 instances to Graviton instances. The service is deployed from a single image tag. After the change, new tasks fail immediately with an exec format error. What should the team do?"
+    choices:
+      - "Switch the tasks to the host network mode on the Graviton instances"
+      - "Rebuild the image as a multi-architecture image that includes an arm64 variant"
+      - "Increase the task memory so the JVM can emulate the x86 instruction set"
+      - "Change the base image to one that matches the Amazon Linux version on the hosts"
+    answerIndex: 1
+    explanation: "The image holds x86 binaries, and Graviton runs arm64, so the binaries cannot execute. A multi-architecture image lets one tag serve both architectures. The network mode does not affect which CPU instructions a binary uses. More memory does not add instruction-set emulation. Matching the Linux distribution does not help, because the problem is the CPU architecture, not the OS."
+    relatedCards: [aws-040-c05]
+  - id: aws-040-q04
+    kind: free
+    prompt: "A colleague says: \"Containers are just lightweight VMs, so running two customers' containers on the same EC2 host is as safe as giving each customer a VM.\" Explain what is wrong with this, and what that difference buys you in exchange."
+    modelAnswer: "A VM virtualises hardware and runs its own guest OS and kernel, so two VMs are separated by the hypervisor. A container is only an isolated process. Namespaces limit what it sees and cgroups limit what it uses, but every container on the host shares the same kernel. A kernel vulnerability or container escape can therefore reach other customers' containers, which is why AWS says containers are not a security boundary. In exchange, containers have no OS to boot or store, so they are much smaller, start in about the time a process takes, and pack far more densely onto a host. When strict isolation is required, use separate VMs or Fargate, where each task gets its own isolation boundary."
+    rubric:
+      - "States that containers share the host kernel, while each VM has its own guest OS and kernel"
+      - "Names namespaces and/or cgroups as the isolation mechanism, and says it is weaker than a hypervisor boundary"
+      - "Gives the benefit: smaller images, faster start and/or higher density"
+      - "Names a fix for strict isolation: separate VMs or Fargate"
+    relatedCards: [aws-040-c01, aws-040-c02, aws-040-c03]

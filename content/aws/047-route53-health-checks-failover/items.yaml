@@ -1,0 +1,89 @@
+cards:
+  - id: aws-047-c01
+    kind: qa
+    front: "Route 53 health checkers in several Regions probe your endpoint. When does Route 53 consider the endpoint healthy, and why is the bar set there?"
+    back: "When **more than 18%** of checkers report it healthy. The low bar stops a network problem that isolates a few checker locations from marking the endpoint down."
+  - id: aws-047-c02
+    kind: qa
+    front: "Your site's TLS certificate expired an hour ago. Does a Route 53 HTTPS health check on it report healthy?"
+    back: "**Yes, healthy** (if it still gets a 2xx/3xx in time). Route 53 HTTPS health checks **don't validate certificates**."
+    extra: "Enable SNI if the server needs the host name during the TLS handshake to pick the right certificate."
+  - id: aws-047-c03
+    kind: qa
+    front: "You want to force a Route 53 failover away from a healthy primary during maintenance. Should you disable or invert its health check?"
+    back: "**Invert** it. A **disabled** health check is treated as **always healthy**, so traffic would keep going to the primary."
+    extra: "Disabled health checks are still billed."
+  - id: aws-047-c04
+    kind: qa
+    front: "On the SAA-C03 exam, how do you make Route 53 failover depend on an EC2 instance that has only a private IP address?"
+    back: "Create a **CloudWatch alarm** on a metric of the instance (e.g. `StatusCheckFailed`), then a Route 53 health check that **monitors the alarm**. Standard checkers are on the internet and can't reach private IPs."
+    extra: "As of November 2026, Route 53 also offers private endpoint health checks: a health check source (3 subnets in 3 AZs) inside the VPC probes private IPs directly. Exam answers still use the alarm pattern."
+  - id: aws-047-c05
+    kind: qa
+    front: "In Route 53 failover routing, both the PRIMARY and the SECONDARY records are unhealthy. What does Route 53 answer?"
+    back: "The **PRIMARY** record."
+  - id: aws-047-c06
+    kind: qa
+    front: "A Route 53 SECONDARY failover record has no health check. The primary fails, and the secondary server is also down. What happens?"
+    back: "Route 53 **returns the secondary anyway**. A record without a health check is **always considered healthy**."
+  - id: aws-047-c07
+    kind: qa
+    front: "Every record in a Route 53 weighted group has a health check, and all of them are unhealthy. Does Route 53 return nothing?"
+    back: "**No.** If no record is healthy, Route 53 **treats all of them as healthy** and picks one by the routing policy (it fails open)."
+  - id: aws-047-c08
+    kind: qa
+    front: "A Route 53 failover primary has a 30 s health-check interval, the default failure threshold, and a 60 s TTL. Roughly how long until most users reach the secondary after the primary dies?"
+    back: "About **2.5 minutes**: about 90 s to detect (**3 failures × 30 s**), plus up to **60 s** for cached answers to expire."
+    extra: "The failure threshold ranges from 1 to 10, default 3. A fast 10 s interval costs extra and can't be changed after the check is created. AWS recommends a TTL of 60 s or less on health-checked records."
+  - id: aws-047-c09
+    kind: cloze
+    front: "A Route 53 HTTP health check with string matching passes only if the search string appears entirely within the first {{c1::5,120}} bytes of the response body."
+    back: "**5,120 bytes.** The body must also arrive within 2 s of the status code."
+  - id: aws-047-c10
+    kind: qa
+    front: "A Route 53 health check reports an EC2 web server unhealthy, yet the site loads fine from the office. What is the most likely cause, and the simplest fix?"
+    back: "The **security group or firewall blocks Route 53's health checkers**. Allow inbound traffic from the AWS-managed prefix list **`com.amazonaws.<region>.route53-healthchecks`**."
+questions:
+  - id: aws-047-q01
+    kind: mcq
+    prompt: "A small company runs its website on a single EC2 instance with an Elastic IP, using a Route 53 public hosted zone. When the instance is down, users must automatically see a static \"we'll be back soon\" page instead of an error. Which solution is the MOST cost-effective?"
+    choices:
+      - "Use a simple routing record for www that holds both the Elastic IP and the IP address of an S3 website endpoint, so browsers retry the second address"
+      - "Create latency-based records for the EC2 instance and an S3 static website bucket so that each user is sent to whichever responds faster"
+      - "Create a PRIMARY failover record for the Elastic IP with a health check, and a SECONDARY failover alias record to an S3 static website bucket that holds the page"
+      - "Create multivalue answer records for the Elastic IP and the S3 website endpoint, each with a health check, and let clients pick a healthy one"
+    answerIndex: 2
+    explanation: "Failover routing answers with the primary while its health check passes, and switches to the secondary, an inexpensive S3 website alias, when it fails. That is exactly an active-passive maintenance page. Simple routing has no health checks, and S3 website endpoints aren't fixed IPs you can paste into a record. Latency routing serves users from both targets all the time, so some would see the maintenance page while the site is up. Multivalue answers also mix both targets for every query. It needs fixed IP values, which an S3 website endpoint doesn't have, and it adds a second health check to pay for."
+    relatedCards: [aws-047-c05, aws-047-c06]
+  - id: aws-047-q02
+    kind: mcq
+    prompt: "An internal API runs on EC2 instances in private subnets with no public IP addresses. A Route 53 private hosted zone holds a failover record pair for api.corp.internal, pointing at a primary and a standby instance. The team must make the failover react when the primary instance fails its EC2 status checks. Which solution meets the requirement?"
+    choices:
+      - "Create a standard Route 53 endpoint health check that probes the primary instance's private IP address over HTTP from the public health checkers"
+      - "Create a CloudWatch alarm on the primary instance's StatusCheckFailed metric, and a Route 53 health check that monitors that alarm, attached to the primary record"
+      - "Convert the primary record to an alias record that targets the instance's private DNS name, and set Evaluate Target Health to Yes so that the record inherits the instance's health"
+      - "Create a calculated health check that lists the primary instance's private IP address as its only child and reports healthy when at least 1 of 1 child is healthy"
+    answerIndex: 1
+    explanation: "A health check based on a CloudWatch alarm's data stream works for resources the public checkers can't reach, so the failover record follows the instance's status. Standard endpoint health checks run from the internet, and Route 53 rejects private, non-routable addresses as endpoints. An EC2 instance isn't an alias target, so Evaluate Target Health isn't available. A calculated check can only combine other health checks, not monitor an IP address, and it would still need a working child check. (Since November 2026, Route 53 private endpoint health checks with a health check source in the VPC are another option. None of the choices describes one.)"
+    relatedCards: [aws-047-c04]
+  - id: aws-047-q03
+    kind: mcq
+    prompt: "A company created a Route 53 HTTP health check on port 80 for its web server, which runs on EC2 behind a security group that allows inbound traffic only from the company's office CIDR. The health check has been unhealthy since it was created, so failover keeps sending users to the secondary site, even though the site works from the office. Which change fixes the problem with the LEAST effort?"
+    choices:
+      - "Recreate the health check with the TCP protocol instead of HTTP, so that a probe passes as soon as a connection opens and no HTTP status code from the web server is required"
+      - "Raise the failure threshold to its maximum of 10 consecutive probes so that occasional failed requests from distant health checker Regions are ignored"
+      - "Enable SNI on the health check so that the web server receives the host name and can return the correct virtual host instead of an error page"
+      - "Allow inbound port 80 from the AWS-managed prefix list com.amazonaws.<region>.route53-healthchecks in the security group"
+    answerIndex: 3
+    explanation: "Route 53 checkers probe from AWS IP ranges on the internet. The security group drops their requests, so every probe fails while office users are fine. Allowing the managed prefix list lets the checkers in, and it stays current as their IPs change. A TCP check still needs to open a connection that the security group blocks. A higher threshold only changes how many consecutive results flip the status, and every probe fails. SNI applies only to HTTPS checks, and this is plain HTTP."
+    relatedCards: [aws-047-c10]
+  - id: aws-047-q04
+    kind: free
+    prompt: "A manager asks why Route 53 failover took more than two minutes to move users after the primary died, and wants it \"instant\". Explain the components of DNS failover time, which knobs shorten each one and what each knob costs, and why DNS failover can never be truly instant."
+    modelAnswer: "Failover time is detection plus propagation. For detection, each health checker must see the failure-threshold number of consecutive failures at the request interval, so the defaults of 3 × 30 s give about 90 s. Then Route 53 starts answering with the secondary. For propagation, resolvers and clients keep the old answer until the record's TTL expires. You can shorten detection with the fast 10 s interval, which costs extra per check, or a lower threshold, which risks flapping on brief network blips. You can shorten propagation with a TTL of 60 s or less, at the price of more DNS queries. DNS can never be instant, because health is evaluated periodically and cached answers outlive the change, and some clients ignore TTLs. For near-instant failover, put a load balancer or Global Accelerator in front of the endpoints."
+    rubric:
+      - "Identifies detection time as roughly request interval × failure threshold (e.g. 30 s × 3 ≈ 90 s)"
+      - "Identifies resolver caching up to the record's TTL as the second component"
+      - "Names at least one knob with its cost: 10 s fast interval (extra charge), a lower threshold (false positives), or a lower TTL (more queries)"
+      - "Explains that DNS can't be instant because of periodic checks and caching, and/or suggests a load balancer or Global Accelerator for faster failover"
+    relatedCards: [aws-047-c08, aws-047-c01]

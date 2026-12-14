@@ -1,0 +1,101 @@
+cards:
+  - id: aws-041-c01
+    kind: qa
+    front: "In Amazon ECS, which IAM role is used to pull a private ECR image, send `awslogs` output to CloudWatch Logs and fetch secrets referenced in the task definition?"
+    back: "The **task execution role**. The ECS or Fargate agent uses it on the task's behalf, before and around your code."
+    extra: "AWS managed policy: AmazonECSTaskExecutionRolePolicy covers ECR pull and CloudWatch Logs. Secrets need extra statements (and kms:Decrypt for a customer managed key)."
+  - id: aws-041-c02
+    kind: qa
+    front: "In Amazon ECS, can application code inside a container use the task execution role's credentials?"
+    back: "**No.** AWS sends them to the agent, and they *aren't directly accessible by the containers*. Code uses the **task role** instead."
+  - id: aws-041-c03
+    kind: qa
+    front: "An ECS task runs, but the app gets AccessDenied when calling DynamoDB. A teammate adds DynamoDB permissions to the task execution role. Why does nothing change?"
+    back: "The app's SDK uses the **task role**, not the execution role. The permission must go on the **task role**."
+  - id: aws-041-c04
+    kind: qa
+    front: "In Amazon ECS, what does the `awsvpc` network mode give each task that `bridge` mode does not?"
+    back: "**Its own ENI and private IP**, so each task can have its **own security groups** and appear in VPC Flow Logs."
+    extra: "AWS recommends awsvpc unless you have a specific need. Fargate requires it."
+  - id: aws-041-c05
+    kind: qa
+    front: "An ECS service on Fargate sits behind an ALB. Which target group target type must it use, and why?"
+    back: "**`ip`.** Fargate tasks use `awsvpc`, so each task's address belongs to its own ENI, not to an EC2 instance."
+  - id: aws-041-c06
+    kind: qa
+    front: "On ECS with EC2 capacity, you want many copies of the same web container on each instance behind one ALB. Which network mode allows this, and why not `host`?"
+    back: "**`bridge` with dynamic host port mapping**: each copy gets a random host port that the ALB registers. `host` maps the container port straight to the host's ENI, so only **one task per instance** can use that port."
+  - id: aws-041-c07
+    kind: qa
+    front: "Why can't you run an ECS DAEMON service on Fargate?"
+    back: "DAEMON places **one task per container instance**, and Fargate has **no container instances** for it to target. AWS: Fargate tasks do not support DAEMON."
+    extra: "Run the agent as a sidecar container in each task instead, or use EC2 capacity."
+  - id: aws-041-c08
+    kind: cloze
+    front: "In an ECS REPLICA service with rolling updates, `minimumHealthyPercent` defaults to {{c1::100}}% (rounded up) and `maximumPercent` defaults to 200% (rounded down)."
+    back: "**100%.** By default, a deployment never drops below the desired count and needs room for up to double the tasks."
+  - id: aws-041-c09
+    kind: qa
+    front: "You register a new revision of an ECS task definition. What happens to the service's running tasks?"
+    back: "**Nothing**, until you **update the service** to the new revision. That update starts a deployment."
+    extra: "During a service deployment, ECS resolves the image tag to a digest, so every task runs the identical image."
+  - id: aws-041-c10
+    kind: qa
+    front: "On the exam, ECS blue/green deployments use AWS CodeDeploy. What changed in 2025?"
+    back: "ECS gained **built-in blue/green** (July 2025) and **linear and canary** strategies (October 2025) in its own deployment controller. **CodeDeploy** still works, so it stays a valid exam answer."
+
+questions:
+  - id: aws-041-q01
+    kind: mcq
+    prompt: "A company runs an ECS service on Fargate in private subnets. The task definition references a database password stored in AWS Secrets Manager. New tasks stop immediately with an error that the secret could not be retrieved. VPC endpoints for ECR, CloudWatch Logs and Secrets Manager are in place and reachable. What should a solutions architect change?"
+    choices:
+      - "Add secretsmanager:GetSecretValue for the secret to the task role"
+      - "Add secretsmanager:GetSecretValue for the secret to the task execution role"
+      - "Add secretsmanager:GetSecretValue to the container instance role"
+      - "Store the password in the image as an environment variable instead"
+    answerIndex: 1
+    explanation: "Secrets referenced in the task definition are fetched by the agent before the container starts, using the task execution role. The task role is used only by the application code once it runs, so it is not consulted for injection. Fargate has no container instances, so there is no instance role to change. Baking the password into the image exposes it to anyone who can pull the image and makes rotation require a rebuild."
+    relatedCards: [aws-041-c01, aws-041-c02]
+  - id: aws-041-q02
+    kind: mcq
+    prompt: "A team runs 20 microservices on ECS on EC2 instances. The security team requires that each microservice's traffic be controlled by its own security group, even when two microservices run on the same instance. Which configuration meets this requirement with the LEAST effort?"
+    choices:
+      - "Use the bridge network mode and assign a security group to each container instance"
+      - "Use the host network mode and run each microservice on a dedicated instance"
+      - "Use the awsvpc network mode and specify a security group per service"
+      - "Use network ACLs on the subnets to separate traffic between the microservices"
+    answerIndex: 2
+    explanation: "With awsvpc, each task gets its own ENI, so each service can carry its own security group even when tasks share an instance. In bridge mode, the security group belongs to the instance, so all containers on it share it. Host mode with dedicated instances works, but it wastes capacity and adds work. Network ACLs apply per subnet, so they cannot separate two services on the same instance."
+    relatedCards: [aws-041-c04]
+  - id: aws-041-q03
+    kind: mcq
+    prompt: "An ECS service on EC2 runs 6 tasks. The cluster has no spare CPU or memory, and the company does not want to add instances for deployments. At least half of the tasks must keep serving traffic during a deployment. How should the deployment configuration be set?"
+    choices:
+      - "minimumHealthyPercent 100 and maximumPercent 200"
+      - "minimumHealthyPercent 50 and maximumPercent 100"
+      - "minimumHealthyPercent 100 and maximumPercent 100"
+      - "minimumHealthyPercent 0 and maximumPercent 200"
+    answerIndex: 1
+    explanation: "With min 50 and max 100, ECS may never exceed 6 tasks, so it stops up to 3 old tasks first and starts their replacements in the freed space, keeping at least 3 healthy. Min 100 and max 200 tries to start new tasks first, and they stay PENDING because the cluster is full. Min 100 and max 100 allows no stopping and no extra tasks, so the deployment cannot progress. Min 0 and max 200 allows every task to stop at once, which violates the requirement that half keep serving traffic."
+    relatedCards: [aws-041-c08]
+  - id: aws-041-q04
+    kind: mcq
+    prompt: "A company must run a log-forwarding agent on every EC2 container instance in its ECS cluster, including instances added later by Auto Scaling. Which solution requires the LEAST operational effort?"
+    choices:
+      - "A REPLICA service whose count a Lambda function updates as instances change"
+      - "A DAEMON service that runs the agent's task definition on the whole cluster"
+      - "A sidecar container for the agent in every application task definition"
+      - "A Fargate service running the agent with one task per Availability Zone"
+    answerIndex: 1
+    explanation: "A DAEMON service places exactly one task on every active container instance and adds one automatically when an instance joins. A REPLICA service with a Lambda-updated count needs custom code and still does not guarantee one task per instance. A sidecar in every task definition runs one copy per task, not per instance, and means editing every service. Fargate tasks run outside your instances, so they cannot collect each instance's logs, and Fargate does not support DAEMON."
+    relatedCards: [aws-041-c07]
+  - id: aws-041-q05
+    kind: free
+    prompt: "An ECS task on Fargate in a private subnet must pull its image from ECR, inject an API key from Secrets Manager, send logs to CloudWatch Logs, and have the app write to an S3 bucket. Explain which IAM role gets which permissions, and why ECS uses two roles instead of one."
+    modelAnswer: "The task execution role gets the ECR pull permissions, the CloudWatch Logs permissions for the awslogs driver, and secretsmanager:GetSecretValue for the API key (plus kms:Decrypt if a customer managed key protects it). These actions are performed by the Fargate agent before and around the container: the image is pulled and the secret injected before the app even starts. The task role gets s3:PutObject on the bucket, because that call is made by the application code through the SDK. ECS separates them so that the app never holds the agent's credentials, since the execution role's credentials are not accessible from the containers. Each side gets only what it needs: the app cannot pull other images or read other secrets, and the agent's role carries no data permissions."
+    rubric:
+      - "Puts ECR pull, CloudWatch Logs and Secrets Manager read on the task execution role"
+      - "Puts the S3 write on the task role"
+      - "Explains that the execution role is used by the agent before/around the container, and the task role by the application code"
+      - "Gives the reason for two roles: least privilege, and execution-role credentials are not exposed to containers"
+    relatedCards: [aws-041-c01, aws-041-c02, aws-041-c03]

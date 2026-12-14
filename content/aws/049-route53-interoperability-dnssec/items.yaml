@@ -1,0 +1,88 @@
+cards:
+  - id: aws-049-c01
+    kind: qa
+    front: "Your domain is registered at a third-party registrar, and you want Route 53 to host its DNS. What are the steps, and do you need to transfer the domain?"
+    back: "**No transfer is needed.** Create a Route 53 **public hosted zone**, recreate the records, then replace the name servers **at the current registrar** with the zone's four Route 53 name servers."
+  - id: aws-049-c02
+    kind: qa
+    front: "Your domain is registered with Route 53, but its DNS must be served by another provider. Where do you make the change?"
+    back: "In Route 53 **Registered domains**, edit the domain's **name servers** to the other provider's. The registrar's DNS job is only to publish those NS records in the parent zone."
+    extra: "You can then delete the unused hosted zone to stop its monthly charge."
+  - id: aws-049-c03
+    kind: qa
+    front: "Before switching a live domain's name servers to Route 53, why does AWS tell you to lower the NS record's TTL and wait?"
+    back: "Resolvers cache the NS record for its TTL, typically **172,800 s (two days)**. Lowering it to **60–900 s** and waiting out the old TTL makes the switch take effect quickly, and lets you **roll back** within minutes."
+  - id: aws-049-c04
+    kind: qa
+    front: "A transfer of a domain to Route 53 is rejected. The domain was registered 30 days ago. Why?"
+    back: "ICANN's **60-day rule**: a domain can't be transferred within **60 days** of registration, of a previous transfer, or of a registrant contact change."
+  - id: aws-049-c05
+    kind: qa
+    front: "Your current registrar also provides your DNS for free, and you plan to transfer the registration to Route 53. What must you do first, and why?"
+    back: "**Migrate DNS service to Route 53 first.** Some registrars stop serving DNS as soon as the transfer starts, and a transfer moves only the registration, not the records."
+  - id: aws-049-c06
+    kind: qa
+    front: "Which AWS KMS key can back a Route 53 DNSSEC key-signing key (KSK)?"
+    back: "A **customer managed**, **asymmetric** key with key spec **ECC_NIST_P256**, used for sign/verify, in **us-east-1 (N. Virginia)**, with a key policy that lets Route 53 use it."
+  - id: aws-049-c07
+    kind: qa
+    front: "In Route 53 DNSSEC signing, who manages the KSK and who manages the ZSK, and what does each key sign?"
+    back: "**You** manage the **KSK** (including rotation), which signs the DNSKEY set. **Route 53** manages the **ZSK**, which signs every record set (RRSIG)."
+    extra: "Up to 2 KSKs per hosted zone. A KSK must be set Inactive before it can be deleted."
+  - id: aws-049-c08
+    kind: qa
+    front: "You enabled DNSSEC signing on a Route 53 hosted zone, but validating resolvers still don't validate your domain. What is missing?"
+    back: "The **DS record in the parent zone** (added through your registrar). Without it, there is **no chain of trust** from the root down to your KSK."
+  - id: aws-049-c09
+    kind: qa
+    front: "You need to turn off DNSSEC for a Route 53 zone whose DS record is published in `.com`. In what order do you act, and what happens if you reverse it?"
+    back: "**Remove the DS first**, wait for its TTL to expire, then **disable signing**. If you disable signing first, resolvers still expect signatures because of the DS, and the domain **fails to resolve** for every validating resolver."
+  - id: aws-049-c10
+    kind: qa
+    front: "A team wants DNSSEC for its Route 53 private hosted zone, so that EC2 instances reject tampered answers. What does Route 53 support?"
+    back: "**Signing private zones isn't supported.** You can enable **DNSSEC validation per VPC** on the VPC Resolver, which validates **signed public names** during recursive resolution."
+    extra: "If the VPC Resolver forwards a domain to another resolver, that resolver must do the validating. Enabling validation can break resolution of badly signed public domains."
+questions:
+  - id: aws-049-q01
+    kind: mcq
+    prompt: "A company's domain is registered and hosted at a third-party provider. It wants Route 53 to host the domain's DNS so that it can use alias records to AWS resources. The registration must stay with the current registrar, and the website must stay reachable during the move. Which approach meets these requirements?"
+    choices:
+      - "Transfer the domain registration to Route 53 with the authorization code, because the transfer automatically imports the existing DNS records into a new public hosted zone"
+      - "Create a Route 53 private hosted zone for the domain, associate it with the production VPC, and point the registrar at the VPC Resolver"
+      - "Create a public hosted zone, recreate the records, lower the NS TTL, then update the name servers at the current registrar to the zone's four name servers"
+      - "Create a public hosted zone with the same records, then add an NS record inside that zone that points at the third-party provider's name servers so both providers answer"
+    answerIndex: 2
+    explanation: "DNS hosting is independent of registration. Copying the records into a public hosted zone and then switching the registrar's NS records (after lowering the TTL) moves DNS with no transfer and a quick rollback path. A transfer changes the registrar, which isn't allowed here, and it never imports DNS records anyway. A private hosted zone answers only inside associated VPCs, and a registrar can't delegate to the VPC Resolver. An NS record inside the new zone changes nothing, because the registrar still sends resolvers to the old provider, so the Route 53 zone is never queried."
+    relatedCards: [aws-049-c01, aws-049-c03]
+  - id: aws-049-q02
+    kind: mcq
+    prompt: "A bank's security team requires that customers' resolvers on the internet be able to detect forged DNS answers for the bank's public domain, which is hosted in a Route 53 public hosted zone and registered with Route 53. Which solution meets the requirement?"
+    choices:
+      - "Enable DNSSEC validation on the VPC Resolver of every VPC that runs the bank's applications, so that all DNS answers are cryptographically checked"
+      - "Enable DNSSEC signing with a KSK based on a customer managed asymmetric ECC_NIST_P256 KMS key in us-east-1, then add the DS record through Registered domains"
+      - "Enable DNSSEC signing with a KSK based on a symmetric customer managed KMS key in the Region where the bank's applications run, and leave the registrar unchanged"
+      - "Create Route 53 Resolver DNS Firewall rules that block queries for look-alike domains, and enable DNS query logging on the public hosted zone"
+    answerIndex: 1
+    explanation: "Customers' resolvers can detect forgery only if the zone is signed and the chain of trust reaches it. That means signing with a KSK backed by an asymmetric ECC_NIST_P256 customer managed key in us-east-1, plus the DS record in the parent, which Route 53 adds when you add the key under Registered domains. VPC validation protects only the bank's own instances when they resolve other domains, not external customers. A symmetric key, or a key outside us-east-1, isn't accepted, and without a DS record there would be no chain of trust anyway. DNS Firewall filters outbound queries from VPCs, and query logging only records traffic. Neither signs answers."
+    relatedCards: [aws-049-c06, aws-049-c08]
+  - id: aws-049-q03
+    kind: mcq
+    prompt: "A company enabled DNSSEC signing on its Route 53 public hosted zone last month and published the DS record in the parent .com zone through its registrar. It now has to remove DNSSEC because of an incompatible network appliance. Which sequence avoids an outage for users behind validating resolvers?"
+    choices:
+      - "Disable DNSSEC signing on the hosted zone first, confirm with get-change that all Route 53 name servers have stopped signing, then remove the DS record at the registrar"
+      - "Set the key-signing key to Inactive, delete it and schedule its KMS key for deletion, then remove the DS record at the registrar"
+      - "Remove the DS record at the registrar, wait at least the DS record's TTL, then disable DNSSEC signing on the hosted zone"
+      - "Delete the hosted zone, recreate it with the same records but without DNSSEC, then update the registrar's name servers to the new zone's name servers"
+    answerIndex: 2
+    explanation: "While a DS record exists, validating resolvers require valid signatures. Removing the DS first and waiting out its TTL turns the zone into ordinary unsigned DNS, and after that, disabling signing is harmless. Disabling signing first, or deactivating and deleting the KSK first, leaves a DS that points at signatures or a key that no longer exist, so validation fails and the domain becomes unresolvable for those users. Recreating the zone produces new name servers, so it causes an outage while the NS change propagates, and the old DS would still break validation."
+    relatedCards: [aws-049-c09]
+  - id: aws-049-q04
+    kind: free
+    prompt: "Explain how a validating resolver decides that the answer for www.example.com, served by a DNSSEC-signed Route 53 zone, is genuine. Cover the roles of the ZSK, the KSK and the DS record, and say what Route 53 manages versus what you manage."
+    modelAnswer: "Route 53 signs each record set in the zone with the zone-signing key, so the A record for www comes with an RRSIG. The resolver fetches the zone's DNSKEY set, which holds the public ZSK and KSK and is itself signed by the key-signing key. It then asks the parent .com zone for the DS record of example.com, which is a hash of the KSK and is signed by .com's own keys, and so on up to the trusted root. If the DS hash matches the KSK and every signature verifies, the answer is accepted. Any mismatch fails validation, and the user gets an error instead of a forged answer. In Route 53 you own the KSK, which is backed by a customer managed asymmetric ECC_NIST_P256 KMS key in us-east-1, including its rotation. Route 53 manages the ZSK, and you or the registrar must publish the DS in the parent."
+    rubric:
+      - "States that the ZSK signs the record sets (RRSIG) and the KSK signs the DNSKEY set"
+      - "States that the DS record in the parent zone is a hash of the KSK and links the zone into the chain of trust up to the root"
+      - "States that a failed check means the resolver rejects the answer (e.g. SERVFAIL) instead of using it"
+      - "States the ownership split: you manage the KSK (KMS key in us-east-1), Route 53 manages the ZSK"
+    relatedCards: [aws-049-c07, aws-049-c08, aws-049-c06]

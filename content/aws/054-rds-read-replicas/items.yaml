@@ -1,0 +1,90 @@
+cards:
+  - id: aws-054-c01
+    kind: qa
+    front: "A user updates their profile on the RDS primary, and the next request reads it from a read replica. Why might they see the old value?"
+    back: "Replication to read replicas is **asynchronous**: the primary commits without waiting, so the replica can **lag** behind (`ReplicaLag`). Reads that must see the latest write go to the **primary**."
+  - id: aws-054-c02
+    kind: qa
+    front: "Creating an RDS read replica fails because of a source setting. Which prerequisite is most likely missing?"
+    back: "**Automated backups** on the source: its backup retention period must be **greater than 0**."
+    extra: "This also applies to a replica that will act as the source for another replica."
+  - id: aws-054-c03
+    kind: qa
+    front: "When you create an RDS read replica, why might the source briefly pause I/O, and how do you avoid it?"
+    back: "RDS **snapshots the source** to seed the replica, causing an I/O suspension of about **one second**. If the source is **Multi-AZ**, the snapshot comes from the standby and the primary doesn't pause."
+  - id: aws-054-c04
+    kind: qa
+    front: "What happens to an RDS read replica when you promote it?"
+    back: "Replication **stops**, the instance **reboots**, and it becomes a **standalone writable DB instance**. Promotion is **one-way**."
+    extra: "It keeps its parameter and option groups; promoting one replica doesn't affect the source's other replicas."
+  - id: aws-054-c05
+    kind: qa
+    front: "If you promote a cross-Region RDS read replica after the primary's Region fails, why might some recent transactions be missing?"
+    back: "Replication is **asynchronous**, so the replica holds only the changes that **arrived before the failure**: the RPO is above zero."
+  - id: aws-054-c06
+    kind: cloze
+    front: "By default, an RDS DB instance can have up to {{c1::15}} read replicas (an adjustable quota)."
+    back: "**15 per source.** For Oracle, AWS recommends at most 5 to limit lag, and RDS can't guarantee more than 5 cross-Region replicas per source."
+  - id: aws-054-c07
+    kind: qa
+    front: "Read traffic on an RDS database spikes every evening. Will RDS add read replicas automatically?"
+    back: "**No.** RDS has **no read-replica autoscaling**; you create and delete replicas yourself."
+    extra: "Aurora Replicas can autoscale, a reason to choose Aurora for spiky reads."
+  - id: aws-054-c08
+    kind: qa
+    front: "You delete an RDS for PostgreSQL primary that has a read replica in another Region. What happens to that replica, and how would a MySQL replica differ?"
+    back: "The PostgreSQL replica's replication status becomes **`terminated`** and you must promote or delete it yourself. A cross-Region **MySQL** (or MariaDB, Oracle, SQL Server, Db2) replica is **promoted automatically**."
+  - id: aws-054-c09
+    kind: qa
+    front: "An RDS for MySQL primary needs three read replicas in another Region. How do you minimise cross-Region data-transfer charges?"
+    back: "Create **one** cross-Region replica from the primary, then create the other two **from that replica** in the destination Region. Only the first hop crosses Regions; same-Region replication is free."
+    extra: "Trade-off: the cascaded replicas lag a bit more."
+  - id: aws-054-c10
+    kind: qa
+    front: "Why can't an RDS for Oracle replica in mounted mode take reporting queries off the primary?"
+    back: "A **mounted** replica accepts **no user connections**; it exists for **cross-Region disaster recovery**, not reads."
+    extra: "Db2 standby replicas behave the same way."
+questions:
+  - id: aws-054-q01
+    kind: mcq
+    prompt: "An e-commerce site runs on a single-AZ Amazon RDS for MySQL instance. Monthly reporting queries push CPU to 95% and slow down checkout. Reports can tolerate data a few seconds old. Which solution is MOST cost-effective?"
+    choices:
+      - "Convert the instance to a Multi-AZ DB instance deployment and run reports on the standby"
+      - "Create a read replica and point the reporting tool at the replica endpoint"
+      - "Scale the instance up to the next instance class for the whole month"
+      - "Export each month's data to Amazon Redshift with a nightly AWS Glue job"
+    answerIndex: 1
+    explanation: "A read replica takes the reporting load off the primary, and slightly stale data is acceptable. A Multi-AZ instance standby accepts no connections, so reports can't run on it. Scaling up costs more permanently and still lets reports compete with checkout on the same instance. A Redshift warehouse plus a Glue pipeline is far more infrastructure and cost than a monthly report on a modest MySQL database needs."
+    relatedCards: [aws-054-c01]
+  - id: aws-054-q02
+    kind: mcq
+    prompt: "A company runs Amazon RDS for PostgreSQL in us-east-1. If the Region fails, it must recover in eu-west-1 within 30 minutes and can lose at most a few seconds of data. The company wants an RDS-only solution with the LOWEST RTO. What should a solutions architect do?"
+    choices:
+      - "Enable Multi-AZ on the primary so that the standby takes over during a Region failure"
+      - "Copy daily manual snapshots to eu-west-1 and restore the latest one when needed"
+      - "Turn on cross-Region automated backup replication and restore to a point in time in eu-west-1"
+      - "Create a cross-Region read replica in eu-west-1 and promote it in a Region failure"
+    answerIndex: 3
+    explanation: "A cross-Region read replica is already running with data seconds behind, so recovery is a promotion taking minutes, which meets both targets. Multi-AZ stays inside one Region. Daily snapshots could lose up to a day of data, and a restore takes longer. Replicated backups give PITR in eu-west-1 with minutes of possible data loss, and a full restore is slower than a promotion, so the RTO is higher."
+    relatedCards: [aws-054-c05]
+  - id: aws-054-q03
+    kind: mcq
+    prompt: "A solutions architect needs read capacity for an Amazon RDS for MySQL database that serves read-heavy traffic, and automatic failover within the Region if the primary's AZ fails. Which combination meets these requirements?"
+    choices:
+      - "Make the primary a Multi-AZ DB instance deployment and add read replicas for the read traffic"
+      - "Add five read replicas in different AZs and rely on RDS to promote one automatically"
+      - "Add read replicas and configure Route 53 failover routing between the primary and a replica endpoint"
+      - "Use a single-AZ primary with storage autoscaling and an RDS event subscription for failures"
+    answerIndex: 0
+    explanation: "Multi-AZ gives automatic failover to a synchronous standby with the same endpoint, and read replicas add read capacity; the two features are designed to combine. RDS never promotes a replica automatically when the primary fails. Route 53 failover to a replica endpoint would send writes to a read-only instance until someone promotes it manually. Storage autoscaling and event notifications don't provide failover at all."
+    relatedCards: [aws-054-c04, aws-054-c07]
+  - id: aws-054-q04
+    kind: free
+    prompt: "A colleague proposes replacing Multi-AZ with two read replicas, arguing: \"Replicas are copies in other AZs too, and they also serve reads, so they're strictly better.\" Explain why this reasoning is flawed by comparing how replication and failover work in each, and say when read replicas are the right tool."
+    modelAnswer: "Multi-AZ replicates synchronously, so the standby has every committed transaction, and RDS fails over automatically by repointing the same endpoint name, typically in one to two minutes. Read replicas replicate asynchronously, so they can lag and a promoted replica may miss the latest writes. RDS never promotes a replica automatically: someone must promote it, which involves a reboot, and the application must switch to the replica's different endpoint. So replicas give a worse RPO and a manual, slower RTO for an AZ failure. Read replicas are the right tool for scaling reads, isolating reporting, serving reads in other Regions and cross-Region DR, ideally alongside Multi-AZ rather than instead of it."
+    rubric:
+      - "Contrasts synchronous (Multi-AZ) with asynchronous (replica) replication and the resulting data-loss risk"
+      - "States that Multi-AZ fails over automatically on the same endpoint, while replica promotion is manual and changes the endpoint"
+      - "Concludes that replicas complement Multi-AZ rather than replace it for HA"
+      - "Names a valid use for replicas (read scaling, reporting isolation, cross-Region reads or DR)"
+    relatedCards: [aws-054-c01, aws-054-c04, aws-054-c05]

@@ -1,0 +1,142 @@
+cards:
+  - id: aws-056-c01
+    kind: qa
+    front: "An Aurora cluster has a single DB instance. How many copies of the data exist, and where?"
+    back: "**Six copies across three AZs.** The **cluster volume** replicates at the storage layer, whatever the number of instances."
+    extra: "Writes are synchronously replicated to six storage nodes. Instance count affects compute availability, not data durability."
+  - id: aws-056-c02
+    kind: qa
+    front: "Why can a new Aurora Replica serve reads almost as soon as it starts, unlike a new RDS read replica?"
+    back: "It **attaches to the existing shared cluster volume**, so **no data is copied**. An RDS read replica must be seeded with its own full copy of the data."
+  - id: aws-056-c03
+    kind: qa
+    front: "An Aurora writer fails. Two replicas are in promotion tier 1, one db.r6g.large and one db.r6g.2xlarge, and a third is in tier 3. Which is promoted?"
+    back: "The **db.r6g.2xlarge in tier 1**. Aurora picks the **lowest tier number** first (0 is highest), and within a tier the **largest** replica."
+  - id: aws-056-c04
+    kind: qa
+    front: "An Aurora cluster with no replicas loses its writer. What does Aurora do, and how long does it typically take?"
+    back: "It **recreates the primary in the same AZ**, typically in **under 10 minutes**. With a replica, promotion typically takes **under 60 seconds, often under 30**."
+    extra: "If the whole AZ is down, you must create an instance in another AZ yourself. For real HA, keep at least one replica in a different AZ."
+  - id: aws-056-c05
+    kind: qa
+    front: "In Aurora, when do you use a custom endpoint instead of the reader endpoint?"
+    back: "When certain queries must go to a **chosen subset of instances**, such as large replicas for analytics. The **reader endpoint** balances connections across **all** replicas."
+    extra: "The default quota is 5 custom endpoints per cluster (adjustable)."
+  - id: aws-056-c06
+    kind: qa
+    front: "When does Aurora Backtrack beat a point-in-time restore for undoing a bad DELETE, and what are its limits?"
+    back: "Backtrack **rewinds the same cluster in place** in minutes with the same endpoint, while PITR builds a **new cluster**. It works only on **Aurora MySQL**, must be **enabled at creation or restore**, and reaches back at most **72 hours**."
+    extra: "AWS says backtracking is not a replacement for backups."
+  - id: aws-056-c07
+    kind: qa
+    front: "Why is an Aurora clone of a 5 TiB production database fast to create and cheap at first?"
+    back: "It uses **copy-on-write**: the clone **shares the source's pages** and copies a page only when either side changes it."
+    extra: "Clones stay in the same Region. Up to 15 copy-on-write clones per source, then the next clone is a full copy."
+  - id: aws-056-c08
+    kind: cloze
+    front: "Aurora I/O-Optimized usually lowers cost when I/O charges are {{c1::25%}} or more of total Aurora spend."
+    back: "**25%.** I/O-Optimized removes I/O charges but raises instance and storage prices."
+    extra: "You can switch Standard to I/O-Optimized once every 30 days, and back to Standard at any time."
+  - id: aws-056-c09
+    kind: qa
+    front: "In Aurora Serverless (v2), what does setting the minimum capacity to 0 ACU do, and roughly how much memory is 1 ACU?"
+    back: "Minimum **0 ACU** enables **auto-pause**: idle instances scale to zero compute. One ACU is about **2 GiB of memory** with matching CPU and network."
+    extra: "Capacity changes in steps as small as 0.5 ACU, measured every second, without disrupting open transactions."
+  - id: aws-056-c10
+    kind: qa
+    front: "Why put an Aurora Serverless reader in promotion tier 0–1 rather than 2–15?"
+    back: "Tier **0–1** readers keep **at least the writer's capacity**, so they are ready for failover. Tier **2–15** readers **scale independently**, which suits reporting but can leave them too small to take over."
+questions:
+  - id: aws-056-q01
+    kind: mcq
+    prompt: >-
+      A startup is launching a MySQL-compatible internal tool. It is used heavily for a few hours on some days and not
+      at all on others, and nobody can predict the load. The team wants to pay as little as possible while idle and
+      avoid choosing instance sizes. Which database is the MOST cost-effective?
+    choices:
+      - "Aurora MySQL provisioned with Aurora Auto Scaling for replicas"
+      - "Amazon RDS for MySQL with storage autoscaling on a burstable instance"
+      - "Aurora Serverless with a minimum capacity of 0 ACU"
+      - "Amazon DynamoDB in on-demand capacity mode"
+    answerIndex: 2
+    explanation: >-
+      Aurora Serverless scales compute with the load in small ACU steps, and a minimum of 0 ACU lets it pause when idle,
+      so the team pays mainly for storage on quiet days. Aurora Auto Scaling adds or removes replicas, but the
+      provisioned writer runs and bills all the time. RDS storage autoscaling grows disk, not compute, and the instance
+      still bills while idle. DynamoDB on-demand is serverless but not MySQL-compatible, so the tool would need a rewrite.
+    relatedCards: [aws-056-c09]
+  - id: aws-056-q02
+    kind: mcq
+    prompt: >-
+      An operator ran a DELETE without a WHERE clause on an Aurora MySQL cluster 20 minutes ago. Backtrack was enabled
+      when the cluster was created, with a 24-hour target window. The application must keep its existing endpoint, and
+      the business wants the data back as quickly as possible. What should the team do?
+    choices:
+      - "Restore the cluster to a point in time just before the DELETE"
+      - "Backtrack the cluster to a time just before the DELETE"
+      - "Create a clone of the cluster and copy the deleted rows back from the clone"
+      - "Restore the latest automated cluster snapshot into a new cluster"
+    answerIndex: 1
+    explanation: >-
+      Backtrack rewinds the same cluster in place, usually in minutes, so the endpoint stays the same. A point-in-time
+      restore builds a new cluster with a new endpoint and can take much longer. A clone copies the cluster's current
+      state, which already lacks the deleted rows. Restoring a snapshot also creates a new cluster and loses changes
+      made after the snapshot.
+    relatedCards: [aws-056-c06]
+  - id: aws-056-q03
+    kind: mcq
+    prompt: >-
+      An Aurora PostgreSQL cluster has four replicas: two db.r6g.large for the web tier and two db.r6g.4xlarge added
+      for heavy analytics. Analytics jobs that use the reader endpoint sometimes land on the small replicas and slow
+      down the web tier. Which change fixes this with the LEAST operational overhead?
+    choices:
+      - "Point the analytics jobs at the cluster endpoint instead"
+      - "Enable Aurora Auto Scaling on the cluster with a CPU target-tracking policy"
+      - "Create a custom endpoint containing only the two large replicas and use it for analytics"
+      - "Put RDS Proxy in front of the cluster with a read-only proxy endpoint"
+    answerIndex: 2
+    explanation: >-
+      A custom endpoint load-balances only across the instances you choose, so analytics reaches only the large
+      replicas, with no routing code. The cluster endpoint goes to the writer, which moves the load onto the primary.
+      Auto Scaling adds more replicas, but the reader endpoint would still spread analytics across all of them. A
+      read-only RDS Proxy endpoint also spreads connections across the readers. It pools connections but doesn't pin a
+      workload to particular instances.
+    relatedCards: [aws-056-c05]
+  - id: aws-056-q04
+    kind: mcq
+    prompt: >-
+      A production Aurora MySQL cluster has one db.r6g.xlarge writer in us-east-1a and no replicas. The business
+      wants writes restored within about a minute if that instance or its AZ fails. Which change is MOST appropriate?
+    choices:
+      - "Nothing, because the cluster volume already keeps six copies across three AZs"
+      - "Add an Aurora Replica in another AZ in promotion tier 0"
+      - "Enable Backtrack and take hourly manual cluster snapshots"
+      - "Move the writer to a larger instance class with more network bandwidth"
+    answerIndex: 1
+    explanation: >-
+      A replica in another AZ shares the volume and can be promoted, typically in under 60 seconds, and tier 0 makes it
+      the first choice. The six storage copies keep the data safe, but without a replica Aurora must recover the
+      writer, typically in under 10 minutes, and in an AZ outage you must create an instance elsewhere yourself.
+      Backtrack and snapshots are data-recovery tools, not compute failover. A larger instance is still one instance
+      in one AZ.
+    relatedCards: [aws-056-c01, aws-056-c03, aws-056-c04]
+  - id: aws-056-q05
+    kind: free
+    prompt: >-
+      A colleague asks why an Aurora cluster can add a read replica in minutes and fail over in under a minute, while
+      their RDS for PostgreSQL setup needs a full copy for every replica. Explain the architectural reason and one
+      consequence for cost or durability.
+    modelAnswer: >-
+      Aurora separates compute from storage. All instances in a cluster, the single writer and up to 15 replicas,
+      attach to one shared cluster volume that Aurora replicates synchronously to six storage nodes across three AZs.
+      A new replica therefore copies no data. It just attaches to the volume, and failover only has to promote an
+      instance that already sees the same data, typically in under 60 seconds. In RDS, each replica or standby owns a
+      separate EBS volume that must be seeded and kept in sync by engine replication. One consequence is that durability
+      doesn't depend on instance count: even a one-instance Aurora cluster keeps six copies, and you pay for storage
+      once, not once per replica.
+    rubric:
+      - "States that Aurora instances share one cluster volume (compute and storage are separated)"
+      - "States that the volume keeps six copies across three AZs at the storage layer"
+      - "Explains that a new replica or a failover needs no data copy, because the replica already sees the same volume"
+      - "Gives a valid consequence: durability without replicas, storage paid once, or replicas being cheap to add"
+    relatedCards: [aws-056-c01, aws-056-c02, aws-056-c04]

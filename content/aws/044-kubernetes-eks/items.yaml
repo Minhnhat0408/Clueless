@@ -1,0 +1,100 @@
+cards:
+  - id: aws-044-c01
+    kind: cloze
+    front: "An Amazon EKS cluster on a Kubernetes version in standard support costs {{c1::$0.10}} per cluster-hour for the control plane, while Amazon ECS has no control-plane fee."
+    back: "**$0.10 per cluster-hour.** It rises to **$0.60** while the cluster's version is in extended support. Prices can change."
+  - id: aws-044-c02
+    kind: cloze
+    front: "On Amazon EKS, a Kubernetes minor version gets {{c1::14 months}} of standard support, then 12 months of extended support at a higher cluster fee."
+    back: "**14 months** standard, then **12 months** extended at $0.60 per cluster-hour. Upgrading on time avoids the extended-support fee."
+  - id: aws-044-c03
+    kind: qa
+    front: "How does Amazon EKS make the Kubernetes control plane highly available, and where does it run?"
+    back: "It runs **at least two API server nodes in distinct AZs**, with etcd, inside an **EKS-managed VPC**, and replaces unhealthy nodes automatically. You never see those instances."
+    extra: "Your worker nodes are your responsibility: spread them across AZs yourself."
+  - id: aws-044-c04
+    kind: qa
+    front: "Your EKS workloads rely on a logging DaemonSet. Why can't those pods move to EKS on Fargate as is?"
+    back: "**Fargate doesn't support DaemonSets**: each pod runs in its own VM, with no shared node to put a daemon on. Run the agent as a **sidecar** container in each pod instead."
+  - id: aws-044-c05
+    kind: qa
+    front: "A pod on EKS Fargate needs persistent storage. Which works: an EBS volume or EFS?"
+    back: "**EFS.** You **can't mount EBS volumes** to Fargate pods."
+    extra: "EBS is also single-AZ and attaches to one node. EFS is shared across pods and AZs."
+  - id: aws-044-c06
+    kind: qa
+    front: "Pods on EKS Fargate need their own IAM permissions. Do you use IRSA or EKS Pod Identity?"
+    back: "**IRSA.** EKS Pod Identity supports **Linux EC2 nodes only**, not Fargate. IMDS is not available on Fargate either."
+  - id: aws-044-c07
+    kind: qa
+    front: "Why does AWS call EKS Pod Identity simpler than IRSA?"
+    back: "It needs **no IAM OIDC identity provider** per cluster. You create an association between a role and a service account, and the same role can be used in many clusters **without editing its trust policy**."
+    extra: "Pod Identity's trust principal is pods.eks.amazonaws.com. IRSA's trust policy names each cluster's OIDC provider."
+  - id: aws-044-c08
+    kind: qa
+    front: "Why can a large EKS cluster run out of IP addresses in its subnets?"
+    back: "The **Amazon VPC CNI** gives every pod a private IP **from the VPC**, so each pod consumes a subnet address, not just each node."
+  - id: aws-044-c09
+    kind: qa
+    front: "To cut costs, a team wants to run interruption-tolerant pods on Fargate Spot. Is that possible on EKS?"
+    back: "**No.** EKS doesn't support Fargate Spot. Fargate Spot is available on **ECS**. On EKS, use **EC2 Spot** nodes instead."
+  - id: aws-044-c10
+    kind: qa
+    front: "In Kubernetes, two containers run in the same pod. Do they get different IP addresses?"
+    back: "**No.** Containers in a pod **share one network namespace and one IP**, and can reach each other on localhost."
+
+questions:
+  - id: aws-044-q01
+    kind: mcq
+    prompt: "A company runs 60 microservices on a self-managed Kubernetes cluster in its data center, deployed with Helm charts and Kubernetes operators. It wants to move to AWS quickly, keep its existing tooling, and stop operating the control plane. Which solution meets these requirements?"
+    choices:
+      - "Rewrite the services as Amazon ECS task definitions and run them on AWS Fargate"
+      - "Run Kubernetes with kubeadm on EC2 instances spread across three Availability Zones"
+      - "Migrate the workloads to Amazon EKS with managed node groups in three AZs"
+      - "Package each service as an AWS Lambda container image behind Amazon API Gateway"
+    answerIndex: 2
+    explanation: "EKS runs certified, conformant Kubernetes with an AWS-managed control plane, so the Helm charts and operators keep working and the team no longer runs etcd or API servers. ECS would mean rewriting every deployment and dropping the Kubernetes tooling. kubeadm on EC2 keeps the tooling but leaves the team operating the control plane. Lambda requires re-architecting each service and does not run Kubernetes operators."
+    relatedCards: [aws-044-c03]
+  - id: aws-044-q02
+    kind: mcq
+    prompt: "An EKS cluster runs pods on Fargate. The security team requires a monitoring agent deployed as a Kubernetes DaemonSet on every node, and the agent needs privileged access to the host. Which change meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Add a Fargate profile for the kube-system namespace so the DaemonSet runs on Fargate"
+      - "Move the workloads to an EKS managed node group and deploy the DaemonSet there"
+      - "Move the workloads to self-managed EC2 nodes built from a custom hardened AMI"
+      - "Run the agent on Fargate as a privileged sidecar container in every pod"
+    answerIndex: 1
+    explanation: "Managed node groups are EC2 nodes whose lifecycle AWS automates, and they run DaemonSets and privileged containers. A Fargate profile changes which pods go to Fargate, but Fargate still does not run DaemonSets. Self-managed nodes also work but add AMI and node maintenance the team does not need. A sidecar avoids the DaemonSet, but Fargate does not allow privileged containers."
+    relatedCards: [aws-044-c04]
+  - id: aws-044-q03
+    kind: mcq
+    prompt: "Several applications run on Amazon EKS on Fargate. Each application must access a different set of S3 buckets with least privilege. Which approach meets this requirement?"
+    choices:
+      - "Attach a policy covering all the buckets to the Fargate pod execution role"
+      - "Create EKS Pod Identity associations between per-application roles and service accounts"
+      - "Store an IAM user's access keys in a Kubernetes Secret for each application"
+      - "Create an IAM OIDC provider for the cluster and use IRSA with a role per service account"
+    answerIndex: 3
+    explanation: "IRSA maps each Kubernetes service account to its own IAM role through the cluster's OIDC provider, and it works on Fargate. EKS Pod Identity would be simpler on EC2 nodes, but it does not support Fargate pods. One broad policy on a shared role gives every application access to every bucket, which breaks least privilege. Long-term access keys in Secrets must be rotated and can leak, so temporary role credentials are preferred."
+    relatedCards: [aws-044-c06, aws-044-c07]
+  - id: aws-044-q04
+    kind: mcq
+    prompt: "A content service on Amazon EKS runs pods in three Availability Zones. All pods must read and write the same set of files, and pods may be rescheduled to any AZ at any time. Which storage option should the team use?"
+    choices:
+      - "An Amazon EFS file system mounted through the EFS CSI driver"
+      - "Amazon EBS gp3 volumes provisioned through the EBS CSI driver"
+      - "The writable container layer of each pod"
+      - "Instance store volumes attached to each worker node in the node group"
+    answerIndex: 0
+    explanation: "EFS is a regional, shared file system that many pods in any AZ can mount at once. An EBS volume lives in one AZ and attaches to one node, so pods in other AZs cannot share it. The container's writable layer is deleted with the pod and is not shared. Instance store is local to one node and lost when the node stops."
+    relatedCards: [aws-044-c05]
+  - id: aws-044-q05
+    kind: free
+    prompt: "A startup with two backend engineers and no Kubernetes experience asks whether to run its new containerised API on Amazon ECS or Amazon EKS. Recommend one, explaining what each service manages for them and the trade-offs that drive your choice. Then say what fact about the company would flip your recommendation."
+    modelAnswer: "I recommend ECS, ideally on Fargate. ECS is AWS's own orchestrator with no control-plane fee and native IAM task roles, ALB and CloudWatch integration, so two engineers can run it without learning Kubernetes. EKS also manages the control plane for them, running API servers and etcd across at least two AZs, but it charges per cluster-hour and still requires Kubernetes knowledge: manifests, add-ons, IRSA or Pod Identity, and a version upgrade at least every 14 months to avoid extended-support fees. The main thing EKS buys is portability and the Kubernetes ecosystem: the same manifests and Helm charts run on any Kubernetes. If the company already ran Kubernetes elsewhere, had a multi-cloud or anti-lock-in requirement, or depended on Kubernetes tooling, I would choose EKS instead."
+    rubric:
+      - "Recommends ECS (Fargate) for a small team without Kubernetes skills, because it has the least operational overhead"
+      - "States that EKS also manages the control plane but has a per-cluster-hour fee and/or needs Kubernetes knowledge and regular upgrades"
+      - "Identifies portability / the Kubernetes ecosystem as the main benefit of EKS"
+      - "Names a condition that flips the choice: existing Kubernetes, multi-cloud or lock-in concerns, or required K8s tooling"
+    relatedCards: [aws-044-c01, aws-044-c02, aws-044-c03]

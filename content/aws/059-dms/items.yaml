@@ -1,0 +1,133 @@
+cards:
+  - id: aws-059-c01
+    kind: qa
+    front: "You migrate SQL Server to Aurora PostgreSQL with AWS DMS. Which tool converts the stored procedures and table definitions, and why isn't it DMS itself?"
+    back: "**DMS Schema Conversion** or **AWS SCT**. DMS **moves data**. Converting schema and code between engines is a separate step you run and apply **before** the DMS task."
+  - id: aws-059-c02
+    kind: qa
+    front: "How does a DMS full load + CDC task let the source keep serving writes until cut-over?"
+    back: "DMS **bulk-copies the existing data while capturing changes**, applies those changes after the load, and then **streams new changes**. The target stays seconds behind, so downtime is only the final **cut-over**."
+  - id: aws-059-c03
+    kind: qa
+    front: "Where does AWS DMS read ongoing changes from during CDC?"
+    back: "From the source's **transaction logs**, through the engine's **native API** (for example the MySQL binlog or Oracle redo and archive logs). The source must have that logging configured and keep the logs long enough."
+    extra: "Oracle sources need supplemental logging for CDC."
+  - id: aws-059-c04
+    kind: qa
+    front: "When would you run a DMS task as CDC only instead of full load + CDC?"
+    back: "When the **bulk copy is done another way**, typically with **native export and import** tools in a same-engine migration, and DMS only needs to replicate the changes from that point on."
+  - id: aws-059-c05
+    kind: qa
+    front: "After a DMS full load, which objects does the target have, and which are missing?"
+    back: "DMS creates **tables and primary keys**. **Secondary indexes, triggers, stored procedures and views** are not migrated. Create them with Schema Conversion, SCT or your own scripts."
+    extra: "AWS best practice for full load + CDC: create secondary indexes after the full load but before CDC applies changes (pause the task to build them), and keep triggers and foreign-key constraints off until just before cut-over."
+  - id: aws-059-c06
+    kind: qa
+    front: "What does a Multi-AZ DMS replication instance protect against?"
+    back: "Failure of the **replication server or its AZ**. DMS keeps a **synchronous standby in another AZ** that takes over and continues the replication."
+    extra: "DMS Serverless has high availability built in."
+  - id: aws-059-c07
+    kind: qa
+    front: "When is DMS Serverless a better choice than a DMS replication instance?"
+    back: "When you don't want to **size, provision, patch or scale** replication instances. DMS Serverless provisions and scales capacity automatically, has built-in high availability, and bills for what you use."
+  - id: aws-059-c08
+    kind: qa
+    front: "A DMS CDC task shows target latency far higher than source latency. What does that tell you?"
+    back: "The **target can't apply changes as fast as DMS captures them**. Changes spill from memory to the on-disk **change cache**, so you tune the **target side**."
+  - id: aws-059-c09
+    kind: qa
+    front: "Besides DMS, what does AWS recommend for migrating RDS for MySQL to Aurora MySQL?"
+    back: "Create an **Aurora read replica** of the RDS for MySQL instance, wait until the **replica lag is 0**, point the apps at it, and **promote** it to a standalone Aurora cluster."
+questions:
+  - id: aws-059-q01
+    kind: mcq
+    prompt: >-
+      A retailer must migrate a 3 TB on-premises Oracle database to Amazon Aurora PostgreSQL. The database contains
+      many PL/SQL procedures, and the business can accept only a few minutes of downtime. Which approach meets these
+      requirements?
+    choices:
+      - "Run an AWS DMS full load task over a weekend, then switch the application"
+      - "Export with Oracle Data Pump, copy the dump to S3, and import it into Aurora PostgreSQL"
+      - "Convert schema and code with DMS Schema Conversion, then run DMS full load + CDC"
+      - "Use AWS SCT alone to convert the schema and copy all the data in one step"
+    answerIndex: 2
+    explanation: >-
+      The engines differ, so schema and PL/SQL must be converted first. Then full load + CDC keeps the target in sync
+      with the live source until a short cut-over. A full load alone means an outage for the whole copy, or a target
+      that misses later changes. Data Pump files are Oracle-specific and can't be imported into PostgreSQL. SCT
+      converts schemas and can extract data, but it doesn't keep replicating live changes for a minimal-downtime
+      cut-over.
+    relatedCards: [aws-059-c01, aws-059-c02]
+  - id: aws-059-q02
+    kind: mcq
+    prompt: >-
+      A company is moving an on-premises MySQL 8.0 database to Aurora MySQL. The application must keep running during
+      the migration, and the team wants the LEAST effort. Which solution should they choose?
+    choices:
+      - "AWS SCT to convert the schema, followed by an AWS DMS full load + CDC task"
+      - "An AWS DMS full load + CDC task straight into Aurora MySQL"
+      - "AWS DataSync to copy the MySQL data directory into Aurora storage"
+      - "Nightly mysqldump files copied to S3 and loaded into Aurora with a Lambda function"
+    answerIndex: 1
+    explanation: >-
+      This is a homogeneous migration, so DMS full load + CDC can create the tables and keep the target in sync until
+      cut-over, with no conversion step. Adding SCT is unnecessary work when the engine doesn't change. DataSync
+      copies files, and Aurora storage can't be loaded by copying MySQL data files. Nightly dumps leave the target up to
+      a day behind, so cut-over would need a long freeze.
+    relatedCards: [aws-059-c02, aws-059-c01]
+  - id: aws-059-q03
+    kind: mcq
+    prompt: >-
+      A bank runs a weeks-long DMS migration with ongoing replication from an on-premises SQL Server to Amazon RDS. An
+      auditor asks the team to ensure that replication continues automatically if the replication server or its
+      Availability Zone fails. Which change meets this requirement?
+    choices:
+      - "Move the task to a larger replication instance class"
+      - "Turn on data validation for the replication task"
+      - "Create a second task on another instance writing to the same target"
+      - "Modify the replication instance to be a Multi-AZ deployment"
+    answerIndex: 3
+    explanation: >-
+      A Multi-AZ replication instance keeps a synchronous standby in another AZ that takes over automatically. A larger
+      instance is still one server in one AZ. Data validation compares source and target rows but doesn't add
+      resilience. Two tasks writing the same changes to one target cause duplicates and conflicts instead of a clean
+      failover.
+    relatedCards: [aws-059-c06]
+  - id: aws-059-q04
+    kind: mcq
+    prompt: >-
+      An analytics team wants every insert and update from an on-premises PostgreSQL database continuously delivered
+      to an Amazon S3 data lake, without changing the application. Which service is the MOST suitable?
+    choices:
+      - "AWS DataSync scheduled every 15 minutes on the database server's data directory"
+      - "AWS DMS with a CDC task that uses S3 as the target endpoint"
+      - "Amazon Data Firehose with the PostgreSQL server as the delivery stream source"
+      - "AWS Glue crawlers scheduled to scan the on-premises database every hour"
+    answerIndex: 1
+    explanation: >-
+      DMS reads changes from the PostgreSQL transaction log with CDC and writes them continuously to an S3 target, with
+      no application change. DataSync copies files, and raw database files are neither consistent nor usable as change
+      records. Firehose needs a producer to send it records, and PostgreSQL doesn't push its changes to Firehose by
+      itself. Glue crawlers catalogue schemas and don't capture changes.
+    relatedCards: [aws-059-c03]
+  - id: aws-059-q05
+    kind: free
+    prompt: >-
+      Walk a colleague through a minimal-downtime migration from on-premises SQL Server to Aurora MySQL with AWS
+      services. Explain the order of steps, how the source keeps working during the copy, and what DMS will not
+      migrate for you.
+    modelAnswer: >-
+      Because the engines differ, I first assess and convert the schema and T-SQL code with DMS Schema Conversion or
+      AWS SCT and apply the result to Aurora MySQL, fixing whatever doesn't convert automatically. Then I create a
+      replication instance, ideally Multi-AZ, or use DMS Serverless, plus source and target endpoints, and run a full
+      load + CDC task. DMS bulk-copies the existing rows while CDC reads ongoing changes from the SQL Server
+      transaction log, so the application keeps writing. After the load, the cached changes are applied and the target
+      stays seconds behind. At cut-over, I stop the app, let the latency reach about 0 and repoint it. DMS creates only
+      tables and primary keys, so secondary indexes, triggers, procedures and views come from the conversion step or
+      my own scripts, ideally added after the full load.
+    rubric:
+      - "Puts schema and code conversion (DMS Schema Conversion or SCT) before the data migration, because the engines differ"
+      - "Uses a DMS full load + CDC task, so the source stays live until a short cut-over"
+      - "Explains that CDC reads ongoing changes from the source's transaction log and applies them after the load"
+      - "States that DMS does not migrate secondary indexes, triggers or stored procedures (only tables and primary keys)"
+    relatedCards: [aws-059-c01, aws-059-c02, aws-059-c05]

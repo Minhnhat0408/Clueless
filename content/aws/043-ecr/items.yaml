@@ -1,0 +1,101 @@
+cards:
+  - id: aws-043-c01
+    kind: qa
+    front: "Why does pulling from Amazon ECR in a private subnet with no NAT need an S3 gateway endpoint, not just the ECR endpoints?"
+    back: "ECR stores image **layers in Amazon S3**. The ECR endpoints return the manifest, but the layer downloads go to **S3**."
+    extra: "Full set: ecr.api and ecr.dkr interface endpoints (private DNS on), the S3 gateway endpoint, and logs if tasks use awslogs."
+  - id: aws-043-c02
+    kind: qa
+    front: "In Amazon ECR, what does enhanced scanning find that basic scanning does not?"
+    back: "**Programming-language package** vulnerabilities (npm, pip, Maven…), not just OS packages, and it rescans **continuously** as new CVEs appear. It is powered by **Amazon Inspector**."
+    extra: "Basic scanning: OS packages only, on push or manual."
+  - id: aws-043-c03
+    kind: cloze
+    front: "The Amazon ECR authorization token returned by `aws ecr get-login-password` is valid for {{c1::12 hours}}."
+    back: "**12 hours**, in the Region that issued it. Its permissions are those of the IAM principal that requested it."
+  - id: aws-043-c04
+    kind: qa
+    front: "An existing ECR repository uses default SSE-S3 encryption. Compliance now requires a customer managed KMS key. Can you switch the repository's encryption?"
+    back: "**No.** ECR's encryption configuration **cannot be changed after the repository is created**. Create a new repository with SSE-KMS and push the images again."
+    extra: "The KMS key must be in the same Region as the repository."
+  - id: aws-043-c05
+    kind: qa
+    front: "You enable ECR cross-Region replication on a registry that already holds 200 images. What happens to those 200 images?"
+    back: "**They are not replicated.** Only content pushed (or restored) **after** replication is configured is copied."
+  - id: aws-043-c06
+    kind: qa
+    front: "For Amazon ECR cross-account replication, which account needs a permissions policy?"
+    back: "**Only the destination account.** It sets a **registry permissions policy** that allows the source account to replicate into it. The source only configures replication rules."
+  - id: aws-043-c07
+    kind: qa
+    front: "An ECR lifecycle policy rule matches 300 old images. Are they deleted the moment you save the policy?"
+    back: "**No.** ECR expires images **within 24 hours** after they meet the criteria. Use the **lifecycle policy preview** first to check what would be removed."
+  - id: aws-043-c08
+    kind: qa
+    front: "Account B must pull images from a private ECR repository in account A. What is needed on each side?"
+    back: "In A, a **repository policy** that allows B's principal to pull. In B, an **IAM policy** that allows the same ECR actions."
+    extra: "By default, only the account that created a repository can access it."
+  - id: aws-043-c09
+    kind: qa
+    front: "ECS tasks in eu-west-1 pull large images from an ECR repository in us-east-1. Why is replicating the repository to eu-west-1 cheaper?"
+    back: "Pulls within the **same Region** have no ECR data-transfer charge, while **cross-Region** pulls are billed at internet data-transfer rates. Replication also cuts pull latency."
+  - id: aws-043-c10
+    kind: qa
+    front: "Why would you turn on tag immutability in an ECR repository?"
+    back: "So a tag always means **one image**. A push to an existing tag fails with **ImageTagAlreadyExistsException**, so `v1.4.2` can never be overwritten."
+
+questions:
+  - id: aws-043-q01
+    kind: mcq
+    prompt: "A company runs Amazon ECS tasks on Fargate in private subnets. The VPC has no internet gateway or NAT gateway. Interface VPC endpoints for com.amazonaws.region.ecr.api and com.amazonaws.region.ecr.dkr exist, with private DNS enabled. Tasks still fail with CannotPullContainerError. What should a solutions architect add?"
+    choices:
+      - "An interface VPC endpoint for Amazon ECS so that the Fargate agent can reach the cluster"
+      - "A gateway VPC endpoint for Amazon S3 associated with the private subnets' route tables"
+      - "A repository policy granting the task role permission to pull from the repository"
+      - "An Elastic IP address on each task's ENI with assignPublicIp set to ENABLED"
+    answerIndex: 1
+    explanation: "ECR returns manifests through its endpoints, but image layers are downloaded from Amazon S3, so an S3 gateway endpoint is required. An ECS endpoint helps the agent talk to ECS, not download layers. Pulls use the task execution role, and in the same account IAM permissions are enough, so a repository policy for the task role misses the cause. A public IP does nothing without an internet gateway, and the VPC has none."
+    relatedCards: [aws-043-c01]
+  - id: aws-043-q02
+    kind: mcq
+    prompt: "A security team must be alerted when a vulnerability is published that affects a Python library inside any container image already stored in Amazon ECR, even if the image has not been pushed again. Which solution meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Enable basic scanning with scan on push and rescan all images manually each week"
+      - "Run a nightly CodeBuild job that pulls every image and runs an open-source scanner"
+      - "Enable Amazon Inspector enhanced scanning with continuous scanning for the repositories"
+      - "Enable Amazon GuardDuty Runtime Monitoring for the ECS clusters that run the images"
+    answerIndex: 2
+    explanation: "Enhanced scanning through Amazon Inspector covers programming-language packages and rescans continuously as new CVEs are published, with no extra tooling. Basic scanning only finds OS package vulnerabilities, so Python libraries are missed however often you rescan. A nightly CodeBuild scanner works but means building and maintaining your own pipeline. GuardDuty Runtime Monitoring detects threats in running workloads, not known vulnerabilities in stored images."
+    relatedCards: [aws-043-c02]
+  - id: aws-043-q03
+    kind: mcq
+    prompt: "A central build account pushes images to Amazon ECR in us-east-1. Workload accounts run Amazon ECS in us-east-1 and ap-northeast-1. Image pulls in ap-northeast-1 are slow and generate data transfer charges. Which solution is the MOST cost-effective?"
+    choices:
+      - "Configure ECR replication from the build account's registry to ap-northeast-1"
+      - "Add NAT gateways in ap-northeast-1 so the cross-Region pulls use a faster path"
+      - "Have the build pipeline also upload each image as a tarball to an S3 bucket in ap-northeast-1"
+      - "Use pull through cache rules in each workload account pointing at Docker Hub"
+    answerIndex: 0
+    explanation: "Replication copies each new image once into ap-northeast-1, after which ECS pulls in that Region are local and carry no ECR data-transfer charge. NAT gateways add hourly and per-GB processing charges and the pulls still cross Regions, so the transfer charge remains. Tarballs in S3 are not a registry, so ECS cannot pull them, and the team would have to build loading tooling. Pull through cache from Docker Hub does not apply, because the images are private and built in the company's own ECR."
+    relatedCards: [aws-043-c09, aws-043-c05]
+  - id: aws-043-q04
+    kind: mcq
+    prompt: "A company's CI pipeline pushes a new image to Amazon ECR on every commit. After a year, ECR storage costs are high. Only the 30 most recent images are ever deployed, and untagged images are never used. Which solution reduces cost with the LEAST operational overhead?"
+    choices:
+      - "A Lambda function on an EventBridge schedule that deletes old images through the ECR API every night"
+      - "Tag immutability on the repository so that each tag can be pushed only once"
+      - "An ECR lifecycle policy that expires untagged images and keeps the newest 30 tagged images"
+      - "An S3 Lifecycle rule on the bucket that stores the image layers, moving them to Glacier"
+    answerIndex: 2
+    explanation: "A lifecycle policy with an untagged rule and an imageCountMoreThan rule removes unneeded images automatically, with no code. A scheduled Lambda function does the same job but must be written and maintained. Tag immutability stops tags from being overwritten but deletes nothing. The S3 buckets that hold the layers are managed by ECR, so you cannot attach S3 Lifecycle rules to them."
+    relatedCards: [aws-043-c07]
+  - id: aws-043-q05
+    kind: free
+    prompt: "Walk through what happens when an ECS task on Fargate pulls an image from Amazon ECR, and use that to explain why a private subnet with no NAT gateway needs the specific set of VPC endpoints it does."
+    modelAnswer: "First, the Fargate agent uses the task execution role to call GetAuthorizationToken on the ECR API and receives a token valid for 12 hours. It then calls the Docker registry endpoint with that token to fetch the image manifest, which lists the layer digests. Finally, it downloads each layer it does not already have from Amazon S3, because ECR stores the layers in S3 buckets it manages. Without internet access, each step needs a private path: the ecr.api interface endpoint for the token call, the ecr.dkr interface endpoint with private DNS for the manifest, and an S3 gateway endpoint for the layers. If tasks send logs with the awslogs driver, a CloudWatch Logs interface endpoint is also needed, and the interface endpoints' security group must allow HTTPS from the task subnets."
+    rubric:
+      - "Describes the token step through the ECR API (GetAuthorizationToken, using IAM credentials or the execution role)"
+      - "Describes fetching the manifest from the ecr.dkr registry endpoint"
+      - "States that layers are downloaded from S3, so an S3 gateway endpoint is required"
+      - "Maps each step to its endpoint (ecr.api, ecr.dkr, S3 gateway), optionally adding logs and port 443"
+    relatedCards: [aws-043-c01, aws-043-c03]

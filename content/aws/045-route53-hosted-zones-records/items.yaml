@@ -1,0 +1,91 @@
+cards:
+  - id: aws-045-c01
+    kind: qa
+    front: "You delete a Route 53 public hosted zone and recreate it with identical records. Why does the domain still fail to resolve?"
+    back: "The new zone gets a **new set of four name servers**, and the registrar's NS records still point at the old zone's servers. You must update the NS records at the registrar."
+    extra: "Name servers belong to a hosted zone, not to a domain. Two hosted zones with the same name also get different name servers, and Route 53 only answers from the zone the registrar points to."
+  - id: aws-045-c02
+    kind: qa
+    front: "You will host DNS for 200 domains in Route 53 and want every domain to use the same four name servers at the registrar. Which Route 53 feature do you use?"
+    back: "A **reusable delegation set**: create it once, then create each hosted zone with it, so all the zones share the same four name servers."
+    extra: "Available through the API, CLI or SDK only, not the console. By default, up to 100 hosted zones can share one reusable delegation set."
+  - id: aws-045-c03
+    kind: qa
+    front: "A VPC is associated with a Route 53 private hosted zone `example.com`. An instance queries `www.example.com`, which exists only in the public zone. With default settings, what does it get?"
+    back: "**NXDOMAIN**. The matching private zone is authoritative for the whole domain inside the VPC, and the VPC Resolver doesn't retry on public DNS."
+    extra: "Classic fix: copy the record into the private zone. Since November 2026, a private zone on the paid ADVANCED tier can enable public DNS fallback (off by default)."
+  - id: aws-045-c04
+    kind: qa
+    front: "A VPC is associated with two Route 53 private hosted zones, `example.com` and `accounting.example.com`. Which zone answers `seattle.accounting.example.com`?"
+    back: "**`accounting.example.com`**. When several private zones match, the VPC Resolver uses the **most specific** one."
+    extra: "If that zone doesn't contain the name, the answer is NXDOMAIN. The Resolver doesn't go on to check `example.com`."
+  - id: aws-045-c05
+    kind: qa
+    front: "A VPC has a Route 53 private hosted zone `example.com` and a Resolver forwarding rule for `example.com` to on-premises DNS. Which one answers queries from the VPC?"
+    back: "The **forwarding rule takes precedence**. Queries are forwarded to the on-premises servers, and the private zone's records are ignored."
+  - id: aws-045-c06
+    kind: qa
+    front: "How do you associate a Route 53 private hosted zone in account A with a VPC in account B?"
+    back: "Account A runs **`CreateVPCAssociationAuthorization`** for the VPC. Then account B runs **`AssociateVPCWithHostedZone`**. Both steps use the CLI, SDK or API, because the console can't do cross-account association."
+    extra: "Deleting the authorization afterwards is recommended. The association stays, but re-associating later needs a new authorization."
+  - id: aws-045-c07
+    kind: cloze
+    front: "In Route 53, resolvers cache an NXDOMAIN or NODATA answer for the {{c1::lesser}} of the SOA record's minimum TTL field and the SOA record's own TTL (default 900 s)."
+    back: "**Lesser.** Raising both values cuts query cost, because Route 53 bills negative answers. But a record recreated after an accidental delete then stays \"non-existent\" for longer."
+  - id: aws-045-c08
+    kind: qa
+    front: "Another team must manage `dev.example.com` in its own AWS account, while you keep `example.com`. What do you set up in Route 53?"
+    back: "**Subdomain delegation**: the team creates a hosted zone `dev.example.com`, and you add an **NS record** named `dev` in the `example.com` zone with their zone's four name servers."
+  - id: aws-045-c09
+    kind: qa
+    front: "Which Route 53 DNS queries are not billed at all?"
+    back: "Queries to **private hosted zones** (except AZ-affinity records), and alias A/AAAA queries whose target is a supported **AWS resource** such as an ELB or CloudFront."
+    extra: "Public-zone queries are billed, including NXDOMAIN answers and queries for a type the name doesn't have. AZ-affinity queries are billed even in private zones."
+  - id: aws-045-c10
+    kind: qa
+    front: "Which Route 53 routing policy can't be used for records in a private hosted zone?"
+    back: "**IP-based routing.** Simple, failover, weighted, latency, geolocation, geoproximity, multivalue and AZ-affinity all work in private zones."
+questions:
+  - id: aws-045-q01
+    kind: mcq
+    prompt: "A company runs workloads in four VPCs spread across two AWS accounts. Every VPC must resolve names such as `orders.corp.internal` to private IP addresses, and those names must never be resolvable from the internet. The team wants to manage the records in one place. Which solution has the LEAST operational overhead?"
+    choices:
+      - "Create one private hosted zone in the networking account and associate all four VPCs with it, authorizing the cross-account ones first"
+      - "Create a Route 53 public hosted zone for corp.internal whose A records point to the private IP addresses, so every VPC can resolve them through the internet"
+      - "Run a pair of BIND DNS servers on EC2 in each VPC and point each VPC's DHCP options set at them"
+      - "Create a separate private hosted zone with identical records in each account, and keep them in sync with a scheduled Lambda function"
+    answerIndex: 0
+    explanation: "One private hosted zone can be associated with many VPCs, including VPCs in other accounts. The zone owner authorizes each VPC, and the VPC owner associates it, through the CLI/API. The records live in one place and are answered only inside associated VPCs. A public hosted zone would publish the internal names and private IPs to the whole internet, which breaks the requirement. BIND on EC2 adds servers to patch, scale and keep in sync in every VPC. Duplicate private zones per account mean two copies of every record plus custom sync code, far more overhead than one shared zone."
+    relatedCards: [aws-045-c06]
+  - id: aws-045-q02
+    kind: mcq
+    prompt: "Internet users reach `app.example.com` through a public Application Load Balancer, using a Route 53 public hosted zone. Instances inside the company's VPC must use the same name but reach an internal Network Load Balancer, so that traffic stays private. Which configuration meets the requirement?"
+    choices:
+      - "Add geolocation records for app.example.com so that queries originating in the VPC's own AWS Region get the internal NLB and every other location gets the public ALB"
+      - "Create a private hosted zone named example.com, associate it with the VPC, and add app.example.com pointing at the internal NLB"
+      - "Add a weighted record for the internal NLB with weight 0 so only VPC clients can reach it"
+      - "Create a Route 53 Resolver outbound endpoint in the VPC and a forwarding rule that sends app.example.com queries from the instances to the internal NLB's IP addresses"
+    answerIndex: 1
+    explanation: "This is split-view DNS. A private zone with the same name as the public zone answers queries from associated VPCs, and the public zone keeps answering the internet. Geolocation maps a query's source IP to a continent, country or US state, not to \"inside my VPC\". Internet users in that Region would also get the internal NLB. A weight-0 record isn't tied to the client at all. It is only used when every non-zero record is unhealthy. An outbound endpoint forwards queries to DNS resolvers such as on-premises servers. A load balancer doesn't answer DNS queries, so the lookups would fail, and the endpoint adds hourly cost for nothing."
+    relatedCards: [aws-045-c03, aws-045-c04]
+  - id: aws-045-q03
+    kind: mcq
+    prompt: "A team creates a Route 53 private hosted zone `example.com` that contains only `db.example.com`, and associates it with the production VPC. Within minutes, instances in that VPC can resolve `db.example.com`, but calls to the company's public site `www.example.com` start failing with \"name not found\". The public hosted zone hasn't changed. What is the cause?"
+    choices:
+      - "The VPC's enableDnsHostnames attribute is still false, so the instances can't use private zones and fall back to stale cached public answers"
+      - "A security group on the instances blocks outbound UDP 53 to public DNS servers"
+      - "The private zone is now authoritative for example.com inside the VPC and returns NXDOMAIN for names it doesn't hold, without retrying public DNS"
+      - "Creating a private zone with the same name as the public zone replaced the public zone's four name servers at the registrar, breaking internet-wide resolution"
+    answerIndex: 2
+    explanation: "When an associated private zone matches the query name and doesn't contain the record, the VPC Resolver returns NXDOMAIN and doesn't retry public DNS. On the exam, the fix is to copy www into the private zone. Since November 2026, public DNS fallback on an ADVANCED-tier zone is another option. The DNS attributes can't be the cause, because db.example.com resolves through the same private zone. The instances query the VPC Resolver at base + 2, and security groups don't filter that traffic anyway. Each hosted zone has its own name servers, and creating a private zone doesn't touch the public zone's delegation."
+    relatedCards: [aws-045-c03]
+  - id: aws-045-q04
+    kind: free
+    prompt: "An EC2 instance in a VPC looks up `reports.example.com`. Explain, step by step, how the VPC Resolver decides where the answer comes from when the VPC may have a forwarding rule and/or associated private hosted zones. Then explain the trap this creates for split-view DNS."
+    modelAnswer: "The instance sends the query to the VPC Resolver at the VPC CIDR base + 2. If a Resolver forwarding rule covers the name, the rule wins and the query is forwarded. Any private zone for the same domain is ignored. Otherwise the Resolver looks for associated private hosted zones whose name equals the query name or is a parent of it, and picks the most specific one. If none matches, it resolves the name on public DNS as usual. If a zone matches but doesn't contain the name, it returns NXDOMAIN and doesn't try public DNS. The split-view trap: once a private example.com zone exists, every public-only record such as www returns NXDOMAIN inside the VPC. So you copy the needed public records into the private zone, or since late 2026 enable public DNS fallback on an ADVANCED-tier zone."
+    rubric:
+      - "States that a Resolver forwarding rule for the domain takes precedence over a private hosted zone"
+      - "States that among matching private zones the most specific one is used, and with no match the query goes to public DNS"
+      - "States that a name missing from a matching private zone returns NXDOMAIN with no public retry (by default)"
+      - "Explains the split-view consequence: public-only records must be copied into the private zone (or public DNS fallback enabled)"
+    relatedCards: [aws-045-c03, aws-045-c04, aws-045-c05]

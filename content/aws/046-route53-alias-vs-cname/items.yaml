@@ -1,0 +1,90 @@
+cards:
+  - id: aws-046-c01
+    kind: qa
+    front: "In Route 53, the bare domain `example.com` must point at an Application Load Balancer whose IPs change over time. Which record do you create?"
+    back: "An **alias A record** (plus an alias AAAA for IPv6) targeting the ALB. Route 53 resolves the ALB's current IPs itself and answers with A records."
+    extra: "A CNAME is impossible at the apex, and an A record with hard-coded IPs breaks when the ALB scales."
+  - id: aws-046-c02
+    kind: qa
+    front: "A Route 53 alias A record exists for `api.example.com`, and a client sends an AAAA query for that name. What happens, and how would a CNAME have behaved?"
+    back: "The alias **doesn't answer**, because an alias responds only when **both name and type** match the query. A CNAME redirects every query for its name, whatever the type."
+    extra: "That is why an IPv6-enabled CloudFront distribution or ALB needs two alias records: A and AAAA."
+  - id: aws-046-c03
+    kind: qa
+    front: "In Route 53, how is a query billed for a CNAME that points at another name hosted in Route 53, compared with an alias to an ELB?"
+    back: "The CNAME is billed as **two queries** (the CNAME answer plus the follow-up lookup). The alias to an AWS resource is **free**."
+    extra: "An alias to a non-alias record in the same zone is billed at the standard rate."
+  - id: aws-046-c04
+    kind: qa
+    front: "Can you set a 60-second TTL on a Route 53 alias record that points at a load balancer?"
+    back: "**No.** For an alias to an AWS resource, Route 53 uses the **resource's default TTL**. For an alias to another record in the same zone, it uses that record's TTL."
+  - id: aws-046-c05
+    kind: qa
+    front: "You run `dig` against a Route 53 alias record that targets CloudFront. What record type appears in the answer section?"
+    back: "**A** (or **AAAA**), the type you gave the alias. The alias property is visible only in the Route 53 console or API, such as `list-resource-record-sets`."
+  - id: aws-046-c06
+    kind: qa
+    front: "A Route 53 alias record points at an ALB with Evaluate Target Health = Yes. The ALB has two target groups: one has healthy targets, the other has only unhealthy targets. Is the alias healthy?"
+    back: "**Unhealthy.** An ALB or NLB counts as healthy only if **every target group that contains targets has at least one healthy target**."
+    extra: "A target group with no registered targets is also considered unhealthy."
+  - id: aws-046-c07
+    kind: qa
+    front: "In Route 53, what does Evaluate Target Health = Yes change on an alias record that uses the simple routing policy?"
+    back: "**Nothing.** With simple routing there is only one record to return, so Route 53 returns it whether or not the target is healthy."
+  - id: aws-046-c08
+    kind: qa
+    front: "You create a Route 53 alias `img.example.com` → a CloudFront distribution, but users get errors from CloudFront. Which distribution setting is required?"
+    back: "The distribution must list **`img.example.com` as an alternate domain name**. CloudFront only serves requests for names it has been configured with."
+    extra: "Two more CloudFront alias limits: you can't create one in a private hosted zone, and Evaluate Target Health can't be true."
+  - id: aws-046-c09
+    kind: qa
+    front: "You need `db.example.com` to point at an RDS endpoint, and `shop.example.com` at a SaaS host outside AWS. Which Route 53 record type fits both, and why not alias?"
+    back: "A **CNAME**. Alias targets are limited to supported AWS resources (RDS endpoints are not one of them) and records in the same hosted zone."
+  - id: aws-046-c10
+    kind: qa
+    front: "Why can a Route 53 weighted or failover record group contain only one alias to an S3 website bucket?"
+    back: "The record name must **equal the bucket name**, every record in the group has the same name, and **bucket names are globally unique**, so only one such bucket can exist."
+questions:
+  - id: aws-046-q01
+    kind: mcq
+    prompt: "A company serves its website from an internet-facing Application Load Balancer. Marketing wants users to reach the site at the bare domain example.com, hosted in Route 53. The solution must keep working when the ALB's IP addresses change and must keep DNS costs and operational overhead as low as possible. Which solution meets these requirements?"
+    choices:
+      - "Create a CNAME record for example.com whose value is the ALB's DNS name, with a TTL of 60 seconds"
+      - "Create an A record for example.com with the ALB's current IP addresses, and update it from a scheduled Lambda function"
+      - "Create an alias A record for example.com that targets the ALB, so Route 53 answers with the ALB's current IP addresses"
+      - "Place a Network Load Balancer with Elastic IP addresses in front of the ALB, and create an A record for example.com with those addresses"
+    answerIndex: 2
+    explanation: "An alias record at the apex returns the ALB's current addresses as A records, follows IP changes automatically, and alias queries to ELB are free. A CNAME can't exist at the zone apex, and CNAME queries are billed anyway. A Lambda function that keeps re-resolving the ALB is fragile and leaves stale IPs in caches between runs, and those queries are billed. An NLB with Elastic IPs in front of the ALB gives stable addresses, but it adds a load balancer to pay for and run, and queries to a plain A record are billed, whereas alias queries to ELB are free."
+    relatedCards: [aws-046-c01, aws-046-c03]
+  - id: aws-046-q02
+    kind: mcq
+    prompt: "A retailer hosts example.com in Route 53. It has moved its online store to a third-party SaaS platform, which gave it the hostname stores.partner-saas.net and says the IP addresses behind that name change frequently. Customers must reach the store at shop.example.com. Which solution has the LEAST operational overhead?"
+    choices:
+      - "Create an alias A record for shop.example.com and enter stores.partner-saas.net as the alias target"
+      - "Create a CNAME record for shop.example.com with the value stores.partner-saas.net"
+      - "Create an A record for shop.example.com with the IP addresses that stores.partner-saas.net resolves to today"
+      - "Create an S3 bucket named shop.example.com that redirects all requests to the SaaS store, then alias shop.example.com to the bucket's website endpoint"
+    answerIndex: 1
+    explanation: "A CNAME can point at any DNS name, at any provider. The partner's own DNS keeps the addresses current, and shop is a subdomain, so the apex restriction doesn't apply. An alias can target only supported AWS resources or records in the same hosted zone, so it can't reference an external hostname. Copying today's IPs breaks as soon as the partner changes them. An S3 redirect bucket would work over HTTP, but it adds a bucket and an extra HTTP hop to maintain, and S3 website endpoints don't serve HTTPS. That is far more overhead than one record."
+    relatedCards: [aws-046-c09]
+  - id: aws-046-q03
+    kind: mcq
+    prompt: "app.example.com uses two Route 53 weighted alias records, 50/50, pointing at ALBs in us-east-1 and eu-west-1. Both have Evaluate Target Health = Yes. A deployment in us-east-1 adds a second target group to that ALB's listener rules, but the new instances never pass their health checks. The original target group is still fully healthy. How does Route 53 respond to queries?"
+    choices:
+      - "It keeps answering 50/50, because the us-east-1 ALB still has healthy targets in its original target group and routes requests only to them"
+      - "It answers with the eu-west-1 ALB only, because the us-east-1 ALB is now considered unhealthy"
+      - "It keeps answering 50/50, because Evaluate Target Health checks only that the ALB itself is reachable, not its target groups"
+      - "It stops answering for app.example.com until both ALBs are healthy again"
+    answerIndex: 1
+    explanation: "With Evaluate Target Health, an ALB is healthy only if every target group that contains targets has at least one healthy target. The new group has only unhealthy targets, so the us-east-1 record is skipped and eu-west-1 receives all the traffic. A healthy original group isn't enough under that rule. Evaluate Target Health does look at target-group health, not just whether the load balancer is reachable. Route 53 never goes silent because a record is unhealthy: if every record in the group were unhealthy, it would treat them all as healthy and answer by weight."
+    relatedCards: [aws-046-c06]
+  - id: aws-046-q04
+    kind: free
+    prompt: "A colleague asks why Route 53 needs alias records at all when standard DNS already has CNAMEs. Explain how an alias query is answered differently from a CNAME query, give two practical advantages of alias, and name two situations where you must still use a CNAME (or a plain A record) instead."
+    modelAnswer: "With a CNAME, Route 53 returns only the other name, and the client's resolver must make a second lookup to get IP addresses. With an alias, Route 53 looks up the target, such as an ALB or CloudFront, internally and answers directly with A or AAAA records, so to DNS clients it is just an address record. Because of that, an alias can sit at the zone apex, where a CNAME is forbidden, and it follows the target's changing IPs automatically. Queries to AWS-resource aliases are also free, whereas a CNAME to a Route 53 name is billed as two queries. Alias only works for supported AWS resources and records in the same hosted zone. So a hostname outside AWS, or an RDS endpoint, needs a CNAME, and an EC2 instance gets a plain A record with an Elastic IP."
+    rubric:
+      - "Explains that a CNAME returns a name the resolver must look up again, while an alias makes Route 53 resolve the target internally and return A/AAAA records"
+      - "Names apex support as an alias advantage (a CNAME is not allowed at the zone apex)"
+      - "Names free queries to AWS targets and/or automatic tracking of the target's IP changes as an advantage"
+      - "Gives valid non-alias cases: external hostnames or RDS via CNAME, EC2 via an A record with an Elastic IP, or a target in another hosted zone"
+    relatedCards: [aws-046-c01, aws-046-c03, aws-046-c09]

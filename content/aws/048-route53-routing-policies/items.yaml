@@ -1,0 +1,90 @@
+cards:
+  - id: aws-048-c01
+    kind: qa
+    front: "Route 53 can return three web server IPs from either one simple record or three multivalue answer records. What does multivalue give you that simple doesn't?"
+    back: "**Per-record health checks**: multivalue returns only healthy IPs (up to **8** per answer), while simple returns every value, dead or alive."
+    extra: "AWS says multivalue is not a substitute for a load balancer. It is DNS-level load sharing."
+  - id: aws-048-c02
+    kind: qa
+    front: "All of your Route 53 multivalue answer records are unhealthy. What does Route 53 return?"
+    back: "**Up to 8 unhealthy records.** Returning something beats returning nothing, the same fail-open logic as the other policies."
+  - id: aws-048-c03
+    kind: cloze
+    front: "Two Route 53 weighted records have weights 1 and 255. The first receives {{c1::1/256}} of DNS answers."
+    back: "**1/256**: share = weight ÷ sum of weights in the group, and weights range from 0 to 255."
+  - id: aws-048-c04
+    kind: qa
+    front: "In Route 53 weighted routing, when does a record with weight 0 receive traffic, and what happens if every record has weight 0?"
+    back: "A weight-0 record is used **only when all non-zero records are unhealthy**. If **all** weights are 0, traffic is split **evenly**, so a group can't be switched off by accident."
+  - id: aws-048-c05
+    kind: qa
+    front: "Route 53 latency-based routing has records in us-west-2 and ap-southeast-1. How does it choose for a user in London, and can that choice change?"
+    back: "It uses AWS's **latency measurements between users and AWS Regions, gathered over time**, and picks the lowest. The choice **can change** week to week as internet routing changes."
+    extra: "For a non-AWS server, the real latency can differ from AWS's data, even if the server is in the same city as a Region."
+  - id: aws-048-c06
+    kind: qa
+    front: "With Route 53 geolocation routing, you have one record for North America and one for Canada. Which does a user in Toronto get?"
+    back: "**Canada.** When locations overlap, the **smallest geographic region** wins."
+  - id: aws-048-c07
+    kind: qa
+    front: "Your Route 53 geolocation records cover all seven continents, but you have no Default record. Why do some users still get no answer?"
+    back: "**Some IP addresses can't be mapped to any location**. Without a **Default** record, those queries get a \"no answer\" response."
+  - id: aws-048-c08
+    kind: qa
+    front: "With Route 53 geoproximity routing, server A is 150 km from a user and has bias +50, and server B is 100 km away with no bias. Which server gets the query?"
+    back: "**Server A.** Biased distance = 150 × (1 − 50/100) = **75 km**, which is less than B's 100 km."
+    extra: "Bias ranges from −99 to +99. Positive values grow the catchment area, negative values shrink it. AWS advises changing it in small steps."
+  - id: aws-048-c09
+    kind: qa
+    front: "A video company knows the CIDR ranges of a large ISP and wants that ISP's subscribers sent to a specific CDN endpoint. Which Route 53 routing policy fits?"
+    back: "**IP-based routing**: upload the ISP's CIDRs into a **CIDR location** inside a CIDR collection, and point a record at that location."
+    extra: "CIDRs can be up to /24 (IPv4) or /48 (IPv6), and the `*` location catches everything else. IP-based routing isn't supported in private hosted zones."
+  - id: aws-048-c10
+    kind: qa
+    front: "As of late 2026, which Route 53 routing policy keeps queries from a VPC on resources in the client's own Availability Zone, and what is its fallback order?"
+    back: "**AZ-affinity routing** (November 2026): it falls back **AZ ID → Zone Group → Region → Partition → Global**, skipping levels that are unhealthy or have no record."
+    extra: "It works only for queries that come through the VPC Resolver. Internet queries match only the Global record. It costs $2.40 per million queries, even in private zones. It is too new for the SAA-C03 question pool."
+questions:
+  - id: aws-048-q01
+    kind: mcq
+    prompt: "A company runs version 1 of its API behind an Application Load Balancer. It deploys version 2 behind a second ALB and wants about 10% of users to reach version 2 at first, raising the share gradually without code changes. Both versions must keep receiving traffic until the rollout ends. Which Route 53 configuration meets these requirements?"
+    choices:
+      - "Two multivalue answer alias records, one per ALB, each with Evaluate Target Health enabled so that only healthy load balancers are returned"
+      - "Two weighted alias records for the same name, one per ALB, with weights 90 and 10 that are adjusted step by step as the rollout progresses"
+      - "A failover pair with version 1 as PRIMARY and version 2 as SECONDARY, with Evaluate Target Health enabled on both records"
+      - "Two latency alias records tagged with the Regions of the two ALBs, so the faster version receives more of the users over time"
+    answerIndex: 1
+    explanation: "Weighted routing hands out answers in proportion to the weights, here 90/10, and changing a weight shifts the split with no code change. Multivalue picks healthy records at random, with no way to set a 10% share. A failover pair sends everything to the primary while it is healthy, so version 2 would get no traffic at all. Latency routing chooses by network latency to the Region, not by a percentage. If both ALBs are in one Region, it can't split them at all."
+    relatedCards: [aws-048-c03, aws-048-c04]
+  - id: aws-048-q02
+    kind: mcq
+    prompt: "A media company has licensing rights to stream a catalogue only in France and Belgium. Users there must reach the streaming endpoint. Users anywhere else, including users whose location can't be determined, must reach a \"not available in your region\" site. Which solution has the LEAST operational overhead?"
+    choices:
+      - "Geoproximity records with a large positive bias on the endpoint in eu-west-3 (Paris) so that it attracts only nearby users"
+      - "Latency records that point French and Belgian users at the Paris endpoint and everyone else at a US endpoint"
+      - "IP-based records with CIDR locations containing every French and Belgian ISP range, plus a default location for everyone else"
+      - "Geolocation records for France and Belgium plus a Default record for the not-available site"
+    answerIndex: 3
+    explanation: "Geolocation answers by the country the query comes from, using a location database that AWS maintains. The Default record catches every other country and IPs that can't be mapped. Geoproximity routes by distance, so users just across the border in Germany or Switzerland could be closer to Paris and would be let in. Latency routing ignores country entirely, and its choice changes as network conditions change. IP-based routing could work in theory, but you would have to collect and maintain every French and Belgian ISP range yourself, which is far more overhead than geolocation's managed mapping."
+    relatedCards: [aws-048-c06, aws-048-c07]
+  - id: aws-048-q03
+    kind: mcq
+    prompt: "An application runs in us-east-1 and us-west-2, with Route 53 sending each user to the nearer Region. us-east-1 has just been scaled up, and the team wants it to also serve users in the central United States who currently go to us-west-2, without changing the application. Which approach meets the requirement with the LEAST operational overhead?"
+    choices:
+      - "Use geoproximity routing and give the us-east-1 record a positive bias, raising it in small steps"
+      - "Switch to weighted routing and give us-east-1 a higher weight than us-west-2"
+      - "Add a geolocation record for each central US state pointing at us-east-1, and keep latency records for everyone else"
+      - "Add a health check to us-west-2 and invert it so that central US users fail over to us-east-1"
+    answerIndex: 0
+    explanation: "Geoproximity's bias enlarges a resource's catchment area. A positive bias on us-east-1 pulls in users nearer the boundary, such as the central states, and small steps avoid a sudden flood. Weighted routing ignores location, so it would send users from every part of the country to us-east-1 in proportion to the weights. A geolocation layer per state could work, but it needs many state records to create and maintain, and nesting latency under geolocation adds yet more records. An inverted health check would make us-west-2 unhealthy for everyone, not only central users."
+    relatedCards: [aws-048-c08]
+  - id: aws-048-q04
+    kind: free
+    prompt: "A global SaaS runs in three AWS Regions. The product team asks you to choose between latency, geolocation and geoproximity routing for its main hostname. Explain what each one bases its decision on, give one situation where each is the right choice, and name one pitfall of geolocation that you must design around."
+    modelAnswer: "Latency routing chooses the Region with the lowest measured network latency between the user and AWS, using data gathered over time, so the choice can change. It is right when performance is the only goal. Geolocation chooses by where the user is (continent, country or US state), with the most specific match winning. It is right for legal, licensing or language rules that are tied to a country. Geoproximity chooses the nearest resource by distance, adjusted by a bias from −99 to +99, so it is right when you want to deliberately shift more nearby traffic toward one Region without changing the app. The geolocation pitfall is that IPs that can't be mapped, and locations without a record, get no answer unless you create a Default record. All three can use health checks, and they rely on EDNS0 client-subnet for the user's real location when the resolver supports it."
+    rubric:
+      - "States that latency routing uses measured user-to-Region latency (performance), which can change over time"
+      - "States that geolocation routes by the user's location (continent/country/state) and fits compliance, licensing or localisation"
+      - "States that geoproximity routes by distance to the resource with an adjustable bias to shift traffic"
+      - "Names the missing Default record pitfall: unmapped IPs or uncovered locations get no answer"
+    relatedCards: [aws-048-c05, aws-048-c07, aws-048-c08]
