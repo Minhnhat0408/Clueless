@@ -1,87 +1,87 @@
 cards:
   - id: be-006-c01
     kind: qa
-    front: "Kết nối HTTPS mới qua TCP (sau DNS): với TLS 1.3 và với TLS 1.2, tổng cộng mất bao nhiêu round trip trước khi browser gửi được HTTP request?"
-    back: "**TLS 1.3: 2 RTT**, **TLS 1.2: 3 RTT** (TLS 1.3 bắt tay 1 RTT, TLS 1.2 tốn 2, cộng 1 RTT của TCP)."
-    extra: "HTTP/3 trên QUIC gộp bắt tay transport và TLS: 1 RTT."
+    front: "A new HTTPS connection over TCP (after DNS): with TLS 1.3 and with TLS 1.2, how many round trips in total before the browser can send the HTTP request?"
+    back: "**TLS 1.3: 2 RTTs**, **TLS 1.2: 3 RTTs** (the TLS 1.3 handshake takes 1 RTT, TLS 1.2 takes 2, plus 1 RTT for TCP)."
+    extra: "HTTP/3 over QUIC combines the transport and TLS handshakes: 1 RTT."
   - id: be-006-c02
     kind: qa
-    front: "Vì sao MDN khuyên đưa HTML và CSS khung trang vào khoảng 14 KB đầu tiên của response?"
-    back: "Vì **TCP slow start**: kết nối mới chỉ được gửi initial window khoảng 10 segment ≈ **14.600 byte** (RFC 6928) trong đợt đầu; phần dư phải chờ thêm RTT."
-    extra: "RFC 6928: min(10*MSS, max(2*MSS, 14600)), là giới hạn trên, không bắt buộc. Tính sau nén."
+    front: "Why does MDN advise fitting the HTML and the page-skeleton CSS into roughly the first 14 KB of the response?"
+    back: "Because of **TCP slow start**: a new connection may only send an initial window of about 10 segments ≈ **14,600 bytes** (RFC 6928) in the first flight; the rest has to wait extra RTTs."
+    extra: "RFC 6928: min(10*MSS, max(2*MSS, 14600)), an upper bound, not a requirement. Counted after compression."
   - id: be-006-c03
     kind: qa
-    front: "Trình duyệt gặp `<script src=\"app.js\">` không có async/defer giữa `<body>`. Điều gì xảy ra với việc parse HTML?"
-    back: "Parser **dừng lại**: phải tải app.js rồi chạy xong mới parse tiếp, nên phần HTML phía dưới chưa thể hiện."
+    front: "The browser hits `<script src=\"app.js\">` with no async/defer in the middle of `<body>`. What happens to HTML parsing?"
+    back: "The parser **stops**: it must download app.js and finish running it before parsing continues, so the HTML below can't appear yet."
   - id: be-006-c04
     kind: qa
-    front: "Script `defer` và script `async` khác nhau ở thời điểm chạy và thứ tự thế nào?"
-    back: "Cả hai tải song song với parse. **defer** chạy sau khi parse xong, **đúng thứ tự** trong tài liệu, trước `DOMContentLoaded`; **async** chạy **ngay khi tải xong**, không đảm bảo thứ tự."
-    extra: "`type=\"module\"` mặc định đã hành xử như defer."
+    front: "How do `defer` and `async` scripts differ in when they run and in what order?"
+    back: "Both download in parallel with parsing. **defer** runs after parsing finishes, **in document order**, before `DOMContentLoaded`; **async** runs **as soon as it's downloaded**, with no ordering guarantee."
+    extra: "`type=\"module\"` behaves like defer by default."
   - id: be-006-c05
     kind: qa
-    front: "CSS bên ngoài (`<link rel=stylesheet>`) có chặn việc parse HTML không? Nó chặn cái gì?"
-    back: "Không chặn parse HTML, nhưng **chặn render** (chưa vẽ khi chưa có CSS) và **chặn JavaScript chạy**, vì script có thể đọc style của phần tử."
+    front: "Does external CSS (`<link rel=stylesheet>`) block HTML parsing? What does it block?"
+    back: "It doesn't block HTML parsing, but it **blocks rendering** (nothing is painted without the CSS) and **blocks JavaScript execution**, because a script may read an element's styles."
   - id: be-006-c06
     kind: qa
-    front: "Trong browser, vì sao animate `transform` rẻ hơn animate `width`?"
-    back: "`transform` chỉ cần **composite** lại các layer; đổi `width` gây **layout** (reflow) rồi paint lại."
-    extra: "Pipeline: Style → Layout → Paint → Composite. Thay đổi càng ở bước sớm thì càng nhiều bước phía sau phải chạy lại."
+    front: "In a browser, why is animating `transform` cheaper than animating `width`?"
+    back: "`transform` only needs the layers to be **composited** again; changing `width` triggers **layout** (reflow) and then a repaint."
+    extra: "Pipeline: Style → Layout → Paint → Composite. The earlier the step a change hits, the more later steps must rerun."
   - id: be-006-c07
     kind: qa
-    front: "Vì sao một hàm JavaScript chạy 1,5 giây làm trang không phản hồi click, dù server không liên quan?"
-    back: "JS, style, layout, paint chủ yếu chạy trên **một main thread**, làm xong task này mới tới task khác; muốn mượt thì mỗi frame chỉ có ~**16,67 ms**."
+    front: "Why does a JavaScript function that runs for 1.5 seconds make the page ignore clicks, even though the server isn't involved?"
+    back: "JS, style, layout and paint mostly run on **one main thread**, which finishes one task before the next; for smoothness, each frame has only ~**16.67 ms**."
   - id: be-006-c08
     kind: qa
-    front: "File tĩnh build ra có hash trong tên (`app.8b2e44.js`). Backend nên trả `Cache-Control` gì, và vì sao an toàn?"
-    back: "`max-age=31536000, immutable`: nội dung đổi thì **URL đổi** (hash mới), nên bản cũ không bao giờ bị dùng nhầm."
+    front: "A built static file has a hash in its name (`app.8b2e44.js`). What `Cache-Control` should the backend return, and why is it safe?"
+    back: "`max-age=31536000, immutable`: when the content changes, **the URL changes** (new hash), so a stale copy is never used by mistake."
   - id: be-006-c09
     kind: qa
-    front: "`Cache-Control: no-cache` trên HTML nghĩa là browser không được lưu response, đúng không?"
-    back: "Sai. `no-cache` **cho lưu** nhưng phải **revalidate với server trước mỗi lần dùng**; cấm lưu hẳn là `no-store`."
-    extra: "Dữ liệu cá nhân sau login nên thêm `private` để cache dùng chung (CDN, proxy) không lưu."
+    front: "`Cache-Control: no-cache` on HTML means the browser must not store the response, right?"
+    back: "Wrong. `no-cache` **allows storing** but requires **revalidation with the server before every use**; forbidding storage entirely is `no-store`."
+    extra: "Personal data after login should also get `private`, so shared caches (CDNs, proxies) don't store it."
 
 questions:
   - id: be-006-q01
     kind: mcq
-    prompt: "Trang có 3 file JS: vendor.js, app.js (dùng hàm của vendor.js), analytics.js (độc lập). Cách gắn nào vừa không chặn parse vừa giữ đúng thứ tự cần thiết?"
+    prompt: "A page has 3 JS files: vendor.js, app.js (uses functions from vendor.js), and analytics.js (independent). Which setup avoids blocking the parser while keeping the order that matters?"
     choices:
-      - "vendor.js và app.js dùng `defer`, analytics.js dùng `async`"
-      - "Cả ba dùng `async` để không file nào chặn parser"
-      - "Cả ba không có thuộc tính, đặt trong `<head>` để chắc chắn chạy đúng thứ tự"
-      - "vendor.js dùng `async`, app.js dùng `defer`"
+      - "vendor.js and app.js use `defer`, analytics.js uses `async`"
+      - "All three use `async` so none of them blocks the parser"
+      - "All three have no attribute and sit in `<head>` to guarantee the right order"
+      - "vendor.js uses `async`, app.js uses `defer`"
     answerIndex: 0
-    explanation: "`defer` chạy theo thứ tự tài liệu sau khi parse xong, nên app.js chắc chắn chạy sau vendor.js; analytics độc lập nên `async` là hợp. Cả ba `async` không đảm bảo thứ tự, app.js có thể chạy trước vendor.js. Không thuộc tính trong `<head>` chặn parser. Trộn async cho vendor và defer cho app cũng không đảm bảo vendor xong trước, vì async không có thứ tự với defer."
+    explanation: "`defer` runs in document order after parsing finishes, so app.js is guaranteed to run after vendor.js; analytics is independent, so `async` fits. All-`async` gives no ordering guarantee, so app.js may run before vendor.js. No attribute in `<head>` blocks the parser. Mixing async for vendor and defer for app doesn't guarantee vendor finishes first either, since async has no ordering relative to defer."
     relatedCards: [be-006-c03, be-006-c04]
   - id: be-006-q02
     kind: mcq
-    prompt: "API trả response trong 30 ms nhưng người dùng ở xa (RTT 150 ms) mở trang lần đầu qua HTTPS (TLS 1.2) thấy chậm. Phần nào thường chiếm nhiều thời gian nhất trước khi byte HTML đầu tiên về?"
+    prompt: "The API responds in 30 ms, but a distant user (RTT 150 ms) opening the page for the first time over HTTPS (TLS 1.2) finds it slow. Which part usually takes the most time before the first HTML byte arrives?"
     choices:
-      - "Các round trip mở kết nối TCP + TLS 1.2"
-      - "Thời gian server xử lý 30 ms cộng thời gian query database"
-      - "Thời gian browser parse CSS và dựng CSSOM trước khi vẽ"
-      - "Thời gian GPU composite các layer lên màn hình"
+      - "The round trips to open the TCP + TLS 1.2 connection"
+      - "The server's 30 ms of processing plus database query time"
+      - "The browser parsing CSS and building the CSSOM before painting"
+      - "The GPU compositing layers onto the screen"
     answerIndex: 0
-    explanation: "Kết nối mới với TLS 1.2 cần 3 RTT trước khi gửi request (MDN), tức khoảng 450 ms, chưa kể DNS và RTT của chính request. Server 30 ms là phần nhỏ. Parse CSS và composite diễn ra sau khi byte đầu đã về."
+    explanation: "A new connection with TLS 1.2 needs 3 RTTs before sending the request (MDN), about 450 ms, not counting DNS and the request's own RTT. The server's 30 ms is the small part. CSS parsing and compositing happen after the first byte has arrived."
     relatedCards: [be-006-c01]
   - id: be-006-q03
     kind: mcq
-    prompt: "Sau mỗi lần deploy, người dùng vẫn chạy JS cũ vì file `/static/app.js` được trả với `Cache-Control: max-age=86400`. Cách sửa đúng nhất?"
+    prompt: "After every deploy, users keep running old JS because `/static/app.js` is served with `Cache-Control: max-age=86400`. What's the best fix?"
     choices:
-      - "Hash trong tên file + cache lâu, immutable; HTML để `no-cache`"
-      - "Đặt `no-store` cho mọi file tĩnh để browser luôn tải bản mới nhất"
-      - "Giữ nguyên, bảo người dùng xoá cache"
-      - "Đặt `max-age=31536000, immutable` cho `/static/app.js` giữ nguyên tên"
+      - "A hash in the file name + long, immutable caching; serve the HTML with `no-cache`"
+      - "Set `no-store` on all static files so the browser always fetches the latest version"
+      - "Leave it and tell users to clear their cache"
+      - "Set `max-age=31536000, immutable` on `/static/app.js`, keeping the same name"
     answerIndex: 0
-    explanation: "Hash trong tên làm URL đổi khi nội dung đổi, còn HTML được revalidate mỗi lần nên luôn trỏ tới URL mới. `no-store` cho mọi file tĩnh sửa được lỗi nhưng bắt tải lại mọi thứ mỗi lần. Cache 1 năm mà giữ nguyên tên còn làm lỗi tệ hơn."
+    explanation: "A hash in the name changes the URL when the content changes, and the HTML is revalidated every time so it always points at the new URL. `no-store` on all static files fixes the bug but forces everything to be re-downloaded every time. Caching for a year while keeping the same name makes the bug even worse."
     relatedCards: [be-006-c08, be-006-c09]
   - id: be-006-q04
     kind: free
-    prompt: "Một PM hỏi: \"Server trả HTML trong 40 ms mà sao trang vẫn trắng gần 2 giây?\" Hãy giải thích những gì xảy ra trong browser từ lúc gõ URL tới lúc pixel hiện lên, và chỉ ra 2 việc phía backend có thể làm."
-    modelAnswer: "Trước khi request đi, browser phải DNS lookup, rồi TCP handshake 1 RTT và TLS handshake (1 RTT với TLS 1.3), nên với RTT cao riêng phần kết nối đã tốn vài trăm ms. Khi HTML về, slow start chỉ cho khoảng 14 KB đầu đến trong đợt đầu; browser parse HTML thành DOM, nhưng CSS chặn render và script không defer/async chặn parser, mỗi file lại cần tải thêm. Sau đó style, layout, paint, composite chạy trên main thread, và JS nặng chặn thêm. Backend có thể: đặt Cache-Control đúng (file tĩnh có hash cache lâu + immutable) để lần sau không tải lại, giảm payload (nén, không nhúng JSON lớn, HTML + CSS khung trong 14 KB đầu), giảm số hostname và tái dùng kết nối."
+    prompt: "A PM asks: \"The server returns the HTML in 40 ms, so why is the page blank for almost 2 seconds?\" Explain what happens in the browser from typing the URL to pixels appearing, and point out 2 things the backend can do."
+    modelAnswer: "Before the request goes out, the browser must do a DNS lookup, then a TCP handshake (1 RTT) and a TLS handshake (1 RTT with TLS 1.3), so with a high RTT the connection setup alone costs hundreds of ms. When the HTML arrives, slow start lets only about the first 14 KB through in the first flight; the browser parses the HTML into the DOM, but CSS blocks rendering and scripts without defer/async block the parser, and each file needs its own download. Then style, layout, paint and composite run on the main thread, and heavy JS blocks it further. The backend can: set the right Cache-Control (hashed static files cached long + immutable) so they aren't re-downloaded next time, shrink the payload (compression, no large embedded JSON, HTML + skeleton CSS within the first 14 KB), and reduce the number of hostnames and reuse connections."
     rubric:
-      - "Nêu được chi phí thiết lập kết nối: DNS + TCP 1 RTT + TLS trước khi request đi"
-      - "Nêu được CSS chặn render và/hoặc script không defer/async chặn parser"
-      - "Nêu được pipeline Style/Layout/Paint trên main thread hoặc JS nặng chặn main thread"
-      - "Đề xuất ít nhất 2 việc backend cụ thể: cache header đúng, giảm payload/nén/14 KB, ít hostname/tái dùng kết nối"
+      - "States the connection setup cost: DNS + TCP 1 RTT + TLS before the request goes out"
+      - "States that CSS blocks rendering and/or scripts without defer/async block the parser"
+      - "States the Style/Layout/Paint pipeline on the main thread, or that heavy JS blocks the main thread"
+      - "Proposes at least 2 concrete backend actions: correct cache headers, smaller payload/compression/14 KB, fewer hostnames/connection reuse"
     relatedCards: [be-006-c01, be-006-c02, be-006-c05]

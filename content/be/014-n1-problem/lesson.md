@@ -1,7 +1,7 @@
 ---
 id: be-014-n1-problem
 domain: be
-title: "N+1 query: vì sao 1 trang gọi 101 câu SQL"
+title: "The N+1 query problem: why one page sends 101 SQL queries"
 order: 14
 section: Relational Databases
 roadmap: https://roadmap.sh/backend
@@ -14,16 +14,16 @@ sources:
   - https://docs.djangoproject.com/en/5.2/faq/models/
   - https://docs.djangoproject.com/en/5.2/topics/testing/tools/
 preQuestions:
-  - "Trang danh sách hiện 100 bài viết kèm tên tác giả. Code ORM chỉ có một vòng `for` và một dòng `post.author.name`. Nó gửi bao nhiêu câu SQL xuống database: 1, 2 hay 101?"
-  - "Mỗi câu SQL chỉ mất 0,2 ms trong database. Vậy 101 câu đó có nhanh không, nếu mỗi lần đi-về mạng giữa app và database tốn 1 ms?"
+  - "A list page shows 100 posts with their author names. The ORM code has just one `for` loop and one line `post.author.name`. How many SQL queries does it send to the database: 1, 2 or 101?"
+  - "Each SQL query takes only 0.2 ms inside the database. Are those 101 queries fast, if each network round trip between the app and the database costs 1 ms?"
 ---
-# N+1 query: vì sao 1 trang gọi 101 câu SQL
+# The N+1 query problem: why one page sends 101 SQL queries
 
-## Vấn đề: một dòng code vô hại
+## The problem: one harmless-looking line of code
 
-**ORM** (Object-Relational Mapper: thư viện ánh xạ bảng thành object, như ActiveRecord, Django ORM, Hibernate, GORM, Prisma; xem [[be-058-orms|bài ORM]]) cho phép viết `book.author.last_name` như thể `author` là một field có sẵn trong RAM. Thực ra phần lớn ORM mặc định **lazy loading**: chỉ khi code *chạm* vào `book.author`, ORM mới gửi một câu SQL để lấy author đó.
+An **ORM** (Object-Relational Mapper: a library that maps tables to objects, such as ActiveRecord, Django ORM, Hibernate, GORM, Prisma; see [[be-058-orms|the ORM lesson]]) lets you write `book.author.last_name` as if `author` were a field already sitting in RAM. In reality, most ORMs default to **lazy loading**: only when the code *touches* `book.author` does the ORM send a SQL query to fetch that author.
 
-Ví dụ chính thức trong Rails Guides:
+The official example from the Rails Guides:
 
 ```ruby
 books = Book.limit(10)
@@ -32,7 +32,7 @@ books.each do |book|
 end
 ```
 
-Câu đầu lấy 10 book. Rồi mỗi vòng lặp chạm `book.author` một lần ⇒ thêm 10 câu. Rails Guides ghi rõ: tổng cộng **1 + 10 = 11 query**. Tổng quát: lấy danh sách N phần tử (1 query) rồi lấy dữ liệu liên quan của từng phần tử (N query) ⇒ **N+1**. Thực ra nên đọc là "1 + N" nhưng tên gọi đã thành quen.
+The first query fetches 10 books. Then each loop iteration touches `book.author` once ⇒ 10 more queries. The Rails Guides spell it out: **1 + 10 = 11 queries** in total. In general: fetch a list of N items (1 query), then fetch related data for each item (N queries) ⇒ **N+1**. Strictly it should read "1 + N", but the name has stuck.
 
 ```mermaid
 sequenceDiagram
@@ -40,88 +40,88 @@ sequenceDiagram
   participant DB
   App->>DB: SELECT books LIMIT 10
   DB-->>App: 10 rows
-  loop mỗi book
+  loop each book
     App->>DB: SELECT author WHERE id = book.author_id
     DB-->>App: 1 row
   end
 ```
 
-## Vì sao nó chậm: round-trip, không phải SQL
+## Why it's slow: round trips, not SQL
 
-Mỗi câu SQL riêng lẻ trong N+1 thường **rất nhanh**: tra theo primary key, có sẵn B-tree index, vài page. Cái chậm là **round-trip**: một lần app gửi query qua mạng, database parse, lên plan, chạy, gửi kết quả về, app nhận và giải mã. Các query trong vòng lặp chạy **tuần tự**: câu sau chỉ gửi khi câu trước đã về.
+Each individual SQL query in an N+1 is usually **very fast**: a primary-key lookup, an existing B-tree index, a few pages. What's slow is the **round trip**: the app sends a query over the network, the database parses it, plans it, runs it, sends the result back, and the app receives and decodes it. The queries in the loop run **sequentially**: the next one is sent only after the previous one returns.
 
-Phép tính minh hoạ, với **giả định** mỗi round-trip tốn khoảng 1 ms (con số thật tuỳ mạng và hạ tầng):
+An illustrative calculation, **assuming** each round trip costs about 1 ms (the real number depends on your network and infrastructure):
 
-| Cách | Số query | Thời gian ước tính |
+| Approach | Queries | Estimated time |
 |---|---|---|
 | N+1, N = 10 | 11 | ~11 ms |
 | N+1, N = 100 | 101 | ~101 ms |
-| N+1, N = 1.000 | 1.001 | ~1 giây |
-| Batch (2 query) | 2 | ~2 ms, gần như không đổi theo N |
+| N+1, N = 1,000 | 1,001 | ~1 second |
+| Batch (2 queries) | 2 | ~2 ms, nearly constant in N |
 
-Ba điểm rút ra:
+Three takeaways:
 
-1. Chi phí **tăng tuyến tính theo N**. Lúc dev với 5 dòng seed thì không ai thấy; lên production với 1.000 dòng thì trang chậm hẳn.
-2. Database bị **gánh số lượng câu**, không phải độ khó của câu: 100 user cùng mở trang = 100 × 101 query.
-3. **N+1 lồng nhau** còn tệ hơn: post → comments → author của mỗi comment là 1 + N + (N × M) query.
+1. The cost **grows linearly with N**. In development with 5 seed rows nobody notices; in production with 1,000 rows the page gets clearly slow.
+2. The database is burdened by the **number of queries**, not their difficulty: 100 users opening the page at once = 100 × 101 queries.
+3. **Nested N+1** is even worse: post → comments → each comment's author is 1 + N + (N × M) queries.
 
-## Cách thấy nó: đọc query log
+## How to see it: read the query log
 
-N+1 không báo lỗi; cách duy nhất là **đếm query**. Dấu hiệu nhận ra trong log: **cùng một câu SQL lặp lại liên tục, chỉ khác tham số**.
+N+1 raises no error; the only way to find it is to **count queries**. The telltale sign in the log: **the same SQL statement repeating over and over, differing only in its parameters**.
 
-- **Log của ORM**: Rails in mọi câu SQL ra log ở môi trường development; Django có `connection.queries` khi `DEBUG=True` (danh sách mọi câu SQL kèm thời gian).
-- **Log của database**: trong PostgreSQL, `log_statement = 'all'` ghi mọi câu (mặc định là `none`), `log_min_duration_statement = 0` ghi thời gian của mọi câu (mặc định `-1` là tắt). Cả hai cần quyền superuser hoặc quyền `SET` phù hợp. Chỉ bật trên máy dev hoặc tạm thời: log mọi câu trên production rất nặng.
-- **Chặn từ gốc**: Rails có `strict_loading`, khi bật thì chạm vào association chưa nạp sẽ ném `ActiveRecord::StrictLoadingViolationError` thay vì âm thầm query.
+- **ORM logs**: Rails prints every SQL statement to the log in development; Django has `connection.queries` when `DEBUG=True` (a list of every SQL statement with its timing).
+- **Database logs**: in PostgreSQL, `log_statement = 'all'` logs every statement (the default is `none`), and `log_min_duration_statement = 0` logs the duration of every statement (the default `-1` disables it). Both need superuser or the appropriate `SET` privilege. Only enable them on a dev machine or temporarily: logging every statement in production is very heavy.
+- **Block it at the source**: Rails has `strict_loading`; when enabled, touching an association that wasn't loaded raises `ActiveRecord::StrictLoadingViolationError` instead of silently querying.
 
-Log minh hoạ của một N+1 (không phải output thật):
+An illustrative N+1 log (not real output):
 
 ```text
 SELECT * FROM books LIMIT 10
 SELECT * FROM authors WHERE id = 3 LIMIT 1
 SELECT * FROM authors WHERE id = 7 LIMIT 1
-SELECT * FROM authors WHERE id = 3 LIMIT 1   <- trùng, vẫn hỏi lại
-... (thêm 7 câu gần như y hệt)
+SELECT * FROM authors WHERE id = 3 LIMIT 1   <- duplicate, still asked again
+... (7 more nearly identical queries)
 ```
 
-## Cách chữa 1: JOIN (eager loading trong một câu)
+## Fix 1: JOIN (eager loading in one query)
 
-Gộp tất cả vào **một** query bằng JOIN (cơ chế JOIN xem [[be-012-relational-databases|bài Relational Database]]):
+Combine everything into **one** query with a JOIN (for how JOINs work, see [[be-012-relational-databases|the Relational Databases lesson]]):
 
-- Rails: `Book.eager_load(:author)` sinh `... FROM books LEFT OUTER JOIN authors ON authors.id = books.author_id`.
-- Django: `select_related("author")`. Tài liệu Django mô tả: tạo SQL join, đưa cột của object liên quan vào `SELECT`, kết quả là **một query phức tạp hơn** nhưng về sau chạm FK không cần query nữa.
+- Rails: `Book.eager_load(:author)` generates `... FROM books LEFT OUTER JOIN authors ON authors.id = books.author_id`.
+- Django: `select_related("author")`. The Django docs describe it: it creates an SQL join and includes the related object's columns in the `SELECT`, resulting in **a more complex single query**, but later FK access needs no further queries.
 
-Trade-off: JOIN theo quan hệ **to-many** (một author có nhiều book) làm **phình kết quả**: dữ liệu của author bị lặp lại trên mỗi dòng book. Chính vì vậy Django **giới hạn `select_related` ở quan hệ single-valued** (foreign key và one-to-one).
+The trade-off: a JOIN over a **to-many** relationship (one author has many books) **bloats the result**: the author's data is repeated on every book row. That's exactly why Django **limits `select_related` to single-valued relationships** (foreign key and one-to-one).
 
-## Cách chữa 2: batch bằng `IN (...)`
+## Fix 2: batch with `IN (...)`
 
-Lấy danh sách trước, gom mọi id liên quan, rồi hỏi **một lần**:
+Fetch the list first, collect all the related ids, then ask **once**:
 
 ```sql
 SELECT * FROM books LIMIT 10;
 SELECT * FROM authors WHERE id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 ```
 
-Đây chính là SQL mà Rails Guides cho thấy khi dùng `Book.includes(:author).limit(10)`: **2 query thay vì 11**. ORM tự "ghép" kết quả lại trong bộ nhớ theo `author_id`.
+This is exactly the SQL the Rails Guides show for `Book.includes(:author).limit(10)`: **2 queries instead of 11**. The ORM "stitches" the results together in memory by `author_id`.
 
-- Rails: `preload` luôn dùng query riêng cho mỗi association; `includes` tự chọn giữa query riêng và `LEFT OUTER JOIN` tuỳ query.
-- Django: `prefetch_related` làm một lookup riêng cho mỗi quan hệ rồi **"join" trong Python**, dùng được cả many-to-many và reverse FK. Ví dụ trong tài liệu Django: `Pizza.objects.prefetch_related("toppings")` giảm từ một query mỗi pizza xuống **2 query**.
+- Rails: `preload` always uses a separate query per association; `includes` chooses between separate queries and a `LEFT OUTER JOIN` depending on the query.
+- Django: `prefetch_related` does a separate lookup for each relationship and then **"joins" in Python**, which works for many-to-many and reverse FKs too. The Django docs' example: `Pizza.objects.prefetch_related("toppings")` goes from one query per pizza down to **2 queries**.
 
-Số query bây giờ là **1 + số loại quan hệ**, không còn phụ thuộc N. Với danh sách cực lớn, danh sách `IN` rất dài cũng có giới hạn (tuỳ engine/driver), lúc đó chia batch hoặc phân trang.
+The query count is now **1 + the number of relationship types**, no longer dependent on N. For huge lists, a very long `IN` list has limits too (engine/driver-dependent); then split into batches or paginate.
 
-## Cách chữa 3: DataLoader, khi không biết trước cần gì
+## Fix 3: DataLoader, when you don't know up front what you'll need
 
-Trong GraphQL (xem [[be-018-graphql|bài GraphQL]]), mỗi field có resolver riêng: resolver `Book.author` chạy một lần cho mỗi book, nên N+1 xuất hiện tự nhiên và code không biết trước toàn cảnh để gọi `includes`. **DataLoader** chữa bằng cách gom lại:
+In GraphQL (see [[be-018-graphql|the GraphQL lesson]]), every field has its own resolver: the `Book.author` resolver runs once per book, so N+1 arises naturally and the code has no overall view from which to call `includes`. **DataLoader** fixes this by batching:
 
-1. Mỗi resolver gọi `authorLoader.load(id)` và nhận một Promise, chưa query ngay.
-2. DataLoader **gom mọi lời gọi `load` trong cùng một "frame of execution"** (một tick của event loop).
-3. Hết tick, nó gọi **batch function** một lần với mảng id, ví dụ `[3, 7, 9]`; batch function chạy `WHERE id IN (...)`.
-4. Hợp đồng: batch function nhận mảng key, trả Promise của mảng value **cùng độ dài và cùng thứ tự** với mảng key.
+1. Each resolver calls `authorLoader.load(id)` and gets a Promise back; no query yet.
+2. DataLoader **collects every `load` call within the same "frame of execution"** (one tick of the event loop).
+3. At the end of the tick, it calls the **batch function** once with the array of ids, e.g. `[3, 7, 9]`; the batch function runs `WHERE id IN (...)`.
+4. The contract: the batch function takes an array of keys and returns a Promise of an array of values **of the same length and in the same order** as the keys.
 
-DataLoader còn **cache** theo key: hỏi author 3 hai lần chỉ tốn một lần. Cache này là memoization **theo request**: tài liệu khuyên tạo DataLoader mới cho mỗi request, vì user khác nhau có quyền truy cập khác nhau.
+DataLoader also **caches** by key: asking for author 3 twice costs only one fetch. That cache is **per-request** memoization: the docs recommend creating a new DataLoader for each request, because different users have different access permissions.
 
-## Tự đếm query: ví dụ chạy được
+## Count the queries yourself: a runnable example
 
-Python có sẵn `sqlite3`; `set_trace_callback` ghi lại mọi câu SQL, giống query log. Lưu thành `n1.py` rồi chạy `python3 n1.py`:
+Python ships with `sqlite3`; `set_trace_callback` records every SQL statement, like a query log. Save as `n1.py` and run `python3 n1.py`:
 
 ```python
 import sqlite3
@@ -134,15 +134,15 @@ db.executemany("INSERT INTO authors VALUES (?, ?)", [(i, f"Author {i}") for i in
 db.executemany("INSERT INTO books VALUES (?, ?, ?)", [(i, f"Book {i}", (i % 10) + 1) for i in range(1, 101)])
 
 queries = []
-db.set_trace_callback(queries.append)   # ghi lại mọi câu SQL được gửi
+db.set_trace_callback(queries.append)   # record every SQL statement sent
 
-# N+1: 1 câu lấy books, rồi 1 câu cho mỗi book
+# N+1: 1 query for books, then 1 query per book
 books = db.execute("SELECT id, title, author_id FROM books").fetchall()
 for _, title, author_id in books:
     db.execute("SELECT name FROM authors WHERE id = ?", (author_id,)).fetchone()
 print("N+1:", len(queries), "queries")
 
-# Batch: 1 câu lấy books, 1 câu IN (...) cho mọi author
+# Batch: 1 query for books, 1 IN (...) query for all authors
 queries.clear()
 books = db.execute("SELECT id, title, author_id FROM books").fetchall()
 ids = sorted({a for _, _, a in books})
@@ -151,23 +151,23 @@ authors = dict(db.execute(f"SELECT id, name FROM authors WHERE id IN ({marks})",
 print("Batch:", len(queries), "queries")
 ```
 
-Output (chạy thật):
+Output (real run):
 
 ```text
 N+1: 101 queries
 Batch: 2 queries
 ```
 
-SQLite chạy trong cùng process nên không có mạng: ở đây chỉ thấy *số* query. Với database qua mạng, mỗi query trong 101 câu kia còn cộng thêm một round-trip.
+SQLite runs inside the same process, so there's no network: here you only see the *number* of queries. With a database over the network, each of those 101 queries also adds a round trip.
 
-## Khi nào chữa, chữa bằng gì
+## When to fix it, and with what
 
-- Hiển thị danh sách kèm dữ liệu liên quan to-one (book → author): JOIN hoặc `includes` đều ổn.
-- Quan hệ to-many (author → books) hoặc nhiều tầng: batch `IN` (`preload`/`prefetch_related`) để tránh phình kết quả.
-- Resolver độc lập (GraphQL, service gọi service khác): DataLoader hoặc endpoint batch.
-- Không phải mọi lazy load là lỗi: lấy **một** object rồi chạm một association chỉ là 2 query, không có N.
+- Showing a list with to-one related data (book → author): JOIN or `includes` are both fine.
+- To-many relationships (author → books) or several levels deep: batch with `IN` (`preload`/`prefetch_related`) to avoid bloated results.
+- Independent resolvers (GraphQL, a service calling another service): DataLoader or a batch endpoint.
+- Not every lazy load is a bug: fetching **one** object and touching one association is just 2 queries, with no N.
 
-Muốn chắc chắn đã chữa xong thì **đo lại**: đếm query trong log trước và sau, hoặc viết test assert số query (Django có `assertNumQueries`).
+To be sure you've fixed it, **measure again**: count queries in the log before and after, or write a test asserting the query count (Django has `assertNumQueries`).
 
 ## Roadmap.sh
 

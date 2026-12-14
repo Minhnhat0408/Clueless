@@ -1,7 +1,7 @@
 ---
 id: be-012-relational-databases
 domain: be
-title: "Relational Database: bảng, khoá, chuẩn hoá và JOIN"
+title: "Relational databases: tables, keys, normalization and JOINs"
 order: 12
 section: Relational Databases
 roadmap: https://roadmap.sh/backend
@@ -12,115 +12,115 @@ sources:
   - https://en.wikipedia.org/wiki/Third_normal_form
   - https://learn.microsoft.com/en-us/office/troubleshoot/access/database-normalization-description
 preQuestions:
-  - "Bảng `orders` lưu luôn `customer_city` trong mỗi đơn. Khách An có 500 đơn rồi chuyển nhà: phải sửa bao nhiêu dòng, và nếu sửa sót một dòng thì sao?"
-  - "`customers` có 3 người, `orders` có 3 đơn nhưng người thứ ba chưa mua gì. `customers JOIN orders` trả về mấy dòng, còn `LEFT JOIN` trả về mấy dòng?"
+  - "The `orders` table stores `customer_city` in every order. Customer Anna has 500 orders and then moves: how many rows must be updated, and what happens if one is missed?"
+  - "`customers` has 3 people and `orders` has 3 orders, but the third person hasn't bought anything. How many rows does `customers JOIN orders` return, and how many does `LEFT JOIN` return?"
 ---
-# Relational Database: bảng, khoá, chuẩn hoá và JOIN
+# Relational databases: tables, keys, normalization and JOINs
 
-## Vấn đề: dữ liệu lặp lại thì sẽ lệch nhau
+## The problem: repeated data drifts apart
 
-Thử lưu đơn hàng trong một bảng duy nhất có cột `customer_name`, `customer_city`, `total`. Khách An có 500 đơn thì thành phố của An bị chép 500 lần; An chuyển nhà là phải sửa 500 dòng. Sửa sót một dòng là database "nói" hai điều trái ngược nhau về cùng một người, và không ai biết dòng nào đúng. Đây gọi là **update anomaly** (dị thường khi cập nhật).
+Try storing orders in a single table with columns `customer_name`, `customer_city`, `total`. If customer Anna has 500 orders, Anna's city is copied 500 times; when Anna moves, you have to update 500 rows. Miss one and the database "says" two contradictory things about the same person, and nobody knows which row is right. This is called an **update anomaly**.
 
-**Relational database** (PostgreSQL, MySQL, SQLite, Oracle, SQL Server) giải quyết bằng một ý rất đơn giản: **mỗi sự thật chỉ lưu đúng một chỗ**, và các chỗ đó trỏ tới nhau bằng **khoá**.
+A **relational database** (PostgreSQL, MySQL, SQLite, Oracle, SQL Server) solves this with one very simple idea: **store each fact in exactly one place**, and let those places point to each other with **keys**.
 
-## Các khái niệm nền
+## The basic concepts
 
-- **Table** (lý thuyết gọi là *relation*) gồm các **row** (một thực thể, như khách An) và **column** (một thuộc tính có kiểu cố định, như `city TEXT`).
-- **Schema**: bản mô tả bảng nào có cột nào, kiểu gì, ràng buộc gì. Database **cưỡng chế** schema: chèn chữ vào cột `INTEGER` sẽ bị từ chối (tuỳ engine: SQLite lỏng hơn về kiểu, MySQL ngoài strict mode thì ép kiểu kèm warning).
-- **Primary key (PK)**: cột (hoặc nhóm cột) định danh duy nhất mỗi dòng. Theo tài liệu PostgreSQL, PK đòi hỏi giá trị vừa **unique** vừa **not null**, và khai báo PK sẽ **tự tạo một unique B-tree index** trên cột đó. Đó là lý do tìm theo id luôn nhanh: xem [[be-01-database-indexes|bài Index & B-tree]].
-- **Foreign key (FK)**: cột ở bảng này phải khớp giá trị của một dòng có thật ở bảng khác. PostgreSQL gọi đây là giữ **referential integrity** (toàn vẹn tham chiếu): không thể có `orders.customer_id = 99` nếu không có customer 99.
+- A **table** (a *relation* in theory) is made of **rows** (one entity, such as customer Anna) and **columns** (one attribute with a fixed type, such as `city TEXT`).
+- **Schema**: the description of which tables have which columns, of which types, with which constraints. The database **enforces** the schema: inserting text into an `INTEGER` column is rejected (engine-dependent: SQLite is looser about types, and MySQL outside strict mode coerces with a warning).
+- **Primary key (PK)**: the column (or group of columns) that uniquely identifies each row. Per the PostgreSQL docs, a PK requires values to be both **unique** and **not null**, and declaring one **automatically creates a unique B-tree index** on it. That's why lookups by id are always fast: see [[be-01-database-indexes|the Index & B-tree lesson]].
+- **Foreign key (FK)**: a column in one table whose value must match a row that actually exists in another table. PostgreSQL calls this maintaining **referential integrity**: you can't have `orders.customer_id = 99` if customer 99 doesn't exist.
 
 ```mermaid
 flowchart LR
   C["customers: id PK, name, city"]
   O["orders: id PK, customer_id FK, total"]
-  O -->|"customer_id trỏ tới customers.id"| C
+  O -->|"customer_id points to customers.id"| C
 ```
 
-Quan hệ trên là **one-to-many**: một customer có nhiều order, mỗi order thuộc đúng một customer. FK luôn nằm ở phía "many". Quan hệ **many-to-many** (một order nhiều sản phẩm, một sản phẩm trong nhiều order) cần một bảng trung gian, ví dụ `order_items(order_id, product_id, qty)`, với PK là cặp `(order_id, product_id)`.
+The relationship above is **one-to-many**: one customer has many orders, each order belongs to exactly one customer. The FK always lives on the "many" side. A **many-to-many** relationship (one order has many products, one product appears in many orders) needs a junction table, e.g. `order_items(order_id, product_id, qty)`, whose PK is the pair `(order_id, product_id)`.
 
-### FK làm gì khi xoá dòng cha?
+### What does an FK do when the parent row is deleted?
 
-Khi xoá một customer còn order, PostgreSQL cho chọn hành vi qua `ON DELETE`:
+When you delete a customer who still has orders, PostgreSQL lets you choose the behavior with `ON DELETE`:
 
-| Tuỳ chọn | Điều xảy ra |
+| Option | What happens |
 |---|---|
-| `NO ACTION` (mặc định) | Báo lỗi nếu còn dòng con, nhưng nếu FK khai báo `DEFERRABLE` thì việc kiểm tra có thể hoãn tới cuối transaction |
-| `RESTRICT` | Báo lỗi ngay, không cho hoãn |
-| `CASCADE` | Xoá luôn các order của customer đó |
-| `SET NULL` / `SET DEFAULT` | Đặt `customer_id` của order về NULL / giá trị mặc định |
+| `NO ACTION` (default) | Error if child rows remain, but if the FK is declared `DEFERRABLE` the check can be postponed to the end of the transaction |
+| `RESTRICT` | Error immediately, cannot be deferred |
+| `CASCADE` | Also deletes that customer's orders |
+| `SET NULL` / `SET DEFAULT` | Sets the orders' `customer_id` to NULL / its default value |
 
-Bẫy hay gặp: PostgreSQL **không tự tạo index cho cột FK** (`orders.customer_id`). Nhưng mỗi lần xoá customer, database phải tìm các order trỏ tới nó; không có index thì phải scan cả bảng `orders`. Nên gần như luôn tự tạo index cho cột FK.
+A common trap: PostgreSQL **does not automatically index the FK column** (`orders.customer_id`). Yet every time a customer is deleted, the database must find the orders pointing to it; without an index, that means scanning the whole `orders` table. So you almost always create an index on FK columns yourself.
 
-## Chuẩn hoá (normalization): 1NF → 3NF qua một ví dụ
+## Normalization: 1NF → 3NF through one example
 
-**Normalization** là quá trình tách bảng để loại bỏ dữ liệu lặp và các phụ thuộc "sai chỗ". Thuật ngữ cần biết: **functional dependency** `A → B` nghĩa là biết A thì suy ra đúng một B (biết `customer_id` thì biết `city`). Câu thần chú của William Kent (1983): mỗi cột không phải khoá phải nói về **"the key, the whole key, and nothing but the key"**.
+**Normalization** is the process of splitting tables to remove repeated data and "misplaced" dependencies. One term you need: a **functional dependency** `A → B` means that knowing A determines exactly one B (knowing `customer_id` tells you `city`). William Kent's (1983) mantra: every non-key column must be about **"the key, the whole key, and nothing but the key"**.
 
-**Bảng gốc (chưa chuẩn):**
+**Starting table (unnormalized):**
 
 | order_id | customer_id | customer_city | items |
 |---|---|---|---|
-| 10 | 1 | Hà Nội | "Bút x2, Vở x3" |
+| 10 | 1 | Hanoi | "Pen x2, Notebook x3" |
 
-**1NF: mỗi ô một giá trị nguyên tử, không có nhóm lặp.** Cột `items` nhét nhiều sản phẩm vào một chuỗi: không thể `WHERE product = 'Vở'` hay `SUM(qty)` cho tử tế. Tách mỗi sản phẩm thành một dòng:
+**1NF: every cell holds one atomic value, no repeating groups.** The `items` column crams several products into one string: you can't do `WHERE product = 'Notebook'` or a proper `SUM(qty)`. Split each product into its own row:
 
 | order_id | product_id | customer_id | customer_city | product_name | qty |
 |---|---|---|---|---|---|
-| 10 | P1 | 1 | Hà Nội | Bút | 2 |
-| 10 | P2 | 1 | Hà Nội | Vở | 3 |
+| 10 | P1 | 1 | Hanoi | Pen | 2 |
+| 10 | P2 | 1 | Hanoi | Notebook | 3 |
 
-Khoá của bảng này giờ là cặp `(order_id, product_id)`.
+The key of this table is now the pair `(order_id, product_id)`.
 
-**2NF: không cột nào phụ thuộc vào chỉ một phần của khoá ghép.** `product_name` chỉ phụ thuộc `product_id`; `customer_id` và `customer_city` chỉ phụ thuộc `order_id`. Đó là **partial dependency**, vi phạm "the whole key". Tách ra:
+**2NF: no column depends on only part of a composite key.** `product_name` depends only on `product_id`; `customer_id` and `customer_city` depend only on `order_id`. That's a **partial dependency**, violating "the whole key". Split:
 
-- `order_items(order_id, product_id, qty)`: `qty` phụ thuộc cả cặp, đúng chỗ.
+- `order_items(order_id, product_id, qty)`: `qty` depends on the whole pair, so it's in the right place.
 - `products(product_id, product_name)`
 - `orders(order_id, customer_id, customer_city)`
 
-**3NF: không cột nào phụ thuộc vào khoá *qua trung gian* một cột không phải khoá.** Trong `orders`, `order_id → customer_id → customer_city`: thành phố là sự thật về *khách*, không phải về *đơn*. Đó là **transitive dependency**, vi phạm "nothing but the key". Tách tiếp:
+**3NF: no column depends on the key *through* another non-key column.** In `orders`, `order_id → customer_id → customer_city`: the city is a fact about the *customer*, not about the *order*. That's a **transitive dependency**, violating "nothing but the key". Split again:
 
 - `orders(order_id, customer_id)`
 - `customers(customer_id, customer_city)`
 
-Giờ An chuyển nhà = sửa **một** dòng trong `customers`. Hết update anomaly. Tài liệu Microsoft nhận xét 3NF thường là mức cao nhất cần cho hầu hết ứng dụng, và tách quá nhiều bảng nhỏ cũng có giá về hiệu năng. Các dạng cao hơn (BCNF, 4NF, 5NF) và khi nào cố ý *denormalize* được bàn ở [[be-060-normalization|bài Normalization]].
+Now Anna moving = updating **one** row in `customers`. No more update anomaly. Microsoft's docs note that 3NF is usually the highest form most applications need, and that splitting into too many small tables also has a performance cost. Higher forms (BCNF, 4NF, 5NF) and when to *denormalize* on purpose are covered in [[be-060-normalization|the Normalization lesson]].
 
-## JOIN: ghép lại những gì đã tách
+## JOIN: putting back together what you split
 
-Tách bảng xong thì khi đọc phải ghép lại bằng **JOIN**. Định nghĩa của PostgreSQL, theo từng bước logic:
+Once tables are split, reads have to recombine them with a **JOIN**. PostgreSQL's definition, step by logical step:
 
-1. **CROSS JOIN**: mọi tổ hợp dòng của T1 và T2 (tích Descartes). T1 có N dòng, T2 có M dòng ⇒ N × M dòng.
-2. **INNER JOIN ... ON điều kiện**: với mỗi dòng R1 của T1, kết quả có một dòng cho **mỗi** dòng của T2 khớp điều kiện với R1. Hiểu như "cross join rồi lọc theo `ON`". Dòng không khớp thì biến mất.
-3. **LEFT OUTER JOIN**: làm inner join trước, rồi với mỗi dòng của T1 không khớp dòng nào ở T2, thêm một dòng với **NULL** ở các cột của T2. Vì vậy mỗi dòng của T1 luôn có ít nhất một dòng trong kết quả.
+1. **CROSS JOIN**: every combination of rows from T1 and T2 (the Cartesian product). T1 has N rows, T2 has M rows ⇒ N × M rows.
+2. **INNER JOIN ... ON condition**: for each row R1 of T1, the result has one row for **each** row of T2 that satisfies the condition with R1. Think of it as "cross join, then filter by `ON`". Rows that don't match disappear.
+3. **LEFT OUTER JOIN**: do the inner join first, then for each row of T1 that matches no row in T2, add a row with **NULL** in T2's columns. So every row of T1 always appears at least once in the result.
 
-Lưu ý quan trọng với outer join: điều kiện trong `ON` được xét **trước** khi join, còn `WHERE` xét **sau**. Với `LEFT JOIN`, viết `WHERE o.total > 100` sẽ loại luôn các dòng NULL, biến nó thành inner join mà bạn không hề hay biết.
+An important point for outer joins: conditions in `ON` are evaluated **before** the join, while `WHERE` is evaluated **after**. With a `LEFT JOIN`, writing `WHERE o.total > 100` also drops the NULL rows, silently turning it into an inner join.
 
-"Cross join rồi lọc" chỉ là **ngữ nghĩa**, không phải cách database thật sự chạy. Planner của PostgreSQL chọn một trong ba chiến lược vật lý:
+"Cross join then filter" is only the **semantics**, not how the database actually runs it. PostgreSQL's planner picks one of three physical strategies:
 
-- **Nested loop**: với mỗi dòng bên trái, quét bảng bên phải. Chậm nếu quét cả bảng, nhưng rất tốt nếu bên phải có index trên cột join (mỗi dòng trái = một lần tra B-tree).
-- **Hash join**: đọc bảng bên phải vào một hash table theo cột join, rồi duyệt bảng trái và tra hash.
-- **Merge join**: sắp xếp cả hai bên theo cột join (hoặc đọc theo index đã sắp), rồi đi song song như trộn hai danh sách; mỗi bảng chỉ quét một lần.
+- **Nested loop**: for each row on the left, scan the right table. Slow if that means scanning the whole table, but excellent if the right side has an index on the join column (each left row = one B-tree lookup).
+- **Hash join**: read the right table into a hash table keyed on the join column, then walk the left table and probe the hash.
+- **Merge join**: sort both sides on the join column (or read them in index order), then walk them in parallel like merging two sorted lists; each table is scanned only once.
 
-## Vì sao SQL là declarative
+## Why SQL is declarative
 
-Bạn viết `SELECT ... FROM customers JOIN orders ON ...`, tức là mô tả **kết quả muốn có**, chứ không viết "mở bảng nào trước, dùng vòng lặp hay hash, đi index nào". Đó là **declarative** (khai báo), đối lập với **imperative** (ra lệnh từng bước) như code Java/Go. Tài liệu PostgreSQL mô tả: nếu khả thi về tính toán, optimizer sẽ xem xét từng execution plan có thể có, rồi chọn plan **ước tính chạy nhanh nhất**.
+You write `SELECT ... FROM customers JOIN orders ON ...`, i.e. you describe **the result you want**; you don't write "open this table first, use a loop or a hash, go through this index". That's **declarative**, as opposed to **imperative** (step-by-step instructions) like Java/Go code. The PostgreSQL docs describe it: if computationally feasible, the optimizer examines every possible execution plan and picks the one **expected to run fastest**.
 
-Hệ quả: cùng một câu SQL, plan có thể đổi khi dữ liệu đổi mà bạn không sửa một chữ. Muốn biết planner đã chọn gì thì dùng `EXPLAIN` (xem [[be-04-index-cost-explain|bài EXPLAIN]]). Đây cũng là lý do một vòng `for` gọi query trong code ứng dụng thường thua một câu JOIN: bạn tự làm planner, và làm dở hơn (xem [[be-014-n1-problem|N+1]]).
+Consequence: the same SQL statement can get a different plan when the data changes, without you editing a single character. To see what the planner chose, use `EXPLAIN` (see [[be-04-index-cost-explain|the EXPLAIN lesson]]). It's also why a `for` loop issuing queries in application code usually loses to one JOIN: you are doing the planner's job yourself, and doing it worse (see [[be-014-n1-problem|N+1]]).
 
-Relational database còn một trụ cột nữa là **transaction** và ACID, để nhiều thay đổi trên nhiều bảng xảy ra "tất cả hoặc không gì cả": xem [[be-059-acid|bài ACID]].
+Relational databases have one more pillar, **transactions** and ACID, so that several changes across several tables happen "all or nothing": see [[be-059-acid|the ACID lesson]].
 
-## Ví dụ chạy được
+## Runnable example
 
-Chạy bằng `sqlite3` (có sẵn trên macOS), dán vào `sqlite3 -header -column :memory:`:
+Run it with `sqlite3` (preinstalled on macOS), pasting into `sqlite3 -header -column :memory:`:
 
 ```sql
-PRAGMA foreign_keys = ON;   -- SQLite tắt FK mặc định, PostgreSQL thì luôn bật
+PRAGMA foreign_keys = ON;   -- SQLite has FKs off by default; PostgreSQL always enforces them
 CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT);
 CREATE TABLE orders (
   id INTEGER PRIMARY KEY,
   customer_id INTEGER NOT NULL REFERENCES customers(id),
   total INTEGER NOT NULL
 );
-INSERT INTO customers VALUES (1,'An','Hà Nội'), (2,'Bình','Đà Nẵng'), (3,'Chi','Huế');
+INSERT INTO customers VALUES (1,'Anna','Hanoi'), (2,'Binh','Da Nang'), (3,'Chi','Hue');
 INSERT INTO orders VALUES (10,1,120), (11,1,80), (12,2,200);
 
 SELECT c.name, o.id AS order_id FROM customers c JOIN orders o ON o.customer_id = c.id;
@@ -128,19 +128,19 @@ SELECT c.name, o.id AS order_id FROM customers c LEFT JOIN orders o ON o.custome
 INSERT INTO orders VALUES (13, 99, 50);
 ```
 
-Kết quả (minh hoạ, chạy thật trên sqlite3):
+Output (illustrative, from a real sqlite3 run):
 
 ```text
-name  order_id        <- INNER JOIN: 3 dòng, Chi biến mất
-An    10
-An    11
-Bình  12
-name  order_id        <- LEFT JOIN: 4 dòng, Chi có order_id NULL
-An    10
-An    11
-Bình  12
+name  order_id        <- INNER JOIN: 3 rows, Chi disappears
+Anna  10
+Anna  11
+Binh  12
+name  order_id        <- LEFT JOIN: 4 rows, Chi has a NULL order_id
+Anna  10
+Anna  11
+Binh  12
 Chi
-... FOREIGN KEY constraint failed   <- không có customer 99
+... FOREIGN KEY constraint failed   <- there is no customer 99
 ```
 
 ## Roadmap.sh

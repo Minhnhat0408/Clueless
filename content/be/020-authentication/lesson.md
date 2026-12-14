@@ -1,7 +1,7 @@
 ---
 id: be-020-authentication
 domain: be
-title: "Authentication: xác minh danh tính, lưu mật khẩu, MFA"
+title: "Authentication: verifying identity, storing passwords, MFA"
 order: 20
 section: Authentication
 roadmap: https://roadmap.sh/backend
@@ -12,78 +12,78 @@ sources:
   - https://www.rfc-editor.org/rfc/rfc9110.html
   - https://argon2-cffi.readthedocs.io/en/stable/api.html
 preQuestions:
-  - "Database bị lộ, cột `password` chứa SHA-256 của mật khẩu (không salt). Kẻ tấn công có GPU mất bao lâu để lấy lại phần lớn mật khẩu yếu: vài năm, vài tháng, hay rất nhanh?"
-  - "User đã đăng nhập nhưng gọi API xoá đơn hàng của người khác. Server nên trả 401 hay 403?"
+  - "The database leaks, and the `password` column holds unsalted SHA-256 hashes of the passwords. How long does an attacker with a GPU need to recover most of the weak passwords: years, months, or very quickly?"
+  - "A logged-in user calls the API to delete someone else's order. Should the server return 401 or 403?"
 ---
-# Authentication: xác minh danh tính, lưu mật khẩu, MFA
+# Authentication: verifying identity, storing passwords, MFA
 
-## Hai câu hỏi khác nhau
+## Two different questions
 
-Mỗi request tới một API phải trả lời hai câu:
+Every request to an API has to answer two questions:
 
-1. **Authentication** (xác thực, hay viết tắt **authn**): *bạn là ai?* OWASP định nghĩa là quá trình kiểm tra một người hay hệ thống đúng là người/hệ thống mà họ tự nhận.
-2. **Authorization** (phân quyền, **authz**): *bạn có được làm việc này không?* Câu này chỉ trả lời được sau khi đã biết bạn là ai.
+1. **Authentication** (often shortened to **authn**): *who are you?* OWASP defines it as the process of verifying that an individual or entity is who it claims to be.
+2. **Authorization** (**authz**): *are you allowed to do this?* This can only be answered once we know who you are.
 
-HTTP phản ánh đúng sự tách biệt này (RFC 9110):
+HTTP mirrors this split exactly (RFC 9110):
 
-- **401 Unauthorized**: request "thiếu credential xác thực hợp lệ". Tên gọi gây nhầm, nhưng thực chất là lỗi *authentication*. Server trả 401 phải kèm header `WWW-Authenticate` cho biết cách xác thực.
-- **403 Forbidden**: server hiểu request nhưng từ chối; nếu đã gửi credential thì server coi chúng "không đủ để được truy cập". Đây là lỗi *authorization*: biết bạn là ai, nhưng bạn không có quyền.
+- **401 Unauthorized**: the request "lacks valid authentication credentials". The name is misleading, but it's really an *authentication* error. A server sending 401 must include a `WWW-Authenticate` header saying how to authenticate.
+- **403 Forbidden**: the server understood the request but refuses it; if credentials were provided, the server considers them "insufficient to grant access". This is an *authorization* error: it knows who you are, but you don't have permission.
 
-User đã đăng nhập mà xoá đơn của người khác ⇒ **403**. Không gửi token hay token hết hạn ⇒ **401**.
+A logged-in user deleting someone else's order ⇒ **403**. No token sent, or an expired token ⇒ **401**.
 
-## Cơ chế: credential → danh tính → trạng thái đăng nhập
+## The mechanism: credential → identity → logged-in state
 
-Một **credential** là bằng chứng danh tính. NIST chia thành ba loại **factor**:
+A **credential** is proof of identity. NIST groups them into three kinds of **factor**:
 
-- *something you know*: mật khẩu, PIN;
-- *something you have*: điện thoại có app OTP, security key;
-- *something you are*: vân tay, khuôn mặt (biometric).
+- *something you know*: a password, a PIN;
+- *something you have*: a phone with an OTP app, a security key;
+- *something you are*: a fingerprint, a face (biometrics).
 
-Sau khi kiểm tra credential một lần lúc đăng nhập, server không muốn đòi mật khẩu ở mọi request. Nó phát cho client một bằng chứng tạm thời, và có hai họ cách làm:
+Having checked the credential once at login, the server doesn't want to ask for the password on every request. It hands the client a temporary proof, and there are two families of approach:
 
-- **Session (stateful)**: server tạo một **session id** ngẫu nhiên, lưu `session_id → user_id` ở server (RAM, Redis, DB), gửi id cho trình duyệt, thường trong cookie. Mỗi request gửi lại id, server tra bảng. Đăng xuất hay khoá tài khoản thì chỉ cần xoá dòng trong bảng. Chi tiết cookie ở [[be-024-cookie-based-auth|bài Cookie-based auth]].
-- **Token (thường stateless)**: server ký một token chứa sẵn thông tin (user id, thời hạn) và client gửi nó trong header `Authorization: Bearer ...`. Server chỉ cần kiểm chữ ký, không cần tra bảng, nên dễ scale nhưng khó thu hồi trước hạn. Xem [[be-023-token-authentication|Token authentication]] và [[be-021-jwt|JWT]].
+- **Session (stateful)**: the server creates a random **session id**, stores `session_id → user_id` on the server side (RAM, Redis, DB) and sends the id to the browser, usually in a cookie. Every request sends the id back and the server looks it up. Logging out or locking an account just means deleting that row. Cookie details are in [[be-024-cookie-based-auth|the Cookie-based auth lesson]].
+- **Token (usually stateless)**: the server signs a token that already carries the information (user id, expiry), and the client sends it in an `Authorization: Bearer ...` header. The server only needs to check the signature, no lookup, so it scales easily but is hard to revoke before it expires. See [[be-023-token-authentication|Token authentication]] and [[be-021-jwt|JWT]].
 
-Khi một app khác cần truy cập *thay mặt* user (ví dụ "Đăng nhập bằng Google", app đọc lịch của bạn), đó là bài toán uỷ quyền của [[be-022-oauth|OAuth]], không phải đăng nhập bằng mật khẩu của chính hệ thống bạn.
+When another app needs access *on behalf of* a user (e.g. "Sign in with Google", an app reading your calendar), that's the delegation problem solved by [[be-022-oauth|OAuth]], not logging in with your own system's password.
 
 ```mermaid
 flowchart TD
-  L["POST /login email + password"] --> F["Tìm user theo email"]
+  L["POST /login email + password"] --> F["Find user by email"]
   F --> V{"verify password vs hash"}
-  V -->|"sai"| E["401 Login failed - thông báo chung"]
-  V -->|"đúng"| M{"Bật MFA?"}
-  M -->|"có"| O["Đòi factor thứ hai"]
-  M -->|"không"| S["Cấp session id hoặc token"]
+  V -->|"wrong"| E["401 Login failed - generic message"]
+  V -->|"right"| M{"MFA enabled?"}
+  M -->|"yes"| O["Ask for a second factor"]
+  M -->|"no"| S["Issue session id or token"]
   O --> S
-  S --> R["Request sau: gửi session/token"]
-  R --> Z{"Authorization: có quyền?"}
-  Z -->|"không"| X["403"]
-  Z -->|"có"| OK["200"]
+  S --> R["Later requests: send session/token"]
+  R --> Z{"Authorization: permitted?"}
+  Z -->|"no"| X["403"]
+  Z -->|"yes"| OK["200"]
 ```
 
-## Lưu mật khẩu: vì sao không dùng SHA-256
+## Storing passwords: why not SHA-256
 
-Server **không bao giờ** lưu mật khẩu gốc, cũng không lưu bản mã hoá (encryption hai chiều giải ngược được nếu lộ key). Nó lưu **hash**: hàm một chiều, từ mật khẩu tính ra hash dễ, từ hash không tính ngược được. Lúc đăng nhập, server hash mật khẩu vừa nhập và so với hash đã lưu.
+The server **never** stores the original password, nor an encrypted version (two-way encryption can be reversed if the key leaks). It stores a **hash**: a one-way function where computing the hash from the password is easy and computing the password from the hash isn't. At login the server hashes the password just entered and compares it with the stored hash.
 
-Nhưng "một chiều" chưa đủ. Kẻ trộm DB không cần đảo ngược hash; họ **đoán**: hash từng mật khẩu trong danh sách phổ biến rồi so. Hàm băm đa dụng như SHA-256 được thiết kế để **nhanh** (tốt cho checksum, xem [[be-039-hashing-algorithms|Hashing algorithms]]), nên GPU thử được số lượng đoán khổng lồ mỗi giây: mật khẩu yếu rơi rất nhanh. Vì vậy password hashing phải dùng hàm **cố tình chậm** và tốn bộ nhớ.
+But "one-way" isn't enough. Someone who steals the DB doesn't need to reverse the hash; they **guess**: hash each password from a list of common ones and compare. General-purpose hash functions like SHA-256 are designed to be **fast** (great for checksums, see [[be-039-hashing-algorithms|Hashing algorithms]]), so a GPU can try an enormous number of guesses per second: weak passwords fall very quickly. That's why password hashing must use a function that is **deliberately slow** and memory-hungry.
 
-Hai lớp phòng thủ:
+Two layers of defense:
 
-1. **Salt**: một giá trị ngẫu nhiên, **riêng cho từng mật khẩu**, trộn vào trước khi hash và lưu cạnh hash (không cần giữ bí mật). Không có salt, hai user cùng mật khẩu `123456` có cùng hash, và kẻ tấn công dùng bảng tra sẵn (rainbow table) hash một lần cho cả triệu tài khoản. Có salt, mỗi tài khoản phải bị đoán riêng, và bảng tra sẵn vô dụng. Các thư viện hiện đại tự sinh và quản lý salt.
-2. **Work factor**: tham số làm mỗi lần hash tốn thời gian/RAM. Đăng nhập thật chỉ hash 1 lần nên chậm một chút (tuỳ tham số và phần cứng) không sao; kẻ đoán cần hàng tỉ lần nên chi phí nhân lên khổng lồ.
+1. **Salt**: a random value, **unique to each password**, mixed in before hashing and stored next to the hash (it doesn't need to be secret). Without a salt, two users with the password `123456` have the same hash, and an attacker can use a precomputed lookup table (rainbow table) and hash once for a million accounts. With a salt, every account must be guessed separately and precomputed tables are useless. Modern libraries generate and manage the salt for you.
+2. **Work factor**: a parameter that makes each hash cost time/RAM. A real login hashes only once, so being a little slower (depending on parameters and hardware) is fine; a guesser needs billions of hashes, so the cost multiplies enormously.
 
-Khuyến nghị của OWASP Password Storage Cheat Sheet (đọc tháng 12/2026):
+Recommendations from the OWASP Password Storage Cheat Sheet (read December 2026):
 
-| Thuật toán | Khi nào | Cấu hình tối thiểu |
+| Algorithm | When | Minimum configuration |
 |---|---|---|
-| **Argon2id** | lựa chọn ưu tiên | 19 MiB RAM, 2 iterations, parallelism 1 |
-| scrypt | khi không có Argon2id | N = 2^17, r = 8, p = 1 |
-| bcrypt | hệ thống cũ | work factor ≥ 10; input tối đa 72 byte |
-| PBKDF2-HMAC-SHA256 | khi cần chuẩn FIPS-140 (chuẩn mật mã của chính phủ Mỹ, hay bị yêu cầu trong ngân hàng/chính phủ) | 600.000 iterations |
+| **Argon2id** | preferred choice | 19 MiB RAM, 2 iterations, parallelism 1 |
+| scrypt | when Argon2id isn't available | N = 2^17, r = 8, p = 1 |
+| bcrypt | legacy systems | work factor ≥ 10; input max 72 bytes |
+| PBKDF2-HMAC-SHA256 | when FIPS-140 compliance is required (the US government crypto standard, often demanded in banking/government) | 600,000 iterations |
 
-Thêm hai chi tiết: bcrypt chỉ dùng 72 byte đầu của input, nên mật khẩu dài hơn cần xử lý riêng; và **pepper** là một bí mật chung lưu *ngoài* DB (ví dụ trong secret manager), một lớp phòng thủ thêm chứ không thay salt.
+Two more details: bcrypt only uses the first 72 bytes of input, so longer passwords need special handling; and a **pepper** is a shared secret stored *outside* the DB (e.g. in a secret manager), an extra layer of defense rather than a replacement for the salt.
 
-### Ví dụ chạy được
+### Runnable example
 
 ```bash
 pip install argon2-cffi
@@ -93,54 +93,54 @@ pip install argon2-cffi
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 
-ph = PasswordHasher()          # mặc định: Argon2id, t=3, m=64 MiB, p=4
+ph = PasswordHasher()          # defaults: Argon2id, t=3, m=64 MiB, p=4
 h1 = ph.hash("hunter2")
 h2 = ph.hash("hunter2")
 print(h1)
-print(h1 == h2)                # False: mỗi lần một salt mới
+print(h1 == h2)                # False: a new salt every time
 
 ph.verify(h1, "hunter2")       # True
 try:
     ph.verify(h1, "hunter3")
 except VerifyMismatchError:
-    print("sai mật khẩu")
+    print("wrong password")
 
-if ph.check_needs_rehash(h1):  # tham số mạnh hơn trước? hash lại lúc login
+if ph.check_needs_rehash(h1):  # parameters stronger than before? rehash at login
     pass
 ```
 
-Output minh hoạ (salt và hash ngẫu nhiên mỗi lần):
+Illustrative output (salt and hash are random each time):
 
 ```text
 $argon2id$v=19$m=65536,t=3,p=4$Zm9vYmFyc2FsdA$7f3k...
 False
-sai mật khẩu
+wrong password
 ```
 
-Chuỗi hash tự mang **thuật toán, phiên bản, tham số (m, t, p) và salt**, nên `verify` không cần cột salt riêng, và khi bạn tăng tham số, `check_needs_rehash` cho biết hash cũ cần làm lại (chỉ làm được lúc user đăng nhập, khi có mật khẩu gốc).
+The hash string carries **the algorithm, version, parameters (m, t, p) and salt** itself, so `verify` needs no separate salt column, and when you raise the parameters, `check_needs_rehash` tells you an old hash needs redoing (which you can only do when the user logs in, because that's when you have the original password).
 
-## Các chi tiết hay bị làm sai ở form login
+## Details login forms often get wrong
 
-- **Thông báo lỗi chung**: trả "Login failed; Invalid user ID or password" cho cả trường hợp sai email lẫn sai mật khẩu. Nói "email không tồn tại" giúp kẻ tấn công dò ra danh sách user (**user enumeration**). Thời gian phản hồi cũng nên tương đương, vì trả lời nhanh hơn khi email không tồn tại (bỏ qua bước hash) cũng làm lộ thông tin.
-- **Chính sách mật khẩu** theo NIST SP 800-63B (bản 4): mật khẩu dùng làm factor duy nhất tối thiểu 15 ký tự (8 nếu chỉ dùng kèm MFA); **không** ép quy tắc kiểu "phải có chữ hoa, ký tự đặc biệt"; **không** bắt đổi định kỳ (chỉ bắt đổi khi có dấu hiệu lộ); kiểm tra mật khẩu mới với danh sách mật khẩu phổ biến/đã lộ. OWASP khuyên cho phép độ dài tối đa ít nhất 64 ký tự để dùng passphrase.
+- **A generic error message**: return "Login failed; Invalid user ID or password" for both a wrong email and a wrong password. Saying "email does not exist" helps an attacker discover the list of users (**user enumeration**). Response time should also be similar, because answering faster when the email doesn't exist (skipping the hash step) leaks the same information.
+- **Password policy** per NIST SP 800-63B (revision 4): passwords used as the only factor must be at least 15 characters (8 if used only alongside MFA); **don't** impose composition rules like "must contain an uppercase letter and a special character"; **don't** force periodic changes (only force a change when there is evidence of compromise); check new passwords against a list of common/breached passwords. OWASP recommends allowing a maximum length of at least 64 characters so passphrases work.
 
-## MFA: vì sao factor thứ hai đáng giá
+## MFA: why a second factor is worth it
 
-**MFA** (multi-factor authentication) đòi từ hai factor *khác loại* trở lên. Mật khẩu có thể lộ qua phishing, rò rỉ ở site khác (người dùng dùng lại mật khẩu), hay đoán; nhưng kẻ có mật khẩu thường không có điện thoại hay security key của bạn. OWASP gọi MFA là cách phòng thủ tốt nhất trước phần lớn tấn công liên quan mật khẩu, và dẫn phân tích của Microsoft rằng MFA lẽ ra đã chặn 99,9% vụ chiếm tài khoản.
+**MFA** (multi-factor authentication) requires two or more factors *of different kinds*. A password can leak through phishing, a breach at another site (users reuse passwords) or guessing; but someone who has your password usually doesn't have your phone or security key. OWASP calls MFA the best defense against the majority of password-related attacks, citing Microsoft's analysis that MFA would have stopped 99.9% of account compromises.
 
-Không phải factor thứ hai nào cũng ngang nhau:
+Not every second factor is equal:
 
-- **OTP qua SMS**: NIST xếp việc dùng mạng điện thoại (PSTN) để xác thực ngoài kênh vào loại *restricted* (bị hạn chế).
-- **TOTP** (app sinh mã 6 số): tốt hơn SMS, nhưng người dùng vẫn có thể bị lừa gõ mã vào trang giả. NIST ghi rõ authenticator mà người dùng phải *tự nhập* output thì không được coi là **phishing-resistant**.
-- **Passkey / security key (WebAuthn)**: chống phishing vì khoá chỉ trả lời đúng domain đã đăng ký.
+- **OTP via SMS**: NIST classifies using the phone network (PSTN) for out-of-band authentication as *restricted*.
+- **TOTP** (an app generating 6-digit codes): better than SMS, but users can still be tricked into typing the code into a fake page. NIST states that an authenticator whose output the user must *type in manually* is not considered **phishing-resistant**.
+- **Passkey / security key (WebAuthn)**: phishing-resistant because the key only answers the domain it was registered with.
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- Authn = bạn là ai (sai ⇒ 401); authz = bạn được làm gì (sai ⇒ 403).
-- Đăng nhập xong thì cấp session (stateful, dễ thu hồi) hoặc token (stateless, dễ scale).
-- Lưu mật khẩu bằng hàm hash chậm có salt: Argon2id trước, bcrypt cho hệ thống cũ; không dùng SHA-256 trần.
-- Thông báo lỗi login chung chung; không ép quy tắc ký tự hay đổi định kỳ.
-- MFA chặn phần lớn vụ chiếm tài khoản; passkey/security key chống phishing tốt hơn OTP.
+- Authn = who you are (fails ⇒ 401); authz = what you may do (fails ⇒ 403).
+- After login, issue a session (stateful, easy to revoke) or a token (stateless, easy to scale).
+- Store passwords with a slow, salted hash: Argon2id first, bcrypt for legacy systems; never bare SHA-256.
+- Keep login error messages generic; don't impose character rules or periodic changes.
+- MFA stops most account takeovers; passkeys/security keys resist phishing better than OTP.
 
 ## Roadmap.sh
 

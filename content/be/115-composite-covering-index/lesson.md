@@ -1,7 +1,7 @@
 ---
 id: be-03-composite-covering-index
 domain: be
-title: "Composite & covering index: thứ tự cột quyết định tất cả"
+title: "Composite & covering indexes: column order decides everything"
 order: 115
 section: "Scaling Databases"
 roadmap: https://roadmap.sh/backend
@@ -21,18 +21,18 @@ sources:
   - https://use-the-index-luke.com/sql/where-clause/the-equals-operator/concatenated-keys
   - https://use-the-index-luke.com/sql/where-clause/searching-for-ranges/greater-less-between-tuning-sql-access-filter-predicates
 preQuestions:
-  - "Bảng orders có index (customer_id, created_at). Query `WHERE created_at > '2026-01-01'` (không lọc customer_id) sẽ đọc một đoạn nhỏ của index hay gần như toàn bộ?"
-  - "Với hai index (created_at, customer_id) và (customer_id, created_at), cái nào tốt hơn cho `WHERE customer_id = 42 AND created_at > '2026-01-01'`? Đoán trước khi đọc."
+  - "The orders table has an index on (customer_id, created_at). Will the query `WHERE created_at > '2026-01-01'` (no filter on customer_id) read a small slice of the index or almost all of it?"
+  - "Given two indexes, (created_at, customer_id) and (customer_id, created_at), which is better for `WHERE customer_id = 42 AND created_at > '2026-01-01'`? Guess before reading."
 ---
-# Composite & covering index: thứ tự cột quyết định tất cả
+# Composite & covering indexes: column order decides everything
 
-Nhắc nhanh từ [[be-01-database-indexes|bài 1]]: B-tree index là một cây gồm các **node**, mỗi node là một **page** (khối dữ liệu cố định mà database đọc/ghi một lần, 8 KB ở PostgreSQL, mặc định 16 KB ở InnoDB). Đi từ **root** (node gốc) xuống **leaf** (node lá, tầng cuối) mất vài lần đọc page. Các **entry** (cặp key + con trỏ tới dòng) trong leaf được **sắp xếp** và các leaf nối với nhau, nên đọc một khoảng liên tiếp rất rẻ.
+A quick recap from [[be-01-database-indexes|lesson 1]]: a B-tree index is a tree of **nodes**, each node being one **page** (the fixed-size block a database reads/writes in one go: 8 KB in PostgreSQL, 16 KB by default in InnoDB). Walking from the **root** (top node) down to a **leaf** (bottom-level node) costs a few page reads. The **entries** (key + pointer-to-row pairs) in the leaves are **sorted** and the leaves are linked, so reading a contiguous range is very cheap.
 
-Khi index có **nhiều cột**, "sắp xếp" nghĩa là gì, và vì sao chỉ một số query dùng được nó?
+When an index has **several columns**, what does "sorted" mean, and why can only some queries use it?
 
-## Vấn đề
+## The problem
 
-Bảng `orders` hàng chục triệu dòng. Query phổ biến nhất:
+An `orders` table with tens of millions of rows. The most common query:
 
 ```sql
 SELECT id, total FROM orders
@@ -40,107 +40,107 @@ WHERE customer_id = 42 AND status = 'paid' AND created_at > '2026-01-01'
 ORDER BY created_at;
 ```
 
-Ta muốn **một** index giúp database đi thẳng tới đúng đoạn cần đọc, theo đúng thứ tự `ORDER BY`, và lý tưởng là không phải mở bảng.
+We want **one** index that lets the database go straight to exactly the slice it needs, in exactly the `ORDER BY` order, and ideally without opening the table at all.
 
-## Cơ chế: composite index được sắp xếp như danh bạ điện thoại
+## The mechanism: a composite index is sorted like a phone book
 
-**Composite index** (index nhiều cột, use-the-index-luke gọi là *concatenated index*) `(a, b, c)` vẫn là **một** B-tree. Key của mỗi entry là bộ `(a, b, c)`, và cây sắp xếp theo kiểu so sánh từ trái qua: so `a` trước; nếu `a` bằng nhau mới so `b`; nếu `b` cũng bằng mới so `c`.
+A **composite index** (a multi-column index; use-the-index-luke calls it a *concatenated index*) `(a, b, c)` is still **one** B-tree. Each entry's key is the tuple `(a, b, c)`, and the tree sorts by comparing left to right: compare `a` first; only if `a` is equal compare `b`; only if `b` is also equal compare `c`.
 
-Giống danh bạ giấy sắp theo `(họ, tên, quận)`. Đây là các entry liền nhau trong leaf của index `(last_name, first_name, district)`:
+It's like a paper phone book sorted by `(last name, first name, district)`. These are consecutive entries in a leaf of the index `(last_name, first_name, district)`:
 
 | # | last_name | first_name | district |
 |---|---|---|---|
-| 1 | Lê | An | 1 |
-| 2 | Lê | Bình | 3 |
-| 3 | Nguyễn | An | 7 |
-| 4 | Nguyễn | An | 10 |
-| 5 | Nguyễn | Bình | 1 |
-| 6 | Nguyễn | Chi | 5 |
-| 7 | Trần | An | 2 |
+| 1 | Jones | Anna | 1 |
+| 2 | Jones | Ben | 3 |
+| 3 | Smith | Anna | 7 |
+| 4 | Smith | Anna | 10 |
+| 5 | Smith | Ben | 1 |
+| 6 | Smith | Chloe | 5 |
+| 7 | Taylor | Anna | 2 |
 
-Suy ra:
+It follows that:
 
-- `last_name = 'Nguyễn'` → các dòng 3–6 **nằm liền nhau**. Đi cây tới dòng 3, đọc tới khi hết "Nguyễn".
-- `last_name = 'Nguyễn' AND first_name = 'An'` → dòng 3–4, cũng liền nhau, đoạn còn hẹp hơn.
-- `first_name = 'An'` một mình → dòng 1, 3, 4, 7: **rải khắp** index. `first_name` chỉ được sắp *bên trong* từng nhóm `last_name`, nên không có điểm bắt đầu/kết thúc nào để đi cây tới.
+- `last_name = 'Smith'` → rows 3–6 **sit together**. Walk the tree to row 3, read until "Smith" ends.
+- `last_name = 'Smith' AND first_name = 'Anna'` → rows 3–4, also together, an even narrower slice.
+- `first_name = 'Anna'` alone → rows 1, 3, 4, 7: **scattered across** the index. `first_name` is only sorted *within* each `last_name` group, so there's no start/end point to walk the tree to.
 
-Đó là quy tắc **leftmost prefix**: index `(a, b, c)` dùng được để tìm theo `(a)`, `(a, b)`, `(a, b, c)` — một *tiền tố bên trái* của danh sách cột. Nó không phải luật ai đặt ra mà là **hệ quả của thứ tự sắp xếp**.
+That's the **leftmost prefix** rule: the index `(a, b, c)` can be used to search by `(a)`, `(a, b)`, `(a, b, c)` — a *left prefix* of its column list. It isn't a rule someone decreed; it's a **consequence of the sort order**.
 
 ```mermaid
 flowchart TD
-  Q["WHERE có điều kiện trên a?"] -->|không| S["Không có đoạn liền nhau: full index scan, seq scan hoặc skip scan"]
-  Q -->|"a = hằng số"| B["b = ?"]
-  Q -->|"a > hằng số"| R["Khoanh vùng chỉ bằng a, b chỉ lọc từng entry"]
-  B -->|có| C["Khoanh vùng bằng a và b, xét tiếp c"]
-  B -->|"b > hằng số"| D["Khoanh vùng bằng a và b, dừng ở b"]
-  B -->|không| E["Khoanh vùng chỉ bằng a"]
+  Q["Does WHERE have a condition on a?"] -->|no| S["No contiguous slice: full index scan, seq scan or skip scan"]
+  Q -->|"a = constant"| B["b = ?"]
+  Q -->|"a > constant"| R["Slice bounded by a only, b just filters each entry"]
+  B -->|yes| C["Slice bounded by a and b, consider c next"]
+  B -->|"b > constant"| D["Slice bounded by a and b, stop at b"]
+  B -->|no| E["Slice bounded by a only"]
 ```
 
-## Equality trước, range sau
+## Equality first, range last
 
-Điều gì xảy ra khi có điều kiện **range** (`>`, `<`, `BETWEEN`)? Xem lại danh bạ:
+What happens with a **range** condition (`>`, `<`, `BETWEEN`)? Back to the phone book:
 
-- `a = ? AND b > ?`: trong nhóm `a` cố định, `b` đã sắp xếp → vẫn là một đoạn liền nhau. Cả hai cột đều **khoanh vùng** được.
-- `a > ? AND b = ?`: các dòng có `a > ?` liền nhau, nhưng trong đoạn đó `b` lặp lại theo từng giá trị `a` (giống `first_name = 'An'` xuất hiện trong mọi họ). Chỉ **`a` khoanh vùng**; `b` bị kiểm tra trên từng entry đã đọc.
+- `a = ? AND b > ?`: within a fixed `a` group, `b` is sorted → still one contiguous slice. Both columns **bound the slice**.
+- `a > ? AND b = ?`: the rows with `a > ?` are contiguous, but within that slice `b` repeats for every value of `a` (just as `first_name = 'Anna'` appears under every surname). Only **`a` bounds the slice**; `b` is checked on every entry read.
 
-PostgreSQL docs viết chính xác: điều kiện bằng (`=`) trên các cột đầu, cộng điều kiện không bằng trên **cột đầu tiên không có `=`**, sẽ giới hạn phần index phải quét. Điều kiện trên các cột bên phải vẫn được kiểm tra *trong index* (nên đỡ được việc mở bảng cho dòng không khớp), nhưng **không nhất thiết thu hẹp** đoạn phải quét. use-the-index-luke gọi đó là **access predicate** (điểm bắt đầu/kết thúc) và **filter predicate** (lọc trên đường đi).
+The PostgreSQL docs put it precisely: equality (`=`) constraints on the leading columns, plus any inequality constraint on **the first column that has no `=` constraint**, limit the portion of the index that is scanned. Conditions on columns to the right of these are still checked *in the index* (saving visits to the table for non-matching rows), but they **don't necessarily reduce** the portion that has to be scanned. use-the-index-luke calls these **access predicates** (the start/end points) and **filter predicates** (filtering along the way).
 
-Từ đó ra nguyên tắc: **cột so bằng đặt trước, cột range đặt cuối**. Với query đầu bài, `(customer_id, status, created_at)` khoanh vùng bằng cả ba cột; đặt `created_at` lên đầu thì phải đọc đơn của mọi khách sau ngày đó rồi lọc.
+Hence the rule: **equality columns first, range column last**. For the opening query, `(customer_id, status, created_at)` bounds the slice with all three columns; put `created_at` first and you'd read the orders of every customer after that date and then filter.
 
-## ORDER BY miễn phí
+## ORDER BY for free
 
-Entry đã sắp xếp, nên đọc index theo thứ tự là có sẵn kết quả sắp xếp. Với `ORDER BY … LIMIT n`, index khớp thứ tự cho phép lấy n dòng đầu mà không đọc phần còn lại.
+Entries are already sorted, so reading the index in order gives sorted results for free. With `ORDER BY … LIMIT n`, an index that matches the order lets you take the first n rows without reading the rest.
 
-- `WHERE customer_id = 42 AND status = 'paid' ORDER BY created_at` → trong nhóm cố định, `created_at` đã có thứ tự: **không cần bước sort**.
-- `WHERE customer_id > 40 ORDER BY created_at` → `created_at` chỉ có thứ tự trong từng `customer_id`; gộp nhiều nhóm thì phải sort lại.
-- Index đọc ngược được cho `DESC`, nhưng `ORDER BY x ASC, y DESC` cần index khai báo `(x ASC, y DESC)` (hoặc ngược cả hai).
+- `WHERE customer_id = 42 AND status = 'paid' ORDER BY created_at` → within the fixed group, `created_at` is already ordered: **no sort step needed**.
+- `WHERE customer_id > 40 ORDER BY created_at` → `created_at` is only ordered within each `customer_id`; merging several groups means sorting again.
+- An index can be read backwards for `DESC`, but `ORDER BY x ASC, y DESC` needs an index declared `(x ASC, y DESC)` (or both reversed).
 
-## Chọn thứ tự cột: đúng prefix trước, selectivity sau
+## Choosing column order: right prefix first, selectivity second
 
-**Selectivity** (nhắc lại bài 1) là tỉ lệ dòng một điều kiện giữ lại: tỉ lệ càng nhỏ, điều kiện càng *chọn lọc*; **cardinality** là số giá trị khác nhau của cột. Ưu tiên:
+**Selectivity** (recall lesson 1) is the fraction of rows a condition keeps: the smaller the fraction, the more *selective* the condition; **cardinality** is the number of distinct values in a column. Priorities:
 
-1. **Những query nào cần prefix nào.** use-the-index-luke: điều quan trọng nhất là chọn thứ tự sao cho index được dùng *càng thường càng tốt*. Có query chỉ lọc `customer_id`? Đặt nó đầu để một index phục vụ được cả hai.
-2. **Equality trước, range cuối** (phần trên).
-3. **Selectivity chỉ là tie-breaker.** Khi mọi cột đều so bằng, đổi thứ tự không đổi số entry phải đọc — cùng một đoạn, chỉ khác chỗ. Cardinality của cột đầu chỉ quan trọng khi có query lọc *chỉ* bằng cột đầu (vd `is_active` đứng đầu thì `WHERE is_active = true` vẫn khớp nửa bảng).
+1. **Which queries need which prefix.** use-the-index-luke: the most important thing is choosing an order so the index can be used *as often as possible*. Is there a query that filters only on `customer_id`? Put it first so one index serves both.
+2. **Equality first, range last** (above).
+3. **Selectivity is only a tie-breaker.** When every column is compared by equality, changing the order doesn't change the number of entries read — it's the same slice, just in a different place. The leading column's cardinality only matters when some query filters on the leading column *alone* (e.g. with `is_active` first, `WHERE is_active = true` still matches half the table).
 
-## Covering index và index-only scan
+## Covering indexes and index-only scans
 
-Tìm được entry rồi, database thường vẫn phải **mở bảng** lấy các cột còn lại, mỗi dòng có thể ở một page khác. Nếu mọi cột query cần đều nằm sẵn trong index, ta có **covering index**, và plan là **index-only scan**: không đọc bảng.
+Having found the entries, the database usually still has to **open the table** to fetch the remaining columns, and each row may sit on a different page. If every column the query needs is already in the index, you have a **covering index**, and the plan is an **index-only scan**: the table isn't read.
 
-**PostgreSQL.** Bảng là **heap** (các dòng nằm không theo thứ tự). Có hai cách để index "cover":
+**PostgreSQL.** The table is a **heap** (rows stored in no particular order). There are two ways for an index to "cover":
 
 ```sql
--- total, id chỉ nằm kèm ở leaf, không phải key
+-- total, id only ride along in the leaves, they aren't keys
 CREATE INDEX orders_cust_status_created
   ON orders (customer_id, status, created_at) INCLUDE (total, id);
 ```
 
-`INCLUDE` (có từ PostgreSQL 11) thêm cột **không phải key**: không dùng để tìm, không tham gia unique, chỉ nằm ở leaf để đọc ra. Phải kèm cả `id` (query cần nó) vì index Postgres không tự chứa PK. Một index tối đa 32 cột, tính cả cột `INCLUDE`. Cẩn thận với cột rộng: index phình to, tìm kiếm có thể chậm đi.
+`INCLUDE` (available since PostgreSQL 11) adds **non-key** columns: they aren't used for searching, don't take part in uniqueness, and just sit in the leaves to be read out. You must include `id` too (the query needs it) because a Postgres index doesn't automatically contain the PK. An index can have at most 32 columns, `INCLUDE` columns counted. Beware of wide columns: the index bloats and searches can get slower.
 
-Điều kiện ít người biết: index Postgres **không lưu thông tin visibility** (dòng này transaction hiện tại có được thấy không). Index-only scan tra **visibility map** — mỗi page heap một bit "mọi dòng trên page này đều visible với mọi transaction". Bit bật → bỏ qua heap. Bit tắt (page vừa bị sửa) → vẫn phải mở heap, không lợi hơn index scan thường. **VACUUM** (tiến trình dọn dẹp định kỳ của PostgreSQL, thường chạy tự động là autovacuum) là thứ bật lại các bit này, nên bảng ghi nhiều mà vacuum không kịp thì "index-only" chỉ còn trên danh nghĩa. Cách đọc con số này trong `EXPLAIN ANALYZE` để dành cho [[be-04-index-cost-explain|bài 4]].
+A condition few people know: a Postgres index **stores no visibility information** (may the current transaction see this row?). An index-only scan checks the **visibility map** — one bit per heap page meaning "every row on this page is visible to every transaction". Bit set → skip the heap. Bit clear (the page was recently modified) → the heap must still be opened, no better than a regular index scan. **VACUUM** (PostgreSQL's periodic cleanup process, usually run automatically as autovacuum) is what sets these bits again, so on a write-heavy table where vacuum can't keep up, "index-only" is index-only in name only. Reading this number in `EXPLAIN ANALYZE` is saved for [[be-04-index-cost-explain|lesson 4]].
 
-**MySQL InnoDB.** Như [[be-02-clustered-index|bài 2]] đã nói, mỗi entry của secondary index chứa sẵn **các cột primary key**. Vậy với index `(customer_id)`, query `SELECT id, customer_id FROM orders WHERE customer_id = 42` (`id` là PK) đã được cover mà không cần thêm gì. InnoDB không có `INCLUDE`; muốn cover thêm cột thì đưa nó vào key. Khi query được cover, cột `Extra` của `EXPLAIN` ghi **`Using index`**: chỉ đọc cây index, không tra thêm dòng.
+**MySQL InnoDB.** As [[be-02-clustered-index|lesson 2]] explained, every secondary index entry already contains **the primary key columns**. So with an index on `(customer_id)`, the query `SELECT id, customer_id FROM orders WHERE customer_id = 42` (`id` is the PK) is already covered without adding anything. InnoDB has no `INCLUDE`; to cover another column, put it into the key. When a query is covered, `EXPLAIN`'s `Extra` column says **`Using index`**: only the index tree is read, no extra row lookup.
 
-## Ngoại lệ: skip scan
+## The exception: skip scan
 
-Một số engine "lách" leftmost prefix bằng **skip scan**: với index `(a, b)` và `WHERE b = ?`, nó lần lượt nhảy tới từng giá trị khác nhau của `a` rồi tìm `b` trong nhóm đó. MySQL có từ 8.0.13 (chỉ khi thoả nhiều điều kiện). PostgreSQL thêm B-tree skip scan ở bản 18, và docs nói nó thường chỉ đáng khi cột đầu có **rất ít** giá trị khác nhau. Đừng thiết kế index dựa vào nó.
+Some engines "get around" the leftmost prefix with a **skip scan**: given an index `(a, b)` and `WHERE b = ?`, it jumps to each distinct value of `a` in turn and searches for `b` within that group. MySQL has had it since 8.0.13 (only when many conditions are met). PostgreSQL added B-tree skip scan in version 18, and the docs say it's usually only worthwhile when the leading column has **very few** distinct values. Don't design indexes around it.
 
-## Ví dụ hoàn chỉnh
+## A complete example
 
 ```sql
 CREATE INDEX orders_cust_status_created
   ON orders (customer_id, status, created_at) INCLUDE (total, id);
 
--- khoanh vùng bằng cả 3 cột, không sort, có thể index-only
+-- slice bounded by all 3 columns, no sort, can be index-only
 SELECT id, total FROM orders
 WHERE customer_id = 42 AND status = 'paid' AND created_at > '2026-01-01'
 ORDER BY created_at;
 
--- chỉ customer_id khoanh vùng (trừ skip scan); created_at lọc từng entry
+-- only customer_id bounds the slice (barring skip scan); created_at filters each entry
 SELECT id FROM orders WHERE customer_id = 42 AND created_at > '2026-01-01';
 
--- không có prefix (trừ skip scan)
+-- no prefix (barring skip scan)
 SELECT id FROM orders WHERE status = 'paid';
 ```
 
-Câu thứ hai bỏ qua `status`, nên `created_at` không liền nhau trong nhóm `customer_id = 42`; nếu đó là query chính, cần thêm index `(customer_id, created_at)`.
+The second query skips `status`, so `created_at` isn't contiguous within the `customer_id = 42` group; if that's a main query, add an index on `(customer_id, created_at)`.

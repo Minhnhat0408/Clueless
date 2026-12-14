@@ -1,7 +1,7 @@
 ---
 id: be-003-what-is-http
 domain: be
-title: "HTTP: request, response và những gì thật sự đi trên dây"
+title: "HTTP: requests, responses and what actually goes over the wire"
 order: 3
 section: Internet
 roadmap: https://roadmap.sh/backend
@@ -16,26 +16,26 @@ sources:
   - https://curl.se/docs/manpage.html
   - https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods/PATCH
 preQuestions:
-  - "Client gửi `POST /orders` thì mạng chập chờn, không nhận được response. Thư viện HTTP có nên tự động gửi lại không? Nếu đó là `PUT /orders/42` thì sao?"
-  - "Gọi `GET /admin/users` hai lần: một lần không gửi token, một lần gửi token hợp lệ của user thường. Mỗi lần server nên trả `401` hay `403`?"
+  - "A client sends `POST /orders`, the network flickers and no response arrives. Should the HTTP library retry automatically? What if it were `PUT /orders/42`?"
+  - "You call `GET /admin/users` twice: once with no token, once with a valid token belonging to a regular user. Should the server return `401` or `403` each time?"
 ---
-# HTTP: request, response và những gì thật sự đi trên dây
+# HTTP: requests, responses and what actually goes over the wire
 
-## Vấn đề: hai chương trình cần một ngôn ngữ chung
+## The problem: two programs need a common language
 
-Sau khi DNS cho ra IP ([[be-005-dns|bài DNS]]) và TCP nối hai máy ([[be-002-how-does-the-internet-work|bài Internet]]), hai bên mới chỉ có một ống chở byte. Trình duyệt, app mobile, service khác cần thống nhất: hỏi cái gì, trả lời thế nào, lỗi thì báo ra sao. **HTTP** (Hypertext Transfer Protocol) là giao thức tầng application làm việc đó theo mô hình **request/response**: client gửi một **request**, server trả đúng một **response** (cuối cùng; trước đó có thể kèm response `1xx` tạm thời).
+Once DNS has produced an IP ([[be-005-dns|DNS lesson]]) and TCP has connected the two machines ([[be-002-how-does-the-internet-work|Internet lesson]]), the two sides only have a pipe that carries bytes. Browsers, mobile apps and other services need to agree on what to ask, how to answer, and how to report errors. **HTTP** (Hypertext Transfer Protocol) is the application-layer protocol that does this with a **request/response** model: the client sends a **request**, the server returns exactly one (final) **response**, possibly preceded by interim `1xx` responses.
 
-HTTP là **stateless**: RFC 9110 định nghĩa mỗi request có thể hiểu được *một mình*, không phụ thuộc request trước. Server không "nhớ" bạn vừa đăng nhập; muốn có phiên làm việc thì client phải gửi kèm thông tin trong mỗi request (cookie, token trong header).
+HTTP is **stateless**: RFC 9110 defines each request as understandable *on its own*, independent of earlier requests. The server doesn't "remember" that you just logged in; to have a session, the client must send that information with every request (a cookie, a token in a header).
 
-## Giải phẫu một request và response
+## Anatomy of a request and response
 
-Ở HTTP/1.1, message là **văn bản**: một **start-line**, các dòng **header** (`Tên: giá trị`), một **dòng trống**, rồi **body** (có thể không có). Mỗi dòng kết thúc bằng CRLF (`\r\n`). Xem tận mắt bằng `curl -v`:
+In HTTP/1.1, a message is **text**: a **start-line**, **header** lines (`Name: value`), an **empty line**, then a **body** (which may be absent). Every line ends with CRLF (`\r\n`). See it for yourself with `curl -v`:
 
 ```bash
 curl -v --http1.1 http://example.com/ -o /dev/null
 ```
 
-Output chạy thật (rút gọn, minh hoạ). Dòng `>` là curl **gửi đi**, `<` là **nhận về**, `*` là ghi chú của curl:
+Real output (trimmed, illustrative). `>` lines are what curl **sends**, `<` lines are what it **receives**, `*` lines are curl's own notes:
 
 ```text
 * Connected to example.com (2606:4700:10::6814:179a) port 80
@@ -54,15 +54,15 @@ Output chạy thật (rút gọn, minh hoạ). Dòng `>` là curl **gửi đi**,
 { [589 bytes data]
 ```
 
-Đọc từng phần:
+Reading it piece by piece:
 
-- **Request-line** `GET / HTTP/1.1`: **method**, **request-target** (đường dẫn), **phiên bản**.
-- **`Host`**: tên site. Bắt buộc trong HTTP/1.1 (thiếu thì server phải trả `400`), vì một IP có thể phục vụ nhiều domain.
-- **Dòng trống** sau header: báo hết phần header. GET này không có body.
-- **Status-line** `HTTP/1.1 200 OK`: phiên bản, **status code** 3 chữ số, **reason phrase** (chỉ để người đọc, client nên bỏ qua).
-- Header response: `Content-Type` cho biết body là gì; `Transfer-Encoding: chunked` nghĩa là body gửi từng khúc thay vì báo trước `Content-Length`; `Age` cho biết bản này đã nằm trong cache bao lâu (giây).
+- **Request-line** `GET / HTTP/1.1`: the **method**, the **request-target** (path), the **version**.
+- **`Host`**: the site name. Mandatory in HTTP/1.1 (if it's missing the server must return `400`), because one IP can serve many domains.
+- **The empty line** after the headers: signals the end of the headers. This GET has no body.
+- **Status-line** `HTTP/1.1 200 OK`: the version, a 3-digit **status code**, and a **reason phrase** (for humans only; clients should ignore it).
+- Response headers: `Content-Type` says what the body is; `Transfer-Encoding: chunked` means the body is sent in chunks instead of declaring a `Content-Length` up front; `Age` says how long (in seconds) this copy has been sitting in a cache.
 
-Request có body, ví dụ tạo đơn hàng:
+A request with a body, e.g. creating an order:
 
 ```http
 POST /orders HTTP/1.1
@@ -74,68 +74,68 @@ Authorization: Bearer eyJhbGciOi...
 {"item":"tea","quantity":2}
 ```
 
-## Method: safe và idempotent
+## Methods: safe and idempotent
 
-Method nói client *muốn gì*. Hai tính chất quan trọng hơn cả tên method (RFC 9110):
+The method says what the client *wants*. Two properties matter more than the method name itself (RFC 9110):
 
-- **Safe**: về ý nghĩa chỉ đọc, client không yêu cầu thay đổi gì trên server. Safe: **GET, HEAD, OPTIONS, TRACE**.
-- **Idempotent**: gửi N lần giống hệt có **cùng hiệu ứng dự định** như gửi 1 lần. Idempotent: **PUT, DELETE** và mọi method safe.
+- **Safe**: semantically read-only; the client isn't asking for any change on the server. Safe methods: **GET, HEAD, OPTIONS, TRACE**.
+- **Idempotent**: sending the identical request N times has the **same intended effect** as sending it once. Idempotent methods: **PUT, DELETE** and every safe method.
 
-| Method | Ý nghĩa | Safe | Idempotent |
+| Method | Meaning | Safe | Idempotent |
 |---|---|---|---|
-| GET | lấy representation của resource | có | có |
-| HEAD | như GET nhưng không trả body | có | có |
-| POST | để resource xử lý dữ liệu theo luật riêng (thường: tạo mới) | không | không |
-| PUT | tạo hoặc thay toàn bộ resource ở URI đó bằng nội dung gửi lên | không | có |
-| DELETE | xoá resource | không | có |
-| PATCH | sửa một phần (định nghĩa ở RFC 5789) | không | không (không bảo đảm) |
+| GET | fetch a representation of the resource | yes | yes |
+| HEAD | like GET but without a body | yes | yes |
+| POST | let the resource process the data by its own rules (usually: create) | no | no |
+| PUT | create or fully replace the resource at that URI with the sent content | no | yes |
+| DELETE | delete the resource | no | yes |
+| PATCH | partial update (defined in RFC 5789) | no | no (not guaranteed) |
 
-Vì sao quan trọng: kết nối có thể đứt *sau khi* server đã xử lý nhưng *trước khi* response về. RFC 9110 cho phép client **tự gửi lại request idempotent**. Gửi lại `PUT /orders/42` thì đơn 42 vẫn chỉ có một trạng thái; gửi lại `POST /orders` có thể tạo **hai đơn**. Đó là câu trả lời cho pre-question đầu; POST muốn retry an toàn phải tự thiết kế thêm (vd idempotency key).
+Why it matters: a connection can drop *after* the server has processed the request but *before* the response arrives. RFC 9110 allows a client to **automatically retry idempotent requests**. Resending `PUT /orders/42` still leaves order 42 in a single state; resending `POST /orders` can create **two orders**. That answers the first pre-question; a POST that must be safely retryable needs extra design (e.g. an idempotency key).
 
-Idempotent nói về *trạng thái server*, không phải response: `DELETE /orders/42` lần đầu trả `204`, lần hai trả `404`, nhưng sau cả hai lần đơn 42 đều đã bị xoá.
+Idempotency is about *server state*, not the response: `DELETE /orders/42` returns `204` the first time and `404` the second, but after either one, order 42 is deleted.
 
-## Status code: chữ số đầu nói lên tất cả
+## Status codes: the first digit says it all
 
-| Nhóm | Nghĩa (RFC 9110) | Hay gặp |
+| Class | Meaning (RFC 9110) | Common ones |
 |---|---|---|
-| **1xx** | đã nhận, đang xử lý tiếp | `101` đổi giao thức (WebSocket) |
-| **2xx** | thành công | `200 OK`, `201 Created` (thường kèm `Location` của resource mới), `204 No Content` |
-| **3xx** | cần làm thêm bước nữa | `301` chuyển vĩnh viễn, `302` tạm thời, `304 Not Modified` (dùng bản cache) |
-| **4xx** | lỗi phía client | `400`, `401`, `403`, `404`, `429` |
-| **5xx** | server không xử lý được request hợp lệ | `500`, `502`, `503`, `504` |
+| **1xx** | received, still processing | `101` switching protocols (WebSocket) |
+| **2xx** | success | `200 OK`, `201 Created` (usually with a `Location` for the new resource), `204 No Content` |
+| **3xx** | one more step needed | `301` moved permanently, `302` temporarily, `304 Not Modified` (use the cached copy) |
+| **4xx** | client error | `400`, `401`, `403`, `404`, `429` |
+| **5xx** | the server couldn't handle a valid request | `500`, `502`, `503`, `504` |
 
-Những cặp hay nhầm:
+Commonly confused pairs:
 
-- **`401`** nghĩa là *chưa xác thực* ("bạn là ai?"), response phải kèm header `WWW-Authenticate`. **`403`** nghĩa là *đã biết bạn là ai nhưng không có quyền*.
-- **`502 Bad Gateway`**: proxy/load balancer nhận **response không hợp lệ hoặc không nhận được response** từ server phía sau (app crash, từ chối kết nối). **`504 Gateway Timeout`**: proxy **chờ quá lâu** không thấy trả lời. **`503`**: server tạm thời không sẵn sàng (quá tải, bảo trì).
-- Client gặp mã không biết thì xử lý như mã `x00` cùng nhóm: một mã 4xx lạ được hiểu như `400`.
+- **`401`** means *not authenticated* ("who are you?"), and the response must include a `WWW-Authenticate` header. **`403`** means *we know who you are, but you're not allowed*.
+- **`502 Bad Gateway`**: the proxy/load balancer got an **invalid response, or no response at all,** from the server behind it (app crashed, connection refused). **`504 Gateway Timeout`**: the proxy **waited too long** without an answer. **`503`**: the server is temporarily unavailable (overloaded, maintenance).
+- A client that sees an unknown code treats it as the `x00` code of the same class: an unfamiliar 4xx is handled like `400`.
 
-## Header: metadata điều khiển mọi thứ
+## Headers: the metadata that controls everything
 
-Header là nơi HTTP mở rộng mà không đổi giao thức: `Content-Type`/`Accept` (định dạng), `Authorization` và `Cookie`/`Set-Cookie` (danh tính, phiên), `Cache-Control`/`ETag` (cache, xem [[be-028-http-caching|HTTP caching]]), `Location` (redirect, resource mới). Tên header không phân biệt hoa thường; HTTP/2 trở lên viết thường hết (`content-type`).
+Headers are where HTTP extends without changing the protocol: `Content-Type`/`Accept` (formats), `Authorization` and `Cookie`/`Set-Cookie` (identity, sessions), `Cache-Control`/`ETag` (caching, see [[be-028-http-caching|HTTP caching]]), `Location` (redirects, new resources). Header names are case-insensitive; HTTP/2 and later write them all in lowercase (`content-type`).
 
-## HTTP/1.1 → 2 → 3: cùng ngữ nghĩa, khác cách chở
+## HTTP/1.1 → 2 → 3: same semantics, different transport
 
-Method, status, header **giữ nguyên** qua các phiên bản; chỉ cách đóng gói và vận chuyển thay đổi.
+Methods, status codes and headers **stay the same** across versions; only the framing and transport change.
 
 ```mermaid
 flowchart TD
-  H1["HTTP/1.1: text, một request tại một thời điểm trên mỗi kết nối TCP"] --> H2["HTTP/2: binary frame, nhiều stream trên một kết nối TCP"]
-  H2 --> H3["HTTP/3: stream trên QUIC, chạy trên UDP"]
+  H1["HTTP/1.1: text, one request at a time per TCP connection"] --> H2["HTTP/2: binary frames, many streams on one TCP connection"]
+  H2 --> H3["HTTP/3: streams over QUIC, running on UDP"]
 ```
 
-- **HTTP/1.1**: kết nối **persistent** mặc định (dùng lại một kết nối TCP cho nhiều request). Nhưng trên một kết nối, response phải về theo thứ tự request; một response chậm chặn mọi thứ sau nó (**head-of-line blocking**). Trình duyệt lách bằng cách mở nhiều kết nối song song.
-- **HTTP/2**: message chia thành **frame nhị phân**, nhiều request/response (**stream**) xen kẽ trên **một** kết nối TCP, header được nén bằng **HPACK**. Còn một điểm yếu: TCP giao byte theo đúng thứ tự, nên một packet mất làm **mọi stream** cùng chờ (head-of-line blocking ở tầng TCP).
-- **HTTP/3**: chạy trên **QUIC**, giao thức mà packet đi trong UDP datagram, tự lo tin cậy **theo từng stream** và tích hợp sẵn TLS 1.3. Mất packet của stream này không chặn stream khác. Header nén bằng **QPACK**.
+- **HTTP/1.1**: connections are **persistent** by default (one TCP connection reused for many requests). But on a single connection, responses must come back in request order; one slow response blocks everything behind it (**head-of-line blocking**). Browsers work around this by opening several connections in parallel.
+- **HTTP/2**: messages are split into **binary frames**, and many request/response pairs (**streams**) are interleaved on **one** TCP connection, with headers compressed by **HPACK**. One weakness remains: TCP delivers bytes strictly in order, so a single lost packet makes **every stream** wait (head-of-line blocking at the TCP layer).
+- **HTTP/3**: runs on **QUIC**, a protocol whose packets travel in UDP datagrams, which handles reliability **per stream** and has TLS 1.3 built in. Losing a packet for one stream doesn't block the others. Headers are compressed with **QPACK**.
 
-Trong output `curl -v https://example.com` (không ép phiên bản), bạn sẽ thấy `ALPN: server accepted h2`, curl in `> GET / HTTP/2` *dạng chữ cho người đọc* dù trên dây là frame nhị phân, `Host` được thay bằng pseudo-header `:authority`, và header `alt-svc: h3=":443"` báo rằng server có HTTP/3. Phần mã hoá TLS xem [[be-041-https|HTTPS]].
+In the output of `curl -v https://example.com` (without forcing a version) you'll see `ALPN: server accepted h2`; curl prints `> GET / HTTP/2` *as text for humans* even though binary frames go over the wire, `Host` is replaced by the `:authority` pseudo-header, and an `alt-svc: h3=":443"` header announces that the server supports HTTP/3. For the TLS encryption part see [[be-041-https|HTTPS]].
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- HTTP: request/response, stateless; HTTP/1.1 là văn bản: start-line, header, dòng trống, body.
-- Safe = chỉ đọc; idempotent = gửi lại không đổi hiệu ứng. Chỉ tự retry request idempotent.
-- Status code: 2xx ok, 3xx làm thêm bước, 4xx lỗi client, 5xx lỗi server. 401 chưa xác thực, 403 không có quyền, 502 upstream trả response hỏng hoặc không trả được, 504 upstream chậm.
-- HTTP/2 ghép nhiều stream trên một TCP; HTTP/3 dùng QUIC trên UDP để mất packet không chặn mọi stream.
+- HTTP: request/response, stateless; HTTP/1.1 is text: start-line, headers, empty line, body.
+- Safe = read-only; idempotent = resending doesn't change the effect. Only auto-retry idempotent requests.
+- Status codes: 2xx OK, 3xx one more step, 4xx client error, 5xx server error. 401 not authenticated, 403 not allowed, 502 upstream sent a broken response or none at all, 504 upstream too slow.
+- HTTP/2 multiplexes many streams over one TCP connection; HTTP/3 uses QUIC over UDP so a lost packet doesn't block every stream.
 
 ## Roadmap.sh
 

@@ -1,7 +1,7 @@
 ---
 id: be-009-pick-a-backend-language
 domain: be
-title: "Chọn ngôn ngữ backend: runtime, concurrency, ecosystem"
+title: "Picking a backend language: runtime, concurrency, ecosystem"
 order: 9
 section: Pick a Backend Language
 roadmap: https://roadmap.sh/backend
@@ -14,83 +14,83 @@ sources:
   - https://docs.oracle.com/en/java/javase/21/core/virtual-threads.html
   - https://docs.oracle.com/en/java/javase/21/vm/java-virtual-machine-technology-overview.html
 preQuestions:
-  - "Một API Node.js có một endpoint chạy vòng lặp tính toán mất 2 giây. Trong 2 giây đó, các request khác tới server (kể cả endpoint chỉ trả `ok`) sẽ được trả lời bình thường hay phải chờ?"
-  - "Server Python (CPython bản thường) chạy 8 thread trên máy 8 core, cả 8 đều làm tính toán thuần CPU. Nó dùng được khoảng 8 core hay khoảng 1 core?"
+  - "A Node.js API has one endpoint that runs a 2-second compute loop. During those 2 seconds, do other requests to the server (even an endpoint that just returns `ok`) get answered normally, or do they wait?"
+  - "A Python server (regular CPython) runs 8 threads on an 8-core machine, all doing pure CPU work. Does it use roughly 8 cores or roughly 1 core?"
 ---
-# Chọn ngôn ngữ backend: runtime, concurrency, ecosystem
+# Picking a backend language: runtime, concurrency, ecosystem
 
-## Vấn đề: "ngôn ngữ nào nhanh nhất" là câu hỏi sai
+## The problem: "which language is fastest" is the wrong question
 
-Mọi ngôn ngữ phổ biến (JavaScript/Node.js, Python, Go, Java, C#, PHP, Ruby, Rust) đều đang chạy backend production cỡ lớn. Thứ khác nhau không phải "mạnh hay yếu" mà là **cách chúng chạy code** và **cách chúng xử lý nhiều request cùng lúc**. Hiểu hai điều này thì bạn dự đoán được một service sẽ nghẽn ở đâu, thay vì tin vào bảng xếp hạng.
+Every mainstream language (JavaScript/Node.js, Python, Go, Java, C#, PHP, Ruby, Rust) runs large production backends today. What differs is not "strong vs weak" but **how they run code** and **how they handle many requests at once**. Understand those two things and you can predict where a service will bottleneck, instead of trusting a benchmark leaderboard.
 
-Một backend điển hình phần lớn thời gian **chờ I/O**: chờ database, chờ HTTP gọi sang service khác, chờ đĩa. Code tính toán thật thường ít. Vì vậy câu hỏi quan trọng nhất thường là: *trong lúc một request đang chờ, runtime làm gì với các request khác?*
+A typical backend spends most of its time **waiting on I/O**: waiting for the database, for HTTP calls to other services, for the disk. Actual computation is usually small. So the most important question is often: *while one request is waiting, what does the runtime do with the other requests?*
 
-## Trục 1: runtime model, code được chạy thế nào
+## Axis 1: runtime model, how the code is executed
 
-- **Biên dịch trước ra mã máy (ahead-of-time)**: Go được compile thẳng ra native code; theo Go FAQ, binary mặc định link tĩnh và mang theo **runtime** của Go (garbage collector, scheduler cho goroutine), nhưng không có virtual machine. Deploy = copy một file.
-- **Bytecode + VM có JIT/adaptive compiler**: Java (JVM), C# (.NET). Code được dịch ra bytecode, VM chạy nó; HotSpot JVM ban đầu dùng interpreter (.NET thì JIT ngay từ đầu, theo tầng), đo xem đoạn nào "nóng" rồi compile riêng đoạn đó sang mã máy. Hệ quả: khởi động và "làm nóng" chậm hơn, nhưng chạy lâu thì nhanh.
-- **Thông dịch (interpreter)**: CPython compile source sang bytecode rồi thông dịch từng lệnh; Ruby, PHP tương tự về cơ bản. Tốc độ CPU thuần thường thấp hơn, đổi lại vòng lặp sửa–chạy nhanh. (Mỗi ngôn ngữ này đều có bản hoặc tuỳ chọn có JIT, như PyPy, Ruby YJIT, PHP OPcache JIT; tuỳ phiên bản/cấu hình.)
-- **Bộ nhớ**: Go, Java, C#, Python, JS, Ruby, PHP đều có **garbage collector** (GC), nghĩa là có thể có khoảng dừng hoặc tốn CPU cho GC. Rust quản lý bộ nhớ lúc compile qua ownership, không cần GC, đổi lại học khó hơn.
+- **Ahead-of-time compiled to machine code**: Go compiles straight to native code; per the Go FAQ, binaries are statically linked by default and carry the Go **runtime** (garbage collector, goroutine scheduler), but there is no virtual machine. Deploying = copying one file.
+- **Bytecode + a VM with a JIT/adaptive compiler**: Java (JVM), C# (.NET). Code is compiled to bytecode and the VM runs it; the HotSpot JVM starts out interpreting (.NET JIT-compiles from the start, in tiers), measures which parts are "hot", then compiles just those parts to machine code. Consequence: slower startup and "warm-up", but fast once it has been running a while.
+- **Interpreted**: CPython compiles source to bytecode and then interprets it instruction by instruction; Ruby and PHP are broadly similar. Raw CPU speed is usually lower, in exchange for a fast edit–run loop. (Each of these has a JIT variant or option, such as PyPy, Ruby YJIT, PHP OPcache JIT; depends on version/config.)
+- **Memory**: Go, Java, C#, Python, JS, Ruby and PHP all have a **garbage collector** (GC), which means possible pauses or CPU spent on GC. Rust manages memory at compile time through ownership and needs no GC, at the cost of a steeper learning curve.
 
-## Trục 2: concurrency model, nhiều request cùng lúc
+## Axis 2: concurrency model, many requests at once
 
 ```mermaid
 flowchart LR
   subgraph EL["Event loop: Node.js"]
-    L["1 thread chạy JS"] --> P["Worker pool cho fs, dns, crypto"]
+    L["1 thread runs JS"] --> P["Worker pool for fs, dns, crypto"]
   end
   subgraph TH["Thread per request: Java, C#"]
     T1["request A: thread 1"]
     T2["request B: thread 2"]
   end
-  subgraph GR["Goroutine và virtual thread"]
-    G["hàng nghìn tác vụ nhẹ"] --> O["vài OS thread"]
+  subgraph GR["Goroutines and virtual threads"]
+    G["thousands of light tasks"] --> O["a few OS threads"]
   end
 ```
 
-**Event loop (Node.js).** Toàn bộ JavaScript chạy trên **một thread** event loop. Khi gặp I/O, Node đăng ký callback rồi chuyển sang request khác; một số API (`fs`, `dns.lookup`, một phần `crypto`, `zlib`) được đẩy sang **worker pool** của libuv, mặc định **4 thread** (`UV_THREADPOOL_SIZE`). Điểm mạnh: hàng nghìn kết nối đang chờ I/O mà tốn rất ít tài nguyên. Điểm yếu: một callback tính toán lâu **chặn mọi client**, vì không có thread JS thứ hai để phục vụ họ. Đó là câu trả lời cho pre-question 1: request `ok` cũng phải chờ 2 giây.
+**Event loop (Node.js).** All JavaScript runs on **one** event-loop **thread**. When it hits I/O, Node registers a callback and moves on to another request; some APIs (`fs`, `dns.lookup`, parts of `crypto`, `zlib`) are pushed to libuv's **worker pool**, which has **4 threads** by default (`UV_THREADPOOL_SIZE`). Strength: thousands of connections waiting on I/O cost very little. Weakness: one long-running compute callback **blocks every client**, because there is no second JS thread to serve them. That answers pre-question 1: the `ok` request also waits 2 seconds.
 
-**Thread per request (Java, C# kiểu truyền thống).** Mỗi request một **OS thread**; code viết kiểu đồng bộ, dễ đọc. Thread của OS tốn bộ nhớ stack và bị giới hạn số lượng, nên server có hàng chục nghìn kết nối chờ đồng thời sẽ cạn thread. Java 21 thêm **virtual thread**: thread nhẹ do JVM lập lịch, khi gặp blocking I/O nó "nhả" OS thread (carrier) cho virtual thread khác. Tài liệu Oracle nhấn mạnh: virtual thread **không chạy nhanh hơn**, nó cho **scale** (throughput), không giảm latency.
+**Thread per request (traditional Java, C#).** One **OS thread** per request; code is written synchronously and is easy to read. OS threads cost stack memory and are limited in number, so a server with tens of thousands of concurrent waiting connections runs out of threads. Java 21 adds **virtual threads**: lightweight threads scheduled by the JVM; when one hits blocking I/O it "releases" its OS thread (the carrier) to another virtual thread. Oracle's docs stress that virtual threads **are not faster**: they give **scale** (throughput), not lower latency.
 
-**Goroutine (Go).** Effective Go: goroutine là hàm chạy đồng thời, rẻ "chỉ hơn việc cấp phát stack một chút", được **ghép (multiplex) lên nhiều OS thread**; một goroutine bị block chờ I/O thì các goroutine khác vẫn chạy. Bạn viết code đồng bộ dễ đọc như thread-per-request, nhưng chi phí gần với event loop, và tính toán CPU dùng được nhiều core.
+**Goroutines (Go).** Effective Go: a goroutine is a function running concurrently, costing "little more than the allocation of stack space", and goroutines are **multiplexed onto multiple OS threads**; if one blocks waiting on I/O, the others keep running. You write readable synchronous code like thread-per-request, but the cost is close to an event loop, and CPU work can use many cores.
 
-**GIL (CPython).** CPython có **global interpreter lock**: tại một thời điểm chỉ **một thread chạy Python bytecode**. GIL được nhả khi làm I/O, nên thread vẫn hữu ích cho việc chờ mạng; nhưng 8 thread tính toán thuần CPU thì thực tế chỉ dùng khoảng một core (pre-question 2). Cách thường dùng: nhiều **process** (mỗi process một GIL), hoặc async (`asyncio`, mô hình event loop). Từ Python 3.13 có bản build **free-threaded** (`--disable-gil`), là cấu hình riêng, không phải mặc định.
+**GIL (CPython).** CPython has a **global interpreter lock**: at any moment only **one thread executes Python bytecode**. The GIL is released during I/O, so threads are still useful for waiting on the network; but 8 threads doing pure CPU work effectively use about one core (pre-question 2). The usual workarounds: multiple **processes** (one GIL each), or async (`asyncio`, an event-loop model). Since Python 3.13 there is a **free-threaded** build (`--disable-gil`), which is a separate configuration, not the default.
 
-## Trục 3: ecosystem và con người
+## Axis 3: ecosystem and people
 
-Runtime chỉ là một phần. Những tiêu chí thường quyết định thật sự:
+The runtime is only part of it. The criteria that usually decide in practice:
 
-- **Thư viện cho đúng việc của bạn**: driver database, SDK cloud, thư viện ML (Python mạnh), framework web trưởng thành.
-- **Đội ngũ**: team đang giỏi gì, tuyển người dễ không. Code ai cũng đọc được quan trọng hơn vài phần trăm tốc độ.
-- **Vận hành**: kích thước image, thời gian khởi động (quan trọng với serverless, autoscale), lượng RAM mỗi instance.
-- **Kiểu dữ liệu**: static typing (Go, Java, C#, Rust, TypeScript) bắt lỗi lúc compile; dynamic (Python, Ruby, PHP, JS) linh hoạt hơn, thường bù bằng type hint và test.
+- **Libraries for your actual job**: database drivers, cloud SDKs, ML libraries (Python is strong here), mature web frameworks.
+- **The team**: what the team is already good at, how easy it is to hire. Code everyone can read matters more than a few percent of speed.
+- **Operations**: image size, startup time (important for serverless and autoscaling), RAM per instance.
+- **Typing**: static typing (Go, Java, C#, Rust, TypeScript) catches errors at compile time; dynamic typing (Python, Ruby, PHP, JS) is more flexible, usually compensated with type hints and tests.
 
-## Cách chọn, không cần bảng xếp hạng
+## How to choose, without a leaderboard
 
-| Tình huống | Điều nên ưu tiên |
+| Situation | What to prioritize |
 |---|---|
-| Nhiều kết nối, chủ yếu chờ I/O (API gateway, chat) | Event loop, goroutine hoặc virtual thread |
-| Tính toán CPU nặng trong request | Runtime dùng được nhiều core (Go, JVM, Rust); tránh chặn event loop |
-| Cần thư viện ML/data | Python, tách phần nặng ra service riêng nếu cần |
-| Team nhỏ, ra sản phẩm nhanh | Ngôn ngữ team đã thạo và framework đầy đủ |
+| Many connections, mostly waiting on I/O (API gateway, chat) | Event loop, goroutines or virtual threads |
+| Heavy CPU work inside requests | A runtime that uses many cores (Go, JVM, Rust); never block the event loop |
+| Need ML/data libraries | Python, splitting heavy parts into a separate service if needed |
+| Small team, ship fast | The language the team already knows, with a full-featured framework |
 
-Ví dụ chạy thử để thấy event loop bị chặn (Node.js):
+A runnable example to watch the event loop get blocked (Node.js):
 
 ```js
-// server.js: chạy `node server.js`, rồi mở /slow và /ok gần như cùng lúc
+// server.js: run `node server.js`, then hit /slow and /ok at almost the same time
 const http = require('http');
 http.createServer((req, res) => {
   if (req.url === '/slow') {
     const end = Date.now() + 2000;
-    while (Date.now() < end) {}          // chiếm event loop 2 giây
+    while (Date.now() < end) {}          // hogs the event loop for 2 seconds
   }
   res.end('ok\n');
 }).listen(3000);
 ```
 
-`curl localhost:3000/ok` gọi ngay sau `/slow` cũng phải chờ tới khi `/slow` xong.
+`curl localhost:3000/ok` sent right after `/slow` also waits until `/slow` finishes.
 
-Tóm lại: hỏi ba câu. Runtime chạy code thế nào? Trong lúc chờ I/O, nó phục vụ request khác bằng gì? Ecosystem và team của bạn mạnh ở đâu? Phần còn lại của lộ trình (Git ở [[be-010-version-control-systems|bài tiếp]]) dùng chung cho mọi ngôn ngữ.
+In short, ask three questions. How does the runtime execute code? While waiting on I/O, what does it use to serve other requests? Where are your ecosystem and team strong? The rest of the roadmap (Git in [[be-010-version-control-systems|the next lesson]]) applies to every language.
 
 ## Roadmap.sh
 

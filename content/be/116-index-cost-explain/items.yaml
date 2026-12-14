@@ -1,92 +1,92 @@
 cards:
   - id: be-cost-c01
     kind: qa
-    front: "Trong PostgreSQL, vì sao thêm một B-tree index lại làm mỗi `INSERT` chậm hơn, dù dòng chỉ cần ghi vào một page heap còn trống?"
-    back: "Với **từng index**, database phải đi từ root xuống đúng leaf để chèn key vào **đúng vị trí sắp xếp**; bảng có N index là N lần đi cây thêm."
-    extra: "Use-the-index-luke gọi số lượng index là yếu tố chi phối mạnh nhất tốc độ insert. PostgreSQL: `UPDATE` không-HOT thêm entry vào mọi index; `DELETE` để VACUUM dọn entry sau. (InnoDB cũng chèn vào mọi secondary index khi INSERT, nhưng bảng của nó là một cây theo PK.)"
+    front: "In PostgreSQL, why does adding a B-tree index make every `INSERT` slower, even though the row only needs to be written into a heap page with free space?"
+    back: "For **each index**, the database has to walk from the root to the right leaf to insert the key in **its sorted position**; a table with N indexes means N extra tree walks."
+    extra: "Use-the-index-luke calls the number of indexes the single most influential factor in insert speed. PostgreSQL: a non-HOT `UPDATE` adds an entry to every index; `DELETE` leaves entries for VACUUM to clean up later. (InnoDB also inserts into every secondary index on INSERT, but its table is a tree ordered by PK.)"
   - id: be-cost-c02
     kind: qa
-    front: "Trong B-tree index, chuyện gì xảy ra khi phải chèn key vào một leaf đã đầy?"
-    back: "**Page split**: leaf bị tách làm hai page, node cha phải thêm con trỏ mới, và có thể tách tiếp lên trên, xấu nhất tới root."
-    extra: "Đây là lý do insert key ngẫu nhiên (vd UUID ngẫu nhiên làm PK) tốn hơn insert key tăng dần: chèn rải khắp cây nên split xảy ra ở nhiều chỗ."
+    front: "In a B-tree index, what happens when a key has to be inserted into a leaf that is already full?"
+    back: "A **page split**: the leaf is split into two pages, the parent node has to add a new pointer, and splitting may continue upwards, in the worst case up to the root."
+    extra: "This is why inserting random keys (e.g. a random UUID as PK) costs more than inserting increasing keys: inserts land all over the tree, so splits happen in many places."
   - id: be-cost-c03
     kind: qa
-    front: "Trong PostgreSQL, một `UPDATE` chỉ đổi cột `note` (không nằm trong index nào) trên bảng có 6 index. Khi nào nó KHÔNG phải ghi entry mới vào index nào?"
-    back: "Khi nó là **HOT update**: không đổi cột nào được index **và** page chứa dòng cũ còn đủ chỗ cho phiên bản mới."
-    extra: "Index summarizing như BRIN không tính vào điều kiện 1 (nhưng vẫn có thể phải cập nhật summary). Giảm `fillfactor` để chừa chỗ trống giúp HOT xảy ra nhiều hơn. Theo dõi bằng `n_tup_hot_upd` trong `pg_stat_user_tables`."
+    front: "In PostgreSQL, an `UPDATE` changes only the `note` column (not in any index) on a table with 6 indexes. When does it NOT need to write a new entry into any index?"
+    back: "When it's a **HOT update**: no indexed column changes **and** the page holding the old row has enough room for the new version."
+    extra: "Summarizing indexes like BRIN don't count for condition 1 (though their summary may still need updating). Lowering `fillfactor` to leave free space makes HOT happen more often. Monitor it with `n_tup_hot_upd` in `pg_stat_user_tables`."
   - id: be-cost-c04
     kind: qa
-    front: "Trong PostgreSQL, vì sao thêm index lên một cột hay bị `UPDATE` có thể làm các update đó chậm hơn nhiều, không chỉ tốn thêm một cây?"
-    back: "Vì update đổi cột có index thì **không còn là HOT update**: mọi index của bảng phải nhận entry mới trỏ tới phiên bản dòng mới."
+    front: "In PostgreSQL, why can adding an index on a frequently `UPDATE`d column make those updates much slower, not just cost one more tree?"
+    back: "Because an update that changes an indexed column **is no longer a HOT update**: every index on the table has to receive a new entry pointing to the new row version."
   - id: be-cost-c05
     kind: cloze
-    front: "Trong PostgreSQL, {{c1::`EXPLAIN ANALYZE`}} chạy thật câu lệnh, nên với `DELETE` dữ liệu bị xoá thật trừ khi bọc trong `BEGIN; ... ROLLBACK;`."
-    back: "`EXPLAIN ANALYZE`: khác `EXPLAIN` thường (chỉ lập plan), nó thực thi để đo thời gian và số dòng thật."
-    extra: "Từ PostgreSQL 18, `EXPLAIN ANALYZE` tự kèm `BUFFERS` (shared hit = page có sẵn trong cache, read = phải đọc từ ngoài)."
+    front: "In PostgreSQL, {{c1::`EXPLAIN ANALYZE`}} actually runs the statement, so with `DELETE` the data really is deleted unless wrapped in `BEGIN; ... ROLLBACK;`."
+    back: "`EXPLAIN ANALYZE`: unlike plain `EXPLAIN` (which only plans), it executes the statement to measure real timings and row counts."
+    extra: "Since PostgreSQL 18, `EXPLAIN ANALYZE` includes `BUFFERS` automatically (shared hit = page already in cache, read = had to be read from outside)."
   - id: be-cost-c07
     kind: qa
-    front: "Trong PostgreSQL, Bitmap Heap Scan khác Index Scan ở điểm nào, và vì sao planner chọn nó khi query khớp số dòng \"vừa phải\"?"
-    back: "Nó gom vị trí các dòng khớp từ index rồi **sắp theo thứ tự vật lý** trước khi đọc bảng, nên mỗi page chỉ đọc một lần thay vì nhảy qua lại theo thứ tự index."
-    extra: "Ví dụ trong tài liệu PostgreSQL (bảng 10.000 dòng): `= 42` ra Index Scan, `< 100` ra Bitmap Heap Scan, `< 7000` ra Seq Scan."
+    front: "In PostgreSQL, how does a Bitmap Heap Scan differ from an Index Scan, and why does the planner choose it when a query matches a \"moderate\" number of rows?"
+    back: "It collects the locations of matching rows from the index and **sorts them into physical order** before reading the table, so each page is read only once instead of jumping back and forth in index order."
+    extra: "Example from the PostgreSQL docs (10,000-row table): `= 42` gives an Index Scan, `< 100` a Bitmap Heap Scan, `< 7000` a Seq Scan."
   - id: be-cost-c08
     kind: qa
-    front: "Trong PostgreSQL, Index Only Scan báo `Heap Fetches` cao. Điều đó nói gì và thường xử lý thế nào?"
-    back: "Nhiều page chưa được đánh dấu all-visible trong **visibility map**, nên vẫn phải đọc bảng để kiểm tra; thường cần **`VACUUM`** bảng."
+    front: "In PostgreSQL, an Index Only Scan reports high `Heap Fetches`. What does that tell you, and how is it usually handled?"
+    back: "Many pages aren't marked all-visible in the **visibility map** yet, so the table still has to be read to check; the table usually needs a **`VACUUM`**."
   - id: be-cost-c09
     kind: qa
-    front: "Có index trên `created_at`, nhưng `WHERE date(created_at) = '2026-12-01'` vẫn ra Seq Scan. Vì sao, và sửa thế nào?"
-    back: "Index lưu giá trị `created_at`, không lưu `date(created_at)`, nên điều kiện bọc hàm không dùng được cây. Viết lại thành **range** `created_at >= '2026-12-01' AND created_at < '2026-12-02'` (hoặc tạo expression index)."
-    extra: "Expression index phải tính lại biểu thức ở mỗi insert và mỗi update không-HOT."
+    front: "There's an index on `created_at`, but `WHERE date(created_at) = '2026-12-01'` still gives a Seq Scan. Why, and how do you fix it?"
+    back: "The index stores `created_at` values, not `date(created_at)`, so a condition wrapped in a function can't use the tree. Rewrite it as a **range** `created_at >= '2026-12-01' AND created_at < '2026-12-02'` (or create an expression index)."
+    extra: "An expression index has to recompute the expression on every insert and every non-HOT update."
   - id: be-cost-c10
     kind: qa
-    front: "Trong MySQL, cột `phone VARCHAR` có index nhưng `WHERE phone = 912345678` vẫn full scan. Vì sao?"
-    back: "So sánh cột chuỗi với **số** buộc ép kiểu ngầm: nhiều chuỗi khác nhau (`'1'`, `' 1'`, `'1a'`) đổi ra cùng một số, nên MySQL không thể tra index. Truyền đúng kiểu chuỗi."
+    front: "In MySQL, the column `phone VARCHAR` has an index, but `WHERE phone = 912345678` still does a full scan. Why?"
+    back: "Comparing a string column with a **number** forces an implicit cast: many different strings (`'1'`, `' 1'`, `'1a'`) convert to the same number, so MySQL can't look it up in the index. Pass the value as a string."
   - id: be-cost-c11
     kind: qa
-    front: "Trong PostgreSQL, `WHERE status = 'active'` khớp 60% bảng, có index trên `status` mà planner vẫn chọn Seq Scan. Vì sao đó là quyết định đúng?"
-    back: "Điều kiện **kém chọn lọc**: đi index rồi vẫn chạm gần như mọi page bảng, cộng chi phí đi cây và đọc ngẫu nhiên, nên **đọc tuần tự** rẻ hơn."
-    extra: "Selectivity = tỉ lệ dòng điều kiện giữ lại; tỉ lệ càng nhỏ càng chọn lọc. Ví dụ trong tài liệu PostgreSQL (bảng 10.000 dòng): `unique1 < 7000` ra Seq Scan."
+    front: "In PostgreSQL, `WHERE status = 'active'` matches 60% of the table; there's an index on `status`, yet the planner chooses a Seq Scan. Why is that the right decision?"
+    back: "The condition is **poorly selective**: going through the index would still touch almost every page of the table, plus the cost of walking the tree and random reads, so **reading sequentially** is cheaper."
+    extra: "Selectivity = the fraction of rows a condition keeps; the smaller, the more selective. Example from the PostgreSQL docs (10,000-row table): `unique1 < 7000` gives a Seq Scan."
 
 questions:
   - id: be-cost-q01
     kind: mcq
-    prompt: "Bảng `orders` 1 triệu dòng có index trên `status`. `WHERE status = 'active'` khớp khoảng 60% bảng và PostgreSQL chọn Seq Scan. Giải thích nào đúng nhất?"
+    prompt: "A 1-million-row `orders` table has an index on `status`. `WHERE status = 'active'` matches about 60% of the table and PostgreSQL chooses a Seq Scan. Which explanation is best?"
     choices:
-      - "Planner ước lượng đọc tuần tự toàn bảng rẻ hơn đi index rồi chạm gần như mọi page của bảng"
-      - "Statistics chắc chắn đã cũ, chạy `ANALYZE` là planner sẽ chuyển sang dùng index"
-      - "B-tree index không dùng được cho cột kiểu chuỗi"
-      - "Index trên `status` bị hỏng, cần `REINDEX`"
+      - "The planner estimates that reading the whole table sequentially is cheaper than walking the index and then touching almost every page of the table"
+      - "The statistics must be stale; running `ANALYZE` will make the planner switch to the index"
+      - "B-tree indexes can't be used on string columns"
+      - "The index on `status` is corrupt and needs `REINDEX`"
     answerIndex: 0
-    explanation: "Điều kiện kém chọn lọc: khớp 60% bảng thì đi index vẫn phải đọc gần như mọi page, còn kèm chi phí đi cây, nên Seq Scan rẻ hơn, đây là quyết định đúng. Stale statistics là nguyên nhân có thật khi `rows` ước lượng lệch xa actual, nhưng ở đây ước lượng đúng thì `ANALYZE` không đổi được gì."
+    explanation: "The condition is poorly selective: matching 60% of the table, the index path would still read almost every page, plus the cost of walking the tree, so a Seq Scan is cheaper and is the right decision. Stale statistics are a real cause when estimated `rows` is far from actual, but here the estimate is right, so `ANALYZE` changes nothing."
     relatedCards: [be-cost-c11]
   - id: be-cost-q02
     kind: mcq
-    prompt: "Trong MySQL `EXPLAIN`, dòng nào cho thấy query được phục vụ hoàn toàn từ index mà không đọc dòng của bảng?"
+    prompt: "In MySQL `EXPLAIN`, which row shows that the query is served entirely from the index without reading the table's rows?"
     choices:
       - "`type: ref`, `key: idx_orders_cust_total`, Extra: `Using index`"
-      - "`type: ref`, `key: idx_orders_customer`, Extra trống"
+      - "`type: ref`, `key: idx_orders_customer`, Extra empty"
       - "`type: ALL`, `key: NULL`, Extra: `Using where`"
       - "`type: ref`, `key: idx_orders_customer`, Extra: `Using index condition`"
     answerIndex: 0
-    explanation: "`Using index` nghĩa là các cột cần đều lấy được từ index (covering), không chạm dòng của bảng. `type: ref` với Extra trống vẫn dùng index để tìm, nhưng sau đó phải đọc dòng của bảng để lấy cột còn thiếu. `Using index condition` (index condition pushdown) chỉ là lọc sớm trên index, sau đó vẫn đọc dòng của bảng; đừng nhầm với `Using index`."
+    explanation: "`Using index` means every needed column can be taken from the index (covering), without touching the table's rows. `type: ref` with an empty Extra still uses the index to search, but then has to read the table rows for the missing columns. `Using index condition` (index condition pushdown) is just early filtering on the index, after which the table rows are still read; don't confuse it with `Using index`."
     relatedCards: [be-cmp-c08]
   - id: be-cost-q03
     kind: mcq
-    prompt: "Bạn chạy `EXPLAIN ANALYZE UPDATE orders SET status = 'x' WHERE id = 1;` trên PostgreSQL (autocommit) chỉ để xem plan. Điều gì xảy ra?"
+    prompt: "You run `EXPLAIN ANALYZE UPDATE orders SET status = 'x' WHERE id = 1;` on PostgreSQL (autocommit) just to look at the plan. What happens?"
     choices:
-      - "Dòng `id = 1` bị cập nhật thật, vì ANALYZE thực thi câu lệnh"
-      - "Không có gì thay đổi, EXPLAIN không bao giờ sửa dữ liệu"
-      - "PostgreSQL từ chối, EXPLAIN ANALYZE chỉ chạy được với SELECT"
+      - "The row `id = 1` really is updated, because ANALYZE executes the statement"
+      - "Nothing changes; EXPLAIN never modifies data"
+      - "PostgreSQL refuses; EXPLAIN ANALYZE only works with SELECT"
     answerIndex: 0
-    explanation: "`EXPLAIN ANALYZE` thực thi câu lệnh để đo số liệu thật, nên side effect xảy ra như thường. Chỉ `EXPLAIN` không có ANALYZE mới là lập plan suông. Muốn an toàn: `BEGIN; EXPLAIN ANALYZE ...; ROLLBACK;`."
+    explanation: "`EXPLAIN ANALYZE` executes the statement to measure real numbers, so side effects happen as usual. Only `EXPLAIN` without ANALYZE is pure planning. To stay safe: `BEGIN; EXPLAIN ANALYZE ...; ROLLBACK;`."
     relatedCards: [be-cost-c05]
   - id: be-cost-q04
     kind: free
-    prompt: "Đồng nghiệp đề xuất thêm 4 index mới lên bảng `events` (ghi khoảng 2.000 dòng/giây, ít khi đọc) \"cho chắc\". Bạn phản biện thế nào, và sẽ kiểm tra gì trước khi đồng ý thêm index nào?"
-    modelAnswer: "Mỗi INSERT phải đi cây và chèn key vào từng index, có thể gây page split, nên 4 index nhân chi phí mỗi lần ghi trên một bảng ghi nhiều. Index còn tốn dung lượng, chiếm buffer cache và sinh thêm WAL/redo mà replica cũng phải áp lại. Trước khi thêm, cần xem query đọc nào thật sự chậm bằng EXPLAIN ANALYZE: node nào tốn thời gian, rows ước lượng có lệch actual không (lệch thì ANALYZE trước), điều kiện có bị hàm, ép kiểu hay LIKE '%x' chặn không. Chỉ thêm index phục vụ query cụ thể đó, và dùng pg_stat_user_indexes.idx_scan (hoặc sys.schema_unused_indexes) để phát hiện và gỡ index không ai dùng."
+    prompt: "A colleague proposes adding 4 new indexes to the `events` table (about 2,000 rows written per second, rarely read) \"just to be safe\". How do you push back, and what would you check before agreeing to add any index?"
+    modelAnswer: "Every INSERT has to walk the tree and insert a key into each index, possibly causing page splits, so 4 indexes multiply the cost of every write on a write-heavy table. Indexes also take disk space, occupy buffer cache and generate extra WAL/redo that replicas also have to replay. Before adding any, check which read queries are actually slow with EXPLAIN ANALYZE: which node takes the time, whether estimated rows differ from actual (if so, run ANALYZE first), and whether the condition is blocked by a function, a cast or LIKE '%x'. Only add an index that serves that specific query, and use pg_stat_user_indexes.idx_scan (or sys.schema_unused_indexes) to find and drop indexes nobody uses."
     rubric:
-      - "Nêu được mỗi lần ghi phải cập nhật mọi index (đi cây, page split), nên bảng ghi nhiều chịu chi phí nhân lên"
-      - "Nêu được ít nhất một chi phí ngầm: dung lượng, buffer cache hoặc WAL/redo"
-      - "Đề xuất dùng EXPLAIN ANALYZE trên query chậm cụ thể (và/hoặc kiểm tra statistics) trước khi quyết định thêm index"
-      - "Nhắc đến việc theo dõi index không được dùng (idx_scan, schema_unused_indexes) để gỡ bớt"
+      - "States that every write has to update every index (tree walk, page splits), so a write-heavy table pays a multiplied cost"
+      - "States at least one hidden cost: disk space, buffer cache or WAL/redo"
+      - "Proposes using EXPLAIN ANALYZE on the specific slow query (and/or checking statistics) before deciding to add an index"
+      - "Mentions monitoring unused indexes (idx_scan, schema_unused_indexes) to drop them"
     relatedCards: [be-cost-c01, be-cost-c02, be-cost-c05]

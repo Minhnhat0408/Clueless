@@ -1,7 +1,7 @@
 ---
 id: be-005-dns
 domain: be
-title: "DNS: từ tên miền đến địa chỉ IP"
+title: "DNS: from domain name to IP address"
 order: 5
 section: Internet
 roadmap: https://roadmap.sh/backend
@@ -13,44 +13,44 @@ sources:
   - https://www.rfc-editor.org/rfc/rfc3596
   - https://root-servers.org/
 preQuestions:
-  - "Bạn gõ `api.shop.vn` lần đầu tiên. Máy bạn hỏi thẳng server của `shop.vn`, hay phải hỏi qua nhiều server khác trước? Đoán xem có mấy chặng."
-  - "Bạn đổi bản ghi A của domain sang IP server mới lúc 10:00, TTL đang là 3600. Lúc 10:05 có người dùng vẫn vào server cũ. Lỗi do DNS provider hay là chuyện bình thường?"
+  - "You type `api.shop.vn` for the first time. Does your machine ask `shop.vn`'s server directly, or does it have to go through several other servers first? Guess how many hops."
+  - "You change your domain's A record to a new server's IP at 10:00, with a TTL of 3600. At 10:05 some users still reach the old server. Is that the DNS provider's fault, or normal?"
 ---
-# DNS: từ tên miền đến địa chỉ IP
+# DNS: from domain name to IP address
 
-## Vấn đề: máy chỉ biết số, người chỉ nhớ tên
+## The problem: machines know numbers, people remember names
 
-Để gửi gói tin, máy cần **địa chỉ IP** (vd `104.20.23.154`), xem [[be-002-how-does-the-internet-work|bài Internet hoạt động thế nào]]. Người thì nhớ `example.com`. **DNS** (Domain Name System) là hệ thống tra cứu biến tên thành IP (và nhiều loại dữ liệu khác).
+To send packets, a machine needs an **IP address** (e.g. `104.20.23.154`), see [[be-002-how-does-the-internet-work|How the Internet works]]. People remember `example.com`. **DNS** (Domain Name System) is the lookup system that turns names into IPs (and many other kinds of data).
 
-Không thể làm DNS bằng một file khổng lồ trên một server: hàng trăm triệu tên, thay đổi liên tục, cả thế giới cùng hỏi. Nên DNS được thiết kế thành **cây phân cấp, phân quyền quản lý, có cache khắp nơi**.
+DNS can't be one giant file on one server: hundreds of millions of names, constantly changing, with the whole world asking at once. So DNS is designed as a **hierarchical tree, with delegated management and caching everywhere**.
 
-## Cây tên miền và delegation
+## The name tree and delegation
 
-Một tên miền đọc **từ phải sang trái** là đi từ gốc cây xuống:
+Reading a domain name **from right to left** walks down from the root of the tree:
 
-- **Root** (gốc): nhãn rỗng, chính là dấu chấm cuối mà ta hay bỏ: `api.shop.vn.`
+- **Root**: the empty label, i.e. the trailing dot we usually drop: `api.shop.vn.`
 - **TLD** (Top-Level Domain): `vn`, `com`, `org`…
-- Rồi `shop.vn`, rồi `api.shop.vn`.
+- Then `shop.vn`, then `api.shop.vn`.
 
-Mỗi tầng không giữ dữ liệu của tầng dưới mà chỉ **delegation** (uỷ quyền): ghi lại "phần cây `shop.vn` do các name server X, Y quản lý". Phần cây một bên quản lý gọi là **zone**. Server giữ dữ liệu gốc của một zone gọi là **authoritative server**: nó trả lời từ dữ liệu của chính nó, không phải từ cache.
+Each level doesn't hold the data of the level below; it only holds a **delegation**: a record saying "the `shop.vn` part of the tree is managed by name servers X and Y". The part of the tree one party manages is called a **zone**. The server holding a zone's original data is the **authoritative server**: it answers from its own data, not from a cache.
 
-Root biết ai quản lý `vn`; server của `vn` biết ai quản lý `shop.vn`; server của `shop.vn` mới biết IP của `api.shop.vn`.
+The root knows who manages `vn`; `vn`'s servers know who manages `shop.vn`; only `shop.vn`'s servers know the IP of `api.shop.vn`.
 
-## Bốn vai trong một lần resolve
+## Four roles in one resolution
 
-- **Stub resolver**: thư viện trong OS của bạn. Nó *không tự đi hỏi* cả cây, chỉ gửi câu hỏi tới một resolver khác và chờ đáp án.
-- **Recursive resolver**: server đi hỏi giùm (của nhà mạng, của công ty, hay public như `8.8.8.8`, `1.1.1.1`). Nó làm hết các bước và **cache** kết quả.
-- **Root server**: có **13 identity** (tên `a.root-servers.net` tới `m.root-servers.net`) do **12 tổ chức** vận hành, nhưng mỗi identity chạy ở rất nhiều nơi: root-servers.org ghi **2058 instance** (12/2026). Nên câu "thế giới chỉ có 13 root server" là sai.
-- **TLD server và authoritative server** của domain.
+- **Stub resolver**: the library in your OS. It does *not walk* the tree itself; it just sends the question to another resolver and waits for the answer.
+- **Recursive resolver**: the server that does the asking on your behalf (your ISP's, your company's, or a public one like `8.8.8.8`, `1.1.1.1`). It does all the steps and **caches** the results.
+- **Root servers**: there are **13 identities** (named `a.root-servers.net` through `m.root-servers.net`) run by **12 organizations**, but each identity runs in many places: root-servers.org lists **2058 instances** (Dec 2026). So "the world has only 13 root servers" is wrong.
+- **TLD servers and the domain's authoritative servers.**
 
-Hai kiểu trả lời (RFC 1034):
+Two answer styles (RFC 1034):
 
-- **Recursive mode**: "để tôi đi hỏi rồi trả bạn đáp án cuối". Stub nhận kiểu này từ recursive resolver.
-- **Iterative mode**: "tôi không biết, nhưng hỏi server kia đi" (gọi là **referral**). Root và TLD trả kiểu này.
+- **Recursive mode**: "let me go ask and bring you the final answer". The stub gets this kind of answer from the recursive resolver.
+- **Iterative mode**: "I don't know, but go ask that server" (a **referral**). Root and TLD servers answer this way.
 
 ```mermaid
 sequenceDiagram
-  participant S as Stub resolver trong OS
+  participant S as Stub resolver in the OS
   participant R as Recursive resolver
   participant Root as Root server
   participant T as TLD server .com
@@ -58,91 +58,91 @@ sequenceDiagram
   S->>R: example.com A?
   Note over R: cache miss
   R->>Root: example.com A?
-  Root-->>R: referral, hỏi gtld-servers.net
+  Root-->>R: referral, ask gtld-servers.net
   R->>T: example.com A?
-  T-->>R: referral, hỏi ns.cloudflare.com
+  T-->>R: referral, ask ns.cloudflare.com
   R->>A: example.com A?
-  A-->>R: 104.20.23.154, TTL 300, cờ aa
+  A-->>R: 104.20.23.154, TTL 300, aa flag
   R-->>S: 104.20.23.154
-  Note over R: cache 300 giây
+  Note over R: cache for 300 seconds
 ```
 
-Trước khi hỏi resolver, trình duyệt và OS còn tra cache của chính chúng và file `/etc/hosts`. Một số router ở nhà cũng cache (tuỳ thiết bị). DNS chạy trên **port 53**, chủ yếu qua UDP; RFC 1035 gốc giới hạn message UDP 512 byte, quá thì đặt cờ **TC** (truncated) để client hỏi lại qua TCP. Ngày nay có thêm extension EDNS cho phép gói UDP lớn hơn.
+Before asking the resolver, the browser and OS also check their own caches and the `/etc/hosts` file. Some home routers cache too (depends on the device). DNS runs on **port 53**, mostly over UDP; the original RFC 1035 limits UDP messages to 512 bytes, and anything larger sets the **TC** (truncated) flag so the client retries over TCP. Today the EDNS extension allows larger UDP packets.
 
-## Tự làm từng bước bằng `dig`
+## Walk the steps yourself with `dig`
 
-`dig` hỏi một server cụ thể bằng `@server`; `+norecurse` bảo server đừng hỏi giùm, cho ta tự đi như một recursive resolver. Output dưới đây chạy thật ngày 12/12/2026, rút gọn, mang tính minh hoạ (IP và tên server có thể đổi):
+`dig` asks a specific server with `@server`; `+norecurse` tells the server not to ask on our behalf, so we walk the tree ourselves like a recursive resolver would. The output below is from a real run on 12 Dec 2026, trimmed and illustrative (IPs and server names may change):
 
 ```bash
-# Bước 1: hỏi root. Root không biết example.com, chỉ trả referral tới TLD .com
+# Step 1: ask the root. It doesn't know example.com, it just refers us to the .com TLD
 dig @a.root-servers.net example.com A +norecurse
 # com.   172800  IN  NS  l.gtld-servers.net.
 # com.   172800  IN  NS  j.gtld-servers.net.   ...
 
-# Bước 2: hỏi TLD .com. Trả referral tới name server của example.com
+# Step 2: ask the .com TLD. It refers us to example.com's name servers
 dig @a.gtld-servers.net example.com A +norecurse
 # example.com.  172800  IN  NS  hera.ns.cloudflare.com.
 # example.com.  172800  IN  NS  elliott.ns.cloudflare.com.
 
-# Bước 3: hỏi authoritative. Có đáp án thật
+# Step 3: ask the authoritative server. A real answer
 dig @hera.ns.cloudflare.com example.com A +norecurse
 # ;; flags: qr aa; ...
 # example.com.  300  IN  A  104.20.23.154
 # example.com.  300  IN  A  172.66.147.243
 ```
 
-Đọc output:
+Reading the output:
 
-- Mỗi dòng là một **resource record** (RR): `tên  TTL  class  type  giá trị`.
-- Delegation ở root và TLD có TTL **172800 giây = 2 ngày**: danh sách name server ít khi đổi, cache lâu được.
-- Bản ghi A cuối có TTL **300 giây**: chủ domain muốn đổi IP nhanh.
-- Cờ **`aa`** (authoritative answer) nghĩa là câu trả lời đến từ authoritative server, không phải từ cache.
+- Each line is a **resource record** (RR): `name  TTL  class  type  value`.
+- The delegations at the root and TLD have a TTL of **172800 seconds = 2 days**: name server lists rarely change, so they can be cached for a long time.
+- The final A records have a TTL of **300 seconds**: the domain owner wants to be able to change IPs quickly.
+- The **`aa`** (authoritative answer) flag means the answer came from the authoritative server, not from a cache.
 
-Trong thực tế bạn chỉ gõ `dig example.com` và resolver làm hết ba bước trên.
+In practice you just type `dig example.com` and the resolver does all three steps.
 
-## Cache và TTL: vì sao đổi DNS "chưa ăn"
+## Caching and TTL: why a DNS change "hasn't taken effect"
 
-**TTL** (Time To Live) là số nguyên 32 bit, đơn vị **giây**: thời gian tối đa một bản ghi được phép nằm trong cache trước khi phải hỏi lại. TTL = 0 nghĩa là chỉ dùng cho lần hỏi này, không cache.
+The **TTL** (Time To Live) is a 32-bit integer in **seconds**: the maximum time a record may sit in a cache before it must be asked for again. TTL = 0 means use it for this query only, don't cache.
 
-Hệ quả cho pre-question thứ hai: resolver nào đã cache bản ghi cũ lúc 9:59 với TTL 3600 sẽ tiếp tục trả IP cũ tới khoảng 10:59. Không phải lỗi, đó là thiết kế. Không có cách "xoá cache toàn thế giới". Quy trình chuẩn khi chuyển server:
+Consequence for the second pre-question: any resolver that cached the old record at 9:59 with TTL 3600 will keep returning the old IP until around 10:59. That's not a bug, it's the design. There's no way to "clear the world's cache". The standard procedure when moving servers:
 
-1. Vài giờ (ít nhất bằng TTL cũ) trước khi đổi, hạ TTL xuống thấp, vd 60.
-2. Đổi bản ghi A sang IP mới, giữ server cũ chạy thêm một lúc.
-3. Ổn định rồi nâng TTL lên lại.
+1. Some hours before the change (at least the old TTL), lower the TTL, e.g. to 60.
+2. Change the A record to the new IP and keep the old server running for a while.
+3. Once things are stable, raise the TTL again.
 
-Cache cả câu trả lời **"không tồn tại"** (**NXDOMAIN**, và cả "tên có nhưng không có loại record này", vd không có AAAA), gọi là **negative caching** (RFC 2308). Thời gian cache lấy theo giá trị nhỏ hơn giữa TTL của bản ghi **SOA** và trường MINIMUM của nó. Hệ quả: lỡ tra một subdomain *trước khi* tạo nó thì sau khi tạo, resolver vẫn có thể báo "không tồn tại" thêm một lúc.
+**"Doesn't exist"** answers (**NXDOMAIN**, and also "the name exists but has no record of this type", e.g. no AAAA) are cached too; this is **negative caching** (RFC 2308). The cache time is the smaller of the **SOA** record's TTL and its MINIMUM field. Consequence: if you looked up a subdomain *before* creating it, resolvers may keep saying "doesn't exist" for a while after you create it.
 
-## Các loại record hay gặp
+## Common record types
 
-| Type | Giá trị | Dùng để |
+| Type | Value | Used for |
 |---|---|---|
-| **A** | IPv4 (32 bit) | tên → IPv4 |
-| **AAAA** | IPv6 (128 bit) | tên → IPv6 |
-| **CNAME** | một tên khác | alias: "hỏi tên kia đi" |
-| **MX** | độ ưu tiên + tên mail server | nhận email; **số nhỏ hơn được ưu tiên** |
-| **NS** | tên name server | delegation một zone |
-| **TXT** | chuỗi bất kỳ | xác minh domain, SPF… |
-| **SOA** | thông tin zone | đầu zone, chứa MINIMUM cho negative caching |
+| **A** | IPv4 (32 bits) | name → IPv4 |
+| **AAAA** | IPv6 (128 bits) | name → IPv6 |
+| **CNAME** | another name | alias: "go ask that other name" |
+| **MX** | preference + mail server name | receiving email; **the lower number wins** |
+| **NS** | name server name | delegating a zone |
+| **TXT** | any string | domain verification, SPF… |
+| **SOA** | zone information | top of the zone, holds MINIMUM for negative caching |
 
-Hai điều hay vấp:
+Two common stumbling blocks:
 
-- **CNAME không đứng chung với record khác**: RFC 1034 ghi nếu một tên có CNAME thì không được có dữ liệu khác. Vì vậy không đặt CNAME ở **zone apex** (`shop.vn` trần), nơi bắt buộc có SOA và NS. Các provider có tính năng riêng (ALIAS, CNAME flattening) để lách, tuỳ provider.
-- CNAME tốn thêm một vòng tra. Ví dụ: `dig www.github.com` trả `CNAME github.com.` rồi tới `A` của `github.com`.
+- **A CNAME can't coexist with other records**: RFC 1034 says that if a name has a CNAME, it must have no other data. That's why you can't put a CNAME at the **zone apex** (bare `shop.vn`), which must have SOA and NS records. Providers have their own features to work around this (ALIAS, CNAME flattening), depending on the provider.
+- A CNAME costs an extra lookup. Example: `dig www.github.com` returns `CNAME github.com.` and then the `A` record of `github.com`.
 
-## Khi nào nghĩ tới DNS lúc debug
+## When to suspect DNS while debugging
 
-- "Máy tôi vào được, máy bạn không": khác resolver hoặc khác cache. So `dig @8.8.8.8 tên` với `dig @1.1.1.1 tên`.
-- Deploy sang IP mới mà vẫn thấy bản cũ: chờ TTL, hoặc kiểm tra `/etc/hosts`.
-- DNS cũng là công cụ phân phối traffic: một tên trả nhiều IP (như `example.com` ở trên), hay CDN trả IP gần người dùng (hoặc dùng anycast: cùng một IP ở mọi nơi), xem [[sd-032-cdn|CDN]].
+- "It works on my machine but not yours": different resolvers or different caches. Compare `dig @8.8.8.8 name` with `dig @1.1.1.1 name`.
+- You deployed to a new IP but still see the old version: wait out the TTL, or check `/etc/hosts`.
+- DNS is also a traffic distribution tool: one name returning several IPs (like `example.com` above), or a CDN returning an IP close to the user (or using anycast: the same IP everywhere), see [[sd-032-cdn|CDN]].
 
-Sau khi có IP, trình duyệt mới mở kết nối và gửi request, xem [[be-003-what-is-http|HTTP]].
+Only once it has an IP does the browser open a connection and send the request, see [[be-003-what-is-http|HTTP]].
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- DNS là cây phân cấp: root → TLD → domain, mỗi tầng chỉ delegation xuống tầng dưới.
-- Stub hỏi recursive resolver; resolver đi hỏi root, TLD, authoritative (nhận referral ở hai chặng đầu) rồi cache.
-- TTL tính bằng giây, quyết định bao lâu thay đổi DNS mới tới hết người dùng; câu trả lời "không tồn tại" cũng bị cache.
-- A/AAAA trả IP, CNAME là alias (không đặt ở apex), MX số nhỏ ưu tiên, NS là delegation.
+- DNS is a hierarchical tree: root → TLD → domain, each level only delegating to the one below.
+- The stub asks a recursive resolver; the resolver asks the root, TLD and authoritative server (getting referrals at the first two hops), then caches.
+- TTL is in seconds and decides how long a DNS change takes to reach everyone; "doesn't exist" answers are cached too.
+- A/AAAA return IPs, CNAME is an alias (not at the apex), MX lower number wins, NS is delegation.
 
 ## Roadmap.sh
 

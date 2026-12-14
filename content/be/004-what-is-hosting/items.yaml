@@ -1,90 +1,90 @@
 cards:
   - id: be-004-c01
     kind: qa
-    front: "Bỏ qua mọi công cụ CI/CD, \"deploy một web app lên server\" về mặt vật lý gồm những bước nào?"
-    back: "Đưa **artifact** lên máy → **chạy process** lắng nghe một port (có trình giám sát khởi động lại) → **mở đường cho traffic** (firewall, proxy/LB) → **trỏ DNS** vào IP."
+    front: "Ignoring all CI/CD tooling, what steps does \"deploying a web app to a server\" physically involve?"
+    back: "Get the **artifact** onto the machine → **run a process** listening on a port (with a supervisor that restarts it) → **open a path for traffic** (firewall, proxy/LB) → **point DNS** at the IP."
   - id: be-004-c02
     kind: qa
-    front: "Laptop của bạn chạy được web server. Vì sao vẫn cần thuê hosting cho người dùng thật?"
-    back: "Server thật cần **luôn bật, luôn nối mạng**, có **public IP ổn định** để DNS trỏ vào, cùng điện, làm mát và mạng dự phòng của datacenter."
+    front: "Your laptop can run a web server. Why do you still need to rent hosting for real users?"
+    back: "A real server must be **always on and always connected**, with a **stable public IP** for DNS to point at, plus the datacenter's power, cooling and redundant networking."
   - id: be-004-c03
     kind: qa
-    front: "Trên shared hosting, vì sao site của bạn có thể chậm dù code không đổi?"
-    back: "Nhiều site chung **một server và một OS**; site khác có traffic đột biến chiếm tài nguyên chung (**noisy neighbor**)."
-    extra: "Shared hosting cũng thường không cho quyền root hay cài phần mềm tuỳ ý."
+    front: "On shared hosting, why can your site slow down even though your code hasn't changed?"
+    back: "Many sites share **one server and one OS**; another site's traffic spike eats the shared resources (the **noisy neighbor**)."
+    extra: "Shared hosting also usually gives no root access and doesn't let you install arbitrary software."
   - id: be-004-c04
     kind: cloze
-    front: "Một VPS là máy ảo trên một máy vật lý dùng chung; phần mềm cấp CPU/RAM cho từng VM và cách ly chúng với nhau gọi là {{c1::hypervisor}}."
-    back: "**Hypervisor**: đứng giữa phần cứng và các OS khách, nên khách khác không đọc được VM của bạn dù chung phần cứng."
+    front: "A VPS is a virtual machine on a shared physical machine; the software that hands out CPU/RAM to each VM and isolates them from each other is called a {{c1::hypervisor}}."
+    back: "**Hypervisor**: it sits between the hardware and the guest OSes, so other customers can't read your VM even though you share hardware."
   - id: be-004-c05
     kind: qa
-    front: "Thuê VPS thay vì shared hosting: bạn được thêm gì và phải gánh thêm gì?"
-    back: "Được **OS riêng và quyền root**, cài gì cũng được; phải tự lo **vá OS, firewall, backup**."
+    front: "Renting a VPS instead of shared hosting: what do you gain, and what extra burden do you take on?"
+    back: "You gain **your own OS and root access**, so you can install anything; you must handle **OS patching, firewall and backups** yourself."
   - id: be-004-c06
     kind: qa
-    front: "Khi nào cần dedicated server (cả máy vật lý cho riêng mình) thay vì VM?"
-    back: "Khi cần **không có hàng xóm trên phần cứng**: tải nặng ổn định, yêu cầu tuân thủ, hoặc phần mềm tính **license theo socket/core vật lý**."
+    front: "When do you need a dedicated server (a whole physical machine to yourself) instead of a VM?"
+    back: "When you need **no neighbors on the hardware**: heavy steady load, compliance requirements, or software **licensed per physical socket/core**."
   - id: be-004-c07
     kind: qa
-    front: "EC2 và VPS đều là máy ảo. Đặc điểm nào của cloud (theo NIST) cho phép tạo 50 máy lúc 8 giờ tối rồi xoá lúc 11 giờ mà không cần gọi ai?"
-    back: "**On-demand self-service + rapid elasticity**: tự tạo/xoá máy qua API, co giãn theo tải."
-    extra: "NIST còn liệt kê broad network access, resource pooling và measured service (đo lường mức dùng)."
+    front: "EC2 and a VPS are both virtual machines. Which cloud characteristics (per NIST) let you create 50 machines at 8 p.m. and delete them at 11 p.m. without calling anyone?"
+    back: "**On-demand self-service + rapid elasticity**: create/delete machines yourself via an API, scaling with load."
+    extra: "NIST also lists broad network access, resource pooling and measured service (metered usage)."
   - id: be-004-c08
     kind: qa
-    front: "Theo NIST, trên PaaS bạn quản lý gì và không quản lý gì?"
-    back: "Bạn quản lý **ứng dụng đã deploy** (và cấu hình môi trường chạy); **không quản lý** server, OS, storage, mạng bên dưới."
+    front: "Per NIST, on PaaS what do you manage and what don't you?"
+    back: "You manage the **deployed application** (and runtime environment settings); you **don't manage** the servers, OS, storage or network underneath."
   - id: be-004-c09
     kind: qa
-    front: "Trong AWS Lambda, cold start gồm những việc gì và vì sao nó làm request chậm hơn?"
-    back: "Nền tảng phải **tạo execution environment mới**: tải code, khởi động runtime, chạy code khởi tạo; request phải chờ xong hết mới tới handler."
-    extra: "Tài liệu Lambda ghi cold start từ dưới 100 ms tới hơn 1 giây, xảy ra ở dưới 1% số lần gọi."
+    front: "In AWS Lambda, what does a cold start involve, and why does it make the request slower?"
+    back: "The platform must **create a new execution environment**: download the code, start the runtime, run the initialization code; the request has to wait for all of that before reaching the handler."
+    extra: "The Lambda docs put cold starts at under 100 ms to over 1 second, occurring in under 1% of invocations."
   - id: be-004-c10
     kind: qa
-    front: "Vì sao code AWS Lambda không được dựa vào biến global để giữ state (vd giỏ hàng) giữa các lần gọi?"
-    back: "Environment có thể được dùng lại (warm start) nhưng **có thể bị huỷ bất cứ lúc nào**, nên state trong bộ nhớ không đáng tin; state thật phải nằm ở ngoài (database, cache)."
-    extra: "Cache kết nối DB khởi tạo ngoài handler để tái dùng thì AWS khuyến khích, miễn code chịu được việc nó biến mất."
+    front: "Why must AWS Lambda code not rely on global variables to keep state (e.g. a shopping cart) between invocations?"
+    back: "The environment may be reused (warm start) but **can be destroyed at any moment**, so in-memory state is unreliable; real state must live outside (database, cache)."
+    extra: "Caching a DB connection initialized outside the handler for reuse is encouraged by AWS, as long as the code survives it disappearing."
 
 questions:
   - id: be-004-q01
     kind: mcq
-    prompt: "Bạn thuê VPS. Một khách khác chạy job rất nặng trên cùng máy vật lý. Điều nào đúng?"
+    prompt: "You rent a VPS. Another customer runs a very heavy job on the same physical machine. Which is true?"
     choices:
-      - "Không đọc được dữ liệu của bạn, nhưng có thể làm bạn chậm đi"
-      - "Họ đọc được file của bạn, vì mọi VPS trên một máy vật lý dùng chung một hệ điều hành"
-      - "Hoàn toàn không ảnh hưởng gì vì mỗi VPS có phần cứng vật lý riêng"
-      - "VM của bạn sẽ bị tắt cho tới khi job của họ xong"
+      - "They can't read your data, but they can slow you down"
+      - "They can read your files, because all VPSes on a physical machine share one operating system"
+      - "There's no effect at all, because each VPS has its own physical hardware"
+      - "Your VM will be shut down until their job finishes"
     answerIndex: 0
-    explanation: "Hypervisor cách ly các VM (mỗi VM một OS riêng) nhưng chúng vẫn chung phần cứng vật lý. Cùng một OS là đặc điểm của shared hosting; phần cứng riêng là dedicated server."
+    explanation: "The hypervisor isolates the VMs (each has its own OS), but they still share the physical hardware. A shared OS is a feature of shared hosting; dedicated hardware is a dedicated server."
     relatedCards: [be-004-c04, be-004-c05]
   - id: be-004-q02
     kind: mcq
-    prompt: "API nội bộ chỉ được gọi vài lần mỗi giờ, mỗi lần chạy 200 ms, chấp nhận thỉnh thoảng chậm thêm vài trăm ms. Lựa chọn hosting hợp lý nhất?"
+    prompt: "An internal API is called only a few times an hour, each run takes 200 ms, and an occasional extra few hundred ms of latency is acceptable. What's the most sensible hosting choice?"
     choices:
-      - "Serverless function"
-      - "Dedicated server"
-      - "VPS chạy 24/7 cấu hình lớn"
+      - "A serverless function"
+      - "A dedicated server"
+      - "A large VPS running 24/7"
       - "Shared hosting"
     answerIndex: 0
-    explanation: "Traffic thưa và ngắn: serverless chỉ tính tiền khi chạy, cold start vài trăm ms được chấp nhận. VPS/dedicated phải trả cả lúc rảnh. Shared hosting phục vụ website, thường không hợp để chạy một API tuỳ ý."
+    explanation: "Sparse, short traffic: serverless only bills while running, and a few hundred ms of cold start is acceptable. A VPS or dedicated server costs money while idle. Shared hosting serves websites and usually isn't suited to running an arbitrary API."
     relatedCards: [be-004-c09, be-004-c10]
   - id: be-004-q03
     kind: mcq
-    prompt: "Team hai người muốn ship app nhanh, không ai muốn vá OS hay cấu hình firewall. Mô hình nào hợp nhất?"
+    prompt: "A two-person team wants to ship an app fast, and nobody wants to patch an OS or configure a firewall. Which model fits best?"
     choices:
       - "PaaS"
       - "VPS"
       - "Dedicated server"
       - "Cloud VM (IaaS)"
     answerIndex: 0
-    explanation: "PaaS nhận app và lo server, OS, mạng. Cloud VM nghe 'cloud' nên dễ chọn nhầm, nhưng ở IaaS bạn vẫn quản lý OS và mọi thứ trên đó, giống VPS."
+    explanation: "PaaS takes the app and handles servers, OS and networking. A cloud VM sounds tempting because it says 'cloud', but with IaaS you still manage the OS and everything on it, just like a VPS."
     relatedCards: [be-004-c07, be-004-c08]
   - id: be-004-q04
     kind: free
-    prompt: "Một bạn junior hỏi: \"Deploy lên server rốt cuộc là làm gì? VPS với serverless khác nhau thế nào, chọn cái nào?\" Hãy giải thích."
-    modelAnswer: "Deploy về bản chất là đưa artifact (file, binary, container image) lên một máy luôn bật có public IP, chạy một process lắng nghe port, mở đường cho traffic qua firewall/proxy, rồi trỏ DNS vào. Với VPS, bạn thuê một máy ảo (cách ly bằng hypervisor trên máy vật lý dùng chung), có root và tự làm các bước đó, tự lo vá OS và backup; máy chạy 24/7 nên trả tiền cả lúc rảnh. Với serverless, bạn chỉ đưa lên một hàm, nền tảng tạo execution environment khi có request, tính tiền theo lần gọi và thời gian chạy; đổi lại có cold start, giới hạn thời gian chạy và không dựa được vào state trong bộ nhớ. Traffic thất thường thì serverless thường rẻ hơn, traffic cao và đều hoặc cần kiểm soát môi trường thì VPS/VM hợp hơn."
+    prompt: "A junior asks: \"What does deploying to a server actually do? How do a VPS and serverless differ, and which should I pick?\" Explain."
+    modelAnswer: "At its core, deploying means putting an artifact (files, a binary, a container image) onto an always-on machine with a public IP, running a process that listens on a port, opening a path for traffic through the firewall/proxy, then pointing DNS at it. With a VPS you rent a virtual machine (isolated by a hypervisor on shared physical hardware), get root and do those steps yourself, and handle OS patching and backups; it runs 24/7, so you pay while it's idle too. With serverless you only upload a function; the platform creates an execution environment when a request comes in and bills per invocation and run time; in exchange there are cold starts, run-time limits and no relying on in-memory state. For spiky traffic serverless is usually cheaper; for high, steady traffic or when you need control over the environment, a VPS/VM fits better."
     rubric:
-      - "Nêu được các bước vật lý của deploy: đưa artifact lên, chạy process lắng nghe port, trỏ DNS/traffic vào"
-      - "Nêu được VPS là máy ảo có root, tự quản lý OS, trả tiền cho máy chạy liên tục"
-      - "Nêu được serverless chỉ nhận hàm, tính tiền theo lần gọi, kèm ít nhất một đánh đổi (cold start, giới hạn thời gian, không dựa được vào state trong bộ nhớ)"
-      - "Đưa ra tiêu chí chọn dựa trên hình dạng traffic hoặc mức kiểm soát cần có"
+      - "States the physical steps of a deploy: upload the artifact, run a process listening on a port, point DNS/traffic at it"
+      - "States that a VPS is a VM with root, you manage the OS, and you pay for a machine running continuously"
+      - "States that serverless takes only a function, bills per invocation, plus at least one trade-off (cold start, run-time limit, can't rely on in-memory state)"
+      - "Gives a selection criterion based on the traffic shape or the level of control needed"
     relatedCards: [be-004-c01, be-004-c05, be-004-c09]

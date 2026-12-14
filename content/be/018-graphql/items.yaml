@@ -1,91 +1,91 @@
 cards:
   - id: be-018-c01
     kind: qa
-    front: "Màn hình app cần bài viết + tên tác giả + 3 comment. Với REST thường phải gọi 3 endpoint và mỗi response thừa nhiều field. GraphQL giải quyết hai vấn đề đó thế nào?"
-    back: "Client gửi **một query mô tả đúng hình dạng dữ liệu cần** tới một endpoint; response có cùng hình dạng, hết **under-fetching** (nhiều vòng gọi) và **over-fetching** (field thừa)."
+    front: "An app screen needs a post + the author's name + 3 comments. With REST you typically call 3 endpoints and each response has many unneeded fields. How does GraphQL solve both problems?"
+    back: "The client sends **one query describing exactly the shape of the data it needs** to a single endpoint; the response has the same shape, eliminating **under-fetching** (multiple round trips) and **over-fetching** (extra fields)."
   - id: be-018-c02
     kind: qa
-    front: "Resolver GraphQL nhận 4 tham số nào, và `context` dùng để làm gì?"
-    back: "`obj`, `args`, `context`, `info`; **`context` dùng chung cho cả request** (user, kết nối DB, DataLoader)."
-    extra: "Resolver là hàm gắn với một field của một type, được gọi để tạo giá trị field đó; `obj` là object cha. Field không khai báo resolver thì thư viện thường tự đọc property cùng tên của object cha (trivial resolver)."
+    front: "What 4 arguments does a GraphQL resolver receive, and what is `context` for?"
+    back: "`obj`, `args`, `context`, `info`; **`context` is shared by the whole request** (the user, the DB connection, DataLoaders)."
+    extra: "A resolver is a function attached to one field of one type, called to produce that field's value; `obj` is the parent object. For a field with no declared resolver, the library usually reads the parent object's property of the same name (trivial resolver)."
   - id: be-018-c03
     kind: qa
-    front: "Thực thi một query GraphQL dừng ở đâu?"
-    back: "Ở các field trả về **scalar hoặc enum**: field trả về object thì tiếp tục đi xuống các field con, nên mọi query luôn kết thúc ở scalar/enum."
+    front: "Where does execution of a GraphQL query stop?"
+    back: "At fields that return a **scalar or enum**: a field returning an object continues into its child fields, so every query always ends at scalars/enums."
   - id: be-018-c04
     kind: qa
-    front: "Query `posts(first: 50) { author { name } }`, resolver `Post.author` mỗi lần chạy một `SELECT` theo id. Server chạy bao nhiêu câu SQL và vì sao?"
-    back: "**51 câu** (1 lấy bài + 50 lấy tác giả): mỗi resolver chỉ thấy **một object cha**, không biết 49 lời gọi anh em, nên mỗi bài sinh một query riêng (N+1)."
+    front: "Query `posts(first: 50) { author { name } }`, and the `Post.author` resolver runs one `SELECT` by id on every call. How many SQL statements does the server run, and why?"
+    back: "**51 statements** (1 for the posts + 50 for authors): each resolver sees only **one parent object** and knows nothing about its 49 sibling calls, so every post triggers its own query (N+1)."
   - id: be-018-c05
     kind: qa
-    front: "DataLoader biến 50 lời gọi `loader.load(authorId)` thành một câu SQL như thế nào?"
-    back: "Nó **gom mọi key được load trong cùng một lượt thực thi**, rồi gọi hàm batch **một lần** với cả mảng key (vd `WHERE id = ANY($1)`)."
-    extra: "Hàm batch phải trả mảng cùng độ dài và cùng thứ tự với mảng key."
+    front: "How does DataLoader turn 50 calls to `loader.load(authorId)` into one SQL statement?"
+    back: "It **collects every key loaded within the same tick of execution**, then calls the batch function **once** with the whole key array (e.g. `WHERE id = ANY($1)`)."
+    extra: "The batch function must return an array of the same length and in the same order as the key array."
   - id: be-018-c06
     kind: qa
-    front: "Vì sao nên tạo DataLoader **mới cho mỗi request** thay vì một instance dùng chung toàn server?"
-    back: "DataLoader **cache theo key**; dùng chung giữa các request thì user này có thể nhận dữ liệu cache (kể cả dữ liệu không được phép xem) của user khác."
+    front: "Why should you create a **new DataLoader per request** rather than one instance shared across the server?"
+    back: "DataLoader **caches by key**; shared across requests, one user could receive another user's cached data (including data they aren't allowed to see)."
   - id: be-018-c07
     kind: qa
-    front: "Vì sao cache HTTP (trình duyệt, CDN) khó áp dụng cho GraphQL hơn REST?"
-    back: "REST dùng **URL làm khoá cache** cho `GET`; GraphQL thường gửi mọi query bằng **`POST /graphql`** với query trong body, POST mặc định không được cache và một URL ứng với vô số query."
-    extra: "Cách bù: GET cho query + persisted queries (gửi hash thay vì cả query), và cache ở client theo id duy nhất toàn cục (`__typename` + `id`)."
+    front: "Why is HTTP caching (browser, CDN) harder to apply to GraphQL than to REST?"
+    back: "REST uses **the URL as the cache key** for `GET`; GraphQL usually sends every query as **`POST /graphql`** with the query in the body, POST isn't cached by default, and one URL maps to countless queries."
+    extra: "Workarounds: GET for queries + persisted queries (send a hash instead of the full query), and client-side caching by a globally unique id (`__typename` + `id`)."
   - id: be-018-c08
     kind: cloze
-    front: "Theo spec GraphQL over HTTP, method {{c1::GET}} không bao giờ được dùng để thực thi mutation; server phải từ chối bằng mã 4xx (405 Method Not Allowed được khuyến nghị)."
-    back: "**GET**: GET được coi là an toàn và có thể bị cache/gọi lại, nên chỉ dùng cho query."
+    front: "Per the GraphQL over HTTP spec, the {{c1::GET}} method must never be used to execute a mutation; the server must reject it with a 4xx code (405 Method Not Allowed is recommended)."
+    back: "**GET**: GET is considered safe and may be cached or retried, so it is only for queries."
   - id: be-018-c09
     kind: qa
-    front: "Một field trong query GraphQL lỗi khi thực thi (service con timeout). HTTP status và body thường trông thế nào?"
-    back: "**2xx, không phải 4xx/5xx**: field lỗi thành `null`, lỗi nằm trong mảng **`errors`**, nên monitoring chỉ nhìn status 5xx sẽ bỏ sót."
-    extra: "Nhiều server trả 200; spec GraphQL over HTTP bản September 2026 khuyến nghị 294 (Partial Success) khi có cả `data` lẫn `errors`. Field lỗi là non-null thì `null` lan lên field cha nullable gần nhất."
+    front: "One field in a GraphQL query fails during execution (a downstream service times out). What do the HTTP status and body usually look like?"
+    back: "**2xx, not 4xx/5xx**: the failed field becomes `null` and the error goes in the **`errors`** array, so monitoring that only watches 5xx will miss it."
+    extra: "Many servers return 200; the GraphQL over HTTP spec (September 2026 edition) recommends 294 (Partial Success) when there is both `data` and `errors`. If the failed field is non-null, the `null` propagates up to the nearest nullable parent field."
   - id: be-018-c10
     kind: qa
-    front: "Client GraphQL gửi query lồng rất sâu `friends { friends { friends { ... } } }`. Server tự vệ bằng cách nào?"
-    back: "**Giới hạn độ sâu / độ phức tạp query** trước khi thực thi (demand control)."
-    extra: "Các lớp bổ sung: phân trang mọi list, giới hạn độ rộng query, rate limit."
+    front: "A GraphQL client sends a deeply nested query `friends { friends { friends { ... } } }`. How does the server protect itself?"
+    back: "By **limiting query depth / complexity** before execution (demand control)."
+    extra: "Additional layers: paginate every list, limit query breadth, rate limit."
 
 questions:
   - id: be-018-q01
     kind: mcq
-    prompt: "Query lấy 100 đơn hàng, mỗi đơn kèm `customer { name }`. Sau khi thêm DataLoader cho `Order.customer`, số câu SQL gần nhất với con số nào?"
+    prompt: "A query fetches 100 orders, each with `customer { name }`. After adding a DataLoader for `Order.customer`, which number is the SQL statement count closest to?"
     choices:
       - "2"
       - "101"
       - "1"
       - "100"
     answerIndex: 0
-    explanation: "1 câu lấy 100 đơn, rồi DataLoader gom 100 customerId trong cùng lượt thực thi thành 1 câu `WHERE id = ANY(...)`: tổng 2. 101 là con số trước khi batching (N+1). 1 chỉ đạt được nếu resolver gốc tự JOIN sẵn, DataLoader không làm vậy."
+    explanation: "1 statement fetches the 100 orders, then DataLoader collects the 100 customerIds from the same execution tick into 1 `WHERE id = ANY(...)` statement: 2 in total. 101 is the count before batching (N+1). 1 is only possible if the root resolver does a JOIN itself, which DataLoader doesn't do."
     relatedCards: [be-018-c04, be-018-c05]
   - id: be-018-q02
     kind: mcq
-    prompt: "Dashboard monitoring chỉ báo động khi tỉ lệ HTTP 5xx tăng. API chính là GraphQL. Rủi ro nào lớn nhất?"
+    prompt: "The monitoring dashboard only alerts when the HTTP 5xx rate rises. The main API is GraphQL. What is the biggest risk?"
     choices:
-      - "Lỗi field trả 2xx, lỗi nằm trong body nên dashboard không thấy"
-      - "GraphQL luôn trả 500 cho mọi lỗi nên dashboard báo động quá nhiều"
-      - "GraphQL không dùng HTTP nên dashboard không đo được gì"
-      - "Mutation lỗi trả 404 nên không được tính là 5xx"
+      - "Field errors return 2xx with the error in the body, so the dashboard doesn't see them"
+      - "GraphQL always returns 500 for any error, so the dashboard alerts far too often"
+      - "GraphQL doesn't use HTTP, so the dashboard can't measure anything"
+      - "Failed mutations return 404, so they aren't counted as 5xx"
     answerIndex: 0
-    explanation: "Theo spec GraphQL over HTTP, nếu request hợp lệ và được thực thi, lỗi ở từng field không làm status thành 4xx/5xx: response là 2xx (200 ở nhiều server, 294 theo spec bản September 2026), lỗi nằm trong mảng `errors` của body. 'Luôn trả 500' là hiểu lầm từ thói quen REST."
+    explanation: "Per the GraphQL over HTTP spec, if the request is valid and gets executed, errors in individual fields don't turn the status into 4xx/5xx: the response is 2xx (200 on many servers, 294 per the September 2026 edition) and the error goes in the body's `errors` array. 'Always returns 500' is a misconception carried over from REST habits."
     relatedCards: [be-018-c09]
   - id: be-018-q03
     kind: mcq
-    prompt: "Team muốn CDN cache kết quả của một query GraphQL công khai (danh sách bài viết nổi bật). Cách nào khả thi nhất?"
+    prompt: "The team wants a CDN to cache the result of a public GraphQL query (a list of featured posts). Which approach is most workable?"
     choices:
-      - "Gửi query bằng GET với persisted query hash, kèm header cache"
-      - "Giữ POST /graphql và bật cache POST trên CDN cho mọi request"
-      - "Gửi cả mutation bằng GET để CDN cache được mọi thứ"
-      - "Không thể cache GraphQL ở bất kỳ tầng nào giữa client và server"
+      - "Send the query via GET with a persisted query hash, plus cache headers"
+      - "Keep POST /graphql and enable POST caching on the CDN for every request"
+      - "Send mutations via GET too, so the CDN can cache everything"
+      - "GraphQL can't be cached at any layer between client and server"
     answerIndex: 0
-    explanation: "GET có thể cache theo URL (kèm header cache phù hợp); persisted query thay chuỗi query dài bằng hash để không vượt giới hạn URL. Cache mọi POST trên CDN là sai vì POST không an toàn để cache và mutation cũng đi qua POST. Mutation thì bị cấm qua GET."
+    explanation: "GET can be cached by URL (with suitable cache headers); a persisted query replaces the long query string with a hash so the URL limit isn't exceeded. Caching every POST at the CDN is wrong because POST isn't safe to cache and mutations also go through POST. Mutations are forbidden over GET."
     relatedCards: [be-018-c07, be-018-c08]
   - id: be-018-q04
     kind: free
-    prompt: "Giải thích cho một đồng nghiệp mới vì sao một GraphQL server viết resolver kiểu đơn giản nhất (naive) rất dễ bị N+1, và cách DataLoader sửa nó (kể cả một lưu ý khi dùng)."
-    modelAnswer: "GraphQL thực thi bằng cách đi theo cây query và gọi resolver cho từng field của từng object. Với `posts { author { name } }`, resolver `Post.author` được gọi một lần cho mỗi bài, và mỗi lần chỉ thấy một object cha, nên nếu nó query DB ngay thì 50 bài sinh 50 câu SELECT cộng 1 câu lấy bài: N+1. DataLoader sửa bằng cách cho resolver gọi `loader.load(id)`; nó gom các key được yêu cầu trong cùng một lượt thực thi rồi gọi hàm batch một lần với cả mảng key, ví dụ `WHERE id = ANY(...)`, nên còn 2 câu. Hàm batch phải trả kết quả cùng độ dài và thứ tự với mảng key. DataLoader còn cache theo key, nên phải tạo instance mới cho mỗi request để không lộ dữ liệu giữa các user."
+    prompt: "Explain to a new colleague why a GraphQL server whose resolvers are written the simplest (naive) way falls into N+1 so easily, and how DataLoader fixes it (including one caveat when using it)."
+    modelAnswer: "GraphQL executes by walking the query tree and calling a resolver for each field of each object. With `posts { author { name } }`, the `Post.author` resolver is called once per post and each time sees only one parent object, so if it queries the DB right away, 50 posts produce 50 SELECTs plus 1 to fetch the posts: N+1. DataLoader fixes this by having the resolver call `loader.load(id)`; it collects the keys requested within the same execution tick and calls the batch function once with the whole key array, e.g. `WHERE id = ANY(...)`, leaving 2 statements. The batch function must return results of the same length and order as the key array. DataLoader also caches by key, so you must create a new instance per request to avoid leaking data between users."
     rubric:
-      - "Nêu được mỗi field có resolver riêng, gọi một lần cho mỗi object cha, chỉ thấy một object nên sinh 1 + N query"
-      - "Nêu được DataLoader gom key trong cùng lượt thực thi và gọi hàm batch một lần (một câu SQL cho cả danh sách)"
-      - "Nêu được ràng buộc của hàm batch: trả mảng cùng độ dài, cùng thứ tự với mảng key"
-      - "Nêu được tạo DataLoader mỗi request vì cache theo key, dùng chung sẽ lộ dữ liệu giữa user"
+      - "States that each field has its own resolver, called once per parent object and seeing only that one object, which produces 1 + N queries"
+      - "States that DataLoader collects keys within the same execution tick and calls the batch function once (one SQL statement for the whole list)"
+      - "States the batch function's constraint: return an array of the same length and order as the key array"
+      - "States that a DataLoader should be created per request because it caches by key, and sharing it leaks data between users"
     relatedCards: [be-018-c04, be-018-c05, be-018-c06]

@@ -1,7 +1,7 @@
 ---
 id: be-015-apis
 domain: be
-title: "API: hợp đồng giữa hai chương trình"
+title: "APIs: the contract between two programs"
 order: 15
 section: APIs
 roadmap: https://roadmap.sh/backend
@@ -16,38 +16,38 @@ sources:
   - https://grpc.io/docs/what-is-grpc/introduction/
   - https://graphql.org/learn/serving-over-http/
 preQuestions:
-  - "Client gửi `POST /payments` trừ 500.000đ, rồi mạng đứt trước khi nhận response. Client có nên tự gửi lại không? Server đã trừ tiền hay chưa?"
-  - "API đang có field `name` trong response. Đổi tên thành `full_name` cho đẹp: có phải ra `/v2` không? Còn thêm một field mới `avatar_url` thì sao?"
+  - "A client sends `POST /payments` to charge 500,000 VND, then the network drops before it receives the response. Should the client resend automatically? Has the server charged the money or not?"
+  - "An API response has a field `name`. Renaming it to `full_name` to make it nicer: does that require a `/v2`? What about adding a new field `avatar_url`?"
 ---
-# API: hợp đồng giữa hai chương trình
+# APIs: the contract between two programs
 
-## Vấn đề: hai chương trình cần nói chuyện mà không biết nội tâm của nhau
+## The problem: two programs need to talk without knowing each other's internals
 
-App mobile cần biết số dư tài khoản. Nó không được (và không nên) đọc thẳng database của backend: schema có thể đổi, quyền truy cập không kiểm soát được, logic tính số dư nằm trong code backend. Cần một **cửa** chính thức: "gửi tôi yêu cầu theo dạng này, tôi trả lời theo dạng kia".
+A mobile app needs an account balance. It can't (and shouldn't) read the backend's database directly: the schema may change, access can't be controlled, and the balance logic lives in the backend code. It needs an official **door**: "send me a request in this shape, I'll answer in that shape".
 
-**API** (Application Programming Interface) chính là cái cửa đó: một tập thao tác mà một chương trình mở ra cho chương trình khác gọi, **che đi cách cài đặt bên trong**. API không chỉ có trên web: `fs.readFile` của Node, system call của hệ điều hành, thư viện SQL driver đều là API. Bài này nói về **web API**, nơi hai bên gọi nhau qua mạng.
+An **API** (Application Programming Interface) is that door: a set of operations one program exposes for another to call, **hiding the internal implementation**. APIs aren't only on the web: Node's `fs.readFile`, operating-system system calls and SQL driver libraries are all APIs. This lesson is about **web APIs**, where the two sides call each other over the network.
 
-## Contract: API thật sự là gì
+## The contract: what an API really is
 
-Thứ quan trọng nhất của một API là **contract** (hợp đồng): những gì phía gọi (client) được phép tin vào. Một contract đầy đủ gồm:
+The most important thing about an API is its **contract**: what the caller (the client) is allowed to rely on. A complete contract includes:
 
-1. **Thao tác**: gọi cái gì. Ví dụ `GET /accounts/42/balance`, hay method `GetBalance` trong gRPC.
-2. **Hình dạng input/output**: field nào, kiểu gì, bắt buộc hay không. `{"balance": 500000, "currency": "VND"}`.
-3. **Lỗi**: các trường hợp thất bại và cách báo (status code, mã lỗi, body).
-4. **Ngữ nghĩa**: gọi hai lần có sao không (idempotent?), có thay đổi dữ liệu không, kết quả có cache được không.
-5. **Điều kiện phi chức năng**: xác thực, rate limit, timeout, ai được gọi.
+1. **Operations**: what to call. E.g. `GET /accounts/42/balance`, or a `GetBalance` method in gRPC.
+2. **Input/output shape**: which fields, which types, required or not. `{"balance": 500000, "currency": "VND"}`.
+3. **Errors**: the failure cases and how they're reported (status code, error code, body).
+4. **Semantics**: is calling it twice a problem (idempotent?), does it change data, can the result be cached.
+5. **Non-functional terms**: authentication, rate limits, timeouts, who may call it.
 
-Contract tốt thì hai bên **phát triển độc lập**: backend đổi database, viết lại bằng ngôn ngữ khác, client không hề biết, miễn contract giữ nguyên. Contract thường được viết ra thành file máy đọc được, như OpenAPI cho REST (xem [[be-019-open-api-specs|bài OpenAPI]]) hay file `.proto` cho gRPC, để sinh code client và kiểm thử tự động.
+With a good contract the two sides **evolve independently**: the backend can change its database or be rewritten in another language and the client never notices, as long as the contract holds. Contracts are usually written down as machine-readable files, such as OpenAPI for REST (see [[be-019-open-api-specs|the OpenAPI lesson]]) or a `.proto` file for gRPC, to generate client code and run automated tests.
 
-## Sync và async: ai phải chờ ai
+## Sync and async: who waits for whom
 
-**Synchronous** (đồng bộ): client gửi request rồi **chờ** cho tới khi có kết quả cuối cùng trong cùng một response. Đơn giản, dễ debug, nhưng chỉ hợp với việc nhanh. Việc mất 5 phút (xuất báo cáo, render video) mà bắt client giữ kết nối 5 phút là dễ timeout ở proxy, load balancer hoặc chính client.
+**Synchronous**: the client sends a request and **waits** until the final result comes back in the same response. Simple and easy to debug, but only suitable for fast work. Making the client hold a connection for 5 minutes for a 5-minute job (exporting a report, rendering a video) invites timeouts at a proxy, a load balancer or the client itself.
 
-**Asynchronous** (bất đồng bộ): server **nhận việc** rồi trả lời ngay, làm sau. HTTP có sẵn status code cho việc này: **202 Accepted**. RFC 9110 mô tả 202 là "đã nhận để xử lý nhưng chưa xử lý xong", cố ý **không cam kết** kết quả, và HTTP **không có cách nào gửi lại status code** khi việc chạy xong. Vì vậy client phải tự hỏi lại hoặc được báo:
+**Asynchronous**: the server **accepts the job**, answers immediately, and does the work later. HTTP has a status code for exactly this: **202 Accepted**. RFC 9110 describes 202 as "accepted for processing, but the processing has not been completed"; it is intentionally **noncommittal** about the outcome, and HTTP has **no way to re-send a status code** when the job finishes. So the client has to ask again or be notified:
 
-- **Polling**: response 202 kèm URL trạng thái (`/jobs/abc`); client hỏi định kỳ cho tới khi `status: done`.
-- **Webhook / callback**: client đăng ký một URL; server gọi ngược vào đó khi xong.
-- **Message queue**: hai bên không gọi nhau trực tiếp mà trao đổi qua broker (xem [[be-068-message-brokers|bài Message Broker]]).
+- **Polling**: the 202 response includes a status URL (`/jobs/abc`); the client asks periodically until `status: done`.
+- **Webhook / callback**: the client registers a URL; the server calls it back when done.
+- **Message queue**: the two sides don't call each other directly but exchange messages through a broker (see [[be-068-message-brokers|the Message Broker lesson]]).
 
 ```mermaid
 sequenceDiagram
@@ -55,60 +55,60 @@ sequenceDiagram
   participant S as API
   participant W as Worker
   C->>S: POST /reports
-  S->>W: đẩy job vào hàng đợi
+  S->>W: push job onto the queue
   S-->>C: 202 Accepted, Location /jobs/abc
   C->>S: GET /jobs/abc
   S-->>C: 200 status running
-  W-->>S: job xong
+  W-->>S: job done
   C->>S: GET /jobs/abc
-  S-->>C: 200 status done, link tới file
+  S-->>C: 200 status done, link to the file
 ```
 
-## Idempotency: khi mạng đứt giữa chừng
+## Idempotency: when the network drops halfway
 
-Đây là tình huống ở câu hỏi đầu bài. Client gửi request, rồi mất kết nối trước khi nhận response. Client **không thể biết** server đã làm hay chưa: request có thể mất trên đường đi, hoặc đã xử lý xong và response mới là thứ bị mất.
+This is the situation from the opening question. The client sends a request, then loses the connection before receiving the response. The client **cannot know** whether the server did the work: the request may have been lost on the way, or it may have been fully processed and only the response was lost.
 
-RFC 9110 định nghĩa: một method là **idempotent** nếu tác động *dự định* lên server của nhiều request giống hệt nhau **bằng** tác động của một request. Trong HTTP, `PUT`, `DELETE` và các method safe (`GET`, `HEAD`, `OPTIONS`, `TRACE`) là idempotent. RFC nói rõ lý do chúng được phân biệt: **có thể tự động gửi lại** khi lỗi kết nối xảy ra trước khi đọc được response. Ngược lại, client **không nên tự động retry** method không idempotent như `POST`, trừ khi có cách biết request thật ra idempotent hoặc biết request gốc chưa được áp dụng.
+RFC 9110 defines it: a method is **idempotent** if the *intended* effect on the server of multiple identical requests is **the same as** the effect of a single request. In HTTP, `PUT`, `DELETE` and the safe methods (`GET`, `HEAD`, `OPTIONS`, `TRACE`) are idempotent. The RFC states why they are singled out: requests **can be automatically repeated** if a connection failure occurs before the client can read the response. Conversely, a client **should not automatically retry** a non-idempotent method like `POST`, unless it knows the request is actually idempotent or that the original request was never applied.
 
-`DELETE /orders/7` gửi hai lần: lần đầu xoá, lần sau không còn gì để xoá. Response có thể khác (200 rồi 404) nhưng **trạng thái server** giống nhau. Còn `POST /payments` gửi hai lần là **trừ tiền hai lần**.
+`DELETE /orders/7` sent twice: the first deletes, the second finds nothing to delete. The responses may differ (200 then 404), but the **server state** is the same. `POST /payments` sent twice, on the other hand, **charges twice**.
 
-Cách làm `POST` an toàn để retry: **idempotency key**. Client sinh một chuỗi ngẫu nhiên (UUID v4) cho mỗi *ý định*, gửi trong header `Idempotency-Key`, và dùng **lại đúng key đó** khi retry. Server lưu key cùng kết quả; gặp lại key thì trả kết quả đã lưu thay vì làm lại.
+How to make a `POST` safe to retry: an **idempotency key**. The client generates a random string (UUID v4) for each *intent*, sends it in an `Idempotency-Key` header, and reuses **exactly that key** when retrying. The server stores the key with the result; when it sees the key again, it returns the stored result instead of redoing the work.
 
-- Header `Idempotency-Key` đang được IETF chuẩn hoá (**draft-09, chưa phải RFC**). Bản nháp đề xuất: dùng lại key với payload khác ⇒ **422**; retry tới khi request gốc còn đang xử lý ⇒ **409**.
-- Stripe (API v1) là ví dụ thực tế: lưu status code và body của lần đầu, **kể cả lỗi 500**; key bị xoá sau ít nhất **24 giờ**; dài tối đa 255 ký tự; mọi `POST` nhận key, còn gửi key với `GET`/`DELETE` không có tác dụng vì chúng vốn idempotent.
+- The `Idempotency-Key` header is being standardized by the IETF (**draft-09, not yet an RFC**). The draft proposes: reusing a key with a different payload ⇒ **422**; retrying while the original request is still being processed ⇒ **409**.
+- Stripe (API v1) is a real-world example: it stores the status code and body of the first attempt, **including 500 errors**; keys are removed after at least **24 hours**; keys can be up to 255 characters; every `POST` accepts a key, while sending one with `GET`/`DELETE` has no effect since those are idempotent by definition.
 
-## Versioning: đổi API mà không làm gãy client
+## Versioning: changing an API without breaking clients
 
-Client cũ đang chạy ngoài kia (app mobile người dùng không update) vẫn tin vào contract cũ. Nên câu hỏi đầu tiên với mọi thay đổi: **có breaking không?**
+Old clients still running out there (mobile apps that users haven't updated) still rely on the old contract. So the first question for every change is: **is it breaking?**
 
-| Thay đổi | Breaking? |
+| Change | Breaking? |
 |---|---|
-| Thêm field mới vào response, thêm endpoint mới | Không (client cũ bỏ qua) |
-| Xoá hoặc **đổi tên** field (đổi tên = xoá + thêm) | Có |
-| Đổi kiểu dữ liệu của field | Có |
-| Đổi giá trị mặc định / hành vi mặc định | Có |
+| Adding a new field to a response, adding a new endpoint | No (old clients ignore it) |
+| Removing or **renaming** a field (rename = remove + add) | Yes |
+| Changing a field's data type | Yes |
+| Changing a default value / default behavior | Yes |
 
-Bảng trên theo Google AIP-180; GitHub liệt kê thêm: xoá operation, xoá hoặc đổi tên parameter, xoá giá trị enum. Thay đổi breaking thì phải ra version mới và cho hai version **chạy song song** một thời gian. Các cách đặt version:
+The table follows Google AIP-180; GitHub also lists: removing an operation, removing or renaming a parameter, removing an enum value. A breaking change requires a new version, with both versions **running side by side** for a while. Ways to carry the version:
 
-- **Trong URI path**: `/v1/...`. Google (AIP-185) đặt major version ở đầu path và **không** để lộ minor/patch (`v1`, không `v1.4.2`).
-- **Trong header**: GitHub dùng `X-GitHub-Api-Version: 2022-11-28` (version theo ngày); không gửi header thì mặc định `2022-11-28`; version cũ được hỗ trợ ít nhất 24 tháng sau khi có version mới.
+- **In the URI path**: `/v1/...`. Google (AIP-185) puts the major version at the start of the path and does **not** expose minor/patch (`v1`, not `v1.4.2`).
+- **In a header**: GitHub uses `X-GitHub-Api-Version: 2022-11-28` (date-based versions); without the header it defaults to `2022-11-28`; old versions are supported for at least 24 months after a new one is released.
 
-## Bản đồ: REST, gRPC, GraphQL
+## The map: REST, gRPC, GraphQL
 
-Ba kiểu web API phổ biến, cùng là "contract qua mạng" nhưng khác cách mô hình hoá:
+Three common styles of web API, all "contracts over the network" but modeled differently:
 
 | | REST | gRPC | GraphQL |
 |---|---|---|---|
-| Mô hình | **Resource** + method HTTP chuẩn | **Gọi hàm** từ xa như gọi object local | **Query** theo schema có kiểu |
-| Contract | Thường là OpenAPI | File `.proto` (Protocol Buffers) | Schema GraphQL |
-| Vận chuyển | HTTP | HTTP/2 framing | HTTP, thường **một endpoint** `/graphql` |
-| Hợp với | Public API, web, cache HTTP | Service-to-service, streaming | Client cần chọn đúng field cần |
+| Model | **Resources** + standard HTTP methods | **Remote function calls**, like calling a local object | **Queries** against a typed schema |
+| Contract | Usually OpenAPI | A `.proto` file (Protocol Buffers) | A GraphQL schema |
+| Transport | HTTP | HTTP/2 framing | HTTP, usually **one endpoint** `/graphql` |
+| Good fit for | Public APIs, web, HTTP caching | Service-to-service, streaming | Clients that need to pick exactly the fields they need |
 
-Chi tiết từng loại: [[be-016-rest|REST]], [[be-017-grpc|gRPC]], [[be-018-graphql|GraphQL]].
+Details for each: [[be-016-rest|REST]], [[be-017-grpc|gRPC]], [[be-018-graphql|GraphQL]].
 
-## Ví dụ: thử idempotency bằng curl
+## Example: trying idempotency with curl
 
-Lệnh minh hoạ trên một API giả định (`api.example.com` không phải dịch vụ thật). Gửi hai lần với **cùng** key, server đúng chuẩn sẽ chỉ tạo một payment và trả cùng một response:
+An illustrative command against a hypothetical API (`api.example.com` is not a real service). Send it twice with the **same** key, and a correct server creates only one payment and returns the same response:
 
 ```bash
 KEY=$(uuidgen)
@@ -116,10 +116,10 @@ curl -i -X POST https://api.example.com/payments \
   -H "Idempotency-Key: $KEY" \
   -H "Content-Type: application/json" \
   -d '{"amount": 500000, "currency": "VND"}'
-# mạng đứt? gửi lại y hệt, cùng $KEY
+# network dropped? resend exactly the same, with the same $KEY
 ```
 
-Và một ví dụ **chạy được** với API thật: xem GitHub chọn version nào cho request của bạn.
+And a **runnable** example against a real API: see which version GitHub picks for your request.
 
 ```bash
 curl -si https://api.github.com/zen | grep -iE "^(HTTP|x-github-api-version-selected)"
@@ -127,7 +127,7 @@ curl -si -H "X-GitHub-Api-Version: 2022-11-28" https://api.github.com/zen \
   | grep -iE "^(HTTP|x-github-api-version-selected)"
 ```
 
-Output (minh hoạ, chạy ngày 2026-12-12): cả hai đều `HTTP/2 200` và `x-github-api-version-selected: 2022-11-28`, vì không gửi header thì GitHub dùng version mặc định.
+Output (illustrative, run on 2026-12-12): both return `HTTP/2 200` and `x-github-api-version-selected: 2022-11-28`, because without the header GitHub uses the default version.
 
 ## Roadmap.sh
 

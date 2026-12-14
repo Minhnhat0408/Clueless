@@ -1,82 +1,82 @@
 cards:
   - id: be-015-c01
     kind: qa
-    front: "Vì sao app mobile nên gọi API của backend thay vì đọc thẳng database?"
-    back: "API là một **contract che cách cài đặt bên trong**: backend đổi schema, ngôn ngữ, logic mà client không gãy, miễn contract giữ nguyên; backend cũng kiểm soát được quyền truy cập."
+    front: "Why should a mobile app call the backend's API instead of reading the database directly?"
+    back: "An API is a **contract that hides the internal implementation**: the backend can change its schema, language or logic without breaking the client as long as the contract holds; the backend also keeps control over access."
   - id: be-015-c02
     kind: qa
-    front: "Ngoài URL và hình dạng JSON, vì sao API contract phải ghi rõ **ngữ nghĩa** như endpoint có idempotent không?"
-    back: "Để client biết **gọi lại khi lỗi mạng có an toàn không**."
-    extra: "Contract đầy đủ còn ghi lỗi trả về thế nào và điều kiện phi chức năng (xác thực, rate limit, timeout)."
+    front: "Besides URLs and JSON shapes, why must an API contract spell out **semantics**, such as whether an endpoint is idempotent?"
+    back: "So the client knows **whether retrying after a network error is safe**."
+    extra: "A complete contract also states how errors are returned and the non-functional terms (authentication, rate limits, timeouts)."
   - id: be-015-c03
     kind: qa
-    front: "Server nhận yêu cầu xuất báo cáo mất 5 phút qua HTTP. Nên trả status code gì ngay, và client biết kết quả bằng cách nào?"
-    back: "**202 Accepted** kèm URL trạng thái; client **polling** URL đó, hoặc server gọi **webhook** khi xong."
-    extra: "RFC 9110: 202 cố ý không cam kết kết quả, và HTTP không có cách gửi lại status code khi việc async chạy xong."
+    front: "A server receives an HTTP request to export a report that takes 5 minutes. Which status code should it return right away, and how does the client learn the result?"
+    back: "**202 Accepted** with a status URL; the client **polls** that URL, or the server calls a **webhook** when done."
+    extra: "RFC 9110: 202 is intentionally noncommittal about the outcome, and HTTP has no way to re-send a status code when the async job finishes."
   - id: be-015-c04
     kind: qa
-    front: "Client gửi request, mạng đứt trước khi nhận response. Vì sao client không thể biết server đã xử lý hay chưa?"
-    back: "Vì có hai khả năng không phân biệt được: **request mất trên đường đi**, hoặc server **đã xử lý xong nhưng response bị mất**."
+    front: "A client sends a request and the network drops before the response arrives. Why can't the client know whether the server processed it?"
+    back: "Because two cases are indistinguishable: **the request was lost on the way**, or the server **finished processing but the response was lost**."
   - id: be-015-c05
     kind: qa
-    front: "Theo RFC 9110, một HTTP method là **idempotent** nghĩa là gì?"
-    back: "Tác động **dự định** lên server của nhiều request giống hệt nhau **bằng** tác động của một request; vì vậy có thể tự động gửi lại khi lỗi kết nối."
-    extra: "Idempotent: PUT, DELETE và các method safe (GET, HEAD, OPTIONS, TRACE)."
+    front: "Per RFC 9110, what does it mean for an HTTP method to be **idempotent**?"
+    back: "The **intended** effect on the server of multiple identical requests **is the same as** the effect of a single request; so it can be automatically resent after a connection failure."
+    extra: "Idempotent: PUT, DELETE and the safe methods (GET, HEAD, OPTIONS, TRACE)."
   - id: be-015-c06
     kind: qa
-    front: "Làm thế nào để `POST /payments` retry được mà không trừ tiền hai lần?"
-    back: "Dùng **idempotency key**: client sinh một UUID cho mỗi ý định, gửi trong header `Idempotency-Key` và dùng **lại đúng key đó** khi retry; server gặp key cũ thì trả kết quả đã lưu."
-    extra: "Header đang là IETF draft (draft-09), chưa phải RFC. Stripe API v1: lưu cả response 500, key xoá sau ít nhất 24 giờ."
+    front: "How do you make `POST /payments` retryable without charging twice?"
+    back: "Use an **idempotency key**: the client generates a UUID per intent, sends it in an `Idempotency-Key` header and reuses **exactly that key** on retry; when the server sees a known key, it returns the stored result."
+    extra: "The header is an IETF draft (draft-09), not yet an RFC. Stripe API v1: stores even 500 responses, keys removed after at least 24 hours."
   - id: be-015-c07
     kind: qa
-    front: "Với idempotency key, client retry với **cùng key nhưng payload khác**. Bản nháp IETF đề xuất server trả gì?"
-    back: "**422**: key đã gắn với một request khác, nên từ chối thay vì làm lại hay trả nhầm kết quả. (Retry khi request gốc còn đang chạy ⇒ 409.)"
+    front: "With idempotency keys, a client retries with the **same key but a different payload**. What does the IETF draft propose the server return?"
+    back: "**422**: the key is already bound to a different request, so the server rejects it rather than redoing the work or returning the wrong result. (Retrying while the original is still running ⇒ 409.)"
   - id: be-015-c08
     kind: qa
-    front: "Đổi tên field `name` thành `full_name` trong response API có phải breaking change không?"
-    back: "**Có**: đổi tên tương đương **xoá field cũ + thêm field mới**, client cũ đọc `name` sẽ nhận giá trị rỗng/undefined hoặc lỗi parse, tuỳ ngôn ngữ. Còn thêm field mới thì không breaking."
+    front: "Is renaming the response field `name` to `full_name` a breaking change?"
+    back: "**Yes**: a rename equals **removing the old field + adding a new one**; old clients reading `name` get an empty/undefined value or a parse error, depending on the language. Adding a new field, by contrast, is not breaking."
 
 questions:
   - id: be-015-q01
     kind: mcq
-    prompt: "HTTP client library của bạn có tuỳ chọn tự động retry khi lỗi kết nối. Request nào an toàn nhất để bật retry tự động mà không cần cơ chế gì thêm?"
+    prompt: "Your HTTP client library has an option to retry automatically on connection errors. Which request is safest to auto-retry without any extra mechanism?"
     choices:
-      - "`PUT /users/42/avatar` thay ảnh đại diện"
-      - "`POST /orders` tạo đơn hàng"
-      - "`POST /payments` trừ tiền, nhưng chỉ retry 1 lần"
-      - "`PATCH /counters/7` với body `{\"op\": \"increment\"}`"
+      - "`PUT /users/42/avatar` replacing the profile picture"
+      - "`POST /orders` creating an order"
+      - "`POST /payments` charging money, but retrying only once"
+      - "`PATCH /counters/7` with body `{\"op\": \"increment\"}`"
     answerIndex: 0
-    explanation: "PUT là idempotent theo RFC 9110: gửi lại thì trạng thái cuối giống nhau. POST không idempotent, retry dù 1 lần vẫn có thể tạo đơn hoặc trừ tiền hai lần nếu không có idempotency key. PATCH tăng counter cũng không idempotent."
+    explanation: "PUT is idempotent per RFC 9110: resending leaves the same final state. POST is not idempotent, so even a single retry can create the order or charge twice without an idempotency key. A PATCH that increments a counter isn't idempotent either."
     relatedCards: [be-015-c05, be-015-c06]
   - id: be-015-q02
     kind: mcq
-    prompt: "Thay đổi nào sau đây trên response của một API public **không** buộc phải ra version mới?"
+    prompt: "Which of these changes to a public API's response does **not** require a new version?"
     choices:
-      - "Thêm field `avatar_url`"
-      - "Đổi `price` từ number sang string"
-      - "Đổi tên `name` thành `full_name`"
-      - "Đổi giá trị mặc định của `page_size` từ 20 thành 50"
+      - "Adding an `avatar_url` field"
+      - "Changing `price` from a number to a string"
+      - "Renaming `name` to `full_name`"
+      - "Changing the default `page_size` from 20 to 50"
     answerIndex: 0
-    explanation: "Thêm field là backward-compatible: client cũ bỏ qua field lạ. Đổi kiểu, đổi tên (= xoá + thêm) và đổi hành vi mặc định đều breaking theo Google AIP-180. Đổi default dễ bị bỏ sót vì contract 'trông' không đổi."
+    explanation: "Adding a field is backward-compatible: old clients ignore unknown fields. Changing a type, renaming (= remove + add) and changing default behavior are all breaking per Google AIP-180. A changed default is easy to overlook because the contract 'looks' unchanged."
     relatedCards: [be-015-c08]
   - id: be-015-q03
     kind: mcq
-    prompt: "Stripe (API v1) nhận `POST` có idempotency key, lần đầu server lỗi 500. Client retry với cùng key. Điều gì xảy ra?"
+    prompt: "Stripe (API v1) receives a `POST` with an idempotency key, and the first attempt fails with a server 500. The client retries with the same key. What happens?"
     choices:
-      - "Stripe trả lại đúng response 500 đã lưu"
-      - "Stripe chạy lại request vì lần trước thất bại"
-      - "Stripe trả 409 vì key đã tồn tại"
-      - "Stripe bỏ qua key vì chỉ lưu response thành công"
+      - "Stripe returns the same stored 500 response"
+      - "Stripe re-runs the request because the previous attempt failed"
+      - "Stripe returns 409 because the key already exists"
+      - "Stripe ignores the key because it only stores successful responses"
     answerIndex: 0
-    explanation: "Tài liệu Stripe: với API v1, kết quả đầu tiên (status code và body) được lưu khi endpoint đã bắt đầu chạy, và retry với cùng key trả lại response đã lưu, kể cả 500. 409 trong bản nháp IETF dành cho lúc request gốc còn đang xử lý."
+    explanation: "Stripe's docs: for API v1, the first result (status code and body) is saved once the endpoint has started executing, and retries with the same key return the saved response, including 500s. The IETF draft's 409 is for when the original request is still being processed."
     relatedCards: [be-015-c06]
   - id: be-015-q04
     kind: free
-    prompt: "Bạn thiết kế endpoint chuyển tiền giữa hai tài khoản, gọi từ app mobile qua mạng 4G chập chờn. Hãy giải thích vấn đề khi mạng đứt giữa chừng và thiết kế contract để client retry an toàn."
-    modelAnswer: "Khi mạng đứt sau lúc gửi, client không phân biệt được request mất trên đường hay server đã chuyển tiền và chỉ mất response. Chuyển tiền dùng POST, không idempotent, nên retry mù có thể chuyển hai lần. Contract nên yêu cầu client sinh một idempotency key (UUID) cho mỗi lần chuyển, gửi trong header Idempotency-Key và dùng lại đúng key đó khi retry. Server lưu key cùng kết quả: gặp lại key với cùng payload thì trả lại kết quả cũ, cùng key khác payload thì từ chối (422), request gốc còn đang chạy thì báo 409. Key được giữ trong một khoảng thời gian (Stripe: ít nhất 24 giờ), và contract phải ghi rõ các hành vi này."
+    prompt: "You're designing an endpoint that transfers money between two accounts, called from a mobile app over a flaky 4G connection. Explain the problem when the network drops halfway, and design the contract so the client can retry safely."
+    modelAnswer: "When the network drops after sending, the client can't tell whether the request was lost on the way or whether the server transferred the money and only the response was lost. A transfer uses POST, which is not idempotent, so a blind retry could transfer twice. The contract should require the client to generate an idempotency key (UUID) per transfer, send it in the Idempotency-Key header and reuse exactly that key on retry. The server stores the key with the result: the same key with the same payload returns the earlier result, the same key with a different payload is rejected (422), and if the original request is still running it answers 409. Keys are kept for a period (Stripe: at least 24 hours), and the contract must document all of this behavior."
     rubric:
-      - "Nêu được sự mơ hồ: client không biết request bị mất hay response bị mất"
-      - "Nêu được POST không idempotent nên retry mù có thể chuyển tiền hai lần"
-      - "Đề xuất idempotency key do client sinh, gửi kèm và dùng lại khi retry; server lưu và trả lại kết quả cũ"
-      - "Xử lý trường hợp biên: cùng key khác payload bị từ chối, hoặc request gốc đang chạy, hoặc thời hạn giữ key"
+      - "States the ambiguity: the client doesn't know whether the request or the response was lost"
+      - "States that POST is not idempotent, so a blind retry could transfer twice"
+      - "Proposes a client-generated idempotency key, sent along and reused on retry; the server stores and replays the earlier result"
+      - "Handles an edge case: same key with a different payload is rejected, or the original request is still running, or the key retention period"
     relatedCards: [be-015-c04, be-015-c06, be-015-c07]

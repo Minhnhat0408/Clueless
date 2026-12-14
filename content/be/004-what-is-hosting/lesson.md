@@ -1,7 +1,7 @@
 ---
 id: be-004-what-is-hosting
 domain: be
-title: "Hosting: \"deploy lên server\" thật ra là đặt code ở đâu"
+title: "Hosting: where \"deploy to a server\" actually puts your code"
 order: 4
 section: Internet
 roadmap: https://roadmap.sh/backend
@@ -14,68 +14,68 @@ sources:
   - https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html
   - https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html
 preQuestions:
-  - "Bạn thuê một VPS 2 vCPU. Đêm đó một khách hàng khác của nhà cung cấp chạy job nặng trên *cùng máy vật lý*. Họ có đọc được file trên VPS của bạn không? Server của bạn có thể chậm đi không?"
-  - "API của bạn 2 giờ sáng gần như không ai gọi, 8 giờ tối thì gấp 50 lần. Thuê 1 VPS chạy 24/7 hay dùng serverless thì trả ít tiền hơn, và phải đánh đổi gì?"
+  - "You rent a 2-vCPU VPS. That night, another customer of the provider runs a heavy job on the *same physical machine*. Can they read files on your VPS? Can your server get slower?"
+  - "Your API gets almost no calls at 2 a.m. and 50 times more at 8 p.m. Is renting one VPS running 24/7 or going serverless cheaper, and what do you trade away?"
 ---
-# Hosting: "deploy lên server" thật ra là đặt code ở đâu
+# Hosting: where "deploy to a server" actually puts your code
 
-## Vấn đề: laptop của bạn không phải server tốt
+## The problem: your laptop is not a good server
 
-Về kỹ thuật, laptop của bạn chạy được web server: mở một process lắng nghe một **port**, trả HTTP response. Nhưng một server cho người dùng thật cần:
+Technically, your laptop can run a web server: start a process listening on a **port** and return HTTP responses. But a server for real users needs to be:
 
-- **luôn bật** và luôn nối mạng;
-- một **địa chỉ IP công cộng ổn định**, để DNS trỏ vào (xem [[be-005-dns|DNS]]);
-- điện, làm mát, cáp mạng dự phòng, người thay ổ cứng hỏng.
+- **always on** and always connected;
+- reachable at a **stable public IP address** that DNS can point to (see [[be-005-dns|DNS]]);
+- backed by power, cooling, redundant network links, and someone to replace failed disks.
 
-**Hosting** là thuê những thứ đó từ người khác. Các kiểu hosting khác nhau ở một câu hỏi: **bạn tự lo tới tầng nào, nhà cung cấp lo tầng nào**.
+**Hosting** means renting those things from someone else. The kinds of hosting differ on one question: **which layers you look after yourself, and which the provider looks after**.
 
-## "Server" vật lý là gì
+## What a physical "server" is
 
-Một **server** (theo nghĩa phần cứng) là một máy tính bình thường về bản chất: CPU, RAM, ổ đĩa, card mạng. Nó được tối ưu cho chạy liên tục, không có màn hình, đặt trong **rack** của một **datacenter**: toà nhà có điện dự phòng, điều hoà, và đường mạng lớn nối thẳng vào các ISP (xem [[be-002-how-does-the-internet-work|bài Internet]]).
+A **server** (in the hardware sense) is essentially an ordinary computer: CPU, RAM, disks, a network card. It's optimized to run continuously, has no screen, and sits in a **rack** in a **datacenter**: a building with backup power, air conditioning and big network links straight into the ISPs (see the [[be-002-how-does-the-internet-work|Internet lesson]]).
 
-**Web server** theo nghĩa phần mềm là chương trình hiểu HTTP (Nginx, Apache, hay chính app Node/Go/Java của bạn) chạy trên máy đó. Xem [[be-031-web-servers|Web servers]].
+A **web server** in the software sense is a program that speaks HTTP (Nginx, Apache, or your own Node/Go/Java app) running on that machine. See [[be-031-web-servers|Web servers]].
 
-## "Deploy" về mặt vật lý là gì
+## What "deploy" physically means
 
-Bỏ qua mọi công cụ, deploy luôn gồm bốn việc:
+Strip away the tooling and a deploy always involves four things:
 
-1. **Đưa artifact lên máy**: file HTML, file `.jar`, binary Go, hay container image ([[be-067-containerization|containerization]]).
-2. **Chạy một process** từ artifact đó, lắng nghe một port (vd 8080). Có thêm một trình giám sát (systemd, container runtime) để khởi động lại khi nó chết.
-3. **Mở đường cho traffic**: firewall cho phép port, thường có reverse proxy hoặc load balancer nhận port 443 rồi chuyển vào.
-4. **Trỏ tên vào**: bản ghi DNS trỏ tới IP của máy hoặc của load balancer.
+1. **Get the artifact onto the machine**: HTML files, a `.jar`, a Go binary, or a container image ([[be-067-containerization|containerization]]).
+2. **Run a process** from that artifact, listening on a port (e.g. 8080), plus a supervisor (systemd, a container runtime) that restarts it when it dies.
+3. **Open a path for traffic**: the firewall allows the port, and usually a reverse proxy or load balancer accepts port 443 and forwards inward.
+4. **Point a name at it**: a DNS record pointing at the machine's IP or the load balancer's.
 
-Các kiểu hosting dưới đây khác nhau ở chỗ **bạn tự làm bao nhiêu bước** trong số đó.
+The hosting types below differ in **how many of those steps you do yourself**.
 
-Thử "deploy" ngay trên máy bạn để thấy bản chất (output mang tính minh hoạ):
+Try a "deploy" on your own machine to see the essence (output is illustrative):
 
 ```bash
-mkdir site && cd site && echo '<h1>Xin chao</h1>' > index.html
-python3 -m http.server 8000 &     # bước 2: một process lắng nghe port 8000
-lsof -nP -iTCP:8000 -sTCP:LISTEN  # thấy process python đang LISTEN trên *:8000
-curl -i http://localhost:8000/    # HTTP/1.0 200 OK ... <h1>Xin chao</h1>
+mkdir site && cd site && echo '<h1>Hello</h1>' > index.html
+python3 -m http.server 8000 &     # step 2: a process listening on port 8000
+lsof -nP -iTCP:8000 -sTCP:LISTEN  # shows the python process LISTENing on *:8000
+curl -i http://localhost:8000/    # HTTP/1.0 200 OK ... <h1>Hello</h1>
 ```
 
-Thứ duy nhất còn thiếu để thành "website trên Internet" là một máy luôn bật, có public IP, và DNS trỏ vào. Đó là thứ bạn đi thuê.
+The only things missing to make this a "website on the Internet" are a machine that's always on, a public IP, and DNS pointing at it. That's what you rent.
 
-## Các kiểu hosting, từ "thuê chung" đến "không thấy server"
+## Hosting types, from "shared room" to "no server in sight"
 
-**Shared hosting**: nhiều website của nhiều khách nằm chung **một server và một hệ điều hành**, mỗi khách một thư mục và một tài khoản. Rẻ nhất, nhà cung cấp lo hết. Đổi lại: bạn không có quyền root, không cài phần mềm tuỳ ý, và site khác trên cùng máy có traffic đột biến thì site bạn chậm theo (**noisy neighbor**).
+**Shared hosting**: many customers' websites live on **one server and one operating system**, each with its own directory and account. Cheapest, and the provider handles everything. The trade-off: no root access, no installing arbitrary software, and when another site on the same machine gets a traffic spike, yours slows down too (the **noisy neighbor**).
 
-**VPS** (Virtual Private Server): một máy vật lý được chia thành nhiều **máy ảo** (VM) bằng **hypervisor**, phần mềm đứng giữa phần cứng và các hệ điều hành khách, cấp CPU/RAM cho từng VM và **cách ly** chúng với nhau. Bạn có hệ điều hành riêng, quyền root, tự cài mọi thứ. Trả lời pre-question đầu: khách khác **không đọc được** dữ liệu VM của bạn (cách ly bởi hypervisor; trừ lỗ hổng hiếm kiểu side-channel, trên thực tế coi như cách ly), nhưng vẫn **dùng chung phần cứng vật lý**, nên mức độ ảnh hưởng hiệu năng phụ thuộc cách nhà cung cấp cấp tài nguyên (tuỳ nhà cung cấp và gói). Đổi lại quyền root là trách nhiệm: vá OS, cấu hình firewall, backup là việc của bạn.
+**VPS** (Virtual Private Server): one physical machine is split into many **virtual machines** (VMs) by a **hypervisor**, software that sits between the hardware and the guest operating systems, hands out CPU/RAM to each VM and **isolates** them from each other. You get your own OS, root access, and install whatever you like. Answering the first pre-question: other customers **can't read** your VM's data (isolated by the hypervisor; barring rare side-channel vulnerabilities, treat it as isolated in practice), but you still **share the physical hardware**, so how much their load affects your performance depends on how the provider allocates resources (varies by provider and plan). Root access comes with responsibility: patching the OS, configuring the firewall and backups are your job.
 
-**Dedicated server**: thuê nguyên **một máy vật lý** chỉ cho mình. Không có hàng xóm, kiểm soát tối đa (một số phần mềm tính license theo socket/core vật lý cần đúng điều này; AWS gọi là Dedicated Host). Đắt, và bạn tự vận hành gần như mọi thứ.
+**Dedicated server**: you rent a whole **physical machine** just for yourself. No neighbors, maximum control (some software licensed per physical socket/core needs exactly this; AWS calls it a Dedicated Host). Expensive, and you run almost everything yourself.
 
-**Cloud (IaaS)**: về bản chất vẫn là VM (như AWS EC2), nhưng theo định nghĩa của NIST, cloud có thêm: **tự phục vụ theo nhu cầu** (tạo máy bằng API, không cần gọi ai), **co giãn nhanh** (thêm/bớt máy theo tải, có thể tự động), **đo lường mức dùng** (measured service, cơ sở để tính tiền theo mức dùng). Bạn vẫn quản lý OS và ứng dụng; nhà cung cấp quản lý hạ tầng bên dưới.
+**Cloud (IaaS)**: under the hood it's still VMs (like AWS EC2), but by NIST's definition cloud adds: **on-demand self-service** (create machines via an API, no phone call needed), **rapid elasticity** (add/remove machines with load, possibly automatically), and **measured service** (usage is metered, the basis for pay-per-use billing). You still manage the OS and application; the provider manages the infrastructure underneath.
 
-**PaaS** (Platform as a Service, vd Heroku, Google App Engine): theo NIST, bạn chỉ deploy **ứng dụng** dùng ngôn ngữ và công cụ nền tảng hỗ trợ; **không quản lý** server, OS hay storage. Thường chỉ cần `git push` hoặc đẩy một container image; bước 1–4 ở trên nền tảng làm hết.
+**PaaS** (Platform as a Service, e.g. Heroku, Google App Engine): per NIST, you only deploy the **application**, using languages and tools the platform supports; you **don't manage** servers, the OS or storage. Usually a `git push` or pushing a container image is enough; the platform does steps 1–4 above.
 
-**Serverless / FaaS** (vd AWS Lambda): bạn chỉ đưa lên **một hàm**, nền tảng chạy nó khi có sự kiện (một HTTP request, một message). Vẫn có server, chỉ là bạn không thấy. Cơ chế (theo tài liệu Lambda):
+**Serverless / FaaS** (e.g. AWS Lambda): you only upload **a function**, and the platform runs it when an event arrives (an HTTP request, a message). There are still servers; you just don't see them. The mechanism (per the Lambda docs):
 
-- Lần gọi đầu, nền tảng tạo một **execution environment**: tải code, khởi động runtime, chạy code khởi tạo. Đó là **cold start**, cộng thêm độ trễ (AWS ghi từ dưới 100 ms tới hơn 1 giây).
-- Gọi xong, environment bị **đóng băng** và có thể được dùng lại cho lần sau (**warm start**), nhưng có thể bị huỷ bất cứ lúc nào, nên không được **dựa vào** state trong bộ nhớ (cache kết nối DB ngoài handler để tái dùng thì được, AWS còn khuyên làm vậy, nhưng code phải chịu được việc nó biến mất).
-- Mỗi lần gọi có giới hạn thời gian chạy (Lambda: tối đa 30 phút, tại thời điểm viết); không ai gọi thì không chạy và không tốn phí tính toán.
+- On the first invocation, the platform creates an **execution environment**: downloads the code, starts the runtime, runs the initialization code. That's a **cold start**, which adds latency (AWS cites anywhere from under 100 ms to over 1 second).
+- After the invocation, the environment is **frozen** and may be reused for the next one (a **warm start**), but it can be destroyed at any moment, so you must not **rely** on in-memory state (caching a DB connection outside the handler for reuse is fine, and AWS even recommends it, but the code must survive it disappearing).
+- Each invocation has a maximum run time (Lambda: up to 30 minutes at the time of writing); if nobody calls it, nothing runs and you pay no compute.
 
-Chi tiết ở [[be-076-serverless|Serverless]].
+Details in [[be-076-serverless|Serverless]].
 
 ```mermaid
 flowchart LR
@@ -85,26 +85,26 @@ flowchart LR
   D -.-> E["Serverless"]
 ```
 
-Đọc hình: đi theo mũi tên liền là **tăng quyền kiểm soát** (và trách nhiệm vận hành); đi từ VM theo mũi tên nét đứt là **bớt việc vận hành** nhưng chịu khuôn của nền tảng.
+Reading the diagram: following the solid arrows means **more control** (and more operational responsibility); following the dashed arrows from the VM means **less operational work**, in exchange for fitting the platform's mould.
 
-## Đánh đổi
+## Trade-offs
 
-| | Bạn quản lý | Chi phí | Hợp với |
+| | You manage | Cost | Good for |
 |---|---|---|---|
-| Shared | chỉ file website | rất thấp, cố định | blog, site tĩnh nhỏ |
-| VPS / cloud VM | OS + mọi thứ trên đó | trả theo máy, chạy 24/7 | app cần cấu hình riêng, traffic đều |
-| Dedicated | gần như tất cả | cao | tải nặng ổn định, license theo phần cứng, yêu cầu tuân thủ |
-| PaaS | code + cấu hình | thường cao hơn VM cùng cấu hình (tuỳ nhà cung cấp), đổi lại ít việc vận hành | team nhỏ muốn ship nhanh |
-| Serverless | chỉ hàm | theo số lần gọi và thời gian chạy | traffic thất thường, job theo sự kiện |
+| Shared | only the website files | very low, fixed | blogs, small static sites |
+| VPS / cloud VM | the OS + everything on it | per machine, running 24/7 | apps needing custom setup, steady traffic |
+| Dedicated | almost everything | high | heavy steady load, hardware-based licensing, compliance requirements |
+| PaaS | code + configuration | usually more than a VM of the same size (varies by provider), in exchange for less ops work | small teams that want to ship fast |
+| Serverless | just the function | per invocation and run time | spiky traffic, event-driven jobs |
 
-Pre-question thứ hai: traffic lệch nhau 50 lần giữa giờ thấp và cao điểm là kịch bản serverless có lợi, vì giờ vắng gần như không tốn tiền, còn VPS phải được chọn đủ lớn cho cao điểm và trả tiền cả lúc rảnh. Cái giá là cold start, giới hạn thời gian chạy, không dựa được vào state trong process, và phụ thuộc nền tảng. Khi traffic cao và đều suốt ngày, VM chạy liên tục thường lại rẻ hơn.
+The second pre-question: a 50× gap between quiet hours and peak is exactly where serverless wins, because quiet hours cost almost nothing, whereas a VPS must be sized for the peak and you pay for it while idle too. The price is cold starts, run-time limits, not being able to rely on in-process state, and platform lock-in. When traffic is high and steady all day, an always-on VM is often cheaper again.
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- Server là máy tính luôn bật, có public IP, đặt trong datacenter.
-- Deploy = đưa artifact lên, chạy process lắng nghe port, mở đường cho traffic, trỏ DNS.
-- Shared → VPS → dedicated: tăng dần kiểm soát và trách nhiệm. VPS cách ly bằng hypervisor nhưng chung phần cứng.
-- Cloud thêm tự phục vụ, co giãn, trả theo mức dùng; PaaS chỉ nhận app; serverless chỉ nhận hàm, đổi lấy cold start và giới hạn thời gian chạy.
+- A server is an always-on computer with a public IP, sitting in a datacenter.
+- Deploy = upload the artifact, run a process listening on a port, open a path for traffic, point DNS at it.
+- Shared → VPS → dedicated: increasing control and responsibility. A VPS is isolated by a hypervisor but shares hardware.
+- Cloud adds self-service, elasticity and pay-per-use; PaaS takes only your app; serverless takes only a function, at the cost of cold starts and run-time limits.
 
 ## Roadmap.sh
 

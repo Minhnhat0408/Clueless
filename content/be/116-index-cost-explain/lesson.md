@@ -1,7 +1,7 @@
 ---
 id: be-04-index-cost-explain
 domain: be
-title: "Cái giá của index & đọc EXPLAIN"
+title: "The cost of indexes & reading EXPLAIN"
 order: 116
 section: "Scaling Databases"
 roadmap: https://roadmap.sh/backend
@@ -23,74 +23,74 @@ sources:
   - https://dev.mysql.com/doc/refman/8.4/en/sys-schema-unused-indexes.html
   - https://use-the-index-luke.com/sql/dml/insert
 preQuestions:
-  - "Bảng `orders` có 6 index. Một `UPDATE` chỉ đổi cột `note` (không nằm trong index nào). PostgreSQL có phải ghi vào index nào không?"
-  - "Bạn chạy `EXPLAIN ANALYZE DELETE FROM orders WHERE id = 1` để xem plan. Dòng đó có bị xoá thật không?"
+  - "The `orders` table has 6 indexes. An `UPDATE` changes only the `note` column (which isn't in any index). Does PostgreSQL have to write to any index?"
+  - "You run `EXPLAIN ANALYZE DELETE FROM orders WHERE id = 1` to look at the plan. Does the row actually get deleted?"
 ---
-# Cái giá của index & đọc EXPLAIN
+# The cost of indexes & reading EXPLAIN
 
-Hai câu hỏi: **index tốn gì**, và **làm sao biết database có dùng index**.
+Two questions: **what does an index cost**, and **how do you know whether the database uses it**.
 
-Nhắc nhanh từ [[be-01-database-indexes|bài 1]]: **page** là khối dữ liệu cố định mà database đọc/ghi một lần (8 KB ở PostgreSQL, mặc định 16 KB ở InnoDB). Index B-tree là một cây page: **root** ở trên, **leaf** ở đáy chứa key đã sắp xếp. Tìm một key = đi từ root xuống leaf, vài lần đọc page.
+A quick recap from [[be-01-database-indexes|lesson 1]]: a **page** is the fixed-size block a database reads/writes in one go (8 KB in PostgreSQL, 16 KB by default in InnoDB). A B-tree index is a tree of pages: the **root** at the top, **leaves** at the bottom holding sorted keys. Finding a key = walking from root to leaf, a few page reads.
 
-## 1. Mỗi lần ghi, index cũng phải ghi theo
+## 1. Every write has to write the indexes too
 
-Index là **bản sao có sắp xếp** của một vài cột. Bảng có 6 index thì mỗi dòng nằm ở 7 chỗ (bảng + 6 cây):
+An index is a **sorted copy** of a few columns. A table with 6 indexes stores every row in 7 places (the table + 6 trees):
 
-- **`INSERT`**: ghi dòng vào bảng (PostgreSQL: tìm page heap còn chỗ; InnoDB: bảng cũng là một cây, xem bài 2), rồi với **từng** index phải đi từ root xuống đúng leaf để chèn key đúng vị trí sắp xếp.
-- **`DELETE`**: PostgreSQL chỉ đánh dấu dòng đã chết trong bảng; entry index được VACUUM dọn sau. InnoDB đánh dấu xoá entry rồi purge dọn sau. Không tốn ngay nhưng để lại rác phải dọn.
-- **`UPDATE`**: InnoDB đánh dấu xoá entry cũ và chèn entry mới ở các secondary index có cột bị đổi. PostgreSQL tạo phiên bản dòng mới, nên trừ khi là HOT update (dưới đây), **mọi** index đều nhận entry mới, kể cả index không chứa cột bị đổi.
+- **`INSERT`**: write the row into the table (PostgreSQL: find a heap page with room; InnoDB: the table is itself a tree, see lesson 2), then for **each** index walk from the root to the right leaf to insert the key in its sorted position.
+- **`DELETE`**: PostgreSQL only marks the row as dead in the table; the index entries are cleaned up later by VACUUM. InnoDB delete-marks the entries and purge cleans them up later. No immediate cost, but it leaves garbage to clean up.
+- **`UPDATE`**: InnoDB delete-marks the old entry and inserts a new one in the secondary indexes whose columns changed. PostgreSQL creates a new row version, so unless it's a HOT update (below), **every** index gets a new entry, even indexes that don't contain the changed column.
 
-**Page split**: leaf cần chèn đã đầy thì bị tách làm hai page, node cha phải thêm một con trỏ, có thể lan tới root. Mỗi lần tách là thêm I/O (vì sao PK ngẫu nhiên làm split tệ hơn: [[be-02-clustered-index|bài 2]]).
+**Page split**: if the leaf to insert into is full, it's split into two pages and the parent node must add a pointer, possibly rippling up to the root. Every split means extra I/O (why random PKs make splits worse: [[be-02-clustered-index|lesson 2]]).
 
-Thêm ba chi phí ngầm:
-- **Dung lượng**: mỗi index là một cây riêng trên đĩa.
-- **Buffer cache**: RAM giữ page "nóng" bị chia cho bảng lẫn mọi index; index thừa đẩy page hữu ích ra khỏi cache.
-- **WAL / redo log**: mọi thay đổi page được ghi nhật ký trước (cho crash recovery và replication). Sửa index cũng sinh log, và replica cũng phải áp lại.
+Three more hidden costs:
+- **Disk space**: each index is a separate tree on disk.
+- **Buffer cache**: the RAM holding "hot" pages is shared between the table and every index; surplus indexes push useful pages out of the cache.
+- **WAL / redo log**: every page change is logged first (for crash recovery and replication). Index changes generate log too, and replicas have to replay it.
 
-### Hai cơ chế giảm bớt chi phí
+### Two mechanisms that reduce the cost
 
-**HOT update (PostgreSQL).** Như trên, update thường làm mọi index nhận entry mới. Ngoại lệ là **HOT update**:
+**HOT update (PostgreSQL).** As above, an ordinary update gives every index a new entry. The exception is a **HOT update**:
 
-- Điều kiện: `UPDATE` **không đổi cột nào được index**, và **page chứa dòng cũ còn đủ chỗ** cho phiên bản mới.
-- Khi đó không cần entry index mới: index vẫn trỏ vào vị trí cũ và được chuyển tiếp. Vậy đổi `note` thường không chạm index nào; nhưng nếu page đã đầy thì update đó không-HOT và **cả 6 index** đều phải nhận entry mới.
-- Giảm `fillfactor` để chừa chỗ trống trên page giúp HOT xảy ra nhiều hơn; cột `n_tup_hot_upd` trong `pg_stat_user_tables` cho biết tỉ lệ. Index lên cột hay bị update sẽ **làm mất HOT** cho các update đó.
+- Conditions: the `UPDATE` **changes no indexed column**, and **the page holding the old row has enough room** for the new version.
+- Then no new index entry is needed: the index still points to the old location and is forwarded. So changing `note` usually touches no index; but if the page is already full, that update isn't HOT and **all 6 indexes** get a new entry.
+- Lowering `fillfactor` to leave free space on pages makes HOT happen more often; the `n_tup_hot_upd` column in `pg_stat_user_tables` shows the rate. An index on a frequently updated column **costs you HOT** for those updates.
 
-**Change buffer (InnoDB).** InnoDB có thể ghi tạm thay đổi **secondary index** khi page đó chưa ở trong buffer pool, gộp vào sau, để tránh đọc ngẫu nhiên từ đĩa. Nhưng MySQL 8.4 mặc định `innodb_change_buffering = none`, tức không bật.
+**Change buffer (InnoDB).** InnoDB can buffer changes to **secondary index** pages that aren't in the buffer pool and merge them later, to avoid random disk reads. But MySQL 8.4 defaults to `innodb_change_buffering = none`, i.e. it's off.
 
-## 2. Khi nào KHÔNG nên thêm index
+## 2. When NOT to add an index
 
-- **Bảng nhỏ**: vài page thì đọc hết còn rẻ hơn đi cây.
-- **Điều kiện kém chọn lọc** (selectivity, xem bài 1, là tỉ lệ dòng điều kiện giữ lại): `status = 'active'` khớp 60% bảng thì đi index vẫn phải chạm gần như mọi page; đọc tuần tự rẻ hơn.
-- **Bảng ghi nhiều, đọc ít** (log, event): mỗi index nhân chi phí của từng lần ghi.
-- **Query bọc cột trong hàm hoặc ép kiểu**: index trên `email` không giúp `WHERE lower(email) = ?`. Cần **expression index** `(lower(email))`, và expression đó phải tính lại ở mỗi insert và mỗi update không-HOT.
-- **Index trùng hoặc không ai dùng**: index `(a)` thừa khi đã có `(a, b)` (trừ khi `(a)` là UNIQUE; leftmost prefix, xem [[be-03-composite-covering-index|bài 3]]). Tìm index chết bằng `pg_stat_user_indexes.idx_scan` (số lần index được scan) hoặc view `sys.schema_unused_indexes` của MySQL. Chỉ tin khi server đã chạy đủ lâu với workload thật.
+- **Small tables**: with a few pages, reading everything is cheaper than walking a tree.
+- **Poorly selective conditions** (selectivity, see lesson 1, is the fraction of rows a condition keeps): if `status = 'active'` matches 60% of the table, going through the index still touches almost every page; reading sequentially is cheaper.
+- **Write-heavy, read-light tables** (logs, events): every index multiplies the cost of each write.
+- **Queries that wrap the column in a function or cast it**: an index on `email` doesn't help `WHERE lower(email) = ?`. You need an **expression index** on `(lower(email))`, and that expression has to be recomputed on every insert and every non-HOT update.
+- **Duplicate or unused indexes**: an index on `(a)` is redundant when `(a, b)` exists (unless `(a)` is UNIQUE; leftmost prefix, see [[be-03-composite-covering-index|lesson 3]]). Find dead indexes with `pg_stat_user_indexes.idx_scan` (how many times the index was scanned) or MySQL's `sys.schema_unused_indexes` view. Only trust them once the server has run long enough under real workload.
 
 ```sql
--- PostgreSQL: index chưa từng được scan kể từ lần reset thống kê
+-- PostgreSQL: indexes never scanned since the last stats reset
 SELECT relname, indexrelname, idx_scan
 FROM pg_stat_user_indexes
 WHERE idx_scan = 0;
 ```
 
-## 3. Đọc EXPLAIN
+## 3. Reading EXPLAIN
 
-**Planner** ước lượng chi phí nhiều phương án chạy query (scan cả bảng, dùng index A, index B…) và chọn cái rẻ nhất. `EXPLAIN` in ra phương án đã chọn.
+The **planner** estimates the cost of several ways to run a query (scan the whole table, use index A, index B…) and picks the cheapest. `EXPLAIN` prints the chosen plan.
 
-- `EXPLAIN query`: **chỉ lập plan**, không chạy. Số liệu toàn là ước lượng.
-- `EXPLAIN ANALYZE query`: **chạy thật** rồi in thêm thời gian và số dòng thật. Với `INSERT/UPDATE/DELETE`, dữ liệu **bị sửa thật**. Muốn an toàn: `BEGIN; EXPLAIN ANALYZE ...; ROLLBACK;`
-- `BUFFERS`: số page lấy được từ cache (`shared hit`) và phải đọc từ ngoài (`read`). Từ PostgreSQL 18, `EXPLAIN ANALYZE` tự kèm `BUFFERS`.
+- `EXPLAIN query`: **plans only**, doesn't run anything. All numbers are estimates.
+- `EXPLAIN ANALYZE query`: **actually runs it**, then also prints real timings and row counts. With `INSERT/UPDATE/DELETE`, data **really is modified**. To stay safe: `BEGIN; EXPLAIN ANALYZE ...; ROLLBACK;`
+- `BUFFERS`: the number of pages found in cache (`shared hit`) and read from outside (`read`). Since PostgreSQL 18, `EXPLAIN ANALYZE` includes `BUFFERS` automatically.
 
-Mỗi node có `cost=A..B rows=N width=W`. `A` là **startup cost** (trước khi trả dòng đầu tiên), `B` là **total cost** (chạy hết). Đơn vị là tuỳ ý, quy ước 1 = một lần đọc page tuần tự (`seq_page_cost`). Cost của node cha đã gồm cost các node con. `rows` là số dòng **ước lượng** node trả ra; so với `actual ... rows=` để biết planner đoán đúng hay sai.
+Each node shows `cost=A..B rows=N width=W`. `A` is the **startup cost** (before the first row is returned), `B` the **total cost** (running to completion). The units are arbitrary, by convention 1 = one sequential page read (`seq_page_cost`). A parent node's cost includes its children's costs. `rows` is the **estimated** number of rows the node returns; compare it with `actual ... rows=` to see whether the planner guessed right.
 
-### Một query qua ba plan
+### One query through three plans
 
-Bảng `orders` khoảng 1 triệu dòng. Query:
+The `orders` table has about 1 million rows. The query:
 
 ```sql
 SELECT id, total FROM orders WHERE customer_id = 42;
 ```
 
-**Plan 1, chưa có index** (*ví dụ minh hoạ, không phải số đo thật*):
+**Plan 1, no index yet** (*illustrative, not real measurements*):
 
 ```text
 Seq Scan on orders  (cost=0.00..20834.00 rows=20 width=12) (actual time=0.9..85.1 rows=18 loops=1)
@@ -98,9 +98,9 @@ Seq Scan on orders  (cost=0.00..20834.00 rows=20 width=12) (actual time=0.9..85.
   Rows Removed by Filter: 999982
 ```
 
-**Seq Scan** = đọc mọi page của bảng, lọc từng dòng (thực tế thường thấy `Gather` + `Parallel Seq Scan`).
+**Seq Scan** = read every page of the table and filter every row (in practice you'll often see `Gather` + `Parallel Seq Scan`).
 
-**Plan 2, sau `CREATE INDEX idx_orders_customer ON orders (customer_id);`** (*ví dụ minh hoạ*):
+**Plan 2, after `CREATE INDEX idx_orders_customer ON orders (customer_id);`** (*illustrative*):
 
 ```text
 Bitmap Heap Scan on orders  (cost=4.6..80.3 rows=20 width=12) (actual time=0.03..0.09 rows=18 loops=1)
@@ -109,9 +109,9 @@ Bitmap Heap Scan on orders  (cost=4.6..80.3 rows=20 width=12) (actual time=0.03.
         Index Cond: (customer_id = 42)
 ```
 
-**Bitmap Index Scan** đi index, gom vị trí các dòng khớp; **Bitmap Heap Scan** sắp các vị trí đó theo thứ tự vật lý rồi mới đọc bảng, nên mỗi page chỉ cần đọc một lần thay vì nhảy qua lại. Khi chỉ khớp 1 dòng bạn sẽ thấy **Index Scan**: đi index rồi đọc bảng ngay theo thứ tự index.
+The **Bitmap Index Scan** walks the index and collects the locations of matching rows; the **Bitmap Heap Scan** sorts those locations into physical order before reading the table, so each page is read only once instead of jumping back and forth. When only 1 row matches you'll see an **Index Scan**: walk the index and read the table immediately, in index order.
 
-**Plan 3, thêm covering index `CREATE INDEX idx_orders_customer_cov ON orders (customer_id) INCLUDE (id, total);`** (*ví dụ minh hoạ*):
+**Plan 3, add a covering index `CREATE INDEX idx_orders_customer_cov ON orders (customer_id) INCLUDE (id, total);`** (*illustrative*):
 
 ```text
 Index Only Scan using idx_orders_customer_cov on orders  (cost=0.42..4.8 rows=20 width=12) (actual time=0.02..0.03 rows=18 loops=1)
@@ -119,35 +119,35 @@ Index Only Scan using idx_orders_customer_cov on orders  (cost=0.42..4.8 rows=20
   Heap Fetches: 0
 ```
 
-**Index Only Scan**: mọi cột query cần đều nằm trong index ([[be-03-composite-covering-index|bài 3]]). Page chưa được đánh dấu all-visible trong visibility map vẫn phải đọc bảng; số đó hiện ở **Heap Fetches**, cao thường nghĩa là bảng cần `VACUUM`.
+**Index Only Scan**: every column the query needs is in the index ([[be-03-composite-covering-index|lesson 3]]). Pages not yet marked all-visible in the visibility map still require reading the table; that count shows up as **Heap Fetches**, and a high number usually means the table needs a `VACUUM`.
 
-MySQL `EXPLAIN` in dạng bảng, các cột cần nhìn: `type` (cách truy cập), `key` (index được chọn), `rows` (ước lượng số dòng phải xét), `Extra`. Cùng ba bước trên (*minh hoạ*):
+MySQL's `EXPLAIN` prints a table; the columns to look at: `type` (access method), `key` (chosen index), `rows` (estimated rows to examine), `Extra`. The same three steps (*illustrative*):
 
-| Bước | `type` | `key` | `rows` | `Extra` |
+| Step | `type` | `key` | `rows` | `Extra` |
 |---|---|---|---|---|
-| Chưa index | `ALL` (full scan) | NULL | ~1000000 | Using where |
+| No index | `ALL` (full scan) | NULL | ~1000000 | Using where |
 | Index `(customer_id)` | `ref` | idx_orders_customer | 20 | |
 | Index `(customer_id, total)` | `ref` | idx_orders_cust_total | 20 | Using index |
 
-`type` hay gặp khác: `const` (tra PK/unique bằng hằng số, tối đa một dòng), `range` (`BETWEEN`, `>`, `IN`). `Using index` = chỉ đọc index, không chạm bảng.
+Other common `type` values: `const` (PK/unique lookup by a constant, at most one row), `range` (`BETWEEN`, `>`, `IN`). `Using index` = only the index is read, the table isn't touched.
 
-## 4. Vì sao planner bỏ qua index của bạn
+## 4. Why the planner ignores your index
 
 ```mermaid
 flowchart TD
-  Q[Query có WHERE] --> U{"Index dùng được cho điều kiện này?"}
-  U -- "Không: hàm, ép kiểu, LIKE '%x'" --> S[Seq Scan]
-  U -- Có --> E{"Ước lượng bao nhiêu dòng?"}
-  E -- "Rất ít" --> I[Index Scan]
-  E -- "Vừa phải" --> B[Bitmap Heap Scan]
-  E -- "Phần lớn bảng" --> S
+  Q[Query with WHERE] --> U{"Can an index serve this condition?"}
+  U -- "No: function, cast, LIKE '%x'" --> S[Seq Scan]
+  U -- Yes --> E{"How many rows estimated?"}
+  E -- "Very few" --> I[Index Scan]
+  E -- "Moderate" --> B[Bitmap Heap Scan]
+  E -- "Most of the table" --> S
 ```
 
-1. **Khớp quá nhiều dòng.** Tài liệu PostgreSQL có ví dụ: `unique1 < 7000` trên bảng 10.000 dòng ra Seq Scan, `< 100` ra Bitmap, `= 42` ra Index Scan.
-2. **Statistics cũ.** Planner ước lượng từ **statistics**. Chúng không cập nhật theo từng lần ghi mà do `ANALYZE` (thủ công hoặc auto-analyze nền) thu thập. Sau khi nạp hàng loạt, `rows=` ước lượng có thể lệch xa actual: chạy `ANALYZE orders;`.
-3. **Hàm bọc cột**: `WHERE date(created_at) = '2026-12-01'`. Viết lại thành range `created_at >= ... AND created_at < ...`, hoặc tạo expression index.
-4. **Ép kiểu ngầm** (MySQL): `WHERE phone = 912345678` với `phone` là `VARCHAR` không dùng được index, vì nhiều chuỗi khác nhau (`'1'`, `' 1'`, `'1a'`) cùng đổi ra một số. Truyền đúng kiểu: `'912345678'`.
-5. **`LIKE '%abc'`**: B-tree sắp theo ký tự đầu, wildcard ở đầu thì không biết bắt đầu từ đâu. `LIKE 'abc%'` dùng được (trong PostgreSQL, nếu locale không phải C cần index với operator class `text_pattern_ops`).
-6. **`OR` giữa hai cột**: `WHERE email = ? OR phone = ?`. Một B-tree không phục vụ được cả hai cột. PostgreSQL có thể ghép hai index riêng bằng `BitmapOr`; thiếu một cái thì quay về Seq Scan.
+1. **Too many matching rows.** The PostgreSQL docs have an example: `unique1 < 7000` on a 10,000-row table gives a Seq Scan, `< 100` gives a Bitmap scan, `= 42` gives an Index Scan.
+2. **Stale statistics.** The planner estimates from **statistics**. They aren't updated on every write but are collected by `ANALYZE` (manual or background auto-analyze). After a bulk load, estimated `rows=` can be far off from actual: run `ANALYZE orders;`.
+3. **A function wrapping the column**: `WHERE date(created_at) = '2026-12-01'`. Rewrite it as a range `created_at >= ... AND created_at < ...`, or create an expression index.
+4. **Implicit casts** (MySQL): `WHERE phone = 912345678` with `phone` a `VARCHAR` can't use the index, because many different strings (`'1'`, `' 1'`, `'1a'`) convert to the same number. Pass the right type: `'912345678'`.
+5. **`LIKE '%abc'`**: a B-tree is sorted by leading characters, so with a leading wildcard it doesn't know where to start. `LIKE 'abc%'` works (in PostgreSQL, with a non-C locale you need an index with the `text_pattern_ops` operator class).
+6. **`OR` across two columns**: `WHERE email = ? OR phone = ?`. One B-tree can't serve both columns. PostgreSQL can combine two separate indexes with `BitmapOr`; if one is missing, it falls back to a Seq Scan.
 
-Khi query chậm: `EXPLAIN ANALYZE` → tìm node tốn thời gian nhất → `rows` ước lượng lệch actual thì `ANALYZE` → kiểm tra hàm/ép kiểu/wildcard → cuối cùng mới thêm index, nhớ cái giá ở phần 1.
+When a query is slow: `EXPLAIN ANALYZE` → find the node that takes the most time → if estimated `rows` is far from actual, `ANALYZE` → check for functions/casts/wildcards → only then add an index, remembering the costs from section 1.

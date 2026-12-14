@@ -1,7 +1,7 @@
 ---
 id: sd-007-tcp-udp
 domain: sd
-title: "TCP & UDP: đường ống tin cậy và lá thư gửi đi là quên"
+title: "TCP & UDP: the reliable pipe and the fire-and-forget letter"
 order: 7
 section: Communication
 roadmap: https://roadmap.sh/system-design
@@ -14,26 +14,26 @@ sources:
   - https://www.rfc-editor.org/rfc/rfc9114.html
   - https://man7.org/linux/man-pages/man8/ss.8.html
 preQuestions:
-  - "Client và server cách nhau 100 ms mỗi chiều (RTT 200 ms). Mở một kết nối TCP mới rồi gửi request: client phải chờ ít nhất bao lâu trước khi byte request đầu tiên được phép đi?"
-  - "Một gói giữa luồng TCP bị mất. Các gói đến sau nó (đã tới máy nhận an toàn) có được giao ngay cho ứng dụng không?"
+  - "Client and server are 100 ms apart each way (RTT 200 ms). You open a new TCP connection and send a request: at minimum, how long must the client wait before the first byte of the request is allowed to go out?"
+  - "A packet in the middle of a TCP flow is lost. Are the packets after it (which reached the receiving machine safely) handed to the application right away?"
 ---
-# TCP & UDP: đường ống tin cậy và lá thư gửi đi là quên
+# TCP & UDP: the reliable pipe and the fire-and-forget letter
 
-## Vấn đề: mạng IP chỉ hứa "cố gắng"
+## The problem: the IP network only promises to "try"
 
-Tầng IP (xem [[be-002-how-does-the-internet-work|Internet hoạt động thế nào]]) chuyển từng **packet** (gói tin) từ máy này sang máy kia theo kiểu *best effort*: gói có thể mất, đến trùng, hoặc đến sai thứ tự vì đi các đường khác nhau. IP cũng chỉ biết *máy*, không biết *chương trình* nào trên máy đó.
+The IP layer (see [[be-002-how-does-the-internet-work|How the Internet works]]) moves individual **packets** from one machine to another on a *best effort* basis: packets can be lost, duplicated, or arrive out of order because they took different paths. IP also only knows about *machines*, not which *program* on that machine.
 
-Tầng **transport** nằm ngay trên IP để giải hai việc:
+The **transport** layer sits right above IP to solve two things:
 
-1. **Port**: số 16-bit chỉ ra chương trình nào nhận dữ liệu (Postgres nghe 5432, HTTPS nghe 443…). Cả TCP lẫn UDP đều có port.
-2. **Độ tin cậy**: có cần đảm bảo dữ liệu tới đủ, đúng thứ tự hay không. Đây là chỗ TCP và UDP rẽ hai hướng.
+1. **Ports**: a 16-bit number identifying which program receives the data (Postgres listens on 5432, HTTPS on 443…). Both TCP and UDP have ports.
+2. **Reliability**: whether data must be guaranteed to arrive complete and in order. This is where TCP and UDP part ways.
 
-- **TCP** (RFC 9293): theo lời RFC, cung cấp "một dịch vụ *byte stream* tin cậy, đúng thứ tự". Ứng dụng ghi bytes vào một đầu, đầu kia đọc ra đúng chừng ấy bytes, đúng thứ tự, hoặc nhận lỗi kết nối.
-- **UDP** (RFC 768): header chỉ **8 byte** (source port, destination port, length, checksum). RFC nói thẳng: "không đảm bảo việc giao gói và chống trùng lặp". Mỗi lần gửi là một **datagram** độc lập, như thả một lá thư vào hòm.
+- **TCP** (RFC 9293): in the RFC's words, provides "a reliable, in-order, byte-stream service". The application writes bytes in one end, and the other end reads out exactly those bytes, in order, or gets a connection error.
+- **UDP** (RFC 768): a header of just **8 bytes** (source port, destination port, length, checksum). The RFC says it plainly: "delivery and duplicate protection are not guaranteed". Each send is an independent **datagram**, like dropping a letter in a mailbox.
 
-## Cơ chế TCP 1: bắt tay 3 bước
+## TCP mechanism 1: the three-way handshake
 
-TCP đánh số **từng byte** bằng **sequence number** (32-bit). Mỗi bên chọn một số khởi đầu ngẫu nhiên gọi là **ISN** (Initial Sequence Number); RFC yêu cầu nó không đoán được từ bên ngoài, để kẻ khác không chèn gói giả vào kết nối. Bắt tay để hai bên biết ISN của nhau:
+TCP numbers **every byte** with a **sequence number** (32-bit). Each side picks a random starting number called the **ISN** (Initial Sequence Number); the RFC requires it to be unguessable from outside, so others can't inject forged packets into the connection. The handshake lets both sides learn each other's ISN:
 
 ```mermaid
 sequenceDiagram
@@ -42,96 +42,96 @@ sequenceDiagram
   C->>S: SYN seq=x
   S->>C: SYN-ACK seq=y ack=x+1
   C->>S: ACK ack=y+1
-  Note over C,S: ESTABLISHED, sau 1 RTT
-  C->>S: data seq=x+1, vd HTTP request
+  Note over C,S: ESTABLISHED, after 1 RTT
+  C->>S: data seq=x+1, e.g. HTTP request
   S->>C: ACK + data
 ```
 
-- **SYN** = "đây là ISN của tôi". **ACK number** = "byte tiếp theo tôi đang chờ nhận".
-- Client gửi được dữ liệu ngay cùng gói ACK cuối, nên chi phí là **1 RTT** (round-trip time: thời gian đi và về) trước byte request đầu tiên. Với RTT 200 ms, mỗi kết nối mới tốn 200 ms chỉ để chào nhau; HTTPS còn cộng thêm bắt tay TLS. Đó là lý do có **connection pool** và **keep-alive**: tái dùng kết nối thay vì mở mới.
+- **SYN** = "here's my ISN". **ACK number** = "the next byte I'm waiting for".
+- The client can send data along with the final ACK, so the cost is **1 RTT** (round-trip time: there and back) before the first request byte. With an RTT of 200 ms, every new connection spends 200 ms just saying hello; HTTPS adds a TLS handshake on top. That's why **connection pools** and **keep-alive** exist: reuse connections instead of opening new ones.
 
-Một kết nối được định danh bởi bộ 4 **(source IP, source port, destination IP, destination port)**. Nhiều kết nối từ cùng một máy tới cùng `server:443` chỉ khác nhau ở source port.
+A connection is identified by the 4-tuple **(source IP, source port, destination IP, destination port)**. Several connections from the same machine to the same `server:443` differ only in their source port.
 
-Đóng kết nối dùng FIN/ACK theo từng chiều. Bên đóng trước đi vào trạng thái **TIME-WAIT** và phải chờ **2×MSL** (Maximum Segment Lifetime); RFC 9293 lấy MSL = 2 phút, tức 4 phút (hệ điều hành thật thường dùng giá trị ngắn hơn, tuỳ hệ điều hành). Server mở/đóng hàng nghìn kết nối ngắn mỗi giây sẽ thấy rất nhiều socket TIME-WAIT, một lý do nữa để tái dùng kết nối.
+Closing uses FIN/ACK in each direction. The side that closes first enters **TIME-WAIT** and must wait **2×MSL** (Maximum Segment Lifetime); RFC 9293 takes MSL = 2 minutes, i.e. 4 minutes (real operating systems usually use a shorter value, depending on the OS). A server that opens and closes thousands of short connections per second will see a great many TIME-WAIT sockets, one more reason to reuse connections.
 
-## Cơ chế TCP 2: tin cậy bằng ACK và gửi lại
+## TCP mechanism 2: reliability through ACKs and retransmission
 
-- Bên nhận báo ACK = byte tiếp theo nó cần. Nếu bên gửi không nhận được ACK trong thời gian **RTO** (retransmission timeout, tính theo RTT đo được), nó **gửi lại**.
-- Nếu bên nhận thấy lỗ hổng (có gói 5 nhưng thiếu gói 4), nó tiếp tục gửi ACK "vẫn chờ gói 4". Theo RFC 5681, **3 duplicate ACK** liên tiếp là tín hiệu mất gói, bên gửi **fast retransmit** ngay mà không chờ RTO.
-- Bên nhận **giữ các gói đến sau** trong buffer và *không giao cho ứng dụng* tới khi lỗ hổng được lấp. Đây là **head-of-line blocking**: một gói mất làm mọi byte sau nó phải chờ, dù chúng đã đến nơi. Trả lời câu hỏi đầu bài: không, chúng chờ.
+- The receiver ACKs with the next byte it needs. If the sender gets no ACK within the **RTO** (retransmission timeout, computed from measured RTT), it **resends**.
+- If the receiver sees a gap (it has packet 5 but packet 4 is missing), it keeps sending ACKs saying "still waiting for packet 4". Per RFC 5681, **3 duplicate ACKs** in a row signal a loss, and the sender does a **fast retransmit** immediately without waiting for the RTO.
+- The receiver **holds the later packets** in a buffer and does *not hand them to the application* until the gap is filled. This is **head-of-line blocking**: one lost packet makes every byte behind it wait, even though they've already arrived. Answering the opening question: no, they wait.
 
-## Cơ chế TCP 3: flow control và congestion control
+## TCP mechanism 3: flow control and congestion control
 
-Có hai "cái van" giới hạn lượng dữ liệu đang bay (đã gửi, chưa được ACK). RFC 5681: bên gửi không được vượt **min(rwnd, cwnd)**.
+Two "valves" limit how much data can be in flight (sent but not yet ACKed). RFC 5681: the sender must not exceed **min(rwnd, cwnd)**.
 
-- **rwnd** (receive window), **flow control**: bên nhận quảng bá trong mỗi ACK "buffer của tôi còn chỗ cho N byte". Nếu ứng dụng đọc chậm (vd consumer xử lý chậm), rwnd co về 0 và bên gửi dừng. Bảo vệ *máy nhận*.
-- **cwnd** (congestion window), **congestion control**: bên gửi tự ước lượng *mạng* chịu được bao nhiêu. Bảo vệ *đường truyền ở giữa*.
-  - **Slow start**: bắt đầu nhỏ. RFC 6928 cho phép initial window tới `min(10*MSS, max(2*MSS, 14600))`, khoảng 10 segment ≈ 14.600 byte với MSS 1460 (đây là giới hạn trên, không bắt buộc). Mỗi ACK làm cwnd tăng, nên cwnd xấp xỉ **gấp đôi mỗi RTT**.
-  - Khi cwnd vượt **ssthresh**: chuyển sang **congestion avoidance**, chỉ tăng khoảng **1 segment mỗi RTT**.
-  - Khi mất gói: giảm mạnh (fast recovery đặt ssthresh = max(FlightSize/2, 2*SMSS)); nếu tới mức timeout thì cwnd tụt về **1 segment** và slow start lại. (Đây là hành vi kiểu Reno trong RFC 5681; thuật toán thực tế như CUBIC, mặc định trên Linux, giảm ít hơn, tuỳ hệ điều hành.)
+- **rwnd** (receive window), **flow control**: in every ACK, the receiver advertises "my buffer has room for N bytes". If the application reads slowly (e.g. a slow consumer), rwnd shrinks to 0 and the sender stops. It protects the *receiving machine*.
+- **cwnd** (congestion window), **congestion control**: the sender's own estimate of how much the *network* can take. It protects *the path in between*.
+  - **Slow start**: start small. RFC 6928 allows an initial window of up to `min(10*MSS, max(2*MSS, 14600))`, about 10 segments ≈ 14,600 bytes with an MSS of 1460 (an upper bound, not a requirement). Each ACK grows cwnd, so cwnd roughly **doubles every RTT**.
+  - Once cwnd passes **ssthresh**: switch to **congestion avoidance**, growing only about **1 segment per RTT**.
+  - On packet loss: cut back hard (fast recovery sets ssthresh = max(FlightSize/2, 2*SMSS)); if it comes to a timeout, cwnd drops to **1 segment** and slow start begins again. (This is the Reno-style behavior in RFC 5681; real algorithms such as CUBIC, the Linux default, back off less, depending on the OS.)
 
-Hệ quả thực tế: một kết nối mới *không thể* chạy hết băng thông ngay. Response 14 KB đầu tiên về trong 1 RTT, response 1 MB cần nhiều RTT để cwnd lớn lên. Payload nhỏ và tái dùng kết nối "ấm" (cwnd đã lớn) đều giúp giảm độ trễ.
+Practical consequence: a new connection *cannot* use the full bandwidth right away. A 14 KB response comes back in 1 RTT; a 1 MB response needs many RTTs for cwnd to grow. Small payloads and reusing "warm" connections (where cwnd is already large) both cut latency.
 
-## UDP: không bắt tay, không gửi lại
+## UDP: no handshake, no retransmission
 
-UDP chỉ thêm port và checksum lên IP. Không handshake (gửi ngay gói đầu), không ACK, không sắp xếp thứ tự, không congestion control. Ứng dụng tự lo phần nào nó cần, hoặc chấp nhận mất. Ranh giới message được giữ nguyên: gửi một datagram 500 byte thì bên kia nhận đúng một datagram 500 byte (còn TCP là stream, không có ranh giới, ứng dụng tự đóng khung message).
+UDP only adds ports and a checksum on top of IP. No handshake (the first packet goes out immediately), no ACKs, no ordering, no congestion control. The application handles whatever it needs itself, or accepts the loss. Message boundaries are preserved: send one 500-byte datagram and the other side receives exactly one 500-byte datagram (TCP, by contrast, is a stream with no boundaries, so the application must frame its own messages).
 
 | | TCP | UDP |
 |---|---|---|
-| Thiết lập | Bắt tay, tốn 1 RTT | Không, gửi ngay |
-| Tin cậy, thứ tự | Có (ACK, gửi lại, sắp xếp) | Không |
-| Đơn vị | Byte stream | Datagram độc lập |
-| Kiểm soát tốc độ | rwnd + cwnd | Không có sẵn |
-| Header tối thiểu | 20 byte | 8 byte |
+| Setup | Handshake, costs 1 RTT | None, send immediately |
+| Reliability, ordering | Yes (ACKs, retransmission, reordering) | No |
+| Unit | Byte stream | Independent datagrams |
+| Rate control | rwnd + cwnd | None built in |
+| Minimum header | 20 bytes | 8 bytes |
 
-## Khi nào dùng cái nào
+## When to use which
 
-- **TCP**: khi mất một byte là sai kết quả. HTTP/1.1 và HTTP/2, kết nối database, SSH, gửi file, message broker.
-- **UDP**: khi dữ liệu *cũ* là dữ liệu *vô dụng*, hoặc request–response nhỏ không đáng 1 RTT bắt tay. Voice/video call, game realtime (vị trí 100 ms trước không cần gửi lại), DNS query thông thường (xem [[be-005-dns|DNS]]), metrics kiểu fire-and-forget.
+- **TCP**: when losing a single byte means a wrong result. HTTP/1.1 and HTTP/2, database connections, SSH, file transfers, message brokers.
+- **UDP**: when *old* data is *useless* data, or when a small request–response isn't worth a 1-RTT handshake. Voice/video calls, real-time games (a position from 100 ms ago doesn't need resending), ordinary DNS queries (see [[be-005-dns|DNS]]), fire-and-forget metrics.
 
-### Ghi chú QUIC và HTTP/3
+### A note on QUIC and HTTP/3
 
-**QUIC** (RFC 9000) chạy trên UDP nhưng tự xây lại độ tin cậy, congestion control và **tích hợp bắt tay TLS** vào bắt tay transport. Nó có nhiều **stream** độc lập trong một kết nối; RFC 9000 nói QUIC không đảm bảo thứ tự giữa các stream, nên mất gói ở stream này không chặn stream khác, xoá head-of-line blocking ở tầng transport. Kết nối được định danh bằng **connection ID** thay vì bộ 4, nên điện thoại đổi từ Wi-Fi sang 4G vẫn giữ kết nối (connection migration). **HTTP/3** (RFC 9114) chính là HTTP chạy trên QUIC.
+**QUIC** (RFC 9000) runs on UDP but rebuilds reliability and congestion control itself, and **folds the TLS handshake into the transport handshake**. It has many independent **streams** in one connection; RFC 9000 says QUIC makes no ordering guarantee across streams, so a loss on one stream doesn't block the others, removing head-of-line blocking at the transport layer. A connection is identified by a **connection ID** instead of the 4-tuple, so a phone switching from Wi-Fi to 4G keeps its connection (connection migration). **HTTP/3** (RFC 9114) is simply HTTP running over QUIC.
 
-## Ví dụ chạy được: tự mở một kết nối TCP và UDP
+## Runnable example: open a TCP and a UDP connection yourself
 
-Terminal 1 (server), terminal 2 (client). Trên macOS dùng `nc` có sẵn; trên Linux cú pháp `-l` có thể khác tuỳ bản `nc` (một số bản cần `nc -l -p 9000`).
+Terminal 1 is the server, terminal 2 the client. On macOS use the built-in `nc`; on Linux the `-l` syntax may differ between `nc` variants (some need `nc -l -p 9000`).
 
 ```bash
 # TCP
-nc -l 9000                 # terminal 1: listen port 9000
-nc 127.0.0.1 9000          # terminal 2: bắt tay xong, gõ chữ rồi Enter, bên kia nhận
+nc -l 9000                 # terminal 1: listen on port 9000
+nc 127.0.0.1 9000          # terminal 2: handshake done, type text and press Enter, the other side receives it
 
-# UDP: không có kết nối, gõ là gửi datagram
+# UDP: no connection, typing sends a datagram
 nc -u -l 9001              # terminal 1
 nc -u 127.0.0.1 9001       # terminal 2
 ```
 
-Tắt server TCP: client biết ngay kết nối bị đóng. Tắt server UDP: client vẫn "gửi", thường không ai báo gì (tuỳ OS và bản `nc`, có khi nhận "connection refused" qua ICMP port unreachable).
+Kill the TCP server: the client knows immediately that the connection is closed. Kill the UDP server: the client keeps "sending", and usually nobody tells it anything (depending on the OS and `nc` variant, it may get "connection refused" via ICMP port unreachable).
 
-Trên Linux, xem các socket bằng `ss` (macOS: `netstat -an -p tcp`):
+On Linux, inspect sockets with `ss` (macOS: `netstat -an -p tcp`):
 
 ```bash
-ss -tln                         # TCP đang listen, số port dạng số
-ss -tan state established       # các kết nối đã bắt tay xong
-ss -tan state time-wait | wc -l # đếm socket TIME-WAIT
-ss -ti                          # thông tin nội bộ: rtt, cwnd...
+ss -tln                         # TCP sockets listening, numeric ports
+ss -tan state established       # connections that finished the handshake
+ss -tan state time-wait | wc -l # count TIME-WAIT sockets
+ss -ti                          # internal info: rtt, cwnd...
 ```
 
-Output minh hoạ:
+Illustrative output:
 
 ```
 State   Recv-Q Send-Q  Local Address:Port   Peer Address:Port
 ESTAB   0      0       10.0.0.5:5432        10.0.0.7:51834
 ```
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- TCP = byte stream tin cậy, đúng thứ tự; trả giá bằng 1 RTT bắt tay, head-of-line blocking, slow start.
-- Tin cậy nhờ sequence number + ACK + gửi lại (RTO, 3 duplicate ACK).
-- rwnd bảo vệ máy nhận, cwnd bảo vệ mạng; gửi tối đa min(rwnd, cwnd).
-- UDP = datagram 8 byte header, không gì đảm bảo; hợp với dữ liệu realtime hoặc query nhỏ.
-- QUIC = độ tin cậy kiểu TCP dựng trên UDP, stream độc lập, TLS sẵn; nền của HTTP/3.
+- TCP = reliable, in-order byte stream; you pay with a 1-RTT handshake, head-of-line blocking and slow start.
+- Reliability comes from sequence numbers + ACKs + retransmission (RTO, 3 duplicate ACKs).
+- rwnd protects the receiver, cwnd protects the network; send at most min(rwnd, cwnd).
+- UDP = datagrams with an 8-byte header and no guarantees; suits real-time data or small queries.
+- QUIC = TCP-style reliability built on UDP, independent streams, TLS built in; the foundation of HTTP/3.
 
 ## Roadmap.sh
 
@@ -139,4 +139,4 @@ ESTAB   0      0       10.0.0.5:5432        10.0.0.7:51834
 >
 > — roadmap.sh, System Design: TCP
 
-Links của node: [system-design-primer: TCP](https://github.com/donnemartin/system-design-primer#transmission-control-protocol-tcp), [Gaffer on Games: UDP vs TCP](https://gafferongames.com/post/udp_vs_tcp/).
+Node links: [system-design-primer: TCP](https://github.com/donnemartin/system-design-primer#transmission-control-protocol-tcp), [Gaffer on Games: UDP vs TCP](https://gafferongames.com/post/udp_vs_tcp/).

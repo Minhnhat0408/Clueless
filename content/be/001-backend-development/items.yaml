@@ -1,60 +1,60 @@
 cards:
   - id: be-001-c01
     kind: qa
-    front: "Frontend đã kiểm tra số lượng và giá trong form. Vì sao backend vẫn phải kiểm tra lại?"
-    back: "Vì code frontend chạy trên **máy người dùng**, ai cũng sửa được (DevTools, gọi API trực tiếp); chỉ backend chạy trên server bạn kiểm soát nên mới đáng tin."
+    front: "The frontend already validates quantity and price in the form. Why must the backend check them again?"
+    back: "Because frontend code runs on the **user's machine**, where anyone can change it (DevTools, calling the API directly); only the backend runs on a server you control, so only it can be trusted."
   - id: be-001-c02
     kind: qa
-    front: "Authentication và authorization khác nhau thế nào trong một request tới backend?"
-    back: "**Authentication**: xác định *đây là ai* (từ token, cookie). **Authorization**: kiểm tra *người đó có được làm việc này không*."
+    front: "In a request to the backend, how do authentication and authorization differ?"
+    back: "**Authentication**: works out *who this is* (from a token or cookie). **Authorization**: checks *whether that person is allowed to do this*."
   - id: be-001-c03
     kind: qa
-    front: "Vì sao gửi email xác nhận đơn hàng thường được đưa vào queue cho background job, thay vì gửi trong request đặt hàng?"
-    back: "Để người dùng **không phải chờ** server mail chậm, và nếu gửi lỗi thì job **thử lại** được mà không làm hỏng việc đặt hàng."
+    front: "Why is the order confirmation email usually put on a queue for a background job instead of being sent inside the order request?"
+    back: "So the user **doesn't wait** for a slow mail server, and if sending fails the job can **retry** without breaking the order itself."
   - id: be-001-c04
     kind: qa
-    front: "Khi đặt hàng, \"trừ tồn kho\" và \"tạo đơn\" phải cùng thành công hoặc cùng thất bại. Backend dùng cơ chế gì của database để đảm bảo?"
-    back: "**Transaction**: gom nhiều thao tác thành một đơn vị; lỗi giữa chừng thì rollback toàn bộ."
+    front: "When placing an order, \"decrement stock\" and \"create order\" must both succeed or both fail. Which database mechanism does the backend use to guarantee this?"
+    back: "A **transaction**: it groups several operations into one unit; if anything fails midway, everything is rolled back."
   - id: be-001-c05
     kind: qa
-    front: "Trong backend, \"API\" đóng vai trò gì giữa client và server?"
-    back: "Là **hợp đồng**: URL, method, định dạng request/response (thường JSON) và status code mà client dựa vào để gọi và xử lý kết quả."
+    front: "In a backend, what role does the \"API\" play between client and server?"
+    back: "It is the **contract**: the URLs, methods, request/response formats (usually JSON) and status codes the client relies on to make calls and handle results."
   - id: be-001-c06
     kind: qa
-    front: "Một API backend đang chạy trả JSON có field `total`. Vì sao đổi tên nó thành `totalPrice` có thể làm hỏng app mobile đang dùng API?"
-    back: "Vì API là **hợp đồng**: app cũ vẫn đọc `total` và giờ không thấy nó, nên đây là **breaking change**."
-    extra: "Cách an toàn: thêm field mới song song, giữ field cũ đến khi client cũ hết dùng, hoặc tách version API."
+    front: "A live backend API returns JSON with a field `total`. Why could renaming it to `totalPrice` break the mobile app that uses the API?"
+    back: "Because the API is a **contract**: the old app still reads `total` and no longer finds it, so this is a **breaking change**."
+    extra: "Safe approach: add the new field alongside, keep the old one until old clients stop using it, or version the API."
 
 questions:
   - id: be-001-q01
     kind: mcq
-    prompt: "Một API tạo đơn hàng mất 4 giây, chủ yếu vì chờ tạo hoá đơn PDF và gửi email. Cách cải thiện hợp lý nhất?"
+    prompt: "An order-creation API takes 4 seconds, mostly waiting to generate a PDF invoice and send an email. What's the most sensible fix?"
     choices:
-      - "Trả response ngay sau khi ghi đơn, đẩy PDF và email vào queue"
-      - "Chuyển việc tạo PDF và gửi email sang frontend để server nhẹ bớt"
-      - "Tăng timeout của client lên 10 giây để request không bị cắt giữa chừng"
-      - "Bỏ transaction để ghi database nhanh hơn"
+      - "Return the response right after writing the order, and push the PDF and email onto a queue"
+      - "Move PDF generation and email sending to the frontend to lighten the server"
+      - "Raise the client timeout to 10 seconds so the request isn't cut off midway"
+      - "Drop the transaction so the database write is faster"
     answerIndex: 0
-    explanation: "Việc chậm và có thể thử lại nên chạy sau khi đã trả response, qua queue. Đưa sang frontend làm lộ logic và không đáng tin. Tăng timeout chỉ che triệu chứng. Bỏ transaction đánh đổi tính đúng của dữ liệu và không đụng tới nguyên nhân chậm."
+    explanation: "Slow, retryable work should run after the response is returned, via a queue. Moving it to the frontend exposes logic and can't be trusted. Raising the timeout only hides the symptom. Dropping the transaction trades away data correctness and doesn't touch the cause of the slowness."
     relatedCards: [be-001-c03, be-001-c04]
   - id: be-001-q02
     kind: mcq
-    prompt: "Form đặt hàng chỉ cho chọn số lượng 1–10 và hiển thị giá lấy từ server. Một người dùng gọi thẳng `POST /orders` với `quantity: -5` và `price: 1`. Chỗ nào phải chặn?"
+    prompt: "The order form only allows quantities 1–10 and displays a price fetched from the server. A user calls `POST /orders` directly with `quantity: -5` and `price: 1`. Where must this be blocked?"
     choices:
-      - "Backend: kiểm tra lại số lượng và tự tính giá từ database"
-      - "Frontend: thêm validation chặt hơn và làm rối (minify) code JavaScript"
-      - "Không cần: request không đi qua form thì app không gửi được"
-      - "Database: cột `quantity` kiểu số nên tự từ chối số âm"
+      - "Backend: re-validate the quantity and compute the price itself from the database"
+      - "Frontend: add stricter validation and obfuscate (minify) the JavaScript"
+      - "Nowhere: a request that doesn't go through the form can't be sent by the app"
+      - "Database: the `quantity` column is numeric, so it rejects negatives on its own"
     answerIndex: 0
-    explanation: "Ai cũng gọi được API trực tiếp (curl, DevTools), nên validation ở frontend chỉ là tiện cho người dùng; giá và số lượng phải được backend kiểm tra và tính lại. Làm rối code frontend không ngăn được việc gọi API. Kiểu số không chặn số âm, và giá do client gửi lên thì không bao giờ được tin."
+    explanation: "Anyone can call the API directly (curl, DevTools), so frontend validation is just a convenience for the user; price and quantity must be checked and recomputed by the backend. Obfuscating frontend code doesn't stop anyone calling the API. A numeric type doesn't block negatives, and a client-supplied price must never be trusted."
     relatedCards: [be-001-c01]
   - id: be-001-q03
     kind: free
-    prompt: "Giải thích cho một bạn mới vào nghề: khi người dùng bấm \"Đặt hàng\", backend làm những gì từ lúc nhận request tới lúc trả kết quả? Nêu ít nhất các mảnh chính và vai trò của chúng."
-    modelAnswer: "Request đi qua mạng (DNS, kết nối TCP/TLS, HTTPS) tới server, nơi API định tuyến nó tới đúng handler. Backend xác thực người dùng (authentication) và kiểm tra quyền (authorization), vì frontend không đáng tin. Business logic kiểm tra giỏ, tính giá, rồi ghi đơn và trừ tồn kho vào database trong một transaction để không bị nửa vời. Việc chậm như gửi email được đẩy vào queue cho background job xử lý sau, rồi API trả 201 kèm JSON với status code đúng."
+    prompt: "Explain to a newcomer: when a user taps \"Place order\", what does the backend do from receiving the request to returning a result? Name at least the main pieces and their roles."
+    modelAnswer: "The request travels over the network (DNS, a TCP/TLS connection, HTTPS) to the server, where the API routes it to the right handler. The backend authenticates the user (authentication) and checks permissions (authorization), because the frontend can't be trusted. Business logic checks the cart, computes the price, then writes the order and decrements stock in the database inside a transaction so nothing is left half-done. Slow work like sending the email is pushed onto a queue for a background job to handle later, and the API returns 201 with JSON and the correct status code."
     rubric:
-      - "Nêu được request tới API/server qua HTTP(S) và được định tuyến tới handler"
-      - "Nêu được bước auth: xác định là ai và có quyền không, làm ở backend vì frontend không đáng tin"
-      - "Nêu được ghi database (lý tưởng: trong transaction để tránh dữ liệu nửa vời)"
-      - "Nêu được việc chậm như email đưa sang queue/background job, trả response không chờ"
+      - "States that the request reaches the API/server over HTTP(S) and is routed to a handler"
+      - "States the auth step: who it is and whether they're allowed, done on the backend because the frontend can't be trusted"
+      - "States the database write (ideally inside a transaction to avoid half-done data)"
+      - "States that slow work like email goes to a queue/background job and the response doesn't wait for it"
     relatedCards: [be-001-c02, be-001-c03, be-001-c04]

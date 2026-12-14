@@ -1,7 +1,7 @@
 ---
 id: be-017-grpc
 domain: be
-title: "RPC & gRPC: protobuf, HTTP/2 stream và 4 kiểu gọi"
+title: "RPC & gRPC: protobuf, HTTP/2 streams and the 4 call types"
 order: 17
 section: APIs
 roadmap: https://roadmap.sh/backend
@@ -16,22 +16,22 @@ sources:
   - https://www.rfc-editor.org/rfc/rfc9113.html
   - https://github.com/grpc/grpc-web
 preQuestions:
-  - "Gửi object `{\"id\":150}` bằng JSON tốn 10 byte. Gửi cùng dữ liệu đó bằng protobuf tốn khoảng bao nhiêu byte: 3, 10 hay 20?"
-  - "Một client gRPC gọi server mà không đặt deadline, server bị treo. Client sẽ chờ bao lâu: 30 giây mặc định, 60 giây, hay có thể mãi mãi?"
+  - "Sending the object `{\"id\":150}` as JSON takes 10 bytes. Roughly how many bytes does the same data take in protobuf: 3, 10 or 20?"
+  - "A gRPC client calls a server without setting a deadline, and the server hangs. How long does the client wait: a 30-second default, 60 seconds, or possibly forever?"
 ---
-# RPC & gRPC: protobuf, HTTP/2 stream và 4 kiểu gọi
+# RPC & gRPC: protobuf, HTTP/2 streams and the 4 call types
 
-## Vấn đề: gọi hàm ở máy khác
+## The problem: calling a function on another machine
 
-Trong một service bạn gọi `userRepo.get(150)`: tham số nằm trong RAM, kết quả trả về ngay. Khi hệ thống tách thành nhiều service, hàm đó nằm ở *máy khác*. Muốn gọi nó, phải: biến tham số thành byte (**serialize**), gửi qua mạng, bên kia đọc byte thành object (**deserialize**), chạy hàm, rồi làm ngược lại với kết quả.
+Inside one service you call `userRepo.get(150)`: the arguments are in RAM and the result comes back immediately. Once the system is split into several services, that function lives on *another machine*. To call it you have to turn the arguments into bytes (**serialize**), send them over the network, have the other side turn the bytes back into objects (**deserialize**), run the function, and then do the same in reverse for the result.
 
-**RPC** (Remote Procedure Call) là ý tưởng che hết những bước đó sau một lời gọi hàm bình thường. Bạn gọi `client.GetUser(req)` trên một **stub** (object sinh tự động, có cùng chữ ký với hàm ở server), stub lo phần mạng.
+**RPC** (Remote Procedure Call) is the idea of hiding all those steps behind an ordinary function call. You call `client.GetUser(req)` on a **stub** (a generated object with the same signature as the server's function), and the stub handles the networking.
 
-**gRPC** là một framework RPC dựng trên hai thứ: **Protocol Buffers** (protobuf) để mô tả và mã hoá dữ liệu, và **HTTP/2** để vận chuyển. So với REST + JSON ([[be-016-rest|bài REST]]), khác biệt nằm ở cả hai lớp này.
+**gRPC** is an RPC framework built on two things: **Protocol Buffers** (protobuf) to describe and encode data, and **HTTP/2** for transport. Compared with REST + JSON ([[be-016-rest|the REST lesson]]), it differs at both of these layers.
 
-## Protobuf: hợp đồng viết trước, byte gọn sau
+## Protobuf: contract first, compact bytes after
 
-Protobuf là một **IDL** (Interface Definition Language): bạn mô tả dữ liệu và service trong file `.proto`, rồi công cụ `protoc` sinh code client lẫn server cho nhiều ngôn ngữ.
+Protobuf is an **IDL** (Interface Definition Language): you describe your data and services in a `.proto` file, and the `protoc` tool generates both client and server code for many languages.
 
 ```protobuf
 syntax = "proto3";
@@ -41,7 +41,7 @@ service UserService {
 }
 
 message GetUserRequest {
-  int32 id = 1;      // "1" là field number, không phải giá trị
+  int32 id = 1;      // "1" is the field number, not a value
 }
 
 message User {
@@ -50,22 +50,22 @@ message User {
 }
 ```
 
-Con số `= 1`, `= 2` là **field number**: trên dây, field được nhận diện bằng số này chứ *không* bằng tên. Vì vậy tài liệu protobuf yêu cầu field number **không được đổi** khi message đã được dùng.
+The `= 1`, `= 2` are **field numbers**: on the wire a field is identified by this number, *not* by its name. That is why the protobuf docs say a field number **must not change** once the message is in use.
 
-### Mã hoá một message, từng byte
+### Encoding a message, byte by byte
 
-Với `GetUserRequest { id: 150 }`, protobuf ghi ra đúng **3 byte**: `08 96 01`.
+For `GetUserRequest { id: 150 }`, protobuf writes exactly **3 bytes**: `08 96 01`.
 
-1. **Tag** = `(field_number << 3) | wire_type`. Field 1, kiểu `int32` dùng wire type 0 (**VARINT**) ⇒ `(1 << 3) | 0 = 8` ⇒ byte `08`.
-2. **Giá trị 150** ghi bằng **varint**: mỗi byte dùng 7 bit cho dữ liệu, bit cao nhất (MSB) là **continuation bit**, bằng 1 nghĩa là "còn byte nữa".
-   - 150 = `1001 0110` (8 bit), không vừa 7 bit, nên tách thành nhóm 7 bit thấp `001 0110` và phần còn lại `1`.
-   - Nhóm thấp đi trước (little-endian), kèm MSB = 1: `1001 0110` = `0x96`.
-   - Nhóm sau, MSB = 0 vì là byte cuối: `0000 0001` = `0x01`.
-   - Giải mã: bỏ MSB, ghép ngược: `1` + `0010110` = `10010110` = 128 + 16 + 4 + 2 = 150.
+1. **Tag** = `(field_number << 3) | wire_type`. Field 1 of type `int32` uses wire type 0 (**VARINT**) ⇒ `(1 << 3) | 0 = 8` ⇒ byte `08`.
+2. **The value 150** is written as a **varint**: each byte uses 7 bits for data, and the most significant bit (MSB) is a **continuation bit**; 1 means "more bytes follow".
+   - 150 = `1001 0110` (8 bits), which doesn't fit in 7 bits, so it is split into the low 7-bit group `001 0110` and the remainder `1`.
+   - The low group goes first (little-endian), with MSB = 1: `1001 0110` = `0x96`.
+   - The next group has MSB = 0 because it is the last byte: `0000 0001` = `0x01`.
+   - Decoding: drop the MSBs and join the groups in reverse: `1` + `0010110` = `10010110` = 128 + 16 + 4 + 2 = 150.
 
-JSON `{"id":150}` cần 10 byte text và cả chữ `"id"`; protobuf chỉ 3 byte vì không gửi tên field và số nhỏ thì varint ngắn. Field number 1–15 tốn 1 byte tag, 16–2047 tốn 2 byte, nên field hay dùng nên được đánh số nhỏ.
+JSON `{"id":150}` needs 10 bytes of text, including the word `"id"`; protobuf needs only 3 bytes because it doesn't send field names and small numbers make short varints. Field numbers 1–15 take a 1-byte tag and 16–2047 take 2 bytes, so frequently used fields should get small numbers.
 
-Bạn tự chạy được (Python, không cần thư viện):
+You can run this yourself (plain Python, no libraries):
 
 ```python
 def varint(n):
@@ -78,20 +78,20 @@ def varint(n):
 
 print(varint(150))   # 96 01
 print(varint(300))   # ac 02
-print(hex((1 << 3) | 0))  # 0x8 -> tag của field 1, wire type VARINT
+print(hex((1 << 3) | 0))  # 0x8 -> tag of field 1, wire type VARINT
 ```
 
-**Tương thích phiên bản**: khi server thêm field 3 mà client cũ chưa biết, client cũ coi nó là *unknown field* và bỏ qua khi đọc. Field bị thiếu thì đọc ra giá trị mặc định (0, chuỗi rỗng, false). Nhờ vậy hai bên có thể nâng cấp lệch nhau, miễn là không đổi hay tái dùng field number.
+**Version compatibility**: when the server adds field 3 and an old client doesn't know about it, the old client treats it as an *unknown field* and skips it while parsing. A missing field reads as its default value (0, empty string, false). This lets the two sides upgrade at different times, as long as nobody changes or reuses a field number.
 
-## HTTP/2: mỗi lời gọi là một stream
+## HTTP/2: every call is a stream
 
-HTTP/2 (RFC 9113) cho phép nhiều request chạy song song trên **một** kết nối TCP. Đơn vị là **stream**: "một chuỗi frame hai chiều, độc lập" giữa client và server trong cùng kết nối. Mỗi frame có header cố định 9 byte, trong đó có stream id; stream do client mở mang số lẻ (1, 3, 5…). Nhờ stream id, frame của nhiều lời gọi xen kẽ nhau mà không lẫn.
+HTTP/2 (RFC 9113) lets many requests run in parallel over **one** TCP connection. Its unit is the **stream**: "an independent, bidirectional sequence of frames" exchanged between client and server within one connection. Every frame has a fixed 9-byte header that includes the stream id; streams opened by the client use odd numbers (1, 3, 5…). Thanks to the stream id, frames from many calls can interleave without getting mixed up.
 
-gRPC ánh xạ **một lời gọi = một stream**:
+gRPC maps **one call = one stream**:
 
-- Header request: `:method POST`, `:path /UserService/GetUser`, `content-type: application/grpc`, `te: trailers`, và tuỳ chọn `grpc-timeout` (ví dụ `500m` = 500 millisecond).
-- Body: mỗi message protobuf được bọc trong **Length-Prefixed-Message**: 1 byte cờ nén + 4 byte độ dài (big-endian) + message. Với message trên: `00 | 00 00 00 03 | 08 96 01`.
-- Kết quả cuối cùng nằm trong **trailers** (header gửi *sau* body): `grpc-status` và `grpc-message`. Spec yêu cầu status luôn nằm trong trailers, kể cả khi thành công (`grpc-status: 0`).
+- Request headers: `:method POST`, `:path /UserService/GetUser`, `content-type: application/grpc`, `te: trailers`, and optionally `grpc-timeout` (e.g. `500m` = 500 milliseconds).
+- Body: each protobuf message is wrapped in a **Length-Prefixed-Message**: a 1-byte compressed flag + a 4-byte length (big-endian) + the message. For the message above: `00 | 00 00 00 03 | 08 96 01`.
+- The final result goes in the **trailers** (headers sent *after* the body): `grpc-status` and `grpc-message`. The spec requires the status to always be in the trailers, even on success (`grpc-status: 0`).
 
 ```mermaid
 sequenceDiagram
@@ -104,51 +104,51 @@ sequenceDiagram
   S->>C: TRAILERS stream 1 - grpc-status 0
 ```
 
-Lưu ý: HTTP/2 hết head-of-line blocking ở tầng HTTP, nhưng RFC 9113 ghi rõ head-of-line blocking của **TCP** vẫn còn: mất một gói TCP thì mọi stream trên kết nối đều chờ.
+Note: HTTP/2 removes head-of-line blocking at the HTTP layer, but RFC 9113 states plainly that **TCP** head-of-line blocking remains: lose one TCP packet and every stream on the connection waits.
 
-## Bốn kiểu gọi
+## The four call types
 
-Vì stream là hai chiều và chứa được nhiều message, gRPC có 4 kiểu method:
+Because a stream is bidirectional and can carry many messages, gRPC has 4 kinds of method:
 
-| Kiểu | Khai báo | Ví dụ dùng |
+| Type | Declaration | Example use |
 |---|---|---|
-| Unary | `rpc Get(Req) returns (Res)` | lấy một user |
-| Server streaming | `rpc List(Req) returns (stream Res)` | trả kết quả lớn từng phần |
-| Client streaming | `rpc Upload(stream Req) returns (Res)` | gửi nhiều chunk, nhận một tổng kết |
-| Bidirectional | `rpc Chat(stream Req) returns (stream Res)` | hai bên đọc/ghi độc lập |
+| Unary | `rpc Get(Req) returns (Res)` | fetch one user |
+| Server streaming | `rpc List(Req) returns (stream Res)` | return a large result piece by piece |
+| Client streaming | `rpc Upload(stream Req) returns (Res)` | send many chunks, get one summary |
+| Bidirectional | `rpc Chat(stream Req) returns (stream Res)` | both sides read/write independently |
 
-Trong bidirectional, hai chiều là hai luồng độc lập; thứ tự message *trong* mỗi chiều được giữ nguyên.
+In bidirectional streaming the two directions are independent flows; message order *within* each direction is preserved.
 
-## Deadline và cancel
+## Deadlines and cancellation
 
-Theo tài liệu gRPC, **mặc định gRPC không đặt deadline**: client có thể chờ "gần như mãi mãi". Luôn đặt deadline thực tế ở client. Hết hạn thì client nhận `DEADLINE_EXCEEDED` (mã 4), còn server tự huỷ lời gọi (`CANCELLED`), nhưng chính code server phải dừng việc đang làm, ví dụ kiểm tra định kỳ xem lời gọi đã bị huỷ chưa. Cancel không rollback những gì đã làm.
+According to the gRPC docs, **gRPC sets no deadline by default**: a client may wait "almost forever". Always set a realistic deadline on the client. When it expires, the client gets `DEADLINE_EXCEEDED` (code 4) and the server cancels the call on its side (`CANCELLED`), but the server code itself must stop the work it is doing, e.g. by periodically checking whether the call has been canceled. Cancellation does not roll back what has already been done.
 
-Deadline được gửi dưới dạng *timeout còn lại* (`grpc-timeout`) chứ không phải giờ tuyệt đối, để tránh lệch đồng hồ giữa máy. Một số ngôn ngữ (Java, Go) tự **lan truyền** deadline từ request đến sang request đi; ngôn ngữ khác phải bật tay. Nhờ vậy chuỗi A → B → C không làm việc thừa sau khi A đã bỏ cuộc.
+The deadline is sent as the *remaining timeout* (`grpc-timeout`) rather than an absolute time, to avoid clock skew between machines. Some languages (Java, Go) **propagate** the deadline from an incoming request to outgoing requests automatically; others need it turned on by hand. That way a chain A → B → C doesn't keep doing useless work after A has given up.
 
-## Vì sao trình duyệt không gọi gRPC trực tiếp
+## Why the browser can't call gRPC directly
 
-JavaScript trong trình duyệt không điều khiển được frame HTTP/2, và tài liệu gRPC ghi rằng HTTP/2 framing "không, và sẽ không bao giờ" được trình duyệt mở trực tiếp. Giải pháp là **gRPC-Web**: một giao thức khác một chút, đặt trailers vào *body* (đánh dấu bằng bit cao nhất của byte cờ), và cần một **proxy** (mặc định Envoy) dịch sang gRPC thật. gRPC-Web hiện hỗ trợ unary và server streaming (chỉ ở chế độ `grpcwebtext`); client streaming và bidirectional **chưa** được hỗ trợ.
+JavaScript in the browser can't control HTTP/2 frames, and the gRPC docs say HTTP/2 framing is "not, and will never be" exposed directly by browsers. The workaround is **gRPC-Web**: a slightly different protocol that puts the trailers in the *body* (marked by the top bit of the flag byte) and needs a **proxy** (Envoy by default) to translate to real gRPC. gRPC-Web currently supports unary and server streaming (the latter only in `grpcwebtext` mode); client streaming and bidirectional are **not yet** supported.
 
-## Khi nào dùng, khi nào không
+## When to use it, when not
 
-- **Hợp**: service-to-service nội bộ, cần hợp đồng chặt, nhiều ngôn ngữ, payload nhỏ và nhiều lời gọi, cần streaming.
-- **Kém hợp**: API công khai cho trình duyệt hay bên thứ ba (cần proxy, khó thử bằng `curl`, byte nhị phân không đọc được bằng mắt), hoặc nơi cache HTTP theo URL quan trọng (mọi lời gọi gRPC đều là POST).
-- REST + JSON dễ debug, dễ cache, ai cũng gọi được; gRPC đổi lại tốc độ và hợp đồng bằng công cụ chuyên dụng.
+- **Good fit**: internal service-to-service calls, a strict contract, many languages, small payloads and many calls, streaming needs.
+- **Poor fit**: public APIs for browsers or third parties (you need a proxy, it's hard to try with `curl`, binary bytes aren't human-readable), or places where URL-based HTTP caching matters (every gRPC call is a POST).
+- REST + JSON is easy to debug, easy to cache and anyone can call it; gRPC trades that for speed and a contract enforced by dedicated tooling.
 
-Thử nhanh khi server bật reflection (output minh hoạ):
+A quick test when the server has reflection enabled (illustrative output):
 
 ```bash
 grpcurl -plaintext -d '{"id": 150}' localhost:50051 UserService/GetUser
 # { "id": 150, "name": "An" }
 ```
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- RPC che việc serialize + gửi mạng sau một lời gọi hàm trên stub.
-- Protobuf gửi field number + varint thay vì tên field + text: `id=150` chỉ 3 byte `08 96 01`.
-- Một lời gọi gRPC = một HTTP/2 stream, POST tới `/Service/Method`, status nằm trong trailers.
-- 4 kiểu: unary, server streaming, client streaming, bidirectional.
-- Không có deadline mặc định: luôn tự đặt. Trình duyệt cần gRPC-Web + proxy.
+- RPC hides serialization + networking behind a function call on a stub.
+- Protobuf sends field number + varint instead of field name + text: `id=150` is only 3 bytes, `08 96 01`.
+- One gRPC call = one HTTP/2 stream, a POST to `/Service/Method`, with the status in the trailers.
+- 4 types: unary, server streaming, client streaming, bidirectional.
+- No default deadline: always set one yourself. Browsers need gRPC-Web + a proxy.
 
 ## Roadmap.sh
 

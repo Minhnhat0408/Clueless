@@ -1,7 +1,7 @@
 ---
 id: be-011-repo-hosting-services
 domain: be
-title: "Repo hosting: remote, pull request, review và CI"
+title: "Repo hosting: remotes, pull requests, review and CI"
 order: 11
 section: Repo Hosting Services
 roadmap: https://roadmap.sh/backend
@@ -15,79 +15,79 @@ sources:
   - https://docs.gitlab.com/user/project/merge_requests/
   - https://support.atlassian.com/bitbucket-cloud/docs/create-a-pull-request/
 preQuestions:
-  - "Bạn chạy `git fetch origin`. Branch `main` local của bạn và các file trong thư mục làm việc có thay đổi không?"
-  - "Repo bật \"require status checks\" cho `main`. Một PR có test đỏ nhưng đã được 2 người approve: có merge được không?"
+  - "You run `git fetch origin`. Do your local `main` branch and the files in your working directory change?"
+  - "A repo has \"require status checks\" enabled for `main`. A PR has failing tests but has been approved by 2 people: can it be merged?"
 ---
-# Repo hosting: remote, pull request, review và CI
+# Repo hosting: remotes, pull requests, review and CI
 
-## Vấn đề: Git phân tán, nhưng team cần một chỗ hẹn
+## The problem: Git is distributed, but a team needs a meeting point
 
-Git không cần server: mỗi clone là một repo đầy đủ (xem [[be-010-version-control-systems|Git từ bên trong]]). Nhưng một team cần **một bản được coi là chuẩn**, một chỗ để xem và bàn về thay đổi trước khi gộp, và một thứ tự động chạy test. **Repo hosting service** như GitHub, GitLab, Bitbucket cung cấp đúng ba thứ đó: một Git server, giao diện **review**, và móc nối sang **CI**.
+Git needs no server: every clone is a complete repo (see [[be-010-version-control-systems|Git from the inside]]). But a team needs **one copy treated as the source of truth**, a place to view and discuss changes before they are merged, and something that runs the tests automatically. A **repo hosting service** such as GitHub, GitLab or Bitbucket provides exactly those three things: a Git server, a **review** UI, and hooks into **CI**.
 
-## Cơ chế 1: remote và remote-tracking branch
+## Mechanism 1: remotes and remote-tracking branches
 
-**Remote** là tên gắn cho URL của một repo khác. `git clone` tự đặt tên remote nguồn là `origin`; cái tên không có gì đặc biệt.
+A **remote** is a name attached to the URL of another repo. `git clone` names the source remote `origin` automatically; there's nothing special about the name.
 
-Khi bạn giao tiếp với remote, Git lưu lại vị trí các branch bên đó dưới dạng **remote-tracking branch** như `origin/main`: một ref **chỉ đọc** ở local, ghi nhớ "lần cuối nói chuyện với server thì `main` bên đó ở commit nào".
+When you talk to a remote, Git records where that remote's branches were as **remote-tracking branches** such as `origin/main`: a **read-only** local ref remembering "the last time I talked to the server, its `main` was at this commit".
 
-- `git fetch origin`: tải object mới và **dời `origin/main`**, nhưng **không đụng** branch local và thư mục làm việc của bạn.
-- `git pull`: về cơ bản là `fetch` rồi `merge` (gộp `origin/main` vào branch hiện tại), hoặc rebase tuỳ cấu hình `pull.rebase`; khi hai bên rẽ nhánh mà chưa cấu hình, Git bắt bạn chọn.
-- `git push origin feature`: gửi commit và cập nhật branch `feature` trên server.
+- `git fetch origin`: downloads new objects and **moves `origin/main`**, but **doesn't touch** your local branches or working directory.
+- `git pull`: basically `fetch` then `merge` (merging `origin/main` into the current branch), or rebase depending on the `pull.rebase` setting; when the two sides have diverged and nothing is configured, Git makes you choose.
+- `git push origin feature`: sends the commits and updates the `feature` branch on the server.
 
 ```bash
 git fetch origin
-git log --oneline main..origin/main   # commit trên server mà local chưa có
-git branch -vv                        # ahead/behind so với upstream, tính theo lần fetch cuối
+git log --oneline main..origin/main   # commits on the server that local doesn't have yet
+git branch -vv                        # ahead/behind vs upstream, as of the last fetch
 ```
 
-## Cơ chế 2: pull request / merge request
+## Mechanism 2: pull requests / merge requests
 
-**Pull request** (GitHub, Bitbucket) hay **merge request** (GitLab) là cùng một ý: một *đề xuất gộp* branch này (head/source) vào branch kia (base/destination), kèm chỗ thảo luận. Bản thân Git không có khái niệm PR; đây là tính năng của nền tảng hosting.
+A **pull request** (GitHub, Bitbucket) and a **merge request** (GitLab) are the same idea: a *proposal to merge* one branch (head/source) into another (base/destination), with a place to discuss it. Git itself has no concept of a PR; it's a feature of the hosting platform.
 
-Một PR gồm: **diff** giữa hai branch, danh sách commit, mô tả, **comment** gắn vào từng dòng code, trạng thái **approve**, và kết quả **CI pipeline**. Push thêm commit lên head branch thì PR hiện commit mới. GitHub còn giữ ref riêng cho mỗi PR, nên bạn kéo PR của người khác về máy được:
+A PR consists of: the **diff** between the two branches, the list of commits, a description, **comments** attached to individual lines of code, **approval** status, and the **CI pipeline** results. Push more commits to the head branch and the PR shows them. GitHub also keeps a dedicated ref for each PR, so you can pull someone else's PR onto your machine:
 
 ```bash
-git fetch origin pull/42/head:pr-42    # ref chỉ đọc do GitHub quản lý
+git fetch origin pull/42/head:pr-42    # read-only ref managed by GitHub
 git switch pr-42
 ```
 
 ```mermaid
 flowchart LR
-  B["Tạo branch, commit"] --> P["push lên origin"]
-  P --> PR["Mở PR vào main"]
-  PR --> CI["CI chạy test"]
-  PR --> R["Reviewer comment, approve"]
-  CI --> G{"Đủ điều kiện bảo vệ branch?"}
+  B["Create branch, commit"] --> P["push to origin"]
+  P --> PR["Open PR into main"]
+  PR --> CI["CI runs tests"]
+  PR --> R["Reviewers comment, approve"]
+  CI --> G{"Branch protection satisfied?"}
   R --> G
-  G -->|"có"| M["Merge"]
-  G -->|"chưa"| B
+  G -->|"yes"| M["Merge"]
+  G -->|"not yet"| B
 ```
 
-**Merge PR** có ba cách trên GitHub: **merge commit** (giữ mọi commit + một merge commit), **squash and merge** (gom thành một commit), **rebase and merge** (áp từng commit lên base, không merge commit; hash mới). Chọn cách nào là chọn kiểu lịch sử cho `main`.
+GitHub offers three ways to **merge a PR**: **merge commit** (keeps every commit + one merge commit), **squash and merge** (combines them into one commit), **rebase and merge** (replays each commit onto base, no merge commit; new hashes). Picking one is picking the shape of `main`'s history.
 
-## Cơ chế 3: CI hook và protected branch
+## Mechanism 3: CI hooks and protected branches
 
-**CI hook.** Khi PR được mở hay có commit mới, nền tảng phát một **event** và hệ thống CI chạy pipeline. Với GitHub Actions, event `pull_request` mặc định chạy với các loại `opened`, `synchronize` (có commit mới), `reopened`. Workflow chạy trên **merge commit thử** (`refs/pull/<số>/merge`), tức kết quả *nếu gộp vào base*, không chỉ head branch. PR từ **fork** không nhận secret và token chỉ có quyền đọc: người lạ không lấy được credential qua PR. GitLab gắn pipeline trực tiếp vào merge request.
+**CI hooks.** When a PR is opened or gets new commits, the platform emits an **event** and the CI system runs a pipeline. With GitHub Actions, the `pull_request` event by default runs for the activity types `opened`, `synchronize` (new commits) and `reopened`. The workflow runs on a **test merge commit** (`refs/pull/<number>/merge`), i.e. the result *if merged into base*, not just the head branch. PRs from a **fork** receive no secrets and the token is read-only: strangers can't extract credentials through a PR. GitLab attaches pipelines directly to merge requests.
 
-**Protected branch** biến quy trình thành luật. Trên GitHub, một rule cho `main` có thể yêu cầu:
+**Protected branches** turn the process into rules. On GitHub, a rule for `main` can require:
 
-- PR phải có đủ số **review approve** (có thể bắt buộc code owner);
-- **status check** bắt buộc phải ở trạng thái successful, skipped hoặc neutral, tuỳ chọn yêu cầu branch phải cập nhật với base;
-- mọi **conversation** đã được resolve; **lịch sử tuyến tính**; commit có chữ ký;
-- giới hạn ai được push; **force push** và **xoá branch** bị tắt mặc định.
+- the PR to have enough **approving reviews** (optionally requiring code owners);
+- required **status checks** to be successful, skipped or neutral, optionally requiring the branch to be up to date with base;
+- all **conversations** resolved; **linear history**; signed commits;
+- limits on who can push; **force pushes** and **branch deletion** are disabled by default.
 
-Vì vậy pre-question 2: test đỏ thì **không merge được**, dù bao nhiêu người approve. GitLab có cơ chế tương tự (approval rule, thread chưa resolve chặn merge).
+So for pre-question 2: with failing tests the PR **cannot be merged**, however many people approved it. GitLab has a similar mechanism (approval rules, unresolved threads blocking the merge).
 
-## GitHub, GitLab, Bitbucket khác gì
+## How GitHub, GitLab and Bitbucket differ
 
-Cả ba đều host Git, có PR/MR, review, quyền truy cập và CI. Khác biệt thường nằm ở **hệ sinh thái**: GitHub có cộng đồng open source lớn và Actions; GitLab gom cả vòng đời (CI/CD, registry) vào một sản phẩm và có bản tự host; Bitbucket gắn chặt với Jira và các công cụ Atlassian. Nguyên lý remote, PR, review, CI, protected branch là chung; đổi nền tảng chủ yếu là đổi tên nút bấm.
+All three host Git, with PRs/MRs, review, access control and CI. The differences usually lie in the **ecosystem**: GitHub has the huge open-source community and Actions; GitLab bundles the whole lifecycle (CI/CD, registry) into one product and has a self-hosted edition; Bitbucket is tightly integrated with Jira and other Atlassian tools. The principles of remotes, PRs, review, CI and protected branches are shared; switching platforms is mostly a matter of renamed buttons.
 
-## Khi làm việc hằng ngày
+## Day-to-day habits
 
-- `fetch` thường xuyên; `pull` khi bạn sẵn sàng gộp.
-- PR nhỏ, một mục đích, mô tả rõ: reviewer đọc được trong một lần.
-- Đọc log CI trước khi hỏi người khác; CI chạy trên merge commit thử nên có thể đỏ dù branch của bạn xanh.
-- Pipeline build và deploy sau khi merge là chủ đề của [[be-056-ci-cd|CI/CD]].
+- `fetch` often; `pull` when you're ready to integrate.
+- Small, single-purpose PRs with a clear description: something a reviewer can read in one pass.
+- Read the CI log before asking someone; CI runs on the test merge commit, so it can be red even when your branch is green.
+- The build and deploy pipeline after merging is the topic of [[be-056-ci-cd|CI/CD]].
 
 ## Roadmap.sh
 

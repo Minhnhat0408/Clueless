@@ -1,93 +1,93 @@
 cards:
   - id: be-idx-c01
     kind: qa
-    front: "Không có index, database tìm dòng theo điều kiện `WHERE` bằng cách nào?"
-    back: "**Full table scan**: đọc tuần tự mọi page của bảng và kiểm tra từng dòng; chi phí tăng tuyến tính theo số dòng."
+    front: "Without an index, how does a database find rows matching a `WHERE` condition?"
+    back: "**Full table scan**: it reads every page of the table sequentially and checks each row; the cost grows linearly with the number of rows."
   - id: be-idx-c02
     kind: cloze
-    front: "B-tree tìm một key bằng cách đi từ root xuống leaf, tốn khoảng {{c1::log(n)}} lần đọc page."
-    back: "log(n), chính xác là **log_m(n)**: mọi leaf ở cùng độ sâu (cây cân bằng) nên mọi lần tìm đi đúng bằng chiều cao cây, và fan-out m cỡ hàng trăm nên 100 triệu dòng chỉ cần vài tầng (tính ra ~3, thực tế 4–5)."
-    extra: "Vì m^h ≥ n ⇒ h ≈ log_m(n). Ví dụ: m ≈ 500 ⇒ 500³ = 125 triệu key trong 3 tầng. Thực tế key dài và page không đầy, use-the-index-luke ghi nhận index hàng triệu dòng thường sâu 4–5 tầng: tóm lại khoảng 3–5 tầng."
+    front: "A B-tree finds a key by walking from the root down to a leaf, costing about {{c1::log(n)}} page reads."
+    back: "log(n), precisely **log_m(n)**: every leaf is at the same depth (the tree is balanced) so every search walks exactly the tree height, and the fan-out m is in the hundreds, so 100 million rows need only a few levels (~3 by calculation, 4–5 in practice)."
+    extra: "Because m^h ≥ n ⇒ h ≈ log_m(n). Example: m ≈ 500 ⇒ 500³ = 125 million keys in 3 levels. In practice keys are long and pages aren't full; use-the-index-luke notes that indexes with millions of rows are typically 4–5 levels deep: so about 3–5 levels."
   - id: be-idx-c03
     kind: qa
-    front: "Vì sao B-tree index hỗ trợ tốt range scan (`BETWEEN`, `ORDER BY`)?"
-    back: "Key trong leaf đã được sắp xếp và các leaf **nối với nhau** (B+tree), nên chỉ cần tìm leaf đầu tiên rồi đi ngang sang leaf kế bên."
-    extra: "Danh sách liên kết là hai chiều, nên đọc ngược (`ORDER BY ... DESC`) cũng được."
+    front: "Why does a B-tree index support range scans (`BETWEEN`, `ORDER BY`) well?"
+    back: "Keys in the leaves are sorted and the leaves are **linked to each other** (B+tree), so you only need to find the first leaf and then walk sideways to the neighboring leaves."
+    extra: "The linked list is doubly linked, so reading backwards (`ORDER BY ... DESC`) also works."
   - id: be-idx-c06
     kind: qa
-    front: "Vì sao chi phí của một lần tra B-tree index được đo bằng số **page** phải đọc, chứ không phải số lần so sánh key?"
-    back: "Page là **đơn vị nhỏ nhất** engine đọc từ đĩa vào bộ nhớ; so sánh key trong một page đã nằm trong RAM rất rẻ, còn mỗi page mới là một lần đọc tốn kém."
-    extra: "Kích thước page mặc định: PostgreSQL 8 KB (đổi khi biên dịch), InnoDB 16 KB (`innodb_page_size`, đặt khi khởi tạo instance)."
+    front: "Why is the cost of a B-tree index lookup measured in **pages** read rather than the number of key comparisons?"
+    back: "A page is the **smallest unit** the engine reads from disk into memory; comparing keys within a page already in RAM is very cheap, while every new page is an expensive read."
+    extra: "Default page sizes: PostgreSQL 8 KB (changeable at compile time), InnoDB 16 KB (`innodb_page_size`, set when the instance is initialized)."
   - id: be-idx-c07
     kind: qa
-    front: "Trong B-tree index của database, internal node (branch node) khác leaf ở chỗ nào?"
-    back: "Internal node chỉ chứa **separator + con trỏ xuống page con** để chỉ đường; **leaf** ở tầng thấp nhất chứa key thật kèm thứ dẫn tới dòng dữ liệu."
-    extra: "Mỗi node là một page. PostgreSQL: leaf trỏ tới dòng trong heap. InnoDB clustered index: leaf chứa luôn cả dòng (bài 2)."
+    front: "In a database B-tree index, how does an internal node (branch node) differ from a leaf?"
+    back: "An internal node holds only **separators + pointers down to child pages** as signposts; a **leaf**, on the lowest level, holds the real keys plus whatever leads to the data row."
+    extra: "Each node is one page. PostgreSQL: a leaf points to the row in the heap. InnoDB clustered index: the leaf contains the whole row (lesson 2)."
   - id: be-idx-c08
     kind: qa
-    front: "Trong B-tree, một leaf page đã đầy mà có key mới cần chèn vào nó. Engine làm gì?"
-    back: "**Page split**: chuyển khoảng một nửa key sang page mới và thêm separator trỏ tới page mới vào node cha; nếu cha cũng đầy thì nó split tiếp, lan dần lên trên."
+    front: "In a B-tree, a leaf page is full and a new key needs to go into it. What does the engine do?"
+    back: "A **page split**: it moves roughly half the keys to a new page and adds a separator pointing to the new page into the parent node; if the parent is also full it splits too, rippling upwards."
   - id: be-idx-c09
     kind: qa
-    front: "Vì sao mọi leaf của B-tree luôn ở cùng độ sâu, dù chèn key theo thứ tự nào?"
-    back: "Cây chỉ cao thêm khi **root split**: engine tạo root mới ở phía trên root cũ, nên mọi nhánh cùng dài thêm đúng một tầng cùng lúc."
+    front: "Why are all leaves of a B-tree always at the same depth, whatever order keys are inserted in?"
+    back: "The tree only gets taller on a **root split**: the engine creates a new root above the old one, so every branch gets exactly one level longer at the same moment."
   - id: be-idx-c10
     kind: qa
-    front: "Trong cây nhị phân tìm kiếm thường (không tự cân bằng), chèn key 1, 2, 3, …, n theo thứ tự tăng dần thì cây ra sao?"
-    back: "Mỗi key mới đều rẽ phải nên cây thoái hoá thành **linked list** cao n tầng; tìm kiếm thành O(n) như full scan."
-    extra: "B-tree tránh được vì lớn lên bằng split và thêm tầng ở root, không nối dài một nhánh ở đáy."
+    front: "In an ordinary (non-self-balancing) binary search tree, what happens if you insert keys 1, 2, 3, …, n in ascending order?"
+    back: "Every new key goes right, so the tree degenerates into a **linked list** n levels tall; search becomes O(n), like a full scan."
+    extra: "A B-tree avoids this because it grows by splitting and adding a level at the root, not by extending one branch at the bottom."
 
   - id: be-idx-c11
     kind: qa
-    front: "\"Node\", root, internal node, leaf: cái nào là tên chung, và mỗi cái tương ứng mấy page?"
-    back: "**Node** là tên chung cho mọi ô trong cây; root, internal, leaf là ba **loại** node theo vị trí. Mỗi node, kể cả root, là **đúng một page**."
-    extra: "Cây 3 tầng, fan-out ~300: 1 page root, tối đa ~300 page internal, tối đa ~90.000 page leaf. Cây 2 tầng thì không có internal, chỉ root + leaf."
+    front: "\"Node\", root, internal node, leaf: which is the general term, and how many pages does each correspond to?"
+    back: "**Node** is the general term for every box in the tree; root, internal and leaf are three **kinds** of node by position. Every node, including the root, is **exactly one page**."
+    extra: "A 3-level tree with fan-out ~300: 1 root page, up to ~300 internal pages, up to ~90,000 leaf pages. A 2-level tree has no internal nodes, just root + leaves."
   - id: be-idx-c12
     kind: qa
-    front: "B-tree cổ điển (trong sách) khác B+tree (database dùng) ở đâu, và vì sao database chọn B+tree?"
-    back: "B-tree cổ điển giữ key thật + dữ liệu ở **mọi** node; B+tree chỉ giữ dữ liệu ở **leaf**, root/internal chỉ có bản sao key làm separator, và leaf nối nhau. Nhờ vậy fan-out cao hơn (cây thấp hơn) và range scan chỉ cần đi ngang qua leaf."
-    extra: "Lợi thế \"dừng sớm ở tầng trên\" của B-tree cổ điển gần như vô nghĩa vì >99% page là leaf. InnoDB: leaf của primary key chứa cả dòng, nên đặt dòng ở internal sẽ làm fan-out tụt mạnh."
+    front: "How does the classic (textbook) B-tree differ from the B+tree databases use, and why do databases choose the B+tree?"
+    back: "A classic B-tree keeps real keys + data in **every** node; a B+tree keeps data only in the **leaves**, root/internal hold only copies of keys as separators, and the leaves are linked. This gives higher fan-out (a shorter tree) and range scans that just walk sideways across leaves."
+    extra: "The classic B-tree's \"stop early at an upper level\" advantage is nearly meaningless since >99% of pages are leaves. InnoDB: primary-key leaves hold the whole row, so putting rows in internal nodes would make fan-out drop sharply."
 
 questions:
   - id: be-idx-q01
     kind: mcq
-    prompt: "Cột nào sau đây là ứng viên **kém nhất** để đặt B-tree index riêng?"
+    prompt: "Which of these columns is the **worst** candidate for its own B-tree index?"
     choices:
-      - "`email` (gần như unique)"
-      - "`is_active` (chỉ true/false)"
-      - "`created_at` (hay dùng range query)"
-      - "`user_id` trong bảng orders (hay JOIN)"
+      - "`email` (almost unique)"
+      - "`is_active` (only true/false)"
+      - "`created_at` (often used in range queries)"
+      - "`user_id` in the orders table (often JOINed)"
     answerIndex: 1
-    explanation: "`is_active` kém chọn lọc: mỗi giá trị khớp khoảng một nửa bảng, planner (bộ phận chọn cách chạy query) sẽ chọn scan thay vì dùng index. `created_at` tưởng kém vì là range, nhưng B-tree rất hợp range scan nhờ leaf được sắp xếp và nối nhau."
+    explanation: "`is_active` is poorly selective: each value matches about half the table, so the planner (the part that chooses how to run a query) will choose a scan instead of the index. `created_at` might look bad because it's a range, but B-trees are great at range scans thanks to sorted, linked leaves."
   - id: be-idx-q03
     kind: mcq
-    prompt: "Một B-tree index có fan-out khoảng 500 (mỗi page chứa ~500 entry, kể cả leaf). Bảng có 100 triệu dòng. Một lần tra theo key cần đọc khoảng bao nhiêu page?"
+    prompt: "A B-tree index has a fan-out of about 500 (each page holds ~500 entries, leaves included). The table has 100 million rows. Roughly how many pages does a single key lookup read?"
     choices:
-      - "Khoảng 3"
-      - "Khoảng 27"
-      - "Khoảng 10.000"
-      - "Khoảng 200.000"
+      - "About 3"
+      - "About 27"
+      - "About 10,000"
+      - "About 200,000"
     answerIndex: 0
-    explanation: "Chiều cao ≈ log₅₀₀(10⁸): 500³ = 125 triệu ≥ 100 triệu nên 3 tầng là đủ, mỗi tầng đọc một page. 27 là log₂(10⁸), tức chiều cao của cây nhị phân cân bằng; B-tree có cơ số logarit là fan-out (hàng trăm) chứ không phải 2."
+    explanation: "Height ≈ log₅₀₀(10⁸): 500³ = 125 million ≥ 100 million, so 3 levels suffice, reading one page per level. 27 is log₂(10⁸), the height of a balanced binary tree; a B-tree's logarithm base is the fan-out (hundreds), not 2."
     relatedCards: [be-idx-c02, be-idx-c06]
   - id: be-idx-q04
     kind: mcq
-    prompt: "Trong một B-tree index, root page đã đầy và một lần INSERT làm nó phải split. Điều gì xảy ra với độ sâu của các leaf?"
+    prompt: "In a B-tree index, the root page is full and an INSERT forces it to split. What happens to the depth of the leaves?"
     choices:
-      - "Mọi leaf cùng sâu thêm đúng 1 tầng"
-      - "Chỉ các leaf ở nhánh vừa nhận key mới sâu thêm 1 tầng"
-      - "Độ sâu không đổi, root chỉ được mở rộng thêm chỗ"
-      - "Cây bị lệch tạm thời cho tới khi chạy rebuild index"
+      - "Every leaf gets exactly 1 level deeper"
+      - "Only the leaves in the branch that received the new key get 1 level deeper"
+      - "Depth stays the same; the root just gets extra room"
+      - "The tree is temporarily unbalanced until the index is rebuilt"
     answerIndex: 0
-    explanation: "Root split tạo một root mới ở phía trên root cũ, nên mọi đường từ root tới leaf đều dài thêm một tầng cùng lúc; đó là lý do B-tree luôn cân bằng. Ý 'chỉ nhánh nhận key mới sâu thêm' là cách cây nhị phân thường lớn lên (gắn node ở đáy), không phải B-tree."
+    explanation: "A root split creates a new root above the old one, so every path from root to leaf gets one level longer at the same moment; that's why a B-tree is always balanced. 'Only the branch with the new key gets deeper' is how an ordinary binary tree grows (attaching nodes at the bottom), not a B-tree."
     relatedCards: [be-idx-c08, be-idx-c09]
   - id: be-idx-q05
     kind: free
-    prompt: "Một đồng nghiệp hỏi: \"Vì sao tìm một dòng trong bảng 100 triệu dòng có B-tree index chỉ cần đọc vài page, trong khi cây nhị phân tìm kiếm thì có thể chậm như scan cả bảng?\" Hãy giải thích cho họ."
-    modelAnswer: "Database đọc dữ liệu theo page, nên chi phí tra index bằng số page đi qua từ root xuống leaf, tức chiều cao cây. B-tree luôn cân bằng: khi page đầy nó split và đẩy separator lên cha, cây chỉ cao thêm khi root split tạo root mới ở trên, nên mọi leaf cùng độ sâu. Mỗi page chứa hàng trăm key (fan-out lớn), nên chiều cao chỉ khoảng log_m(n): với m ≈ 500, 3 tầng đã chứa 125 triệu key. Cây nhị phân thường mỗi node chỉ có 1 key và gắn key mới ở đáy, nên khi chèn key tăng dần nó thoái hoá thành linked list cao n tầng, tìm kiếm thành O(n)."
+    prompt: "A colleague asks: \"Why does finding one row in a 100-million-row table with a B-tree index take only a few page reads, while a binary search tree can be as slow as scanning the whole table?\" Explain it to them."
+    modelAnswer: "A database reads data in pages, so the cost of an index lookup is the number of pages visited from root to leaf, i.e. the tree height. A B-tree is always balanced: when a page fills up it splits and pushes a separator up to its parent, and the tree only gets taller when a root split creates a new root on top, so every leaf is at the same depth. Each page holds hundreds of keys (large fan-out), so the height is only about log_m(n): with m ≈ 500, 3 levels already hold 125 million keys. An ordinary binary tree has just 1 key per node and attaches new keys at the bottom, so inserting ascending keys degenerates it into a linked list n levels tall, and search becomes O(n)."
     rubric:
-      - "Nêu được chi phí đo bằng số page đọc, bằng chiều cao cây (đi root → leaf)"
-      - "Giải thích được vì sao B-tree cân bằng: split lan lên, cây chỉ cao thêm ở root nên mọi leaf cùng độ sâu"
-      - "Nêu được fan-out hàng trăm ⇒ chiều cao ≈ log_m(n), chỉ vài tầng cho 100 triệu dòng (có phép tính hoặc ví dụ số)"
-      - "Nêu được cây nhị phân không cân bằng có thể thoái hoá thành linked list (vd chèn key tăng dần) ⇒ O(n)"
+      - "States that cost is measured in pages read, equal to the tree height (walking root → leaf)"
+      - "Explains why a B-tree is balanced: splits ripple upwards and the tree only gets taller at the root, so every leaf is at the same depth"
+      - "States fan-out in the hundreds ⇒ height ≈ log_m(n), only a few levels for 100 million rows (with a calculation or numeric example)"
+      - "States that an unbalanced binary tree can degenerate into a linked list (e.g. inserting ascending keys) ⇒ O(n)"
     relatedCards: [be-idx-c02, be-idx-c09, be-idx-c10]

@@ -1,7 +1,7 @@
 ---
 id: be-002-how-does-the-internet-work
 domain: be
-title: "Internet hoạt động thế nào: packet, IP, router từ đầu đến cuối"
+title: "How the Internet works: packets, IP and routers end to end"
 order: 2
 section: Internet
 roadmap: https://roadmap.sh/backend
@@ -14,35 +14,35 @@ sources:
   - https://www.rfc-editor.org/rfc/rfc4271
   - https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/How_does_the_Internet_work
 preQuestions:
-  - "Laptop của bạn ở Hà Nội gửi request tới một server ở Tokyo. Có một 'đường dây' nối thẳng hai máy suốt thời gian kết nối, hay dữ liệu được chặt nhỏ và mỗi mẩu tự tìm đường?"
-  - "Một router giữa đường bị quá tải và vứt bỏ gói tin của bạn. Ai phát hiện và gửi lại: router đó, giao thức IP, hay một thứ khác?"
+  - "Your laptop in Hanoi sends a request to a server in Tokyo. Is there one 'line' connecting the two machines for the whole connection, or is the data chopped into pieces that each find their own way?"
+  - "A router along the way is overloaded and drops your packet. Who notices and resends it: that router, the IP protocol, or something else?"
 ---
-# Internet hoạt động thế nào: packet, IP, router từ đầu đến cuối
+# How the Internet works: packets, IP and routers end to end
 
-## Vấn đề: nối hàng tỷ máy mà không ai quản lý toàn bộ
+## The problem: connecting billions of machines with nobody in charge of the whole
 
-Trong một mạng nhỏ (wifi nhà bạn, gọi là **LAN**), các máy nói chuyện với nhau qua **switch**: switch nhớ địa chỉ phần cứng (**MAC address**) của từng máy cắm vào nó. Cách này không mở rộng được ra cả thế giới: không switch nào nhớ nổi hàng tỷ địa chỉ, và địa chỉ MAC không cho biết máy *nằm ở đâu*.
+In a small network (your home Wi-Fi, called a **LAN**), machines talk to each other through a **switch**: the switch remembers the hardware address (**MAC address**) of each machine plugged into it. This doesn't scale to the whole world: no switch can remember billions of addresses, and a MAC address says nothing about *where* a machine is.
 
-Internet giải quyết bằng cách **nối các mạng lại với nhau** ("network of networks"): mỗi mạng tự quản lý, và các mạng nối nhau qua **router**. Để làm được, cần ba ý tưởng: dữ liệu được chặt thành **packet**, mỗi packet mang **địa chỉ IP** có cấu trúc, và mỗi router chỉ cần biết **bước kế tiếp**.
+The Internet solves this by **connecting networks to each other** (a "network of networks"): each network runs itself, and networks are joined by **routers**. That takes three ideas: data is cut into **packets**, each packet carries a structured **IP address**, and each router only needs to know the **next step**.
 
-## Packet: chặt nhỏ rồi gửi từng mẩu
+## Packets: cut it up, send it piece by piece
 
-Internet không giữ một "đường dây" riêng cho bạn suốt cuộc gọi như điện thoại cổ (mô hình đó gọi là **chuyển mạch kênh**, circuit switching). Nó dùng **chuyển mạch gói** (packet switching): dữ liệu (một HTTP request, một file) được chặt thành các **packet**, mỗi packet có **header** ghi địa chỉ nguồn, địa chỉ đích và vài thông tin điều khiển, cộng phần dữ liệu (**payload**). Router xử lý từng packet độc lập; hai packet của cùng một file có thể đi hai đường khác nhau và tới không theo thứ tự.
+The Internet doesn't hold a dedicated "line" for you for the whole call like old telephones did (that model is called **circuit switching**). It uses **packet switching**: the data (an HTTP request, a file) is cut into **packets**, each with a **header** holding the source address, destination address and some control information, plus the data itself (the **payload**). Routers handle each packet independently; two packets of the same file can take two different paths and arrive out of order.
 
-Lợi ích: đường truyền được chia sẻ cho hàng triệu người cùng lúc, và một đoạn cáp đứt thì packet sau chỉ việc đi đường khác.
+The benefits: links are shared by millions of people at once, and if one stretch of cable is cut, later packets simply take another path.
 
-## Các tầng: mỗi tầng một việc, gói lồng vào nhau
+## Layers: one job each, nested inside each other
 
-RFC 1122 chia bộ giao thức Internet (**TCP/IP**) thành bốn tầng:
+RFC 1122 splits the Internet protocol suite (**TCP/IP**) into four layers:
 
-| Tầng | Việc | Ví dụ |
+| Layer | Job | Examples |
 |---|---|---|
-| **Application** | ý nghĩa của dữ liệu | HTTP, DNS, SMTP |
-| **Transport** | nối hai *chương trình* (qua **port**), tin cậy hay không | TCP, UDP |
-| **Internet** | đưa packet từ *máy* nguồn tới *máy* đích qua nhiều mạng | IP, ICMP |
-| **Link** | đẩy bit qua *một* chặng vật lý (cáp, wifi) | Ethernet, Wi-Fi |
+| **Application** | what the data means | HTTP, DNS, SMTP |
+| **Transport** | connects two *programs* (via **ports**), reliable or not | TCP, UDP |
+| **Internet** | moves packets from the source *machine* to the destination *machine* across many networks | IP, ICMP |
+| **Link** | pushes bits across *one* physical hop (cable, Wi-Fi) | Ethernet, Wi-Fi |
 
-Khi gửi, mỗi tầng bọc dữ liệu của tầng trên vào header của mình (**encapsulation**): HTTP request nằm trong một TCP segment (thêm port nguồn/đích), segment nằm trong một IP packet (thêm IP nguồn/đích, TTL: bộ đếm số hop, xem dưới), packet nằm trong một Ethernet/Wi-Fi frame (thêm MAC của chặng kế tiếp). Laptop biết MAC của router nhà nhờ **ARP**: hỏi cả LAN "ai có IP 192.168.1.1?" và nhận lại MAC. Bên nhận bóc ngược lại.
+When sending, each layer wraps the data from the layer above in its own header (**encapsulation**): the HTTP request sits inside a TCP segment (adding source/destination ports), the segment sits inside an IP packet (adding source/destination IPs and TTL, a hop counter, see below), and the packet sits inside an Ethernet/Wi-Fi frame (adding the MAC of the next hop). The laptop learns the home router's MAC through **ARP**: it asks the whole LAN "who has IP 192.168.1.1?" and gets the MAC back. The receiver unwraps in reverse.
 
 ```mermaid
 flowchart LR
@@ -51,84 +51,84 @@ flowchart LR
   C --> D["Frame header + IP + TCP + HTTP"]
 ```
 
-Điểm mấu chốt: **router chỉ nhìn tới tầng Internet**. Nó đọc IP đích, không cần biết bên trong là HTTP hay gì.
+The key point: **a router only looks as far as the Internet layer**. It reads the destination IP and doesn't care whether there's HTTP or anything else inside.
 
-## Địa chỉ IP và router: chỉ cần biết bước kế tiếp
+## IP addresses and routers: only the next step matters
 
-**Địa chỉ IPv4** dài 32 bit, viết thành 4 số 0–255 (`104.20.23.154`). Khác MAC, IP có **cấu trúc phân cấp**: các máy cùng mạng có chung phần đầu gọi là **prefix**. Ký hiệu `104.20.0.0/16` nghĩa là "mọi địa chỉ có 16 bit đầu giống `104.20`". IPv6 dùng địa chỉ 128 bit, ý tưởng prefix tương tự.
+An **IPv4 address** is 32 bits, written as 4 numbers from 0–255 (`104.20.23.154`). Unlike a MAC, an IP is **hierarchical**: machines on the same network share a leading part called the **prefix**. The notation `104.20.0.0/16` means "every address whose first 16 bits match `104.20`". IPv6 uses 128-bit addresses with the same prefix idea.
 
-Mỗi router có một **routing table**: danh sách "prefix → chuyển cho router kế tiếp nào". Khi packet tới, router:
+Each router has a **routing table**: a list of "prefix → hand it to which next router". When a packet arrives, the router:
 
-1. Đọc IP đích.
-2. Tìm dòng có prefix khớp, chọn dòng **khớp dài nhất** (cụ thể nhất). Ví dụ có cả `104.0.0.0/8` và `104.20.0.0/16` thì `104.20.23.154` đi theo dòng `/16`.
-3. **Giảm TTL** ít nhất 1. Nếu TTL về 0, vứt packet. TTL (Time To Live) là bộ đếm trong IP header để packet lỡ đi vòng tròn không sống mãi.
-4. Gửi packet sang chặng kế tiếp.
+1. Reads the destination IP.
+2. Finds the entries whose prefix matches and picks the **longest match** (the most specific). For example, with both `104.0.0.0/8` and `104.20.0.0/16`, `104.20.23.154` follows the `/16` entry.
+3. **Decrements the TTL** by at least 1. If the TTL reaches 0, it drops the packet. TTL (Time To Live) is a counter in the IP header so that a packet stuck in a loop doesn't live forever.
+4. Sends the packet on to the next hop.
 
-Hầu hết router có một dòng **default route** `0.0.0.0/0` (khớp mọi địa chỉ, độ dài prefix 0), chỉ dùng khi không dòng nào cụ thể hơn: router nhà bạn đẩy mọi thứ lên ISP bằng dòng này.
+Most routers have a **default route** entry `0.0.0.0/0` (matches every address, prefix length 0), used only when nothing more specific matches: your home router sends everything up to the ISP this way.
 
-Không router nào biết toàn bộ đường đi. Mỗi chặng (**hop**) chỉ là một quyết định cục bộ, và packet tới đích nhờ chuỗi quyết định đó.
+No router knows the whole path. Each **hop** is just a local decision, and the packet reaches its destination through a chain of such decisions.
 
-**IP là "best effort"**: RFC 791 nói rõ IP *không* có cơ chế bảo đảm tin cậy. Packet có thể mất, trùng, sai thứ tự. Việc phát hiện mất và gửi lại là của **TCP** ở hai đầu (số thứ tự, ACK, gửi lại), không phải của router. Chi tiết ở [[sd-007-tcp-udp|TCP & UDP]].
+**IP is "best effort"**: RFC 791 says plainly that IP has *no* reliability mechanism. Packets can be lost, duplicated, or reordered. Detecting loss and resending is the job of **TCP** at the two ends (sequence numbers, ACKs, retransmission), not of the routers. Details in [[sd-007-tcp-udp|TCP & UDP]].
 
-## Ra khỏi nhà: private IP, NAT và ISP
+## Leaving home: private IPs, NAT and the ISP
 
-Laptop của bạn thường có IP kiểu `192.168.1.15`. Đây là **private IP**: RFC 1918 dành riêng ba dải `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` cho mạng nội bộ, không được định tuyến trên Internet công cộng. Router nhà bạn làm **NAT**: thay IP nguồn private bằng **public IP** của nó khi packet đi ra, ghi nhớ để dịch ngược khi response quay về. Vì nhiều máy dùng chung một public IP, router còn đổi **source port** và ghi bảng `(IP private, port) ↔ (IP public, port mới)`; response về port nào thì dịch ngược cho đúng máy đó (dạng này gọi là NAPT/PAT).
+Your laptop usually has an IP like `192.168.1.15`. This is a **private IP**: RFC 1918 reserves three ranges, `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`, for internal networks; they are not routed on the public Internet. Your home router does **NAT**: it replaces the private source IP with its own **public IP** on the way out and remembers the mapping to translate back when the response returns. Because many machines share one public IP, the router also rewrites the **source port** and keeps a table `(private IP, port) ↔ (public IP, new port)`; whichever port a response comes back to tells it which machine to translate back to (this form is called NAPT/PAT).
 
-Router nhà nối lên **ISP** (Internet Service Provider, nhà mạng): công ty vận hành một mạng router lớn và nối với mạng của các ISP khác.
+The home router connects up to an **ISP** (Internet Service Provider): a company that runs a large network of routers and connects to other ISPs' networks.
 
-## Giữa các nhà mạng: AS và BGP
+## Between providers: AS and BGP
 
-Mạng của một ISP, một cloud hay một công ty lớn là một **Autonomous System (AS)**: một nhóm prefix IP do một (hoặc vài) đơn vị vận hành, có **một chính sách định tuyến rõ ràng** (RFC 1930). Mỗi AS có số hiệu riêng (ASN).
+The network of an ISP, a cloud or a large company is an **Autonomous System (AS)**: a group of IP prefixes run by one (or a few) operators with **a single clearly defined routing policy** (RFC 1930). Each AS has its own number (ASN).
 
-Các AS báo cho nhau "tôi tới được những prefix nào" bằng **BGP** (Border Gateway Protocol). Mỗi thông báo kèm **AS path**: danh sách các AS mà đường đó đi qua. Router biên của mỗi AS chọn đường theo AS path *và* chính sách kinh doanh (đường nào rẻ, đối tác nào), không nhất thiết theo khoảng cách địa lý ngắn nhất. Router biên học đường tới các AS khác qua BGP; router bên trong một AS học đường nội bộ qua giao thức khác (vd OSPF), và từ cả hai mà có routing table như ở trên.
+ASes tell each other "these are the prefixes I can reach" using **BGP** (Border Gateway Protocol). Each announcement carries an **AS path**: the list of ASes that route passes through. Each AS's border routers choose routes based on the AS path *and* business policy (which path is cheaper, which partner), not necessarily the shortest geographic distance. Border routers learn routes to other ASes via BGP; routers inside an AS learn internal routes via other protocols (e.g. OSPF), and the routing table above is built from both.
 
-## Đi trọn một vòng
+## One full round trip
 
 ```mermaid
 flowchart LR
-  L["Laptop 192.168.1.15"] --> H["Router nhà: NAT"]
-  H --> I["Mạng ISP"]
-  I -->|"BGP chọn đường"| X["AS trung gian"]
-  X --> S["Mạng của server"]
+  L["Laptop 192.168.1.15"] --> H["Home router: NAT"]
+  H --> I["ISP network"]
+  I -->|"BGP picks route"| X["Transit AS"]
+  X --> S["Server's network"]
   S --> V["Server 104.20.23.154"]
 ```
 
-Khi bạn mở `https://example.com`:
+When you open `https://example.com`:
 
-1. **DNS** đổi tên thành IP, xem [[be-005-dns|bài DNS]].
-2. Hệ điều hành mở kết nối **TCP** tới IP đó, port 443.
-3. Mỗi packet đi từ laptop → router nhà (NAT) → ISP → các AS → mạng của server, mỗi hop giảm TTL.
-4. Server bóc các tầng, đọc **HTTP request** và trả response theo đường ngược lại, xem [[be-003-what-is-http|bài HTTP]].
+1. **DNS** turns the name into an IP, see the [[be-005-dns|DNS lesson]].
+2. The OS opens a **TCP** connection to that IP, port 443.
+3. Each packet goes laptop → home router (NAT) → ISP → various ASes → the server's network, with every hop decrementing the TTL.
+4. The server unwraps the layers, reads the **HTTP request** and sends the response back the other way, see the [[be-003-what-is-http|HTTP lesson]].
 
-## Tự xem các hop: `traceroute`
+## See the hops yourself: `traceroute`
 
-`traceroute` lợi dụng TTL: nó gửi packet với TTL = 1, rồi 2, 3…; router nào làm TTL về 0 sẽ gửi lại thông báo ICMP "time exceeded", lộ ra địa chỉ của hop đó. Trên Windows lệnh là `tracert`.
+`traceroute` exploits the TTL: it sends packets with TTL = 1, then 2, 3…; the router that brings the TTL to 0 sends back an ICMP "time exceeded" message, revealing that hop's address. On Windows the command is `tracert`.
 
 ```bash
 traceroute -n -m 15 -q 1 example.com
 ```
 
-Output minh hoạ (chạy thật một lần, đã rút gọn, bỏ bớt vài hop; IP tuỳ mạng của bạn):
+Sample output (from one real run, trimmed with a few hops removed; IPs depend on your network):
 
 ```text
- 1  192.168.0.1      4.390 ms   <- router nhà (private IP)
- 2  118.155.198.251  15.806 ms  <- vào mạng ISP
+ 1  192.168.0.1      4.390 ms   <- home router (private IP)
+ 2  118.155.198.251  15.806 ms  <- into the ISP network
  3  27.86.46.209     7.031 ms
  5  210.171.225.229  7.384 ms
- 6  *                           <- router không trả lời ICMP
+ 6  *                           <- router doesn't answer ICMP
  7  103.22.201.23    7.933 ms
- 8  104.20.23.154    7.667 ms   <- tới đích
+ 8  104.20.23.154    7.667 ms   <- destination reached
 ```
 
-Dòng `*` không có nghĩa là đứt mạng: nhiều router được cấu hình không gửi ICMP, packet vẫn đi qua bình thường.
+A `*` line does not mean the network is broken: many routers are configured not to send ICMP, and packets still pass through them normally.
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- Internet là mạng của các mạng, nối nhau bằng router.
-- Dữ liệu chặt thành packet; mỗi tầng (application, transport, internet, link) bọc thêm header.
-- Router chỉ đọc IP đích, tra routing table theo prefix khớp dài nhất, giảm TTL, đẩy sang hop kế.
-- IP là best effort; TCP ở hai đầu lo việc tin cậy.
-- Private IP + NAT ra ISP; giữa các AS, BGP trao đổi prefix và AS path.
+- The Internet is a network of networks, joined by routers.
+- Data is cut into packets; each layer (application, transport, internet, link) adds its own header.
+- A router reads only the destination IP, looks up the longest matching prefix in its routing table, decrements the TTL and forwards to the next hop.
+- IP is best effort; TCP at the two ends handles reliability.
+- Private IP + NAT to reach the ISP; between ASes, BGP exchanges prefixes and AS paths.
 
 ## Roadmap.sh
 

@@ -1,94 +1,94 @@
 cards:
   - id: be-020-c01
     kind: qa
-    front: "User đã đăng nhập gọi API xoá đơn hàng của người khác. Server nên trả 401 hay 403, và vì sao?"
-    back: "**403 Forbidden**: server đã biết user là ai (authentication ổn) nhưng user không có quyền (authorization thất bại)."
-    extra: "401 dành cho thiếu hoặc sai credential, và phải kèm header `WWW-Authenticate` (RFC 9110). Tên 'Unauthorized' của 401 dễ gây nhầm."
+    front: "A logged-in user calls the API to delete someone else's order. Should the server return 401 or 403, and why?"
+    back: "**403 Forbidden**: the server already knows who the user is (authentication is fine) but the user lacks permission (authorization fails)."
+    extra: "401 is for missing or invalid credentials, and must come with a `WWW-Authenticate` header (RFC 9110). The name 'Unauthorized' on 401 is easy to misread."
   - id: be-020-c02
     kind: qa
-    front: "Sau khi kiểm tra mật khẩu, server dùng **session** (stateful) để nhớ user. Muốn đăng xuất hoặc khoá ngay một user thì làm gì, và vì sao dễ?"
-    back: "**Xoá bản ghi session** ở server (Redis/DB): server tra bảng ở mọi request, nên session id bị xoá lập tức vô hiệu."
-    extra: "Token stateless (ví dụ JWT) thì ngược lại: server chỉ kiểm chữ ký, nên khó thu hồi trước hạn nếu không thêm danh sách chặn."
+    front: "After checking the password, the server uses a **session** (stateful) to remember the user. How do you log out or lock a user immediately, and why is it easy?"
+    back: "**Delete the session record** on the server (Redis/DB): the server looks it up on every request, so a deleted session id stops working instantly."
+    extra: "A stateless token (e.g. a JWT) is the opposite: the server only checks the signature, so it's hard to revoke before expiry without adding a blocklist."
   - id: be-020-c03
     kind: qa
-    front: "Vì sao không dùng SHA-256 (dù đã là hàm một chiều) để lưu mật khẩu?"
-    back: "SHA-256 được thiết kế để **nhanh**, nên kẻ trộm DB dùng GPU **đoán** được rất nhiều mật khẩu mỗi giây; password hashing cần hàm **cố tình chậm**, tốn RAM."
-    extra: "Kẻ tấn công không cần đảo ngược hash, chỉ cần hash các mật khẩu đoán rồi so."
+    front: "Why not use SHA-256 (even though it is a one-way function) to store passwords?"
+    back: "SHA-256 is designed to be **fast**, so someone who stole the DB can use a GPU to **guess** a huge number of passwords per second; password hashing needs a **deliberately slow**, memory-hungry function."
+    extra: "The attacker doesn't need to reverse the hash, just hash candidate passwords and compare."
   - id: be-020-c04
     kind: qa
-    front: "Salt trong password hashing chặn được kiểu tấn công nào?"
-    back: "Chặn **bảng tra sẵn (rainbow table)** và việc một lần đoán phá cả triệu tài khoản cùng mật khẩu: mỗi mật khẩu có salt ngẫu nhiên riêng."
-    extra: "Salt không cần bí mật, lưu cạnh hash. Pepper mới là bí mật chung, lưu ngoài DB; nó là lớp thêm, không thay salt."
+    front: "What kind of attack does a salt in password hashing prevent?"
+    back: "It defeats **precomputed lookup tables (rainbow tables)** and one guess cracking a million accounts that share a password: every password has its own random salt."
+    extra: "A salt needn't be secret and is stored next to the hash. A pepper is the shared secret, stored outside the DB; it's an extra layer, not a replacement for the salt."
   - id: be-020-c05
     kind: cloze
-    front: "Theo OWASP Password Storage Cheat Sheet, thuật toán ưu tiên để lưu mật khẩu là {{c1::Argon2id}}, cấu hình tối thiểu 19 MiB RAM, 2 iterations, parallelism 1."
-    back: "**Argon2id**: chậm và tốn bộ nhớ (memory-hard), làm GPU đoán mật khẩu đắt; scrypt khi không có Argon2id, bcrypt cho hệ thống cũ."
+    front: "Per the OWASP Password Storage Cheat Sheet, the preferred algorithm for storing passwords is {{c1::Argon2id}}, with a minimum configuration of 19 MiB RAM, 2 iterations, parallelism 1."
+    back: "**Argon2id**: slow and memory-hard, making GPU password guessing expensive; scrypt when Argon2id isn't available, bcrypt for legacy systems."
   - id: be-020-c06
     kind: qa
-    front: "Khi dùng bcrypt để lưu mật khẩu, có giới hạn đầu vào nào cần biết?"
-    back: "bcrypt chỉ dùng tối đa **72 byte** đầu vào; phần dài hơn bị bỏ qua, nên mật khẩu rất dài cần giới hạn hoặc xử lý riêng."
-    extra: "OWASP: bcrypt cho hệ thống cũ, work factor ≥ 10."
+    front: "When using bcrypt to store passwords, what input limit do you need to know about?"
+    back: "bcrypt uses at most **72 bytes** of input; anything longer is ignored, so very long passwords need a limit or special handling."
+    extra: "OWASP: bcrypt for legacy systems, work factor ≥ 10."
   - id: be-020-c07
     kind: qa
-    front: "Gọi `PasswordHasher().hash(\"hunter2\")` hai lần (argon2-cffi) cho ra hai chuỗi khác nhau. Vậy `verify` so sánh bằng cách nào?"
-    back: "Chuỗi hash tự chứa **thuật toán, tham số (m, t, p) và salt**; `verify` đọc chúng ra, hash lại mật khẩu nhập với đúng salt/tham số đó rồi so."
-    extra: "Dạng: `$argon2id$v=19$m=65536,t=3,p=4$<salt>$<hash>`. `check_needs_rehash` báo hash cũ dùng tham số yếu hơn, nên hash lại lúc user đăng nhập."
+    front: "Calling `PasswordHasher().hash(\"hunter2\")` twice (argon2-cffi) gives two different strings. So how does `verify` compare?"
+    back: "The hash string itself contains **the algorithm, parameters (m, t, p) and salt**; `verify` reads them out, re-hashes the entered password with that exact salt/parameters and compares."
+    extra: "Format: `$argon2id$v=19$m=65536,t=3,p=4$<salt>$<hash>`. `check_needs_rehash` flags an old hash using weaker parameters, so rehash when the user logs in."
   - id: be-020-c08
     kind: qa
-    front: "Vì sao form login nên trả cùng một thông báo \"Invalid user ID or password\" cho cả sai email lẫn sai mật khẩu?"
-    back: "Để tránh **user enumeration**: thông báo khác nhau giúp kẻ tấn công dò ra email nào có tài khoản."
-    extra: "Thời gian phản hồi cũng nên tương đương; trả lời nhanh hơn khi email không tồn tại (bỏ bước hash) cũng làm lộ."
+    front: "Why should a login form return the same message, \"Invalid user ID or password\", for both a wrong email and a wrong password?"
+    back: "To prevent **user enumeration**: different messages let an attacker discover which emails have accounts."
+    extra: "Response time should also be similar; answering faster when the email doesn't exist (skipping the hash step) leaks it too."
   - id: be-020-c09
     kind: qa
-    front: "Theo NIST SP 800-63B (bản 4), có nên bắt user đổi mật khẩu mỗi 90 ngày và ép phải có ký tự đặc biệt không?"
-    back: "**Không**: NIST cấm bắt đổi định kỳ (chỉ bắt đổi khi có dấu hiệu lộ) và cấm ép quy tắc thành phần ký tự; thay vào đó đặt độ dài tối thiểu và kiểm tra với danh sách mật khẩu phổ biến/đã lộ."
-    extra: "Tối thiểu 15 ký tự nếu mật khẩu là factor duy nhất, 8 nếu chỉ dùng kèm MFA."
+    front: "Per NIST SP 800-63B (revision 4), should you force users to change passwords every 90 days and require special characters?"
+    back: "**No**: NIST forbids forced periodic changes (only force one on evidence of compromise) and forbids composition rules; instead set a minimum length and check against a list of common/breached passwords."
+    extra: "Minimum 15 characters if the password is the only factor, 8 if it's used only alongside MFA."
   - id: be-020-c10
     kind: qa
-    front: "Vì sao TOTP (app sinh mã 6 số) không được coi là **phishing-resistant**, còn passkey/security key (WebAuthn) thì có?"
-    back: "Với TOTP, người dùng **tự gõ mã** nên có thể gõ vào trang giả; WebAuthn gắn bí mật với **domain** của site thật, nên trang giả không lấy được phản hồi hợp lệ."
+    front: "Why is TOTP (an app generating 6-digit codes) not considered **phishing-resistant**, while a passkey/security key (WebAuthn) is?"
+    back: "With TOTP the user **types the code in themselves**, so they can type it into a fake page; WebAuthn binds the secret to the real site's **domain**, so a fake page can't get a valid response."
 
 questions:
   - id: be-020-q01
     kind: mcq
-    prompt: "API nhận request không có header `Authorization` tới một endpoint cần đăng nhập. Phản hồi đúng theo RFC 9110 là gì?"
+    prompt: "An API receives a request with no `Authorization` header for an endpoint that requires login. What is the correct response per RFC 9110?"
     choices:
-      - "401 kèm header `WWW-Authenticate`"
-      - "403 vì user không có quyền"
-      - "404 để giấu sự tồn tại của endpoint"
-      - "400 vì request thiếu header"
+      - "401 with a `WWW-Authenticate` header"
+      - "403 because the user lacks permission"
+      - "404 to hide that the endpoint exists"
+      - "400 because the request is missing a header"
     answerIndex: 0
-    explanation: "Thiếu credential hợp lệ là lỗi authentication ⇒ 401, và server phải gửi `WWW-Authenticate` cho biết cách xác thực. 403 dành cho trường hợp server đã biết bạn là ai (hoặc credential không đủ) nhưng từ chối quyền."
+    explanation: "Missing valid credentials is an authentication error ⇒ 401, and the server must send `WWW-Authenticate` saying how to authenticate. 403 is for when the server already knows who you are (or the credentials are insufficient) but refuses permission."
     relatedCards: [be-020-c01]
   - id: be-020-q02
     kind: mcq
-    prompt: "Bảng `users` lưu `sha256(password)` không salt. Rủi ro lớn nhất khi DB bị lộ là gì?"
+    prompt: "The `users` table stores `sha256(password)` with no salt. What is the biggest risk if the DB leaks?"
     choices:
-      - "Bị đoán hàng loạt bằng GPU; user trùng mật khẩu lộ cùng lúc"
-      - "Kẻ tấn công giải mã ngược SHA-256 để lấy lại đúng mật khẩu gốc"
-      - "Không có rủi ro đáng kể, vì SHA-256 là hàm một chiều"
-      - "Chỉ lộ email, còn mật khẩu vẫn an toàn vì đã được hash"
+      - "Mass GPU guessing; users sharing a password are exposed together"
+      - "The attacker decrypts SHA-256 to recover the exact original passwords"
+      - "No significant risk, because SHA-256 is a one-way function"
+      - "Only emails leak; passwords stay safe because they are hashed"
     answerIndex: 0
-    explanation: "SHA-256 không bị 'giải mã'; nó bị đoán: hash nhanh nên thử được rất nhiều mật khẩu mỗi giây, và thiếu salt thì hash giống nhau cho cùng mật khẩu, một lần đoán trúng là phá mọi tài khoản đó. 'Giải mã ngược' là hiểu nhầm hash với encryption."
+    explanation: "SHA-256 isn't 'decrypted'; it's guessed: the hash is fast, so a huge number of passwords can be tried per second, and without a salt the same password gives the same hash, so one correct guess breaks every account using it. 'Decrypting' confuses hashing with encryption."
     relatedCards: [be-020-c03, be-020-c04]
   - id: be-020-q03
     kind: mcq
-    prompt: "Team đang dùng bcrypt work factor 10 và muốn chuyển sang Argon2id mà không bắt mọi user đặt lại mật khẩu. Cách hợp lý là gì?"
+    prompt: "The team uses bcrypt with work factor 10 and wants to move to Argon2id without forcing every user to reset their password. What's the sensible approach?"
     choices:
-      - "Khi user đăng nhập đúng, hash lại mật khẩu bằng Argon2id và lưu đè"
-      - "Chạy script đổi toàn bộ hash bcrypt sang Argon2id ngay trong DB"
-      - "Giải mã hash bcrypt để lấy lại mật khẩu gốc rồi hash bằng Argon2id"
-      - "Đổi code sang Argon2id ngay và verify mọi hash cũ bằng Argon2id"
+      - "When a user logs in successfully, rehash the password with Argon2id and overwrite"
+      - "Run a script that converts every bcrypt hash to Argon2id directly in the DB"
+      - "Decrypt the bcrypt hashes to recover the passwords, then hash them with Argon2id"
+      - "Switch the code to Argon2id now and verify all old hashes with Argon2id"
     answerIndex: 0
-    explanation: "Chỉ lúc đăng nhập server mới có mật khẩu gốc để hash lại (đúng tinh thần `check_needs_rehash`), sau khi verify bằng hash bcrypt cũ. Hash không đảo ngược được nên không script nào 'đổi' bcrypt sang Argon2id, và verify hash bcrypt bằng Argon2id thì mọi user cũ đều bị báo sai mật khẩu. (OWASP còn có cách bọc hash cũ: lưu `argon2id(bcrypt_hash)` ngay, rồi thay bằng hash trực tiếp ở lần đăng nhập sau.)"
+    explanation: "Only at login does the server have the original password to rehash (the same idea as `check_needs_rehash`), after verifying it against the old bcrypt hash. Hashes can't be reversed, so no script can 'convert' bcrypt to Argon2id, and verifying bcrypt hashes with Argon2id would report a wrong password for every existing user. (OWASP also describes wrapping old hashes: store `argon2id(bcrypt_hash)` right away, then replace it with a direct hash at the next login.)"
     relatedCards: [be-020-c07]
   - id: be-020-q04
     kind: free
-    prompt: "Bạn review thiết kế login mới: lưu mật khẩu bằng SHA-256 + một salt cố định chung cho mọi user, báo lỗi \"Email không tồn tại\" hoặc \"Sai mật khẩu\", bắt đổi mật khẩu mỗi 90 ngày. Hãy chỉ ra các vấn đề và đề xuất sửa."
-    modelAnswer: "SHA-256 là hàm băm nhanh, kẻ trộm DB dùng GPU đoán rất nhiều mật khẩu mỗi giây; nên dùng hàm chậm, tốn RAM như Argon2id (OWASP: tối thiểu 19 MiB, 2 iterations, parallelism 1), bcrypt chỉ cho hệ thống cũ. Salt cố định chung không phải salt: hai user cùng mật khẩu vẫn cùng hash và kẻ tấn công vẫn dựng được bảng tra một lần cho cả DB; salt phải ngẫu nhiên riêng cho từng mật khẩu, thư viện như argon2-cffi tự làm việc này và lưu salt trong chuỗi hash. Hai thông báo lỗi khác nhau cho phép user enumeration; phải trả một thông báo chung và thời gian phản hồi tương đương. Bắt đổi định kỳ bị NIST SP 800-63B cấm; thay bằng độ dài tối thiểu, kiểm tra mật khẩu với danh sách đã lộ, chỉ bắt đổi khi có dấu hiệu lộ, và khuyến khích MFA."
+    prompt: "You're reviewing a new login design: passwords stored as SHA-256 + one fixed salt shared by all users, errors reported as \"Email does not exist\" or \"Wrong password\", and a forced password change every 90 days. Point out the problems and propose fixes."
+    modelAnswer: "SHA-256 is a fast hash, so someone who steals the DB can use a GPU to guess a huge number of passwords per second; use a slow, memory-hard function like Argon2id instead (OWASP: minimum 19 MiB, 2 iterations, parallelism 1), with bcrypt only for legacy systems. A fixed shared salt isn't really a salt: two users with the same password still get the same hash and the attacker can still build one lookup table for the whole DB; the salt must be random and unique per password, which libraries like argon2-cffi do automatically, storing the salt in the hash string. Two different error messages allow user enumeration; return one generic message with similar response times. Forced periodic changes are forbidden by NIST SP 800-63B; replace them with a minimum length, checking passwords against breached lists, forcing a change only on evidence of compromise, and encouraging MFA."
     rubric:
-      - "Nêu được SHA-256 quá nhanh, đề xuất hàm chậm/memory-hard (Argon2id, hoặc bcrypt/scrypt)"
-      - "Nêu được salt phải ngẫu nhiên riêng cho từng mật khẩu; salt chung vẫn để cùng mật khẩu ra cùng hash/bảng tra dùng được"
-      - "Nêu được thông báo lỗi khác nhau gây user enumeration, phải dùng thông báo chung"
-      - "Nêu được không bắt đổi định kỳ (NIST), thay bằng độ dài + blocklist + đổi khi có dấu hiệu lộ (hoặc MFA)"
+      - "States that SHA-256 is too fast and proposes a slow/memory-hard function (Argon2id, or bcrypt/scrypt)"
+      - "States that the salt must be random and unique per password; a shared salt still gives the same hash for the same password / lets a lookup table work"
+      - "States that different error messages enable user enumeration and a generic message must be used"
+      - "States no forced periodic changes (NIST), replaced by length + blocklist + change on evidence of compromise (or MFA)"
     relatedCards: [be-020-c03, be-020-c04, be-020-c08]

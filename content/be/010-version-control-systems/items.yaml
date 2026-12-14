@@ -1,88 +1,88 @@
 cards:
   - id: be-010-c01
     kind: qa
-    front: "Trong Git, key của một object (ví dụ blob) được tính từ đâu?"
-    back: "Là **SHA-1 của header + nội dung**: header gồm loại object, dấu cách, kích thước byte và `\\0`. Cùng nội dung thì cùng hash trên mọi máy."
-    extra: "Ví dụ: `printf 'blob 6\\0hello\\n' | shasum` cho đúng hash mà `echo hello | git hash-object --stdin` in ra (ce01362…). Object được nén zlib, lưu ở `.git/objects/<2 ký tự đầu>/<38 ký tự còn lại>` (loose object, sau có thể được gom vào packfile)."
+    front: "In Git, what is the key of an object (e.g. a blob) computed from?"
+    back: "The **SHA-1 of header + content**: the header is the object type, a space, the size in bytes and `\\0`. Same content gives the same hash on every machine."
+    extra: "Example: `printf 'blob 6\\0hello\\n' | shasum` gives exactly the hash that `echo hello | git hash-object --stdin` prints (ce01362…). The object is zlib-compressed and stored at `.git/objects/<first 2 chars>/<remaining 38 chars>` (a loose object, which may later be packed into a packfile)."
   - id: be-010-c02
     kind: qa
-    front: "Trong Git, hai file khác tên nhưng nội dung giống hệt nhau thì được lưu thành mấy blob? Vì sao?"
-    back: "**Một blob**: blob chỉ chứa nội dung, **không chứa tên file**, và key là hash của nội dung. Tên file nằm trong **tree**."
+    front: "In Git, two files with different names but identical content are stored as how many blobs? Why?"
+    back: "**One blob**: a blob holds only content, **not the file name**, and its key is the content hash. File names live in the **tree**."
   - id: be-010-c03
     kind: qa
-    front: "Một commit Git chứa những gì (không tính message và tác giả)?"
-    back: "Hash của **một tree gốc** (snapshot toàn bộ dự án) và hash của **commit cha** (0, 1 hoặc nhiều parent)."
-    extra: "Thêm author, committer (kèm timestamp), dòng trống, rồi message. Xem bằng `git cat-file -p HEAD`."
+    front: "What does a Git commit contain (apart from the message and author)?"
+    back: "The hash of **one root tree** (a snapshot of the whole project) and the hash(es) of its **parent commit(s)** (0, 1 or several parents)."
+    extra: "Plus author, committer (with timestamps), a blank line, then the message. Inspect with `git cat-file -p HEAD`."
   - id: be-010-c04
     kind: qa
-    front: "Repo 10.000 file, bạn sửa 1 file rồi commit. Git tạo thêm những object nào?"
-    back: "**1 blob mới**, **tree mới cho các thư mục trên đường dẫn** tới file đó, và **1 commit mới**; mọi file/thư mục khác được trỏ lại bằng hash cũ, không copy."
-    extra: "Commit là snapshot, không phải diff. Diff mà `git log -p` hiện ra được tính lúc xem bằng cách so hai tree."
+    front: "A repo has 10,000 files; you change 1 file and commit. Which new objects does Git create?"
+    back: "**1 new blob**, **new trees for the directories along that file's path**, and **1 new commit**; every other file/directory is pointed to by its old hash, not copied."
+    extra: "A commit is a snapshot, not a diff. The diff `git log -p` shows is computed at view time by comparing two trees."
   - id: be-010-c05
     kind: cloze
-    front: "Trong Git, một branch thực chất là một file trong `.git/refs/heads/` chứa {{c1::hash của commit mới nhất}} trên nhánh đó."
-    back: "Hash của commit mới nhất: branch chỉ là **con trỏ**, nên tạo branch gần như miễn phí dù repo nặng bao nhiêu."
+    front: "In Git, a branch is really a file in `.git/refs/heads/` that contains {{c1::the hash of the latest commit}} on that branch."
+    back: "The hash of the latest commit: a branch is just a **pointer**, so creating one is nearly free no matter how big the repo is."
   - id: be-010-c06
     kind: qa
-    front: "File `.git/HEAD` thường chứa gì, và khi nào nó rơi vào trạng thái \"detached HEAD\"?"
-    back: "Thường là **symbolic ref** tới tên branch (`ref: refs/heads/main`); khi checkout thẳng một commit, tag hay remote branch thì nó chứa **hash** ⇒ detached HEAD."
-    extra: "Ở detached HEAD, commit mới không thuộc nhánh nào, dễ bị lạc nếu không tạo branch cho nó."
+    front: "What does `.git/HEAD` usually contain, and when does it end up in \"detached HEAD\" state?"
+    back: "Usually a **symbolic ref** to a branch name (`ref: refs/heads/main`); when you check out a commit, tag or remote branch directly, it holds a **hash** ⇒ detached HEAD."
+    extra: "In detached HEAD, new commits belong to no branch and are easy to lose unless you create a branch for them."
   - id: be-010-c07
     kind: qa
-    front: "Khi nào `git merge` chỉ làm fast-forward mà không tạo merge commit?"
-    back: "Khi commit của nhánh hiện tại **nằm trên đường lịch sử** của nhánh được gộp (không có công việc rẽ nhánh): Git chỉ **dời con trỏ** lên phía trước."
+    front: "When does `git merge` just fast-forward instead of creating a merge commit?"
+    back: "When the current branch's commit **lies on the history line** of the branch being merged (no divergent work): Git just **moves the pointer** forward."
   - id: be-010-c08
     kind: qa
-    front: "Sau `git rebase main`, các commit của nhánh feature có giữ nguyên hash không? Vì sao?"
-    back: "**Không**: rebase áp lại từng diff lên đầu `main`, tạo **commit mới** có parent khác ⇒ hash khác; commit cũ bị bỏ lại."
-    extra: "Snapshot cuối giống hệt khi merge, chỉ lịch sử khác. Vì vậy: không rebase commit đã chia sẻ mà người khác có thể đã dựa vào."
+    front: "After `git rebase main`, do the feature branch's commits keep their hashes? Why?"
+    back: "**No**: rebase replays each diff on top of `main`, creating **new commits** with a different parent ⇒ different hashes; the old commits are left behind."
+    extra: "The final snapshot is identical to a merge; only the history differs. Hence: don't rebase shared commits that others may have built on."
   - id: be-010-c09
     kind: qa
-    front: "Trong three-way merge của Git, khi nào xảy ra conflict?"
-    back: "Khi **cả hai nhánh cùng sửa một vùng của cùng một file** theo hai cách khác nhau so với **common ancestor**."
-    extra: "Sửa hai file khác nhau, hay hai vùng xa nhau của một file, thì Git tự gộp. Giải quyết: sửa file, xoá dấu `<<<<<<<` `=======` `>>>>>>>`, `git add`, rồi `git commit`."
+    front: "In Git's three-way merge, when does a conflict occur?"
+    back: "When **both branches changed the same region of the same file** in different ways relative to the **common ancestor**."
+    extra: "Changes to two different files, or to two distant regions of one file, are merged automatically. To resolve: edit the file, remove the `<<<<<<<` `=======` `>>>>>>>` markers, `git add`, then `git commit`."
 
 questions:
   - id: be-010-q01
     kind: mcq
-    prompt: "Bạn chạy `git branch feature` trên một repo 2 GB. Git làm gì?"
+    prompt: "You run `git branch feature` on a 2 GB repo. What does Git do?"
     choices:
-      - "Ghi một ref mới chứa hash của commit hiện tại"
-      - "Copy toàn bộ object hiện có sang một vùng riêng cho nhánh mới"
-      - "Tạo một commit rỗng đánh dấu điểm bắt đầu nhánh"
-      - "Copy working directory hiện tại thành một snapshot mới"
+      - "Writes a new ref holding the hash of the current commit"
+      - "Copies all existing objects into a separate area for the new branch"
+      - "Creates an empty commit marking the start of the branch"
+      - "Copies the current working directory as a new snapshot"
     answerIndex: 0
-    explanation: "Branch chỉ là con trỏ: một file trong `.git/refs/heads/` chứa hash commit, khoảng 41 byte. Object được chia sẻ giữa mọi nhánh nhờ lưu theo hash nội dung, nên không có gì phải copy; nghĩ rằng branch copy dữ liệu là thói quen từ các VCS cũ hoặc từ việc copy thư mục."
+    explanation: "A branch is just a pointer: a file in `.git/refs/heads/` holding a commit hash, about 41 bytes. Objects are shared by every branch because they are stored by content hash, so nothing needs copying; thinking a branch copies data is a habit from older VCSs or from copying folders."
     relatedCards: [be-010-c05]
   - id: be-010-q02
     kind: mcq
-    prompt: "Nhánh A sửa dòng 10 của `config.py`, nhánh B sửa dòng 200 của cùng file, hai vùng cách xa nhau. Merge B vào A thì sao?"
+    prompt: "Branch A changes line 10 of `config.py`; branch B changes line 200 of the same file, far apart. What happens when you merge B into A?"
     choices:
-      - "Git tự gộp cả hai thay đổi, không có conflict"
-      - "Luôn conflict vì hai nhánh cùng sửa một file"
-      - "Git giữ bản của nhánh hiện tại và bỏ thay đổi của nhánh kia"
-      - "Git từ chối merge cho tới khi rebase"
+      - "Git combines both changes automatically, no conflict"
+      - "Always a conflict, because both branches touched the same file"
+      - "Git keeps the current branch's version and drops the other branch's change"
+      - "Git refuses to merge until you rebase"
     answerIndex: 0
-    explanation: "Three-way merge so từng vùng với common ancestor: vùng nào chỉ một bên sửa thì lấy bên đó. Conflict chỉ xảy ra khi hai bên sửa khác nhau cùng một vùng, không phải chỉ vì cùng file."
+    explanation: "A three-way merge compares each region against the common ancestor: a region changed by only one side is taken from that side. A conflict only happens when both sides change the same region differently, not merely because it's the same file."
     relatedCards: [be-010-c09]
   - id: be-010-q03
     kind: mcq
-    prompt: "Đồng nghiệp đã pull nhánh `feature` của bạn và commit thêm lên đó. Bạn rebase `feature` lên `main` rồi force push. Chuyện gì xảy ra với họ?"
+    prompt: "A colleague pulled your `feature` branch and added commits on top. You rebase `feature` onto `main` and force push. What happens to them?"
     choices:
-      - "Họ còn giữ commit cũ, nên khi gộp, cùng thay đổi bị lặp hai lần"
-      - "Không sao, vì rebase giữ nguyên hash nên Git nhận ra commit trùng"
-      - "Commit của đồng nghiệp được Git tự rebase theo ở lần pull tới"
-      - "Push bị server từ chối vì rebase không được phép trên Git"
+      - "They still have the old commits, so when combined, the same changes appear twice"
+      - "Nothing, because rebase keeps hashes so Git recognizes the duplicates"
+      - "Git automatically rebases the colleague's commits on their next pull"
+      - "The server rejects the push because rebasing isn't allowed in Git"
     answerIndex: 0
-    explanation: "Rebase tạo commit mới với hash mới; commit cũ mà đồng nghiệp dựa vào vẫn nằm trong repo của họ, còn remote chứa bản rebase hash mới. Vì vậy quy tắc là không rebase commit đã chia sẻ. Ý 'rebase giữ nguyên hash' sai: parent đổi thì hash commit đổi."
+    explanation: "Rebase creates new commits with new hashes; the old commits your colleague built on still sit in their repo, while the remote holds the rebased, new-hash version. That's why the rule is not to rebase shared commits. 'Rebase keeps hashes' is wrong: when the parent changes, the commit hash changes."
     relatedCards: [be-010-c08]
   - id: be-010-q04
     kind: free
-    prompt: "Một đồng nghiệp tin rằng \"mỗi commit Git lưu phần diff so với commit trước\". Dùng các object của Git, hãy giải thích Git thật sự lưu gì khi bạn sửa 1 file trong một repo lớn rồi commit, và vì sao việc đó vẫn rẻ."
-    modelAnswer: "Git lưu object theo SHA-1 của nội dung: blob cho nội dung file, tree cho thư mục (mode, loại, hash, tên), commit trỏ tới một tree gốc và commit cha. Commit là snapshot đầy đủ của dự án chứ không phải diff. Khi sửa 1 file, Git tạo 1 blob mới, các tree mới trên đường dẫn từ thư mục gốc tới file đó, và 1 commit mới. Mọi file và thư mục không đổi có cùng hash nên tree mới chỉ trỏ lại tới object cũ, không copy, vì vậy chi phí nhỏ. Diff mà ta thấy được tính lúc xem bằng cách so hai tree."
+    prompt: "A colleague believes \"each Git commit stores the diff from the previous commit\". Using Git's objects, explain what Git actually stores when you change 1 file in a large repo and commit, and why that is still cheap."
+    modelAnswer: "Git stores objects by the SHA-1 of their content: blobs for file content, trees for directories (mode, type, hash, name), and commits that point to one root tree and their parent commit. A commit is a full snapshot of the project, not a diff. When you change 1 file, Git creates 1 new blob, new trees along the path from the root directory to that file, and 1 new commit. Every unchanged file and directory has the same hash, so the new trees just point back to the old objects instead of copying them, which keeps the cost small. The diff we see is computed at view time by comparing two trees."
     rubric:
-      - "Nêu được commit là snapshot (trỏ tới tree gốc + parent), không phải diff"
-      - "Nêu được object được định danh bằng hash nội dung (blob/tree/commit)"
-      - "Nêu được chỉ tạo blob mới + tree mới trên đường dẫn + commit mới, phần còn lại được trỏ lại theo hash"
-      - "Nêu được diff được tính khi xem bằng cách so hai tree"
+      - "States that a commit is a snapshot (pointing to a root tree + parent), not a diff"
+      - "States that objects are identified by a content hash (blob/tree/commit)"
+      - "States that only a new blob + new trees along the path + a new commit are created, and everything else is pointed to by hash"
+      - "States that diffs are computed at view time by comparing two trees"
     relatedCards: [be-010-c03, be-010-c04, be-010-c01]

@@ -1,7 +1,7 @@
 ---
 id: be-018-graphql
 domain: be
-title: "GraphQL: schema, resolver và cái giá của sự linh hoạt"
+title: "GraphQL: schema, resolvers and the price of flexibility"
 order: 18
 section: APIs
 roadmap: https://roadmap.sh/backend
@@ -13,20 +13,20 @@ sources:
   - https://graphql.github.io/graphql-over-http/September2026/
   - https://github.com/graphql/dataloader
 preQuestions:
-  - "Query GraphQL lấy 50 bài viết, mỗi bài kèm `author { name }`. Nếu resolver `author` viết kiểu đơn giản nhất (naive, mỗi lần gọi một `SELECT`), server chạy bao nhiêu câu SQL: 1, 2 hay 51?"
-  - "Một query GraphQL bị lỗi ở một field (ví dụ service tính giá bị timeout). HTTP status trả về thường là gì: 200, 400 hay 500?"
+  - "A GraphQL query fetches 50 posts, each with `author { name }`. If the `author` resolver is written the simplest (naive) way, one `SELECT` per call, how many SQL statements does the server run: 1, 2 or 51?"
+  - "A GraphQL query fails on one field (say the pricing service times out). What HTTP status is usually returned: 200, 400 or 500?"
 ---
-# GraphQL: schema, resolver và cái giá của sự linh hoạt
+# GraphQL: schema, resolvers and the price of flexibility
 
-## Vấn đề: một màn hình, nhiều endpoint
+## The problem: one screen, many endpoints
 
-Màn hình "chi tiết bài viết" của app mobile cần: tiêu đề bài, tên tác giả, 3 comment mới nhất. Với REST ([[be-016-rest|bài REST]]) thường phải gọi `GET /posts/7`, `GET /users/3`, `GET /posts/7/comments?limit=3`: ba vòng mạng (**under-fetching**), và mỗi response trả về cả chục field app không dùng (**over-fetching**). Web cần field khác mobile, nên backend lại thêm endpoint hay tham số.
+The "post detail" screen of a mobile app needs: the post title, the author's name, and the 3 latest comments. With REST ([[be-016-rest|the REST lesson]]) you'd typically call `GET /posts/7`, `GET /users/3`, `GET /posts/7/comments?limit=3`: three network round trips (**under-fetching**), and each response carries a dozen fields the app doesn't use (**over-fetching**). The web app needs different fields than mobile, so the backend adds yet more endpoints or parameters.
 
-**GraphQL** đảo vai: server công bố một **schema** mô tả *mọi* dữ liệu có thể hỏi, client gửi một **query** mô tả *đúng hình dạng* dữ liệu nó cần, thường qua **một endpoint** (`POST /graphql`). Response có cùng hình dạng với query.
+**GraphQL** flips the roles: the server publishes a **schema** describing *all* the data that can be asked for, and the client sends a **query** describing *exactly the shape* of the data it needs, usually to **a single endpoint** (`POST /graphql`). The response has the same shape as the query.
 
-## Schema: hợp đồng có kiểu
+## Schema: a typed contract
 
-Schema viết bằng SDL (Schema Definition Language):
+The schema is written in SDL (Schema Definition Language):
 
 ```graphql
 type Post {
@@ -52,13 +52,13 @@ type Subscription {
 }
 ```
 
-- `!` nghĩa là non-null; `[Comment!]!` là list không null, phần tử không null.
-- Ba **root type** ứng với ba loại **operation**:
-  - **query**: đọc dữ liệu;
-  - **mutation**: thay đổi dữ liệu. Tài liệu GraphQL ghi các field ở gốc mutation được thực thi **tuần tự**, vì chúng có side effect;
-  - **subscription**: nhận cập nhật real-time qua một request sống lâu. Spec không quy định transport; thực tế hay dùng WebSocket hoặc SSE. Mỗi subscription operation chỉ được có **đúng một** root field.
+- `!` means non-null; `[Comment!]!` is a non-null list of non-null elements.
+- Three **root types** correspond to three kinds of **operation**:
+  - **query**: read data;
+  - **mutation**: change data. The GraphQL docs state that root fields of a mutation are executed **serially**, because they have side effects;
+  - **subscription**: receive real-time updates over a long-lived request. The spec doesn't mandate a transport; in practice WebSocket or SSE is common. Each subscription operation may have **exactly one** root field.
 
-Client hỏi đúng màn hình trên bằng một query:
+The client asks for exactly that screen with one query:
 
 ```graphql
 query PostScreen($id: ID!) {
@@ -70,9 +70,9 @@ query PostScreen($id: ID!) {
 }
 ```
 
-## Cơ chế: resolver, mỗi field là một hàm
+## The mechanism: resolvers, one function per field
 
-Server không "chạy query" như database. Nó đi theo cây của query, và **mỗi field của mỗi type được gắn một hàm resolver**. Resolver nhận 4 tham số: `obj` (object cha, kết quả của field phía trên), `args` (tham số của field), `context` (dùng chung cho cả request: user đang đăng nhập, kết nối DB), `info` (thông tin về query và schema).
+The server doesn't "run the query" the way a database does. It walks the tree of the query, and **every field of every type has a resolver function attached**. A resolver receives 4 arguments: `obj` (the parent object, i.e. the result of the field above), `args` (the field's arguments), `context` (shared by the whole request: the logged-in user, the DB connection), and `info` (information about the query and schema).
 
 ```js
 const resolvers = {
@@ -83,11 +83,11 @@ const resolvers = {
     author: (post, args, ctx) => ctx.db.users.findById(post.authorId),
     comments: (post, args, ctx) => ctx.db.comments.lastOf(post.id, args.last),
   },
-  // Post.title không cần resolver: thư viện tự đọc property cùng tên (trivial resolver)
+  // Post.title needs no resolver: the library reads the property of the same name (trivial resolver)
 };
 ```
 
-Thứ tự thực thi cho query trên:
+Execution order for the query above:
 
 ```mermaid
 flowchart TD
@@ -99,47 +99,47 @@ flowchart TD
   C --> B["Comment.body x3 - trivial"]
 ```
 
-Field trả về object thì tiếp tục đi xuống các field con; field trả về **scalar** (String, Int…) hay enum thì dừng. Mọi query luôn kết thúc ở scalar hoặc enum. Các field anh em như `author` và `comments` có thể chạy đồng thời.
+A field that returns an object continues down into its child fields; a field that returns a **scalar** (String, Int…) or an enum stops. Every query always ends at scalars or enums. Sibling fields such as `author` and `comments` can run concurrently.
 
-## Hệ quả 1: N+1 nằm ngay trong resolver
+## Consequence 1: N+1 lives right inside the resolvers
 
-Giờ query trang danh sách: `posts(first: 50) { title author { name } }`. Resolver `Query.posts` chạy 1 câu SQL lấy 50 bài. Rồi `Post.author` được gọi **50 lần**, mỗi lần một `SELECT ... FROM users WHERE id = ?`: tổng **51** câu. Đây chính là [[be-014-n1-problem|N+1 problem]], và GraphQL dễ gặp hơn REST vì mỗi resolver chỉ nhìn thấy *một* object cha, không biết 49 lời gọi anh em.
+Now take a list page query: `posts(first: 50) { title author { name } }`. The `Query.posts` resolver runs 1 SQL statement to fetch 50 posts. Then `Post.author` is called **50 times**, each running `SELECT ... FROM users WHERE id = ?`: **51** statements in total. This is exactly the [[be-014-n1-problem|N+1 problem]], and GraphQL hits it more easily than REST because each resolver only sees *one* parent object and knows nothing about its 49 sibling calls.
 
-Cách sửa phổ biến là **batching** bằng **DataLoader**: resolver không query ngay mà gọi `loader.load(authorId)`. DataLoader gom mọi key được yêu cầu trong cùng một lượt thực thi (README gọi là "single frame of execution"), rồi gọi **một** hàm batch với cả danh sách key:
+The common fix is **batching** with **DataLoader**: instead of querying right away, the resolver calls `loader.load(authorId)`. DataLoader collects every key requested within the same tick of execution (the README calls it a "single frame of execution"), then calls **one** batch function with the whole list of keys:
 
 ```js
 const userLoader = new DataLoader(async (ids) => {
   const rows = await db.query("SELECT * FROM users WHERE id = ANY($1)", [ids]);
-  return ids.map((id) => rows.find((u) => u.id === id)); // đúng thứ tự ids
+  return ids.map((id) => rows.find((u) => u.id === id)); // same order as ids
 });
 
-// trong resolver:
+// in the resolver:
 author: (post) => userLoader.load(post.authorId)
 ```
 
-51 câu thành 2 câu. Hàm batch phải trả về mảng **cùng độ dài và cùng thứ tự** với mảng key. DataLoader còn cache theo key, nên tạo loader **mới cho mỗi request** (đặt trong `context`) để user này không thấy dữ liệu cache của user khác.
+51 statements become 2. The batch function must return an array of **the same length and the same order** as the key array. DataLoader also caches by key, so create a **new loader per request** (put it in `context`) so one user never sees another user's cached data.
 
-## Hệ quả 2: cache HTTP khó hơn
+## Consequence 2: HTTP caching gets harder
 
-Với REST, **URL là khoá cache**: `GET /posts/7` cache ở trình duyệt, CDN, reverse proxy. GraphQL thường dồn mọi thứ vào `POST /graphql` với query nằm trong body; POST mặc định không được cache, và một URL chứa vô số dạng query khác nhau.
+With REST, **the URL is the cache key**: `GET /posts/7` can be cached by the browser, a CDN, a reverse proxy. GraphQL usually funnels everything into `POST /graphql` with the query in the body; POST is not cached by default, and one URL covers countless different query shapes.
 
-Các cách bù:
+Ways to compensate:
 
-- **GET cho query**: spec GraphQL over HTTP cho phép GET với query trong query string, và cấm dùng GET cho mutation (server phải trả 4xx, khuyến nghị 405 Method Not Allowed). Query dài có thể vượt giới hạn URL, nên dùng **persisted queries**: client gửi *hash* của query, server tra hash ra query đã lưu.
-- **Cache ở client theo object**: mỗi object có một `id` duy nhất toàn cục (hay `__typename` + `id`), client (Apollo, Relay…) chuẩn hoá response thành bảng `id → object`.
+- **GET for queries**: the GraphQL over HTTP spec allows GET with the query in the query string, and forbids GET for mutations (the server must respond with 4xx; 405 Method Not Allowed is recommended). Long queries can exceed URL limits, so use **persisted queries**: the client sends a *hash* of the query and the server looks up the stored query by that hash.
+- **Client-side caching by object**: each object has a globally unique `id` (or `__typename` + `id`), and the client (Apollo, Relay…) normalizes responses into an `id → object` table.
 
-## Hệ quả 3: lỗi và chi phí query
+## Consequence 3: errors and query cost
 
-- Lỗi khi thực thi một field (ví dụ service con timeout) không làm hỏng cả response: field đó thành `null`, lỗi nằm trong mảng `errors`. Spec GraphQL over HTTP (bản September 2026) coi đây là *partial success*: **không** dùng 4xx/5xx; chỉ có `data` thì 200, có cả `data` lẫn `errors` thì khuyến nghị mã **294** (client không biết mã này phải coi như 200). Nhiều server hiện vẫn trả **200** cho cả hai trường hợp (tuỳ thư viện/phiên bản). Hệ quả: monitoring chỉ nhìn 5xx sẽ bỏ sót lỗi; phải đọc `errors` hoặc đếm 294.
-- Lỗi *trước* khi thực thi (query sai cú pháp, không qua validation, biến sai kiểu) thì không có `data`; spec yêu cầu 4xx/5xx, ví dụ 400 khi không parse được, 422 khi không qua validation.
-- Client tự chọn hình dạng query, nên có thể gửi query lồng rất sâu (`friends { friends { friends ... } } }`) làm quá tải DB. Cần **demand control**: phân trang mọi list, giới hạn độ sâu/độ rộng, phân tích độ phức tạp query, rate limit.
+- An error while executing one field (e.g. a downstream service times out) doesn't break the whole response: that field becomes `null` and the error goes into the `errors` array. The GraphQL over HTTP spec (September 2026 edition) treats this as *partial success*: **don't** use 4xx/5xx; with only `data` it's 200, and with both `data` and `errors` the recommended code is **294** (a client that doesn't know this code must treat it as 200). Many servers still return **200** in both cases (depends on library/version). Consequence: monitoring that only watches 5xx will miss errors; you must read `errors` or count 294s.
+- An error *before* execution (syntax error, failed validation, wrongly typed variable) produces no `data`; the spec requires 4xx/5xx, e.g. 400 when the request can't be parsed and 422 when it fails validation.
+- The client chooses the query shape, so it can send very deeply nested queries (`friends { friends { friends { ... } } }`) that overload the DB. You need **demand control**: paginate every list, limit depth/breadth, analyze query complexity, rate limit.
 
-## Khi nào dùng, khi nào không
+## When to use it, when not
 
-- **Hợp**: nhiều client (web, mobile, đối tác) cần dữ liệu khác nhau từ cùng một đồ thị dữ liệu; một lớp gom nhiều backend; UI thay đổi nhanh.
-- **Kém hợp**: API đơn giản kiểu CRUD với một client; nơi cache HTTP/CDN là trọng tâm; upload file lớn; team chưa sẵn sàng lo DataLoader, giới hạn độ sâu và monitoring lỗi trong body.
+- **Good fit**: many clients (web, mobile, partners) needing different data from the same data graph; a layer that aggregates many backends; a fast-changing UI.
+- **Poor fit**: a simple CRUD API with one client; places where HTTP/CDN caching is central; large file uploads; a team not ready to handle DataLoader, depth limits and monitoring of errors inside the body.
 
-## Ví dụ chạy được
+## Runnable example
 
 ```bash
 curl -s -X POST https://example.com/graphql \
@@ -147,7 +147,7 @@ curl -s -X POST https://example.com/graphql \
   -d '{"query":"query PostScreen($id: ID!) { post(id: $id) { title author { name } } }","variables":{"id":"7"}}'
 ```
 
-Response minh hoạ (một field lỗi; nhiều server trả 200, spec 2026 khuyến nghị 294):
+Illustrative response (one field failed; many servers return 200, the 2026 spec recommends 294):
 
 ```json
 {
@@ -156,15 +156,15 @@ Response minh hoạ (một field lỗi; nhiều server trả 200, spec 2026 khuy
 }
 ```
 
-(Trong schema trên `author` là `User!`, nên trên thực tế `null` sẽ lan lên làm cả `post` thành `null`; ví dụ minh hoạ giả định `author` nullable.)
+(In the schema above `author` is `User!`, so in reality the `null` would propagate up and turn the whole `post` into `null`; the example assumes `author` is nullable.)
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- Schema có kiểu + một endpoint; client chọn đúng field cần.
-- Mỗi field là một resolver `(obj, args, context, info)`; thực thi đi theo cây query tới scalar.
-- Resolver chỉ thấy một object cha ⇒ N+1; sửa bằng DataLoader (batch + cache theo request).
-- Cache HTTP theo URL khó ⇒ GET + persisted queries, cache client theo `id`.
-- Lỗi field trả 2xx (200, hoặc 294 theo spec 2026), lỗi nằm trong `errors`; cần giới hạn độ sâu/độ phức tạp.
+- A typed schema + a single endpoint; the client picks exactly the fields it needs.
+- Each field is a resolver `(obj, args, context, info)`; execution walks the query tree down to scalars.
+- A resolver sees only one parent object ⇒ N+1; fix it with DataLoader (batching + per-request cache).
+- URL-based HTTP caching is hard ⇒ GET + persisted queries, client-side cache by `id`.
+- Field errors return 2xx (200, or 294 per the 2026 spec) with errors in `errors`; you need depth/complexity limits.
 
 ## Roadmap.sh
 

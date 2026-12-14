@@ -1,92 +1,92 @@
 cards:
   - id: be-013-c01
     kind: qa
-    front: "Công cụ migration (Rails, Flyway…) làm sao biết migration nào cần chạy trên một database cụ thể?"
-    back: "Nó so danh sách file trong repo với **bảng ghi sổ trong chính database** (`schema_migrations`, `flyway_schema_history`), chạy các version **chưa có** theo thứ tự rồi ghi version vào bảng."
+    front: "How does a migration tool (Rails, Flyway…) know which migrations to run on a particular database?"
+    back: "It compares the files in the repo with a **ledger table inside that database** (`schema_migrations`, `flyway_schema_history`), runs the versions **not yet recorded** in order, then records each version in the table."
   - id: be-013-c02
     kind: qa
-    front: "Vì sao không nên sửa một file migration đã chạy trên staging/production?"
-    back: "Bảng ghi sổ đã ghi **version** đó là đã chạy, nên bản sửa **không bao giờ chạy lại** ở đó ⇒ các database lệch nhau. Muốn đổi thì viết **migration mới**."
-    extra: "Flyway còn tính lại checksum của file đã áp và báo lỗi nếu file bị sửa."
+    front: "Why shouldn't you edit a migration file that has already run on staging/production?"
+    back: "The ledger table already records that **version** as run, so the edited version **will never run again** there ⇒ databases drift apart. To change something, write a **new migration**."
+    extra: "Flyway also recomputes the checksum of applied files and errors if a file was changed."
   - id: be-013-c03
     kind: qa
-    front: "Migration có `DROP COLUMN` thì `down` có hoàn tác được không?"
-    back: "Chỉ tạo lại được **cột rỗng**, dữ liệu đã mất; nên khai báo migration là **irreversible** (Rails: `ActiveRecord::IrreversibleMigration`)."
-    extra: "Ở production người ta thường sửa lỗi bằng một migration mới đi tới thay vì chạy down."
+    front: "Can the `down` of a migration containing `DROP COLUMN` undo it?"
+    back: "It can only recreate an **empty column**; the data is gone. Declare the migration **irreversible** (Rails: `ActiveRecord::IrreversibleMigration`)."
+    extra: "On production, people usually fix mistakes with a new forward migration instead of running down."
   - id: be-013-c04
     kind: qa
-    front: "Một migration 3 lệnh DDL lỗi ở lệnh thứ 3. Trên PostgreSQL và MySQL, 2 lệnh đầu ra sao?"
-    back: "**PostgreSQL** hỗ trợ DDL trong transaction nên cả migration được rollback; **MySQL** DDL gây **implicit commit** nên 2 lệnh đầu đã nằm lại, phải tự dọn."
+    front: "A migration with 3 DDL statements fails on the 3rd. On PostgreSQL and on MySQL, what happens to the first 2?"
+    back: "**PostgreSQL** supports DDL in transactions, so the whole migration is rolled back; **MySQL** DDL causes an **implicit commit**, so the first 2 stay applied and you must clean up yourself."
   - id: be-013-c05
     kind: qa
-    front: "Trên PostgreSQL, `ALTER TABLE` mặc định lấy lock gì, và nó có chặn `SELECT` không?"
-    back: "**ACCESS EXCLUSIVE**, xung đột với mọi mode kể cả ACCESS SHARE của `SELECT` ⇒ **chặn cả đọc** trong lúc giữ lock."
-    extra: "Một số dạng lấy lock nhẹ hơn, ví dụ `VALIDATE CONSTRAINT` chỉ lấy SHARE UPDATE EXCLUSIVE."
+    front: "On PostgreSQL, which lock does `ALTER TABLE` take by default, and does it block `SELECT`?"
+    back: "**ACCESS EXCLUSIVE**, which conflicts with every mode including the ACCESS SHARE taken by `SELECT` ⇒ it **blocks reads too** while held."
+    extra: "Some forms take a lighter lock, e.g. `VALIDATE CONSTRAINT` only takes SHARE UPDATE EXCLUSIVE."
   - id: be-013-c06
     kind: qa
-    front: "Trên PostgreSQL, `ADD COLUMN` với default nào thì nhanh, default nào thì phải rewrite cả bảng?"
-    back: "Default **non-volatile** (hằng số, hoặc hàm như `now()`) chỉ lưu vào metadata ⇒ nhanh; default **volatile** như `clock_timestamp()` ⇒ **rewrite** toàn bảng và index."
-    extra: "Theo tài liệu PostgreSQL 19. Đổi kiểu cột (`ALTER COLUMN ... TYPE`) cũng thường rewrite."
+    front: "On PostgreSQL, with which kind of default is `ADD COLUMN` fast, and with which must it rewrite the whole table?"
+    back: "A **non-volatile** default (a constant, or a function like `now()`) is just stored in metadata ⇒ fast; a **volatile** default like `clock_timestamp()` ⇒ **rewrites** the whole table and indexes."
+    extra: "Per the PostgreSQL 19 docs. Changing a column type (`ALTER COLUMN ... TYPE`) also usually rewrites."
   - id: be-013-c07
     kind: cloze
-    front: "PostgreSQL: đặt {{c1::`lock_timeout`}} trước khi chạy migration để lệnh DDL bị huỷ thay vì chờ lock vô hạn sau một transaction dài."
-    back: "`lock_timeout`: mặc định 0 (tắt); ALTER chờ lock thì chặn luôn các query đến sau nó, nên đặt vài giây rồi retry."
+    front: "PostgreSQL: set {{c1::`lock_timeout`}} before running a migration so a DDL statement gets canceled instead of waiting forever for a lock behind a long transaction."
+    back: "`lock_timeout`: defaults to 0 (disabled); an ALTER waiting for a lock also blocks the queries that arrive after it, so set a few seconds and retry."
   - id: be-013-c08
     kind: qa
-    front: "MySQL: session 1 có transaction mở đã đọc bảng `t1`, session 2 chạy `ALTER TABLE t1`. Một `SELECT` mới từ session 3 thì sao?"
-    back: "**Bị chặn**: yêu cầu **exclusive metadata lock** đang chờ của `ALTER TABLE` chặn mọi transaction đến sau (`Waiting for table metadata lock`)."
-    extra: "Kể cả online DDL (`ALGORITHM=INSTANT/INPLACE`) vẫn cần exclusive metadata lock trong chốc lát."
+    front: "MySQL: session 1 has an open transaction that read table `t1`; session 2 runs `ALTER TABLE t1`. What happens to a new `SELECT` from session 3?"
+    back: "**It's blocked**: the `ALTER TABLE`'s pending **exclusive metadata lock** request blocks every transaction that arrives after it (`Waiting for table metadata lock`)."
+    extra: "Even online DDL (`ALGORITHM=INSTANT/INPLACE`) needs an exclusive metadata lock briefly."
   - id: be-013-c09
     kind: qa
-    front: "Vì sao `CREATE INDEX CONCURRENTLY` (PostgreSQL) an toàn hơn `CREATE INDEX` thường trên bảng lớn đang chạy?"
-    back: "`CREATE INDEX` thường **chặn ghi** suốt quá trình build; bản **CONCURRENTLY** không chặn insert/update/delete."
-    extra: "Đổi lại: scan bảng hai lần, chờ transaction cũ, không chạy trong transaction block, lỗi thì để lại index INVALID phải DROP rồi làm lại."
+    front: "Why is `CREATE INDEX CONCURRENTLY` (PostgreSQL) safer than a plain `CREATE INDEX` on a large live table?"
+    back: "A plain `CREATE INDEX` **blocks writes** for the whole build; the **CONCURRENTLY** version doesn't block inserts/updates/deletes."
+    extra: "The price: two table scans, waiting for old transactions, can't run inside a transaction block, and a failure leaves an INVALID index you must DROP and redo."
   - id: be-013-c10
     kind: qa
-    front: "Pattern expand – contract (parallel change) giải quyết vấn đề gì khi đổi schema?"
-    back: "Tách thay đổi phá vỡ tương thích thành **expand → migrate → contract** để **code cũ và code mới đều chạy được** trên schema ở mọi thời điểm của rolling deploy."
+    front: "What problem does the expand – contract (parallel change) pattern solve when changing a schema?"
+    back: "It splits a breaking change into **expand → migrate → contract** so that **both old and new code work** on the schema at every moment of a rolling deploy."
 
 questions:
   - id: be-013-q01
     kind: mcq
-    prompt: "Bảng `orders` 200 triệu dòng trên PostgreSQL, traffic liên tục. Migration nào ít rủi ro làm đứng hệ thống nhất?"
+    prompt: "A 200-million-row `orders` table on PostgreSQL with continuous traffic. Which migration has the lowest risk of freezing the system?"
     choices:
-      - "`ALTER TABLE orders ADD COLUMN note text` với `lock_timeout` đặt vài giây"
+      - "`ALTER TABLE orders ADD COLUMN note text` with `lock_timeout` set to a few seconds"
       - "`ALTER TABLE orders ALTER COLUMN amount TYPE numeric(20,4)`"
-      - "`CREATE INDEX idx_orders_user ON orders (user_id)` không có CONCURRENTLY"
+      - "`CREATE INDEX idx_orders_user ON orders (user_id)` without CONCURRENTLY"
       - "`ALTER TABLE orders ADD COLUMN created_at timestamptz DEFAULT clock_timestamp()`"
     answerIndex: 0
-    explanation: "Thêm cột không default chỉ sửa metadata, và `lock_timeout` đảm bảo nó không treo chờ lock. Đổi kiểu cột và default volatile đều rewrite cả bảng dưới ACCESS EXCLUSIVE; `CREATE INDEX` thường tuy vẫn cho đọc nhưng chặn ghi suốt quá trình build bảng 200 triệu dòng."
+    explanation: "Adding a column with no default only changes metadata, and `lock_timeout` ensures it won't hang waiting for the lock. Changing a column type and a volatile default both rewrite the whole table under ACCESS EXCLUSIVE; a plain `CREATE INDEX` still allows reads but blocks writes for the entire build of a 200-million-row table."
     relatedCards: [be-013-c06, be-013-c07, be-013-c09]
   - id: be-013-q02
     kind: mcq
-    prompt: "Dev sửa file `V7__add_status.sql` đã chạy trên production (thêm một index), rồi chạy migrate. Với Flyway, điều gì xảy ra?"
+    prompt: "A dev edits `V7__add_status.sql`, which already ran on production (adding an index), then runs migrate. With Flyway, what happens?"
     choices:
-      - "Flyway phát hiện checksum file đã áp bị đổi và báo lỗi"
-      - "Flyway chạy lại V7 với nội dung mới"
-      - "Flyway chỉ chạy phần mới thêm vào của V7"
-      - "Flyway bỏ qua V7 trong im lặng và production nhận index mới ở lần deploy sau"
+      - "Flyway detects that the applied file's checksum changed and errors"
+      - "Flyway re-runs V7 with the new content"
+      - "Flyway runs only the newly added part of V7"
+      - "Flyway silently skips V7, and production gets the new index on the next deploy"
     answerIndex: 0
-    explanation: "Flyway lưu checksum của mọi migration đã áp trong `flyway_schema_history` và kiểm tra lại mỗi lần chạy. Công cụ không chạy lại version đã ghi sổ, nên ý 'chạy lại V7' sai; cách đúng là thêm `V8__...`."
+    explanation: "Flyway stores the checksum of every applied migration in `flyway_schema_history` and re-validates on each run. The tool never re-runs a recorded version, so 're-runs V7' is wrong; the right approach is to add `V8__...`."
     relatedCards: [be-013-c01, be-013-c02]
   - id: be-013-q03
     kind: mcq
-    prompt: "Trên MySQL 8.4, migration `ALTER TABLE t1 ADD COLUMN x INT, ALGORITHM=INSTANT` vốn chỉ đổi metadata, nhưng production lại bị đứng mọi query vào `t1` vài phút. Nguyên nhân hợp lý nhất?"
+    prompt: "On MySQL 8.4, the migration `ALTER TABLE t1 ADD COLUMN x INT, ALGORITHM=INSTANT` only changes metadata, yet production saw every query on `t1` hang for a few minutes. What's the most plausible cause?"
     choices:
-      - "Transaction dài giữ metadata lock; ALTER chờ và chặn query sau"
-      - "INSTANT thực ra vẫn âm thầm copy toàn bộ bảng sang bảng mới"
-      - "Thêm cột INT luôn buộc InnoDB rebuild lại clustered index"
-      - "InnoDB khoá lần lượt từng dòng của `t1` trong lúc thêm cột"
+      - "A long transaction held a metadata lock; the ALTER waited and blocked later queries"
+      - "INSTANT actually still silently copies the whole table into a new one"
+      - "Adding an INT column always forces InnoDB to rebuild the clustered index"
+      - "InnoDB locks each row of `t1` in turn while adding the column"
     answerIndex: 0
-    explanation: "Online DDL vẫn cần exclusive metadata lock trong chốc lát; khi phải chờ một transaction dài, yêu cầu lock đang chờ đó chặn mọi transaction đến sau. INSTANT chỉ sửa metadata, không copy bảng."
+    explanation: "Online DDL still needs an exclusive metadata lock briefly; when it has to wait for a long transaction, that pending lock request blocks every transaction arriving after it. INSTANT only changes metadata; it doesn't copy the table."
     relatedCards: [be-013-c08]
   - id: be-013-q04
     kind: free
-    prompt: "Bạn cần đổi tên cột `users.name` thành `full_name` trên hệ thống chạy rolling deploy, không được downtime. Hãy mô tả kế hoạch migration và giải thích vì sao không làm một lệnh `RENAME COLUMN`."
-    modelAnswer: "Một lệnh RENAME làm code cũ, vẫn chạy trên các instance chưa deploy xong, lỗi ngay khi nó query cột `name`: code cũ và schema mới không tương thích. Dùng expand – contract. Expand: migration thêm cột `full_name` (thao tác metadata nhanh, đặt lock_timeout), deploy code ghi cả hai cột nhưng vẫn đọc `name`. Migrate: backfill `full_name` từ `name` theo từng lô nhỏ để không giữ lock lâu, rồi deploy code đọc `full_name`. Contract: khi chắc chắn không còn code nào dùng `name`, migration xoá cột cũ. Ở mọi thời điểm cả phiên bản code cũ và mới đều chạy được trên schema hiện tại."
+    prompt: "You need to rename column `users.name` to `full_name` on a system with rolling deploys and no downtime allowed. Describe the migration plan and explain why you wouldn't use a single `RENAME COLUMN`."
+    modelAnswer: "A single RENAME breaks old code, which is still running on instances that haven't been redeployed yet, the moment it queries the `name` column: old code and the new schema are incompatible. Use expand – contract. Expand: a migration adds the `full_name` column (a fast metadata operation, with lock_timeout set), and you deploy code that writes both columns but still reads `name`. Migrate: backfill `full_name` from `name` in small batches so no lock is held for long, then deploy code that reads `full_name`. Contract: once you're sure no code uses `name` anymore, a migration drops the old column. At every moment, both the old and the new code version work on the current schema."
     rubric:
-      - "Giải thích được RENAME phá vỡ code cũ còn chạy trong rolling deploy (code và schema không tương thích)"
-      - "Nêu được pha expand: thêm cột mới cạnh cột cũ, code ghi cả hai"
-      - "Nêu được pha migrate: backfill theo lô nhỏ rồi chuyển code sang đọc cột mới"
-      - "Nêu được pha contract: chỉ xoá cột cũ khi không còn code nào dùng"
+      - "Explains that RENAME breaks old code still running during a rolling deploy (code and schema incompatible)"
+      - "Describes the expand phase: add the new column next to the old one, code writes both"
+      - "Describes the migrate phase: backfill in small batches, then switch code to read the new column"
+      - "Describes the contract phase: drop the old column only once no code uses it"
     relatedCards: [be-013-c10, be-013-c05]

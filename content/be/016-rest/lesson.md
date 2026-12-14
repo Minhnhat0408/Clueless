@@ -1,7 +1,7 @@
 ---
 id: be-016-rest
 domain: be
-title: "REST: các ràng buộc của Fielding và HTTP thật"
+title: "REST: Fielding's constraints and real-world HTTP"
 order: 16
 section: APIs
 roadmap: https://roadmap.sh/backend
@@ -13,16 +13,16 @@ sources:
   - https://www.rfc-editor.org/rfc/rfc5789.html
   - https://www.rfc-editor.org/rfc/rfc6585.html#section-4
 preQuestions:
-  - "Gửi `DELETE /orders/7` hai lần: lần đầu 200, lần hai 404. Theo chuẩn HTTP, `DELETE` có còn được gọi là idempotent không?"
-  - "Một API dùng JSON qua HTTP, URL đẹp kiểu `/users/42`, nhưng client phải đọc tài liệu để biết mọi URL. Theo người đặt ra REST, đó có phải REST API không?"
+  - "You send `DELETE /orders/7` twice: the first returns 200, the second 404. By the HTTP standard, is `DELETE` still called idempotent?"
+  - "An API uses JSON over HTTP with nice URLs like `/users/42`, but clients must read the docs to learn every URL. According to the person who defined REST, is that a REST API?"
 ---
-# REST: các ràng buộc của Fielding và HTTP thật
+# REST: Fielding's constraints and real-world HTTP
 
-## Vấn đề: "REST" đã bị dùng cho mọi thứ
+## The problem: "REST" has been stretched to mean everything
 
-Hầu hết dev gọi bất kỳ API nào trả JSON qua HTTP là "REST API". Nhưng REST có định nghĩa gốc: chương 5 luận án tiến sĩ của **Roy Fielding** (2000), người cũng đồng tác giả các đặc tả HTTP. Fielding mô tả REST là một **architectural style** (phong cách kiến trúc): không phải giao thức hay thư viện, mà là một **tập ràng buộc**. Ông xây REST bằng cách bắt đầu từ "null style" (không ràng buộc gì) rồi **thêm dần từng ràng buộc**, mỗi ràng buộc mang lại một tính chất và trả một cái giá. Hiểu các ràng buộc thì hiểu vì sao HTTP và web được thiết kế như vậy.
+Most developers call any API that returns JSON over HTTP a "REST API". But REST has an original definition: chapter 5 of **Roy Fielding**'s PhD dissertation (2000); Fielding also co-authored the HTTP specifications. He describes REST as an **architectural style**: not a protocol or a library but a **set of constraints**. He builds REST by starting from the "null style" (no constraints at all) and then **adding constraints one at a time**, each bringing a property and costing something. Understand the constraints and you understand why HTTP and the web were designed the way they are.
 
-## Sáu ràng buộc
+## The six constraints
 
 ```mermaid
 flowchart TD
@@ -34,83 +34,83 @@ flowchart TD
   LS --> COD["Code-on-demand, optional"]
 ```
 
-1. **Client-server**: tách giao diện người dùng khỏi lưu trữ dữ liệu (separation of concerns). Lợi: hai bên tiến hoá độc lập; một server phục vụ web, mobile, CLI.
-2. **Stateless**: theo Fielding, mỗi request từ client tới server phải chứa **mọi thông tin cần để hiểu request đó**; server không giữ ngữ cảnh. "Session state is therefore kept entirely on the client." Lợi: **visibility** (nhìn một request là hiểu nó), **reliability** (dễ phục hồi khi lỗi), **scalability** (request nào cũng gửi được tới instance nào). Giá: dữ liệu lặp lại trong mọi request, ví dụ token gửi kèm mỗi lần. Lưu ý: stateless nói về *trạng thái phiên giữa các request*, không phải "server không có database".
-3. **Cache**: dữ liệu trong response phải được đánh dấu, ngầm hay rõ, là **cacheable hay không**. Lợi: bớt hẳn một số tương tác, giảm latency. Giá: cache có thể giảm reliability nếu dữ liệu cũ (stale) khác nhiều so với thực tế. HTTP hiện thực bằng `Cache-Control`, `ETag` (xem [[be-028-http-caching|bài HTTP Caching]]).
-4. **Uniform interface**: mọi thành phần nói chuyện qua **một giao diện chung**. Đây là ràng buộc trung tâm, gồm bốn ràng buộc con:
-   - **identification of resources**: mỗi resource có định danh (URI);
-   - **manipulation of resources through representations**: client thao tác resource bằng cách gửi/nhận *representation* của nó;
-   - **self-descriptive messages**: message tự mô tả đủ để xử lý (method, `Content-Type`, header cache…);
-   - **hypermedia as the engine of application state** (HATEOAS): client đi tiếp bằng link trong response.
-   Giá: Fielding viết thẳng là uniform interface **làm giảm hiệu quả**, vì thông tin truyền ở dạng chuẩn hoá chứ không tối ưu cho từng ứng dụng.
-5. **Layered system**: mỗi thành phần chỉ "thấy" lớp ngay cạnh nó. Nhờ vậy có thể chèn proxy, load balancer, shared cache, CDN vào giữa mà client không biết. Fielding nêu cả ví dụ: intermediary dùng để load balancing, shared cache ở biên tổ chức.
-6. **Code-on-demand**: server gửi code (script) cho client chạy. Fielding ghi đây là ràng buộc **tuỳ chọn** vì nó làm giảm visibility.
+1. **Client-server**: separate the user interface from data storage (separation of concerns). Benefit: the two sides evolve independently; one server serves web, mobile and CLI.
+2. **Stateless**: per Fielding, each request from client to server must contain **all the information necessary to understand the request**; the server keeps no context. "Session state is therefore kept entirely on the client." Benefits: **visibility** (one look at a request tells you what it is), **reliability** (easier recovery from failures), **scalability** (any request can go to any instance). Cost: data repeated in every request, e.g. a token sent each time. Note: stateless is about *session state between requests*, not "the server has no database".
+3. **Cache**: data in a response must be labeled, implicitly or explicitly, as **cacheable or not**. Benefit: some interactions are eliminated entirely, lowering latency. Cost: caching can reduce reliability if stale data differs significantly from reality. HTTP implements it with `Cache-Control` and `ETag` (see [[be-028-http-caching|the HTTP Caching lesson]]).
+4. **Uniform interface**: all components talk through **one common interface**. This is the central constraint, made of four sub-constraints:
+   - **identification of resources**: each resource has an identifier (a URI);
+   - **manipulation of resources through representations**: the client acts on a resource by sending/receiving a *representation* of it;
+   - **self-descriptive messages**: a message describes itself well enough to be processed (method, `Content-Type`, cache headers…);
+   - **hypermedia as the engine of application state** (HATEOAS): the client moves on by following links in responses.
+   Cost: Fielding states plainly that a uniform interface **degrades efficiency**, since information is transferred in a standardized form rather than one tailored to each application.
+5. **Layered system**: each component only "sees" the layer immediately next to it. That makes it possible to insert proxies, load balancers, shared caches and CDNs in between without the client knowing. Fielding gives examples himself: intermediaries used for load balancing, shared caches at organizational boundaries.
+6. **Code-on-demand**: the server sends code (scripts) for the client to run. Fielding lists this as an **optional** constraint because it reduces visibility.
 
-Đáng chú ý: chương 5 nói REST **không gắn với một giao thức cụ thể**, và chỉ nhắc tên đúng một method HTTP là `GET`. Ngữ nghĩa của các method (safe, idempotent) đến từ đặc tả HTTP, cụ thể là RFC 9110.
+Worth noting: chapter 5 says REST is **not tied to any particular protocol**, and it discusses the uniform interface using HTTP's `GET` (retrieving a representation of a resource) as its example, without defining the HTTP methods. The semantics of the methods (safe, idempotent) come from the HTTP specification, namely RFC 9110.
 
-## Resource, representation và URI
+## Resources, representations and URIs
 
-Định nghĩa của Fielding: **"Any information that can be named can be a resource"**: một tài liệu, một ảnh, "thời tiết hôm nay ở Hà Nội", một tập các resource khác. Resource là một **ánh xạ thay đổi theo thời gian** từ tên tới giá trị. Ví dụ của ông: "bản mới nhất tác giả thích" của một bài báo và "bản đăng trong kỷ yếu hội nghị X" là **hai resource khác nhau**, dù có lúc trỏ tới cùng nội dung.
+Fielding's definition: **"Any information that can be named can be a resource"**: a document, an image, "today's weather in Hanoi", a collection of other resources. A resource is a **mapping from a name to values that changes over time**. His example: "the author's preferred version" of a paper and "the version published in the proceedings of conference X" are **two different resources**, even if at some moment they point to the same content.
 
-**Representation** là thứ thật sự đi qua mạng: "một chuỗi byte, cộng metadata mô tả các byte đó". Cùng resource `/users/42` có thể có representation JSON, HTML hay CSV; `Content-Type` chính là metadata.
+A **representation** is what actually crosses the network: "a sequence of bytes, plus representation metadata to describe those bytes". The same resource `/users/42` can have a JSON, HTML or CSV representation; `Content-Type` is that metadata.
 
-Quy ước URI phổ biến (quy ước cộng đồng, không phải ràng buộc của Fielding):
+Common URI conventions (community conventions, not Fielding's constraints):
 
-- Danh từ, không động từ: `/orders/42`, không `/getOrder?id=42`. Động từ đã nằm ở method.
-- Collection và phần tử: `/orders` và `/orders/42`; quan hệ con: `/orders/42/items`.
-- Lọc, sắp xếp, phân trang bằng query string: `/orders?status=paid&page=2`.
+- Nouns, not verbs: `/orders/42`, not `/getOrder?id=42`. The verb is already in the method.
+- Collection and element: `/orders` and `/orders/42`; sub-relations: `/orders/42/items`.
+- Filtering, sorting, pagination via the query string: `/orders?status=paid&page=2`.
 
-## Method: safe và idempotent theo RFC 9110
+## Methods: safe and idempotent per RFC 9110
 
-- **Safe**: ngữ nghĩa *về cơ bản là chỉ đọc*: client không yêu cầu và không mong thay đổi trạng thái server. Server vẫn được ghi access log; điều quan trọng là client không yêu cầu side effect đó.
-- **Idempotent**: tác động *dự định* của nhiều request giống hệt nhau bằng của một request. Server vẫn có thể log từng request riêng.
+- **Safe**: semantics that are *essentially read-only*: the client doesn't request, and doesn't expect, any change of server state. The server may still write access logs; what matters is that the client didn't ask for that side effect.
+- **Idempotent**: the *intended* effect of multiple identical requests is the same as that of one. The server may still log each request separately.
 
-| Method | Ngữ nghĩa | Safe | Idempotent |
+| Method | Semantics | Safe | Idempotent |
 |---|---|---|---|
-| `GET` / `HEAD` | Lấy representation / chỉ lấy header | Có | Có |
-| `POST` | Resource tự xử lý theo ngữ nghĩa riêng: tạo mới, gửi form… | Không | Không |
-| `PUT` | **Tạo hoặc thay thế toàn bộ** state bằng representation gửi lên | Không | Có |
-| `DELETE` | Gỡ liên kết giữa URI và resource | Không | Có |
-| `PATCH` (RFC 5789) | Sửa một phần | Không | Không |
+| `GET` / `HEAD` | Retrieve a representation / only its headers | Yes | Yes |
+| `POST` | The resource processes it per its own semantics: create, submit a form… | No | No |
+| `PUT` | **Create or replace the entire** state with the enclosed representation | No | Yes |
+| `DELETE` | Remove the association between the URI and the resource | No | Yes |
+| `PATCH` (RFC 5789) | Partial modification | No | No |
 
-Trả lời câu hỏi đầu bài: `DELETE` hai lần cho 200 rồi 404 vẫn **idempotent**, vì idempotent nói về **trạng thái server**, không phải response. RFC 9110 còn quy định: `PUT` tạo mới thì **phải** trả 201, thay thế thì 200 hoặc 204. Còn `PATCH` có thể *được viết* cho idempotent, nhưng chuẩn không bảo đảm.
+Answer to the opening question: `DELETE` twice giving 200 then 404 is still **idempotent**, because idempotency is about **server state**, not the response. RFC 9110 also specifies: a `PUT` that creates **must** return 201, one that replaces returns 200 or 204. And `PATCH` *can be written* to be idempotent, but the standard doesn't guarantee it.
 
-## Status code: nói đúng chuyện gì đã xảy ra
+## Status codes: say exactly what happened
 
-Năm lớp: **1xx** thông tin, **2xx** thành công, **3xx** chuyển hướng, **4xx** lỗi phía client, **5xx** lỗi phía server. Những mã hay dùng và chi tiết hay bị quên:
+Five classes: **1xx** informational, **2xx** success, **3xx** redirection, **4xx** client error, **5xx** server error. The commonly used codes and the details people forget:
 
-- **201 Created**: resource chính được tạo nằm ở header `Location` (hoặc chính URI đích nếu không có `Location`). `POST` tạo resource **nên** trả 201 + `Location`.
-- **204 No Content**: thành công, không có body.
-- **400**: request sai cú pháp. **422 Unprocessable Content**: cú pháp đúng nhưng nội dung không xử lý được (validation).
-- **401 Unauthorized**: thiếu hoặc sai **xác thực**; server **phải** gửi `WWW-Authenticate`. **403 Forbidden**: server hiểu request nhưng **từ chối**; gửi lại với cùng credentials cũng vô ích.
-- **404**: không tìm thấy, **hoặc server không muốn tiết lộ** là resource tồn tại (hữu ích để giấu tài nguyên của người khác).
-- **405 Method Not Allowed**: phải kèm header `Allow` liệt kê method được hỗ trợ.
-- **409 Conflict**: xung đột với trạng thái hiện tại (ví dụ sửa trên bản cũ).
-- **429 Too Many Requests** (RFC 6585, không nằm trong RFC 9110): rate limit, có thể kèm `Retry-After`.
+- **201 Created**: the primary resource created is identified by the `Location` header (or by the target URI itself if there's no `Location`). A `POST` that creates a resource **should** return 201 + `Location`.
+- **204 No Content**: success, no body.
+- **400**: the request is malformed. **422 Unprocessable Content**: syntax is fine but the content can't be processed (validation).
+- **401 Unauthorized**: missing or invalid **authentication**; the server **must** send `WWW-Authenticate`. **403 Forbidden**: the server understood the request but **refuses** it; resending with the same credentials is pointless.
+- **404**: not found, **or the server doesn't want to reveal** that the resource exists (useful for hiding other people's resources).
+- **405 Method Not Allowed**: must include an `Allow` header listing the supported methods.
+- **409 Conflict**: conflicts with the resource's current state (e.g. editing an outdated version).
+- **429 Too Many Requests** (RFC 6585, not part of RFC 9110): rate limiting, may include `Retry-After`.
 
-## HATEOAS: lý thuyết và thực tế
+## HATEOAS: theory and practice
 
-Năm 2008 Fielding viết rằng ông bực vì người ta gọi *mọi* interface dựa trên HTTP là REST API, và đặt luật: một REST API phải **vào được mà không cần biết gì ngoài URI ban đầu**, **không được định nghĩa sẵn tên hay cấu trúc resource cố định**; nếu trạng thái ứng dụng không được dẫn dắt bằng hypertext thì **không thể là RESTful**. Như một trang web: bạn chỉ cần biết trang chủ, phần còn lại đi theo link.
+In 2008 Fielding wrote that he was frustrated by people calling *any* HTTP-based interface a REST API, and laid down rules: a REST API must be **enterable with no prior knowledge beyond the initial URI**, and **must not define fixed resource names or hierarchies**; if application state isn't driven by hypertext, it **cannot be RESTful**. Like a website: you only need to know the home page, and everything else is reached by following links.
 
-Theo định nghĩa đó, câu hỏi đầu bài có đáp án: API bắt client hard-code URL từ tài liệu **không** phải REST theo nghĩa của Fielding. Thực tế, phần lớn "REST API" là **HTTP API theo hướng resource**: dùng đúng method, status code, URI danh từ, nhưng client vẫn hard-code đường dẫn từ tài liệu hoặc spec OpenAPI (xem [[be-019-open-api-specs|bài OpenAPI]]). Vài API làm một phần: GitHub trả kèm URL template như `issues_url`. Biết khoảng cách này giúp bạn dùng từ chính xác, và hiểu GraphQL hay gRPC đánh đổi gì khi rời bỏ uniform interface (xem [[be-015-apis|bài API]]).
+By that definition, the opening question has an answer: an API that makes clients hard-code URLs from documentation is **not** REST in Fielding's sense. In practice, most "REST APIs" are **resource-oriented HTTP APIs**: correct methods, status codes, noun URIs, but clients still hard-code paths from the docs or an OpenAPI spec (see [[be-019-open-api-specs|the OpenAPI lesson]]). Some APIs do part of it: GitHub returns URL templates such as `issues_url`. Knowing this gap helps you use the terms precisely, and understand what GraphQL and gRPC trade away by leaving the uniform interface (see [[be-015-apis|the API lesson]]).
 
-## Thử bằng curl
+## Try it with curl
 
-Chạy được ngay với GitHub API (không cần token, có rate limit):
+Runs as-is against the GitHub API (no token needed, rate-limited):
 
 ```bash
-# GET: xem status, header cache và ETag
+# GET: look at the status, cache headers and ETag
 curl -sI https://api.github.com/repos/postgres/postgres
 
-# Conditional GET: gửi lại ETag, server trả 304 nếu không đổi
+# Conditional GET: send the ETag back, the server returns 304 if nothing changed
 ETAG=$(curl -sI https://api.github.com/repos/postgres/postgres | grep -i '^etag' | cut -d' ' -f2 | tr -d '\r')
 curl -si -H "If-None-Match: $ETAG" https://api.github.com/repos/postgres/postgres | head -1
 
-# Resource không tồn tại
-curl -si https://api.github.com/repos/postgres/khong-co-repo-nay | head -1
+# A resource that doesn't exist
+curl -si https://api.github.com/repos/postgres/no-such-repo | head -1
 ```
 
-Output (minh hoạ, chạy ngày 2026-12-12, đã rút gọn):
+Output (illustrative, run on 2026-12-12, trimmed):
 
 ```text
 HTTP/2 200
@@ -123,7 +123,7 @@ HTTP/2 304
 HTTP/2 404
 ```
 
-`cache-control` + `etag` + `304` chính là ràng buộc **cache**; `content-type` là **self-descriptive message**; `x-ratelimit-limit` báo trước giới hạn trước khi bạn chạm 429. Kiến thức HTTP nền: [[be-003-what-is-http|bài HTTP]].
+`cache-control` + `etag` + `304` is the **cache** constraint in action; `content-type` is a **self-descriptive message**; `x-ratelimit-limit` warns you of the limit before you hit a 429. HTTP background: [[be-003-what-is-http|the HTTP lesson]].
 
 ## Roadmap.sh
 

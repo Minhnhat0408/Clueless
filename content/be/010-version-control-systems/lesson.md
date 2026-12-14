@@ -1,7 +1,7 @@
 ---
 id: be-010-version-control-systems
 domain: be
-title: "Git từ bên trong: blob, tree, commit và con trỏ"
+title: "Git from the inside: blobs, trees, commits and pointers"
 order: 10
 section: Version Control Systems
 roadmap: https://roadmap.sh/backend
@@ -11,42 +11,42 @@ sources:
   - https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging
   - https://git-scm.com/book/en/v2/Git-Branching-Rebasing
 preQuestions:
-  - "Repo có 10.000 file, bạn sửa đúng 1 file rồi commit. Git lưu bản sao của 10.000 file, chỉ phần diff của 1 file, hay thứ gì khác?"
-  - "Bạn chạy `git branch feature` trên một repo nặng 2 GB. Git phải copy bao nhiêu dữ liệu: khoảng 2 GB, vài MB, hay khoảng 41 byte?"
+  - "A repo has 10,000 files. You change exactly 1 file and commit. Does Git store copies of all 10,000 files, only the diff of that 1 file, or something else?"
+  - "You run `git branch feature` on a 2 GB repo. How much data does Git have to copy: about 2 GB, a few MB, or about 41 bytes?"
 ---
-# Git từ bên trong: blob, tree, commit và con trỏ
+# Git from the inside: blobs, trees, commits and pointers
 
-## Vấn đề: lưu lịch sử của cả một thư mục
+## The problem: storing the history of a whole directory
 
-**Version control system (VCS)** là phần mềm ghi lại các trạng thái của một thư mục code theo thời gian, để bạn quay lại bản cũ, xem ai sửa gì, và cho nhiều người sửa song song rồi gộp lại. Git là VCS **phân tán** (distributed): mỗi máy clone về có *toàn bộ* lịch sử, không chỉ bản mới nhất.
+A **version control system (VCS)** records the states of a code directory over time, so you can go back to an old version, see who changed what, and let several people edit in parallel and then combine the work. Git is a **distributed** VCS: every clone has the *entire* history, not just the latest version.
 
-Nếu bạn dùng Git hằng ngày qua AI hay IDE, rất dễ coi nó là hộp đen: `add`, `commit`, `push`, gặp conflict thì hoảng. Thật ra bên dưới chỉ có **3 loại object** và **vài file text chứa con trỏ**. Hiểu hai thứ này là đoán được gần hết hành vi của Git.
+If you use Git daily through an AI tool or an IDE, it's easy to treat it as a black box: `add`, `commit`, `push`, and panic at a conflict. Underneath, though, there are just **3 kinds of object** and **a few text files holding pointers**. Understand those two things and you can predict almost everything Git does.
 
-## Cơ chế 1: Git là một kho key–value theo nội dung
+## Mechanism 1: Git is a content-addressed key–value store
 
-Pro Git gọi Git là **content-addressable filesystem**: bạn đưa vào một nội dung, Git trả về một **key** là mã băm **SHA-1** (40 ký tự hex) của chính nội dung đó. Cùng nội dung ⇒ cùng key, ở mọi máy.
+Pro Git calls Git a **content-addressable filesystem**: you hand it some content and Git gives back a **key**, the **SHA-1** hash (40 hex characters) of that very content. Same content ⇒ same key, on every machine.
 
-Cách tính key: Git ghép một **header** gồm *loại object*, dấu cách, *kích thước* (byte), một byte `\0`, rồi nối nội dung vào sau và băm SHA-1 cả chuỗi. Sau đó nội dung được nén bằng **zlib** và ghi vào `.git/objects/`, thư mục con là **2 ký tự đầu** của hash, tên file là **38 ký tự còn lại**. (Đó là cách lưu *ban đầu*, gọi là loose object. Về sau Git có thể gom nhiều object vào packfile để tiết kiệm chỗ, nhưng key không đổi.)
+How the key is computed: Git builds a **header** made of the *object type*, a space, the *size* (in bytes) and a `\0` byte, appends the content, and SHA-1 hashes the whole thing. The content is then compressed with **zlib** and written to `.git/objects/`, in a subdirectory named after the **first 2 characters** of the hash, with a file name made of the **remaining 38**. (That is the *initial* storage, called a loose object. Later Git may pack many objects into a packfile to save space, but the key doesn't change.)
 
-Bạn tự kiểm chứng được, kết quả giống hệt trên mọi máy:
+You can check this yourself; the result is identical on every machine:
 
 ```bash
 echo hello | git hash-object --stdin
 # ce013625030ba8dba906f756967f9e9ca394464a
 
-printf 'blob 6\0hello\n' | shasum      # "hello\n" dài 6 byte
+printf 'blob 6\0hello\n' | shasum      # "hello\n" is 6 bytes long
 # ce013625030ba8dba906f756967f9e9ca394464a  -
 ```
 
-Hai lệnh cho cùng một hash: `git hash-object` không làm gì bí ẩn, chỉ là SHA-1 của `"blob 6\0hello\n"`.
+Both commands give the same hash: `git hash-object` does nothing mysterious, it is just the SHA-1 of `"blob 6\0hello\n"`.
 
-## Cơ chế 2: ba loại object
+## Mechanism 2: three kinds of object
 
-- **Blob**: *nội dung* một file. Blob **không chứa tên file**. Hai file khác tên nhưng giống hệt nội dung dùng chung một blob.
-- **Tree**: tương ứng một *thư mục*. Mỗi dòng (entry) gồm **mode**, loại, hash và tên: `100644` file thường, `100755` file thực thi, `120000` symlink, `040000` thư mục con (một tree khác).
-- **Commit**: một *snapshot*. Nó trỏ tới **một tree gốc** (toàn bộ dự án tại thời điểm đó), trỏ tới **commit cha** (parent, có thể không có, một hoặc nhiều), kèm author, committer, timestamp và message.
+- **Blob**: the *content* of one file. A blob **does not contain the file name**. Two files with different names but identical content share one blob.
+- **Tree**: corresponds to a *directory*. Each line (entry) holds a **mode**, a type, a hash and a name: `100644` regular file, `100755` executable, `120000` symlink, `040000` subdirectory (another tree).
+- **Commit**: a *snapshot*. It points to **one root tree** (the whole project at that moment) and to its **parent commit(s)** (none, one or several), plus author, committer, timestamps and a message.
 
-Xem tận mắt bằng `git cat-file` (`-t` in loại object, `-p` in nội dung). Output dưới đây là minh hoạ: hash của tree và commit phụ thuộc tên, email, thời gian của bạn.
+See it for yourself with `git cat-file` (`-t` prints the object type, `-p` prints its content). The output below is illustrative: tree and commit hashes depend on your name, email and time.
 
 ```bash
 $ git cat-file -p HEAD
@@ -64,70 +64,70 @@ $ git cat-file -p ce01362
 hello
 ```
 
-**Commit là snapshot, không phải diff.** Vậy sửa 1 file trong repo 10.000 file thì sao? Git tạo **1 blob mới** cho file đó, **tree mới** cho các thư mục trên đường dẫn tới nó (vì một entry đã đổi hash), và 1 commit mới. Mọi file và thư mục còn lại giữ nguyên hash nên được **trỏ lại**, không copy. Diff mà `git log -p` hiện ra là được *tính lúc xem*, bằng cách so hai tree.
+**A commit is a snapshot, not a diff.** So what happens when you change 1 file in a 10,000-file repo? Git creates **1 new blob** for that file, **new trees** for the directories along its path (because one of their entries changed hash), and 1 new commit. Every other file and directory keeps its hash and is simply **pointed to again**, not copied. The diff that `git log -p` shows is *computed when you look*, by comparing two trees.
 
 ```mermaid
 flowchart LR
   C2["commit B"] -->|parent| C1["commit A"]
-  C1 --> T1["tree gốc v1"]
-  C2 --> T2["tree gốc v2"]
-  T1 --> BA["blob a.txt cũ"]
-  T2 --> BA2["blob a.txt mới"]
+  C1 --> T1["root tree v1"]
+  C2 --> T2["root tree v2"]
+  T1 --> BA["old a.txt blob"]
+  T2 --> BA2["new a.txt blob"]
   T1 --> S["tree src"]
   T2 --> S
 ```
 
-Ở hình trên, commit B chỉ sửa `a.txt`, nên tree `src` được dùng chung.
+In the diagram, commit B only changes `a.txt`, so the `src` tree is shared.
 
-## Cơ chế 3: branch, HEAD chỉ là con trỏ
+## Mechanism 3: branches and HEAD are just pointers
 
-Hash 40 ký tự khó nhớ, nên Git có **ref** (reference): một file text chứa hash, nằm trong `.git/refs/`.
+40-character hashes are hard to remember, so Git has **refs** (references): text files containing a hash, under `.git/refs/`.
 
-- **Branch** = một file trong `.git/refs/heads/`, chứa hash của commit *mới nhất* trên nhánh đó. Pro Git: branch là "a simple pointer or reference to the head of a line of work".
-- **HEAD** = file `.git/HEAD`. Thường nó là **symbolic ref**: chứa *tên* một branch chứ không chứa hash, ví dụ `ref: refs/heads/main`. Nó trả lời câu "commit tiếp theo sẽ gắn vào nhánh nào".
-- **Detached HEAD**: khi bạn checkout thẳng một commit, một tag hay một remote branch, `.git/HEAD` chứa *hash* thay vì tên branch. Commit mới lúc đó không thuộc nhánh nào.
-- **Tag** (lightweight) = ref trong `.git/refs/tags/`, giống branch nhưng **không bao giờ di chuyển**.
+- **Branch** = a file in `.git/refs/heads/` holding the hash of the *latest* commit on that branch. Pro Git: a branch is "a simple pointer or reference to the head of a line of work".
+- **HEAD** = the file `.git/HEAD`. Usually it is a **symbolic ref**: it holds the *name* of a branch rather than a hash, e.g. `ref: refs/heads/main`. It answers "which branch will the next commit attach to?".
+- **Detached HEAD**: when you check out a commit, a tag or a remote branch directly, `.git/HEAD` holds a *hash* instead of a branch name. New commits made then belong to no branch.
+- **Tag** (lightweight) = a ref in `.git/refs/tags/`, like a branch but it **never moves**.
 
 ```bash
 $ cat .git/HEAD
 ref: refs/heads/main
 $ cat .git/refs/heads/main
-3854ef7def3769925a8a72ac006cf20da7aee7ca      # minh hoạ
+3854ef7def3769925a8a72ac006cf20da7aee7ca      # illustrative
 ```
 
-Vì vậy `git branch feature` chỉ tạo một file chứa 40 ký tự hash cộng ký tự xuống dòng (41 byte), dù repo nặng bao nhiêu. Khi bạn commit trên `main`, Git ghi commit mới (parent = commit cũ) rồi **ghi đè hash trong file branch** mà HEAD đang trỏ tới. Branch "chạy theo" commit mới chỉ có vậy. (Sau `git gc` ref có thể được gom vào `.git/packed-refs`; Git 3.0 dự kiến đổi mặc định sang reftable và SHA-256 (64 ký tự hex) cho repo mới. Ý tưởng "branch = con trỏ" không đổi.)
+That's why `git branch feature` only creates a file containing a 40-character hash plus a newline (41 bytes), however big the repo is. When you commit on `main`, Git writes the new commit (parent = the old commit) and then **overwrites the hash in the branch file** HEAD points to. That's all it takes for a branch to "follow" new commits. (After `git gc`, refs may be packed into `.git/packed-refs`; Git 3.0 is expected to switch the default for new repos to reftable and SHA-256 (64 hex characters). The idea "branch = pointer" stays the same.)
 
-## Gộp nhánh: merge vs rebase
+## Combining branches: merge vs rebase
 
-Giả sử `main` và `feature` tách ra từ commit chung **base**, mỗi bên có commit riêng.
+Suppose `main` and `feature` split from a common commit **base**, and each side has its own commits.
 
-**Fast-forward.** Nếu `main` không có commit mới nào sau base, tức commit của `main` nằm trên đường lịch sử của `feature`, thì không có gì phải gộp: Git chỉ **dời con trỏ** `main` tới đầu `feature`.
+**Fast-forward.** If `main` has no new commits since base, i.e. `main`'s commit lies on `feature`'s line of history, there is nothing to combine: Git just **moves the `main` pointer** to the tip of `feature`.
 
-**Three-way merge.** Nếu hai bên đều có commit riêng, Git so **ba snapshot**: hai đầu nhánh và **common ancestor** (tổ tiên chung gần nhất). Phần nào chỉ một bên sửa so với ancestor thì lấy bên đó. Kết quả là một **merge commit** có **hai parent**.
+**Three-way merge.** If both sides have their own commits, Git compares **three snapshots**: the two branch tips and the **common ancestor** (the nearest shared ancestor). Whatever only one side changed relative to the ancestor is taken from that side. The result is a **merge commit** with **two parents**.
 
-**Rebase.** `git rebase main` (đang đứng ở `feature`) làm khác: tìm common ancestor, lấy diff của từng commit riêng của `feature`, **reset** `feature` về đầu `main`, rồi **áp lại từng diff**, tạo ra **commit mới** (hash mới, vì parent đã khác). Snapshot cuối cùng giống hệt cách merge, chỉ có *lịch sử* khác: thẳng một đường thay vì rẽ nhánh. Commit cũ bị bỏ lại.
+**Rebase.** `git rebase main` (while on `feature`) works differently: it finds the common ancestor, takes the diff of each of `feature`'s own commits, **resets** `feature` to the tip of `main`, then **replays each diff**, creating **new commits** (new hashes, because the parent changed). The final snapshot is identical to the merge; only the *history* differs: one straight line instead of a fork. The old commits are left behind.
 
 ```mermaid
 flowchart LR
   subgraph Merge
     A1["base"] --> M1["main: M"]
     A1 --> F1["feature: F"]
-    M1 --> MC["merge commit, 2 parent"]
+    M1 --> MC["merge commit, 2 parents"]
     F1 --> MC
   end
   subgraph Rebase
     A2["base"] --> M2["main: M"]
-    M2 --> F2["F' mới, hash mới"]
+    M2 --> F2["new F', new hash"]
   end
 ```
 
-(Mũi tên ở hình này đi theo thời gian, ngược chiều con trỏ `parent`.)
+(Arrows in this diagram follow time, the opposite direction of the `parent` pointers.)
 
-Quy tắc vàng của Pro Git: **đừng rebase commit đã tồn tại ngoài repo của bạn mà người khác có thể đã dựa vào**. Rebase thay commit cũ bằng commit mới; người đã kéo commit cũ về sẽ có hai phiên bản của cùng một thay đổi. Rebase commit local trước khi push để dọn lịch sử thì an toàn.
+Pro Git's golden rule: **do not rebase commits that exist outside your repository and that people may have based work on**. Rebase replaces old commits with new ones; anyone who already pulled the old commits ends up with two versions of the same change. Rebasing local commits before you push, to tidy history, is safe.
 
-## Conflict thật ra là gì
+## What a conflict really is
 
-**Merge conflict** xảy ra khi trong three-way merge, **cả hai bên đều sửa cùng một vùng của cùng một file**, và sửa khác nhau. Git không đoán được nên dừng lại, không tạo merge commit, và ghi cả hai phiên bản vào file:
+A **merge conflict** happens when, in a three-way merge, **both sides changed the same region of the same file**, in different ways. Git can't guess, so it stops, creates no merge commit, and writes both versions into the file:
 
 ```text
 hello
@@ -138,11 +138,11 @@ hi
 >>>>>>> feature
 ```
 
-Phần trên `=======` là bản của `HEAD` (nhánh bạn đang đứng), phần dưới là bản của nhánh đang gộp vào. Cách xử lý: sửa file thành nội dung đúng, xoá ba dòng đánh dấu, `git add` file đó (stage = đánh dấu đã giải quyết), rồi `git commit`. Rebase cũng có thể gặp conflict, ở từng commit được áp lại.
+Above `=======` is the `HEAD` version (the branch you're on); below is the version from the branch being merged in. To resolve: edit the file to the correct content, delete the three marker lines, `git add` the file (staging = marking it resolved), then `git commit`. Rebase can hit conflicts too, on each replayed commit.
 
-Hai bên sửa hai file khác nhau, hay hai vùng xa nhau của một file, thì **không** conflict. Conflict là chuyện của *cùng một chỗ*, không phải của *cùng một file*.
+If the two sides change two different files, or two distant regions of one file, there is **no** conflict. A conflict is about *the same spot*, not *the same file*.
 
-## Thử ngay (2 phút)
+## Try it now (2 minutes)
 
 ```bash
 mkdir demo && cd demo && git init -b main
@@ -151,18 +151,18 @@ git cat-file -p HEAD          # commit -> tree
 cat .git/HEAD .git/refs/heads/main
 git switch -c feature && echo hi >> a.txt && git commit -am second
 git switch main && echo yo >> a.txt && git commit -am third
-git merge feature             # CONFLICT: cùng sửa dòng 2 của a.txt
+git merge feature             # CONFLICT: both changed line 2 of a.txt
 ```
 
-## Tóm tắt để giải thích lại
+## Summary you should be able to explain back
 
-- Git lưu object theo SHA-1 của nội dung: blob (nội dung file), tree (thư mục), commit (tree gốc + parent + metadata).
-- Commit là snapshot; phần không đổi được trỏ lại chứ không copy; diff được tính khi xem.
-- Branch là file chứa hash; HEAD thường trỏ tới tên branch; tạo branch gần như miễn phí.
-- Merge giữ lịch sử rẽ nhánh (merge commit 2 parent); rebase viết lại commit thành đường thẳng, không rebase thứ đã chia sẻ.
-- Conflict = hai bên sửa khác nhau cùng một vùng so với common ancestor.
+- Git stores objects by the SHA-1 of their content: blob (file content), tree (directory), commit (root tree + parent + metadata).
+- A commit is a snapshot; unchanged parts are pointed to again, not copied; diffs are computed when viewed.
+- A branch is a file holding a hash; HEAD usually points to a branch name; creating a branch is nearly free.
+- Merge keeps forked history (a merge commit with 2 parents); rebase rewrites commits into a straight line, so don't rebase what's already shared.
+- Conflict = both sides changed the same region differently relative to the common ancestor.
 
-Bước tiếp theo: đưa repo lên server và làm việc nhóm qua pull request, xem [[be-011-repo-hosting-services|Repo hosting]].
+Next step: putting the repo on a server and working as a team through pull requests, see [[be-011-repo-hosting-services|Repo hosting]].
 
 ## Roadmap.sh
 

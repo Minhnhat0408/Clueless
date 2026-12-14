@@ -1,91 +1,91 @@
 cards:
   - id: be-012-c01
     kind: qa
-    front: "Bảng `orders` chép `customer_city` vào mỗi đơn. Khách có 500 đơn rồi chuyển nhà: điều gì có thể hỏng?"
-    back: "**Update anomaly**: phải sửa cả 500 dòng; sửa sót một dòng là database chứa hai sự thật trái ngược về cùng một khách."
-    extra: "Cách chữa: lưu city đúng một chỗ (bảng `customers`) và để `orders` trỏ tới bằng `customer_id`."
+    front: "The `orders` table copies `customer_city` into every order. A customer with 500 orders moves: what can go wrong?"
+    back: "An **update anomaly**: all 500 rows must be updated; miss one and the database holds two contradictory facts about the same customer."
+    extra: "The fix: store city in exactly one place (the `customers` table) and have `orders` point to it via `customer_id`."
   - id: be-012-c02
     kind: qa
-    front: "Trong PostgreSQL, khai báo `PRIMARY KEY` trên một cột kéo theo những gì?"
-    back: "Cột phải **unique và NOT NULL**, và PostgreSQL **tự tạo một unique B-tree index** trên cột đó."
+    front: "In PostgreSQL, what does declaring a `PRIMARY KEY` on a column entail?"
+    back: "The column must be **unique and NOT NULL**, and PostgreSQL **automatically creates a unique B-tree index** on it."
   - id: be-012-c03
     kind: qa
-    front: "Trong PostgreSQL, khai báo foreign key `orders.customer_id REFERENCES customers` có tự tạo index trên `orders.customer_id` không? Vì sao điều đó quan trọng?"
-    back: "**Không**. Thiếu index thì mỗi lần xoá/sửa một customer, database phải **scan cả bảng `orders`** để tìm dòng trỏ tới nó."
-    extra: "Cột được tham chiếu (`customers.id`) luôn có index vì là PK/unique; cột tham chiếu thì phải tự tạo."
+    front: "In PostgreSQL, does declaring the foreign key `orders.customer_id REFERENCES customers` automatically create an index on `orders.customer_id`? Why does it matter?"
+    back: "**No**. Without an index, every delete/update of a customer forces the database to **scan the whole `orders` table** to find rows pointing to it."
+    extra: "The referenced column (`customers.id`) always has an index because it's a PK/unique; the referencing column you must index yourself."
   - id: be-012-c04
     kind: qa
-    front: "Trong PostgreSQL, FK khai báo `ON DELETE RESTRICT` khác mặc định `NO ACTION` ở điểm nào?"
-    back: "Cả hai đều chặn xoá dòng cha còn dòng con, nhưng **NO ACTION cho phép hoãn kiểm tra tới cuối transaction**, còn RESTRICT báo lỗi ngay."
-    extra: "Việc hoãn chỉ xảy ra khi FK được khai báo `DEFERRABLE`; không thì NO ACTION cũng kiểm tra ở cuối mỗi câu lệnh."
+    front: "In PostgreSQL, how does an FK with `ON DELETE RESTRICT` differ from the default `NO ACTION`?"
+    back: "Both block deleting a parent that still has children, but **NO ACTION allows the check to be deferred to the end of the transaction**, while RESTRICT errors immediately."
+    extra: "Deferral only happens if the FK is declared `DEFERRABLE`; otherwise NO ACTION also checks at the end of each statement."
   - id: be-012-c05
     kind: qa
-    front: "Bảng `order_items` có khoá ghép `(order_id, product_id)` và cột `product_name`. Bảng vi phạm dạng chuẩn nào, vì sao?"
-    back: "**2NF**: `product_name` chỉ phụ thuộc **một phần** của khoá (`product_id`), gọi là partial dependency."
-    extra: "Chữa: tách `products(product_id, product_name)`. Câu nhớ của Kent: \"the key, the whole key, and nothing but the key\"."
+    front: "The `order_items` table has the composite key `(order_id, product_id)` and a `product_name` column. Which normal form does it violate, and why?"
+    back: "**2NF**: `product_name` depends on only **part** of the key (`product_id`), a partial dependency."
+    extra: "Fix: split out `products(product_id, product_name)`. Kent's mnemonic: \"the key, the whole key, and nothing but the key\"."
   - id: be-012-c06
     kind: qa
-    front: "Bảng `orders(order_id PK, customer_id, customer_city)` vi phạm dạng chuẩn nào, vì sao?"
-    back: "**3NF**: `customer_city` phụ thuộc `order_id` **qua trung gian** `customer_id` (transitive dependency); nó là sự thật về khách chứ không phải về đơn."
+    front: "Which normal form does `orders(order_id PK, customer_id, customer_city)` violate, and why?"
+    back: "**3NF**: `customer_city` depends on `order_id` **through** `customer_id` (a transitive dependency); it's a fact about the customer, not the order."
   - id: be-012-c07
     kind: qa
-    front: "`customers` có 3 dòng, 1 người chưa có order. `customers LEFT JOIN orders` khác `INNER JOIN` thế nào với người đó?"
-    back: "INNER JOIN **bỏ** người đó; LEFT JOIN **giữ** người đó thành một dòng với **NULL** ở các cột của `orders`."
+    front: "`customers` has 3 rows, and 1 person has no orders. How do `customers LEFT JOIN orders` and `INNER JOIN` differ for that person?"
+    back: "INNER JOIN **drops** them; LEFT JOIN **keeps** them as one row with **NULL** in the `orders` columns."
   - id: be-012-c08
     kind: qa
-    front: "Với `customers c LEFT JOIN orders o ON ...`, thêm `WHERE o.total > 100` thì điều gì xảy ra với khách chưa có order?"
-    back: "Bị loại, vì `WHERE` chạy **sau** join và `NULL > 100` không đúng: LEFT JOIN thành inner join trên thực tế. Muốn giữ họ thì đặt điều kiện vào `ON`."
+    front: "With `customers c LEFT JOIN orders o ON ...`, what happens to customers without orders if you add `WHERE o.total > 100`?"
+    back: "They're dropped, because `WHERE` runs **after** the join and `NULL > 100` is not true: the LEFT JOIN effectively becomes an inner join. To keep them, put the condition in `ON`."
   - id: be-012-c09
     kind: qa
-    front: "PostgreSQL: bảng bên phải có index trên cột join; chiến lược join vật lý nào thường hợp, vì sao?"
-    back: "**Nested loop**: mỗi dòng bên trái = một lần tra B-tree bên phải."
-    extra: "PostgreSQL có ba chiến lược vật lý: nested loop, hash join, merge join. Planner chọn theo ước tính chi phí."
+    front: "PostgreSQL: the right-hand table has an index on the join column. Which physical join strategy usually fits, and why?"
+    back: "**Nested loop**: each left row = one B-tree lookup on the right side."
+    extra: "PostgreSQL has three physical strategies: nested loop, hash join, merge join. The planner picks one based on estimated cost."
   - id: be-012-c10
     kind: qa
-    front: "Vì sao nói SQL là ngôn ngữ **declarative**?"
-    back: "Bạn chỉ mô tả **kết quả muốn có**; **planner/optimizer** tự chọn thứ tự join, chiến lược join và index nào dùng, theo plan ước tính rẻ nhất."
-    extra: "Hệ quả: plan có thể đổi khi dữ liệu đổi mà không sửa SQL. Xem plan bằng EXPLAIN."
+    front: "Why is SQL called a **declarative** language?"
+    back: "You only describe **the result you want**; the **planner/optimizer** chooses join order, join strategy and which indexes to use, picking the plan estimated to be cheapest."
+    extra: "Consequence: the plan can change when the data changes, without editing the SQL. Inspect the plan with EXPLAIN."
 
 questions:
   - id: be-012-q01
     kind: mcq
-    prompt: "Bảng `customers` có 4 dòng, `orders` có 6 dòng. `SELECT * FROM customers CROSS JOIN orders` trả về bao nhiêu dòng?"
+    prompt: "`customers` has 4 rows and `orders` has 6 rows. How many rows does `SELECT * FROM customers CROSS JOIN orders` return?"
     choices:
       - "24"
       - "10"
       - "6"
       - "4"
     answerIndex: 0
-    explanation: "CROSS JOIN là tích Descartes: mọi tổ hợp, N × M = 4 × 6 = 24. 6 là số dòng bạn có thể nhận từ một INNER JOIN theo FK (mỗi order khớp đúng một customer), không phải cross join."
+    explanation: "CROSS JOIN is the Cartesian product: every combination, N × M = 4 × 6 = 24. 6 is what you might get from an INNER JOIN on the FK (each order matches exactly one customer), not from a cross join."
   - id: be-012-q02
     kind: mcq
-    prompt: "Bảng `enrollments(student_id, course_id, student_name, grade)` có khoá ghép `(student_id, course_id)`. Cột nào làm bảng vi phạm 2NF?"
+    prompt: "The table `enrollments(student_id, course_id, student_name, grade)` has the composite key `(student_id, course_id)`. Which column makes the table violate 2NF?"
     choices:
       - "`student_name`"
       - "`grade`"
       - "`course_id`"
-      - "Không cột nào, vì bảng đã có khoá chính"
+      - "None, because the table already has a primary key"
     answerIndex: 0
-    explanation: "`student_name` chỉ phụ thuộc `student_id`, một phần của khoá ghép: partial dependency, vi phạm 2NF. `grade` phụ thuộc cả cặp (điểm của sinh viên ở một môn) nên đúng chỗ; có khoá chính không đủ để đạt 2NF."
+    explanation: "`student_name` depends only on `student_id`, part of the composite key: a partial dependency, violating 2NF. `grade` depends on the whole pair (a student's grade in one course), so it's in the right place; having a primary key isn't enough to reach 2NF."
     relatedCards: [be-012-c05]
   - id: be-012-q03
     kind: mcq
-    prompt: "Bạn xoá một customer trong PostgreSQL và lệnh chạy rất lâu, dù `customers` chỉ có vài nghìn dòng. `orders` có 50 triệu dòng và FK `orders.customer_id`. Nguyên nhân khả dĩ nhất?"
+    prompt: "You delete a customer in PostgreSQL and the statement takes a very long time, even though `customers` has only a few thousand rows. `orders` has 50 million rows and an FK `orders.customer_id`. What's the most likely cause?"
     choices:
-      - "Thiếu index trên `orders.customer_id`, nên kiểm tra FK phải scan"
-      - "Primary key của `customers` thiếu index nên tra dòng cần xoá chậm"
-      - "FK luôn khoá cả bảng `orders` cho tới khi lệnh xoá kết thúc"
-      - "DELETE trong PostgreSQL luôn ghi lại toàn bộ bảng có dòng bị xoá"
+      - "No index on `orders.customer_id`, so the FK check has to scan"
+      - "The `customers` primary key has no index, so finding the row to delete is slow"
+      - "An FK always locks the whole `orders` table until the delete finishes"
+      - "DELETE in PostgreSQL always rewrites the whole table the row was deleted from"
     answerIndex: 0
-    explanation: "PostgreSQL không tự index cột FK; khi xoá dòng cha, nó phải tìm dòng con trỏ tới, và thiếu index thì là full scan 50 triệu dòng. PK thì luôn có unique B-tree index tự động nên không phải thủ phạm."
+    explanation: "PostgreSQL doesn't index FK columns automatically; when deleting a parent row it must find the child rows pointing to it, and without an index that's a full scan of 50 million rows. The PK always gets an automatic unique B-tree index, so it's not the culprit."
     relatedCards: [be-012-c03, be-012-c02]
   - id: be-012-q04
     kind: free
-    prompt: "Một đồng nghiệp đề xuất bỏ bảng `customers`, chép `customer_name` và `customer_city` thẳng vào bảng `orders` \"cho khỏi phải JOIN\". Hãy phân tích đề xuất này: vi phạm gì, hậu quả cụ thể, và vì sao JOIN không đắt như họ nghĩ."
-    modelAnswer: "Đề xuất tạo transitive dependency: city và name là sự thật về khách, phụ thuộc order_id qua customer_id, nên bảng vi phạm 3NF. Hậu quả là update anomaly: khách đổi địa chỉ phải sửa mọi đơn của họ, sửa sót thì dữ liệu mâu thuẫn; dữ liệu lặp cũng tốn chỗ, và không lưu được khách chưa có đơn. JOIN không đắt như tưởng vì SQL là declarative: planner chọn nested loop dùng index PK, hash join hoặc merge join, tra PK qua B-tree chỉ vài page. Chỉ nên denormalize có chủ đích sau khi đo được JOIN là nút cổ chai, và phải có cách giữ các bản sao đồng bộ."
+    prompt: "A colleague proposes dropping the `customers` table and copying `customer_name` and `customer_city` straight into `orders` \"so we don't need JOINs\". Analyze the proposal: what does it violate, what are the concrete consequences, and why are JOINs not as expensive as they think?"
+    modelAnswer: "The proposal creates a transitive dependency: city and name are facts about the customer, depending on order_id through customer_id, so the table violates 3NF. The consequence is an update anomaly: when a customer changes address, every one of their orders must be updated, and missing one leaves contradictory data; repeated data also wastes space, and customers without orders can't be stored. JOINs aren't as expensive as assumed because SQL is declarative: the planner chooses a nested loop using the PK index, a hash join or a merge join, and a PK lookup through a B-tree touches only a few pages. Denormalize only deliberately, after measuring that the JOIN is the bottleneck, and with a way to keep the copies in sync."
     rubric:
-      - "Nêu được bảng vi phạm 3NF / transitive dependency (city phụ thuộc khách, không phụ thuộc đơn)"
-      - "Nêu được update anomaly cụ thể: đổi địa chỉ phải sửa nhiều dòng, sót thì mâu thuẫn"
-      - "Giải thích JOIN rẻ nhờ planner chọn chiến lược (nested loop + index PK, hash, merge) chứ không phải ghép thô từng dòng"
-      - "Nêu được denormalize chỉ nên làm có chủ đích, sau khi đo, và phải xử lý đồng bộ bản sao"
+      - "States that the table violates 3NF / has a transitive dependency (city depends on the customer, not the order)"
+      - "States a concrete update anomaly: an address change means updating many rows, and missing one causes contradictions"
+      - "Explains that JOINs are cheap because the planner picks a strategy (nested loop + PK index, hash, merge) rather than naively combining every row"
+      - "States that denormalization should be deliberate, after measuring, and must handle keeping copies in sync"
     relatedCards: [be-012-c01, be-012-c06, be-012-c09]

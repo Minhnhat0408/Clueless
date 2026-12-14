@@ -1,7 +1,7 @@
 ---
 id: be-019-open-api-specs
 domain: be
-title: "OpenAPI: hợp đồng máy đọc được cho HTTP API"
+title: "OpenAPI: a machine-readable contract for HTTP APIs"
 order: 19
 section: APIs
 roadmap: https://roadmap.sh/backend
@@ -13,26 +13,26 @@ sources:
   - https://docs.pact.io/
   - https://docs.pact.io/getting_started/how_pact_works
 preQuestions:
-  - "Backend đổi field `user_name` thành `username` trong response và quên báo team mobile. Lỗi sẽ bị phát hiện ở đâu nếu không có gì khác: lúc compile, lúc chạy CI, hay khi người dùng mở app?"
-  - "Team có file OpenAPI 2.000 dòng nhưng code thật đã sửa 3 lần kể từ lúc viết file. File đó còn giá trị gì: vẫn là tài liệu đáng tin, hay có thể đang nói dối?"
+  - "The backend renames the response field `user_name` to `username` and forgets to tell the mobile team. With nothing else in place, where will the bug be caught: at compile time, in CI, or when users open the app?"
+  - "The team has a 2,000-line OpenAPI file, but the real code has changed 3 times since it was written. What is that file worth now: still trustworthy documentation, or possibly lying?"
 ---
-# OpenAPI: hợp đồng máy đọc được cho HTTP API
+# OpenAPI: a machine-readable contract for HTTP APIs
 
-## Vấn đề: hợp đồng chỉ nằm trong đầu người
+## The problem: a contract that lives only in people's heads
 
-Một HTTP API ([[be-016-rest|REST]]) là một lời hứa: `GET /users/42` trả về JSON có `id` kiểu số, `name` kiểu chuỗi, 404 nếu không có. Nếu lời hứa đó chỉ nằm trong code server, trên Confluence hay trong tin nhắn, thì: team mobile phải đọc code hoặc hỏi; ai đổi tên field thì bên kia chỉ biết khi app vỡ ở máy người dùng; và mỗi client phải tự viết tay code gọi API.
+An HTTP API ([[be-016-rest|REST]]) is a promise: `GET /users/42` returns JSON with a numeric `id`, a string `name`, and 404 if the user doesn't exist. If that promise lives only in the server code, on Confluence or in chat messages, then: the mobile team has to read the code or ask; when someone renames a field, the other side only finds out when the app breaks on a user's phone; and every client has to hand-write its API-calling code.
 
-**OpenAPI Specification** (OAS, trước đây gọi là Swagger) chuẩn hoá lời hứa đó thành một **tài liệu máy đọc được**, viết bằng YAML hoặc JSON. Spec tự mô tả là "một interface chuẩn, không phụ thuộc ngôn ngữ, cho HTTP API". Vì máy đọc được, cùng một file sinh ra được tài liệu, code client, code server stub, mock server và test.
+The **OpenAPI Specification** (OAS, formerly called Swagger) standardizes that promise into a **machine-readable document**, written in YAML or JSON. The spec describes itself as "a standard, programming language-agnostic interface description for HTTP APIs". Because machines can read it, one file can generate documentation, client code, server stubs, mock servers and tests.
 
-Các phiên bản đang gặp: 3.0.x, 3.1.x và 3.2.0 (công bố tháng 9/2025). Bài này dùng 3.1 làm ví dụ; cấu trúc chung giống nhau.
+Versions you'll run into: 3.0.x, 3.1.x and 3.2.0 (published September 2025). This lesson uses 3.1 for examples; the overall structure is the same.
 
-## Cấu trúc một tài liệu OpenAPI
+## Structure of an OpenAPI document
 
 ```yaml
 openapi: 3.1.0
 info:
   title: User API
-  version: 1.4.0          # phiên bản của tài liệu này, không phải của OAS
+  version: 1.4.0          # version of this document, not of OAS
 paths:
   /users/{id}:
     get:
@@ -44,7 +44,7 @@ paths:
           schema: { type: integer, minimum: 1 }
       responses:
         "200":
-          description: Tìm thấy user
+          description: User found
           content:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
@@ -61,18 +61,18 @@ components:
         email: { type: string, format: email }
   responses:
     NotFound:
-      description: Không tìm thấy
+      description: Not found
 ```
 
-Đọc từ trên xuống:
+Reading top to bottom:
 
-- **`openapi`** (bắt buộc): phiên bản của *spec OpenAPI* mà file tuân theo. Công cụ dựa vào đây để biết cách đọc.
-- **`info`** (bắt buộc): metadata, bắt buộc có `title` và `version`. `version` ở đây là phiên bản của *chính tài liệu này*, khác với phiên bản OAS ở dòng `openapi`.
-- Tài liệu 3.1 phải có ít nhất một trong `paths`, `components`, `webhooks`.
-- **`paths`**: các đường dẫn tương đối tới endpoint. `{id}` là **path templating**: phần URL thay được, phải khai báo tương ứng trong `parameters` với `in: path`. Dưới mỗi path là các **operation** theo HTTP method (`get`, `post`…), mỗi operation có `parameters`, `requestBody`, `responses` theo status code.
-- **`components`**: kho đồ dùng lại: `schemas`, `responses`, `parameters`, `requestBodies`, `headers`, `securitySchemes`, `examples`, `links`, `callbacks`, `pathItems`.
-- **`$ref`**: con trỏ tới một chỗ khác, ví dụ `#/components/schemas/User` nghĩa là "trong file này, đi vào `components` → `schemas` → `User`". Một định nghĩa, dùng ở nhiều nơi: sửa `User` một lần là mọi endpoint trả `User` đều đổi theo. Hướng dẫn của OpenAPI Initiative khuyên: thấy một đoạn YAML lặp lại thì chuyển vào `components` và `$ref` tới nó.
-- **Schema Object**: mô tả hình dạng dữ liệu. Ở 3.1 nó là siêu tập của **JSON Schema** (chuẩn mô tả và validate cấu trúc JSON) **Draft 2020-12**, nên các ràng buộc như `required`, `minimum`, `maxLength`, `enum`, `format` dùng được trực tiếp để validate.
+- **`openapi`** (required): the version of the *OpenAPI spec* this file follows. Tools use it to know how to read the file.
+- **`info`** (required): metadata; `title` and `version` are required. This `version` is the version of *this document itself*, distinct from the OAS version on the `openapi` line.
+- A 3.1 document must contain at least one of `paths`, `components`, `webhooks`.
+- **`paths`**: relative paths to the endpoints. `{id}` is **path templating**: a replaceable part of the URL, which must be declared correspondingly in `parameters` with `in: path`. Under each path are **operations** keyed by HTTP method (`get`, `post`…); each operation has `parameters`, `requestBody`, and `responses` keyed by status code.
+- **`components`**: the store of reusable pieces: `schemas`, `responses`, `parameters`, `requestBodies`, `headers`, `securitySchemes`, `examples`, `links`, `callbacks`, `pathItems`.
+- **`$ref`**: a pointer to somewhere else; e.g. `#/components/schemas/User` means "in this file, go into `components` → `schemas` → `User`". One definition, used in many places: change `User` once and every endpoint returning `User` changes with it. The OpenAPI Initiative's guidance says: when you see a block of YAML repeated, move it into `components` and `$ref` it.
+- **Schema Object**: describes the shape of data. In 3.1 it is a superset of **JSON Schema** (the standard for describing and validating JSON structure) **Draft 2020-12**, so constraints like `required`, `minimum`, `maxLength`, `enum`, `format` can be used directly for validation.
 
 ```mermaid
 flowchart LR
@@ -85,59 +85,59 @@ flowchart LR
   C --> R
 ```
 
-## Design-first và code-first
+## Design-first vs code-first
 
-Có hai cách để tài liệu ra đời:
+There are two ways for the document to come into being:
 
-- **Code-first**: viết code trước, dùng annotation hay thư viện để *sinh* tài liệu OpenAPI từ code (nhiều framework làm sẵn). Ưu: nhanh, tài liệu khớp với code. Nhược: thiết kế API bị quyết định bởi tiện lợi của framework; client chỉ thấy hợp đồng *sau khi* server đã viết xong.
-- **Design-first**: viết (và review) file OpenAPI trước, như viết interface; frontend, mobile, backend đồng ý trên file đó rồi mới code. Ưu: các team làm song song (frontend dùng mock server sinh từ spec), thay đổi hợp đồng thành một diff có thể review. Nhược: phải có cơ chế giữ code khớp với file.
+- **Code-first**: write the code first, and use annotations or a library to *generate* the OpenAPI document from the code (many frameworks do this out of the box). Pro: fast, and the document matches the code. Con: the API design gets shaped by whatever is convenient for the framework; clients only see the contract *after* the server is written.
+- **Design-first**: write (and review) the OpenAPI file first, like writing an interface; frontend, mobile and backend agree on that file before coding. Pro: teams work in parallel (the frontend uses a mock server generated from the spec), and a contract change becomes a reviewable diff. Con: you need a mechanism to keep the code in line with the file.
 
-Hướng dẫn chính thức của OpenAPI Initiative nghiêng hẳn về **design-first**, với lý do: số API viết được bằng code nhiều hơn hẳn số API mô tả được bằng OpenAPI, nên code-first dễ sinh ra thứ spec không mô tả nổi. Dù chọn cách nào, nguyên tắc chung là **một nguồn sự thật duy nhất**: hoặc file sinh ra code, hoặc code sinh ra file, đừng để hai thứ được sửa tay độc lập. Đó chính là câu trả lời cho câu hỏi đầu bài: file 2.000 dòng sửa tay song song với code sẽ dần **nói dối**.
+The OpenAPI Initiative's official guidance leans firmly towards **design-first**, reasoning that far more APIs can be written in code than can be described by OpenAPI, so code-first easily produces something the spec can't describe. Whichever you choose, the common principle is **a single source of truth**: either the file generates the code, or the code generates the file; never let the two be hand-edited independently. That answers the opening question: a 2,000-line file hand-edited alongside the code will gradually **lie**.
 
-## Codegen: từ hợp đồng ra code
+## Codegen: from contract to code
 
-Vì file mô tả đủ kiểu dữ liệu và operation, công cụ như **OpenAPI Generator** sinh được client SDK, model và server stub cho nhiều ngôn ngữ. Lệnh cơ bản cần `-i` (file đầu vào), `-g` (generator), `-o` (thư mục ra):
+Because the file fully describes the data types and operations, tools such as **OpenAPI Generator** can generate client SDKs, models and server stubs for many languages. The basic command needs `-i` (input file), `-g` (generator) and `-o` (output directory):
 
 ```bash
 openapi-generator-cli generate -i openapi.yaml -g typescript-fetch -o ./client
 ```
 
-Kết quả (minh hoạ) là hàm kiểu `getUser({ id: 42 }): Promise<User>` với interface `User { id: number; name: string; email?: string }`. Khi backend đổi `name` thành `fullName` trong spec và sinh lại client, code frontend còn dùng `user.name` sẽ **lỗi lúc compile**, chứ không phải lúc người dùng mở app.
+The result (illustrative) is a function like `getUser({ id: 42 }): Promise<User>` with an interface `User { id: number; name: string; email?: string }`. When the backend renames `name` to `fullName` in the spec and the client is regenerated, frontend code still using `user.name` **fails at compile time**, not when users open the app.
 
-## Contract testing: kiểm tra lời hứa được giữ
+## Contract testing: checking that the promise is kept
 
-Có spec chưa đủ; cần kiểm tra code thật khớp với nó. **Contract testing**, theo tài liệu Pact, là kiểm tra một điểm tích hợp bằng cách kiểm tra **từng bên một cách độc lập** xem message của nó có khớp hợp đồng không, thay cho integration test đắt và dễ vỡ phải dựng cả hệ thống.
+Having a spec isn't enough; you need to check that the real code matches it. **Contract testing**, as the Pact docs put it, tests an integration point by checking **each side independently** to see whether the messages it sends or receives conform to the contract, instead of expensive, brittle integration tests that spin up the whole system.
 
-Hai hướng phổ biến:
+Two common approaches:
 
-- **Kiểm tra theo spec (provider)**: trong CI, gọi server thật và validate từng response với schema trong OpenAPI (đúng status, đủ field `required`, đúng kiểu). Response thiếu `name` ⇒ test đỏ trước khi merge.
-- **Consumer-driven (Pact)**: phía client viết test với mock provider, khai báo request nó gửi và response tối thiểu nó cần. Pact sinh ra **pact file** mô tả các tương tác đó. Phía provider chạy *verification*: gửi lại từng request vào server thật và so response với kỳ vọng tối thiểu. Ưu điểm: chỉ phần client thực sự dùng bị khoá, provider vẫn tự do đổi phần không ai dùng.
+- **Spec-based checking (provider)**: in CI, call the real server and validate each response against the schema in the OpenAPI file (right status, all `required` fields present, right types). A response missing `name` ⇒ the test goes red before merge.
+- **Consumer-driven (Pact)**: the client side writes tests against a mock provider, declaring the requests it sends and the minimal response it needs. Pact generates a **pact file** describing those interactions. The provider side runs *verification*: it replays each request against the real server and compares the response with the minimal expectation. Advantage: only what the client actually uses is locked in; the provider stays free to change parts nobody uses.
 
 ```mermaid
 sequenceDiagram
   participant FE as Consumer test
   participant M as Pact mock
   participant PF as Pact file
-  participant BE as Provider thật
+  participant BE as Real provider
   FE->>M: GET /users/42
-  M-->>FE: 200 với id, name
-  M->>PF: ghi lại tương tác
-  PF->>BE: verification gửi lại GET /users/42
-  BE-->>PF: response thật, so với kỳ vọng
+  M-->>FE: 200 with id, name
+  M->>PF: record the interaction
+  PF->>BE: verification replays GET /users/42
+  BE-->>PF: real response, compared with expectation
 ```
 
-## Khi nào đáng làm
+## When it's worth it
 
-- **Đáng**: API dùng bởi nhiều team hoặc bên ngoài; frontend và backend làm song song; cần SDK nhiều ngôn ngữ; muốn tài liệu tương tác (Swagger UI đọc file và hiện nút "Try it out").
-- **Ít đáng**: script nội bộ một người dùng; API không theo kiểu HTTP request/response (gRPC dùng `.proto`, GraphQL có schema riêng).
-- Cái giá: phải giữ nguồn sự thật duy nhất và đưa validate/contract test vào CI; spec không được kiểm tra thì sớm muộn sẽ lệch.
+- **Worth it**: APIs used by several teams or external parties; frontend and backend working in parallel; SDKs needed in several languages; interactive docs wanted (Swagger UI reads the file and shows a "Try it out" button).
+- **Less worth it**: an internal script used by one person; APIs that aren't HTTP request/response style (gRPC uses `.proto`, GraphQL has its own schema).
+- The cost: you must keep a single source of truth and put validation/contract tests into CI; a spec that nothing checks will drift sooner or later.
 
-## Tóm tắt để giải thích lại
+## Summary to explain it back
 
-- OpenAPI = hợp đồng HTTP API dạng YAML/JSON máy đọc được.
-- Bắt buộc `openapi`, `info`; nội dung chính ở `paths` (endpoint + operation) và `components` (schema dùng lại qua `$ref`).
-- Design-first: thống nhất file trước rồi code; luôn giữ một nguồn sự thật.
-- Codegen biến thay đổi hợp đồng thành lỗi compile; contract test biến nó thành test đỏ trong CI.
+- OpenAPI = an HTTP API contract in machine-readable YAML/JSON.
+- `openapi` and `info` are required; the main content is in `paths` (endpoints + operations) and `components` (schemas reused via `$ref`).
+- Design-first: agree on the file first, then code; always keep one source of truth.
+- Codegen turns contract changes into compile errors; contract tests turn them into red tests in CI.
 
 ## Roadmap.sh
 
