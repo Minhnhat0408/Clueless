@@ -77,6 +77,29 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 - Every JP topic includes **`produce` cards**: a Vietnamese situation goes on the front ("Nói lịch sự với khách: …") and the natural Japanese on the back, with acceptable variants in `extra`.
 - Give furigana (`漢字（かんじ）`) only for words above the user's level or that are rare. Do not add it everywhere.
 
+## AWS domain (`aws`)
+
+The goal is to pass SAA-C03 (around Feb 2027) *and* understand the mechanisms. The full writer brief is `.superpowers/sdd/2026-12-14-english-app-aws-domain/aws-shared.md`.
+
+- **English everywhere**: lesson, cards, questions and explanations. This overrides the Language section above.
+- **Lesson**
+  - Body is 1000–1600 words, with ≥ 1 mermaid diagram.
+  - Include a `## Exam tips & traps` section covering stem keywords, the classic wrong answer, and the numbers to memorise.
+  - Use 2 commit-to-an-answer pre-questions.
+- **Cards and questions**
+  - 8–10 cards and 3–5 questions.
+  - At least 3 questions are SAA-style scenario MCQs:
+    - the stem says "MOST cost-effective", "LEAST operational overhead", "MOST highly available", or similar;
+    - there are 4 plausible AWS-service choices, and the correct one is not the longest;
+    - the explanation says why *each* distractor fails.
+  - Exactly 1 `free` question, with 3–4 rubric points.
+  - Ids are `aws-NNN-cNN` / `aws-NNN-qNN`.
+- **Verification**
+  - Check every number against current AWS docs you actually fetched (`curl -sL <docs-url>.md` often works). `sources` = those docs URLs.
+  - Where AWS changed anything since the SAA-C03 question pool was written, give both versions: "On the exam, … / As of 2026, …".
+- **The user's Obsidian SAA notes** (`~/Documents/Obsidian Vault/90 - AWS SAA-C03/`) are source material only. Never copy their text.
+- **Wikilinks**: ≤ 5 `[[aws-…]]` per lesson.
+
 ## Self-check before showing the user (step 5)
 
 - [ ] `npm run content:validate` and `npm run content:build` both pass.
