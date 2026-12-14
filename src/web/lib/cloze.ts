@@ -5,6 +5,7 @@
  * is replaced in the HTML: a gap ("[…]") on the front, the highlighted answer (<mark>) after reveal. Doing it
  * after rendering keeps brackets from turning into links and works inside code spans and code blocks.
  */
+import { stripGlosses } from "../../core/gloss";
 import { markdownToHtml } from "../lesson";
 
 /**
@@ -42,7 +43,8 @@ function escapeHtml(s: string): string {
 }
 
 /** Answer text as inline HTML: plain text, except a fully back-ticked answer renders as code. */
-function answerHtml(text: string): string {
+function answerHtml(raw: string): string {
+  const text = stripGlosses(raw);
   const code = /^`([^`]+)`$/.exec(text.trim());
   return code ? `<code>${escapeHtml(code[1]!)}</code>` : escapeHtml(text);
 }

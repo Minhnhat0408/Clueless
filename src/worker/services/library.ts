@@ -8,6 +8,7 @@ import type {
   TopicLink,
   TopicStatus,
 } from "../../core/types";
+import { stripGlosses } from "../../core/gloss";
 import { cards, domains, topicProgress, topics, tracks, userDomains } from "../db/schema";
 import { badRequest, notFound } from "./errors";
 
@@ -137,9 +138,13 @@ function plain(md: string): string {
 /** Case fold for search: NFC first (composed and decomposed accents compare equal), then Vietnamese lower case. */
 export const fold = (s: string) => s.normalize("NFC").toLocaleLowerCase("vi");
 
-/** Up to SNIPPET_MAX characters starting SNIPPET_LEAD before the first match of `q`, or the lesson's opening. */
-export function makeSnippet(lessonMd: string, q: string): string | null {
+/**
+ * Up to SNIPPET_MAX characters starting SNIPPET_LEAD before the first match of `q`, or the lesson's opening.
+ * Glosses count as their surface only (search matches the text, not the translations).
+ */
+export function makeSnippet(markdown: string, q: string): string | null {
   const needle = fold(q);
+  const lessonMd = stripGlosses(markdown);
   let source = plain(lessonMd.normalize("NFC"));
   let at = fold(source).indexOf(needle);
   if (at < 0) {
@@ -186,7 +191,7 @@ export async function searchLibrary(db: D1Database, userId: number, rawQuery: st
     .orderBy(asc(tracks.orderIndex), asc(domains.orderIndex), asc(topics.orderIndex), asc(topics.id));
 
   const byTitle = rows.filter((r) => fold(r.title).includes(needle));
-  const byBody = rows.filter((r) => !fold(r.title).includes(needle) && fold(r.lessonMd).includes(needle));
+  const byBody = rows.filter((r) => !fold(r.title).includes(needle) && fold(stripGlosses(r.lessonMd)).includes(needle));
   const hits = [...byTitle, ...byBody].slice(0, SEARCH_LIMIT).map(
     (r): SearchHit => ({
       id: r.id,

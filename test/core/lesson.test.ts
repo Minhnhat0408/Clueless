@@ -117,3 +117,42 @@ describe("completeMessage", () => {
     expect(completeMessage({ introduced: 3, queued: 2 })).toBe("Added 3 cards (2 queued)");
   });
 });
+
+describe("glosses in rendered markdown", () => {
+  it("renders a gloss as a button with reading/meaning data attributes (escaped)", async () => {
+    const { markdownToHtml } = await import("../../src/web/lesson");
+    const html = markdownToHtml("この{冗長化|じょうちょうか|dự phòng \"x\"}は大事");
+    expect(html).toContain(
+      '<button type="button" class="gloss" aria-expanded="false" data-reading="じょうちょうか" data-meaning="dự phòng &quot;x&quot;">冗長化</button>',
+    );
+    expect(markdownToHtml("{VPC||mạng riêng ảo}")).not.toContain("data-reading");
+  });
+
+  it("keeps code as is and a gloss inside a table cell does not split the cell", async () => {
+    const { markdownToHtml } = await import("../../src/web/lesson");
+    expect(markdownToHtml("`{a|b|c}`")).toContain("<code>{a|b|c}</code>");
+    const table = markdownToHtml("| A | B |\n|---|---|\n| {語|ご|từ} | x |\n");
+    expect(table).toMatch(/<td><button[^>]*>語<\/button><\/td>\s*<td>x<\/td>/);
+  });
+
+  it("a gloss in image alt text becomes its surface (never markup inside an attribute)", async () => {
+    const { markdownToHtml } = await import("../../src/web/lesson");
+    const html = markdownToHtml("![{図|ず|hình}](/content-assets/x.png)");
+    expect(html).toContain('alt="図"');
+    expect(html).not.toContain("<button");
+  });
+
+  it("inline markdown shows the surface only (it sits inside buttons)", async () => {
+    const { inlineMarkdownToHtml } = await import("../../src/web/lesson");
+    expect(inlineMarkdownToHtml("**{語|ご|từ}**")).toBe("<strong>語</strong>");
+  });
+
+  it("lessons get a 語彙 / Vocabulary table at the end, deduped; none without glosses", () => {
+    const html = lessonToHtml("# T\n\n{語|ご|từ} と {語|ご|từ} と {VPC||mạng riêng ảo}\n\n`{x|y|z}`");
+    const vocab = html.slice(html.indexOf('<section class="gloss-vocab">'));
+    expect(vocab).toContain("<h2>語彙 / Vocabulary</h2>");
+    expect(vocab.match(/<tr><td/g)!.length).toBe(2);
+    expect(vocab).toContain('<td lang="ja">VPC</td><td lang="ja"></td><td lang="vi">mạng riêng ảo</td>');
+    expect(lessonToHtml("plain")).not.toContain("gloss-vocab");
+  });
+});

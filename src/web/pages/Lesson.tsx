@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
+import { stripGlosses } from "../../core/gloss";
 import type { CompleteResult, TopicDetail } from "../../core/types";
 import { api, ApiError, AuthExpiredError } from "../api";
 import { BackLink } from "../components/BackLink";
@@ -172,7 +173,7 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
                 <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 font-display text-xs font-bold tabular-nums text-muted">
                   {i + 1}
                 </span>
-                <span className="min-w-0 [overflow-wrap:anywhere]">{q}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{stripGlosses(q)}</span>
               </label>
               <textarea
                 id={fieldId}
@@ -232,7 +233,7 @@ function Reading({ detail }: { detail: TopicDetail }) {
             {detail.preQuestions.map((q, i) => (
               <li key={i} className="text-sm">
                 <p className="font-medium text-muted [overflow-wrap:anywhere]">
-                  {i + 1}. {q}
+                  {i + 1}. {stripGlosses(q)}
                 </p>
                 <p className="mt-1.5 whitespace-pre-wrap border-l-2 border-done pl-3 leading-relaxed [overflow-wrap:anywhere]">
                   {answers[i] ?? "—"}

@@ -5,6 +5,7 @@ import { BUSY_REVIEW_CAP, type Rating, type ReviewCard, type TodayPlan } from ".
 import { prefersReducedMotion } from "../ambient";
 import { api } from "../api";
 import { FlagDialog } from "../components/FlagDialog";
+import { GlossList } from "../components/GlossList";
 import { BackLink } from "../components/BackLink";
 import { FlagIcon, Frog, PencilIcon } from "../components/icons";
 import { Markdown } from "../components/Markdown";
@@ -698,6 +699,7 @@ export function Review() {
                   </div>
                 )}
               </div>
+              <GlossList sources={[card.front, card.back]} className="mt-4" />
               {card.extra && <Markdown source={card.extra} render={markdownToHtml} className="card-face-small mt-4" />}
               <Link
                 to={`/library/${encodeURIComponent(card.topicId)}`}

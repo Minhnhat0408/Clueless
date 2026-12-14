@@ -157,9 +157,12 @@ export type ContentBundle = {
 /** A content problem, always tied to the file that has to change. */
 export class ContentError extends Error {
   readonly file: string;
-  constructor(file: string, message: string) {
-    super(`${file}: ${message}`);
+  /** 1-based line in `file`, when known (shown as `file:line`). */
+  readonly line: number | undefined;
+  constructor(file: string, message: string, line?: number) {
+    super(`${file}${line === undefined ? "" : `:${line}`}: ${message}`);
     this.name = "ContentError";
     this.file = file;
+    this.line = line;
   }
 }

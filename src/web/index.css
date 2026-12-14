@@ -1444,6 +1444,94 @@ a.stone:active {
   font-weight: 600;
 }
 
+/* Glosses (core/gloss.ts): a hard word with a dotted underline; tap or focus shows its reading + meaning. */
+.lesson-prose .gloss {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.1em 0.05em;
+  margin: -0.1em -0.05em;
+  border-radius: 0.3em;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, var(--accent) 80%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.25em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 120ms ease;
+}
+.lesson-prose .gloss:hover,
+.lesson-prose .gloss[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+.gloss-pop {
+  position: fixed;
+  z-index: 50;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 0.55rem 0.8rem 0.6rem;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 12px 14px 12px 10px;
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 14px 28px -14px var(--stone-shadow);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  animation: gloss-pop-in 140ms ease-out;
+}
+.gloss-pop-term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5em;
+}
+.gloss-pop-surface {
+  font-weight: 600;
+}
+.gloss-pop-reading {
+  color: var(--muted);
+  font-size: 0.875em;
+}
+.gloss-pop-meaning {
+  margin-top: 0.15rem;
+}
+@keyframes gloss-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gloss-pop {
+    animation: none;
+  }
+}
+/* The lesson's vocabulary table (lesson.ts) and a card's gloss list (components/GlossList.tsx). */
+.lesson-prose .gloss-vocab {
+  margin-top: 2.5em;
+  padding-top: 0.25em;
+  border-top: 1px solid var(--line);
+}
+.gloss-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.gloss-list dt {
+  font-weight: 600;
+}
+.gloss-list dd {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 /* Inline markdown (mcq choices): code spans like the lesson prose. */
 .inline-md code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;

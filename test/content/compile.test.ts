@@ -262,6 +262,39 @@ describe("loadContent", () => {
     expect(b.topics.find((t) => t.id === "b")!.links).toEqual([]);
   });
 
+  it("accepts well-formed glosses (and ignores gloss-like text in code)", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "{冗長化|じょうちょうか|dự phòng} と {VPC||mạng riêng ảo}\n\n`{a|b}`"),
+      "be/02-b/items.yaml": `cards:\n  - { id: k, kind: qa, front: "{語|ご|từ}?", back: "x" }\n`,
+    });
+    await expect(loadContent(root)).resolves.toBeTruthy();
+  });
+
+  it("rejects malformed gloss markup in a lesson body with file:line", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "ok {a|b|c}\n\nbad {冗長化|dự phòng} here"),
+    });
+    const err = await loadContent(root).then(
+      () => null,
+      (e: unknown) => e as ContentError,
+    );
+    expect(err).toBeInstanceOf(ContentError);
+    // frontmatter (10 lines) + "# a" + blank + "ok …" + blank → line 15
+    expect(err!.line).toBe(15);
+    expect(err!.message).toMatch(/01-a\/lesson\.md:15: malformed gloss "\{冗長化\|dự phòng\}"/);
+  });
+
+  it("rejects malformed gloss markup in a card or question with file:line", async () => {
+    const root = await tree({
+      "be/02-b/items.yaml": `cards:\n  - id: k\n    kind: qa\n    front: "ok"\n    back: "{語|ご|từ|x}"\nquestions: []\n`,
+    });
+    await expectContentError(root, join("be", "02-b", "items.yaml"), /items\.yaml:5: card "k": malformed gloss/);
+    const root2 = await tree({
+      "be/01-a/items.yaml": ITEMS_A.replace('choices: ["x", "y", "z"]', 'choices: ["x", "{y|z", "z"]'),
+    });
+    await expectContentError(root2, join("be", "01-a", "items.yaml"), /items\.yaml:\d+: question "a-q1": malformed gloss "\{y\|z"/);
+  });
+
   it("rejects a wikilink to a topic that does not exist", async () => {
     const root = await tree({
       "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[ghost|bài ma]]."),

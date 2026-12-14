@@ -95,3 +95,16 @@ describe("isNoneNote", () => {
     expect(isNoneNote(n)).toBe(false);
   });
 });
+
+describe("buildGradingPrompt: glosses", () => {
+  it("sends the surface only (no gloss markup, no translations)", () => {
+    const p = buildGradingPrompt(
+      { prompt: "{冗長化|じょうちょうか|dự phòng}とは?", modelAnswer: "{可用性||tính sẵn sàng}を高める", rubric: ["{障害|しょうがい|sự cố}に強い"] },
+      "answer",
+    );
+    expect(p).toContain("冗長化とは?");
+    expect(p).toContain("可用性を高める");
+    expect(p).toContain("- 障害に強い");
+    expect(p).not.toMatch(/[{|}]|dự phòng/);
+  });
+});

@@ -207,6 +207,14 @@ describe("GET /api/library/search", () => {
     expect(both.hits.map((h) => h.id)).toEqual(["tb", "ta"]);
   });
 
+  it("matches and snippets a gloss by its surface only (no markup, no translation)", async () => {
+    await env.DB.prepare("UPDATE topics SET lesson_md = ? WHERE id = 'ta'").bind("この{冗長化|じょうちょうか|dự phòng}は大事").run();
+    const hit = (await (await search("冗長化は")).json()) as { hits: SearchHit[] };
+    expect(hit.hits.map((h) => h.id)).toEqual(["ta"]);
+    expect(hit.hits[0]!.snippet).toBe("この冗長化は大事");
+    expect(await (await search("dự phòng")).json()).toEqual({ hits: [] });
+  });
+
   it("windows the snippet around a match deep in a long lesson and caps hits at 30", async () => {
     const long = `${"filler ".repeat(100)}needle ${"tail ".repeat(100)}`;
     await env.DB.prepare("UPDATE topics SET lesson_md = ? WHERE id = 'ta'").bind(long).run();

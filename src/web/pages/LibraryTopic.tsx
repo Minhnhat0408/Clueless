@@ -4,6 +4,7 @@ import type { LibraryTopicDetail } from "../../core/types";
 import { api, ApiError } from "../api";
 import { BackLink } from "../components/BackLink";
 import { Backlinks } from "../components/Backlinks";
+import { GlossList } from "../components/GlossList";
 import { InlineMarkdown, Markdown } from "../components/Markdown";
 import { PlannedSummary } from "../components/PlannedSummary";
 import { StatusChip } from "../components/StatusChip";
@@ -128,6 +129,7 @@ function LessonBody({ detail }: { detail: LibraryTopicDetail }) {
                     lang={JA.test(c.back) ? "ja" : undefined}
                     className="card-face card-face-sm"
                   />
+                  <GlossList sources={[c.front, c.back]} className="mt-2" />
                 </div>
                 {c.extra && (
                   <p className="mt-2 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">

@@ -20,6 +20,7 @@ import {
   type Question,
   type Topic,
 } from "./schema";
+import { findMalformedGlosses } from "../core/gloss";
 import { extractWikilinks } from "../core/wikilinks";
 
 export { ContentError } from "./schema";
@@ -56,6 +57,45 @@ function splitFrontmatter(file: string, text: string): { data: unknown; body: st
   const m = /^﻿?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/.exec(text);
   if (!m) throw new ContentError(file, "lesson.md must start with YAML frontmatter between --- lines");
   return { data: parseYamlText(file, m[1]!), body: m[2]!.replace(/^\s*\n/, "") };
+}
+
+function lineAt(text: string, index: number): number {
+  return text.slice(0, Math.max(0, index)).split("\n").length;
+}
+
+const GLOSS_HINT = "expected {surface|reading|meaning} or {surface||meaning}, no nesting";
+
+/** Malformed gloss markup in the lesson body → error at its line in lesson.md (`raw` = the whole file). */
+function checkLessonGlosses(file: string, raw: string, body: string): void {
+  const bad = findMalformedGlosses(body)[0];
+  if (!bad) return;
+  const line = lineAt(raw, raw.length - body.length + bad.index);
+  throw new ContentError(file, `malformed gloss "${bad.snippet}" (${GLOSS_HINT})`, line);
+}
+
+/**
+ * Malformed gloss markup in any string of a parsed YAML value (an item, or the frontmatter). YAML drops
+ * positions, so the line is where the offending text first appears in `raw`, else the line of `anchor`.
+ */
+function checkYamlGlosses(file: string, raw: string, value: unknown, where: string, anchor: RegExp | null): void {
+  const strings: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === "string") strings.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(value);
+  for (const text of strings) {
+    const bad = findMalformedGlosses(text)[0];
+    if (!bad) continue;
+    let at = raw.indexOf(bad.snippet);
+    if (at < 0 && anchor) at = anchor.exec(raw)?.index ?? -1;
+    throw new ContentError(file, `${where}: malformed gloss "${bad.snippet}" (${GLOSS_HINT})`, at < 0 ? undefined : lineAt(raw, at));
+  }
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 async function exists(file: string): Promise<boolean> {
@@ -112,7 +152,8 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       const lessonPath = join(dir, "lesson.md");
       const itemsPath = join(dir, "items.yaml");
 
-      const { data, body } = splitFrontmatter(lessonPath, await readText(lessonPath));
+      const lessonRaw = await readText(lessonPath);
+      const { data, body } = splitFrontmatter(lessonPath, lessonRaw);
       const fm = check(lessonPath, LessonFrontmatter, data);
       if (!domainIds.has(fm.domain)) {
         throw new ContentError(lessonPath, `topic "${fm.id}" references domain "${fm.domain}" which is not in domains.yaml`);
@@ -131,16 +172,22 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       }
       if (body.trim() === "") throw new ContentError(lessonPath, "lesson body is empty");
       if (CONTROL_CHAR.test(body)) throw new ContentError(lessonPath, "lesson body contains a control character (only \\n, \\r, \\t allowed)");
+      checkLessonGlosses(lessonPath, lessonRaw, body);
+      checkYamlGlosses(lessonPath, lessonRaw, fm.preQuestions, "preQuestions", null);
       claim(fm.id, lessonPath);
       topics.push({ ...fm, preQuestions: fm.preQuestions!, lessonMd: body, links: extractWikilinks(body) });
       lessonFiles.set(fm.id, lessonPath);
 
-      const items = check(itemsPath, ItemsFile, parseYamlText(itemsPath, await readText(itemsPath)) ?? {});
+      const itemsRaw = await readText(itemsPath);
+      const items = check(itemsPath, ItemsFile, parseYamlText(itemsPath, itemsRaw) ?? {});
+      const idLine = (id: string) => new RegExp(`id:\\s*["']?${escapeRegExp(id)}(?![\\w-])`);
       for (const c of items.cards) {
+        checkYamlGlosses(itemsPath, itemsRaw, c, `card "${c.id}"`, idLine(c.id));
         claim(c.id, itemsPath);
         cards.push({ ...c, topic: fm.id });
       }
       for (const q of items.questions) {
+        checkYamlGlosses(itemsPath, itemsRaw, q, `question "${q.id}"`, idLine(q.id));
         claim(q.id, itemsPath);
         questions.push({ ...q, topic: fm.id });
         if (q.relatedCards) related.push({ file: itemsPath, qid: q.id, ids: q.relatedCards });

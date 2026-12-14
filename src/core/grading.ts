@@ -1,3 +1,4 @@
+import { stripGlosses } from "./gloss";
 import type { Score } from "./types";
 
 export const SCORE_FORMAT_LINE = 'SCORE: <0-3>/3 · missing: <missing points, or "none">';
@@ -13,7 +14,8 @@ const TASK_LINE = "Grade the learner's answer on a 0–3 scale against the rubri
 /**
  * Copy-paste prompt for grading a free-text answer in Claude (FR5). With `domainName` the grader role
  * is a strict examiner of that domain (e.g. "Backend", "Business Japanese"); without it, the
- * original senior backend reviewer.
+ * original senior backend reviewer. Gloss markup is reduced to its surface (the grader needs the text, not the
+ * learner's translations).
  */
 export function buildGradingPrompt(
   q: { prompt: string; modelAnswer: string; rubric: string[] },
@@ -30,13 +32,13 @@ export function buildGradingPrompt(
     "The learner may answer in English or in Japanese. Write your feedback in English.",
     "",
     "## Question",
-    q.prompt,
+    stripGlosses(q.prompt),
     "",
     "## Model answer",
-    q.modelAnswer,
+    stripGlosses(q.modelAnswer),
     "",
     "## Rubric",
-    ...q.rubric.map((r) => `- ${r}`),
+    ...q.rubric.map((r) => `- ${stripGlosses(r)}`),
     "",
     "## Learner's answer",
     userAnswer,
