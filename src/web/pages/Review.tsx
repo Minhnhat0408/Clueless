@@ -765,10 +765,8 @@ export function Review() {
       <LessonSheet
         topicId={lesson?.id ?? null}
         title={lesson?.title ?? ""}
-        onClose={() => {
-          setLesson(null);
-          lessonButtonRef.current?.focus({ preventScroll: true });
-        }}
+        onClose={() => setLesson(null)}
+        returnFocus={lessonButtonRef}
       />
     </Shell>
   );

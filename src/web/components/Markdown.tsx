@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -12,6 +13,7 @@ import {
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { inlineMarkdownToHtml, isAllowedImageSrc, isExternalHref, lessonToHtml } from "../lesson";
+import { LessonLinkContext, libraryTopicId } from "../lessonLinks";
 
 // Lesson markdown is authored content from git, but it is still sanitised (defence in depth).
 // A private DOMPurify instance: the hook below must not leak into the global singleton that mermaid uses.
@@ -137,6 +139,7 @@ export function Markdown({ source, className = "", render = lessonToHtml, lang }
   const ref = useRef<HTMLDivElement>(null);
   const dark = useDarkMode();
   const navigate = useNavigate();
+  const openLessonInPlace = useContext(LessonLinkContext);
   const gloss = useGlossPopover(html);
 
   useEffect(() => {
@@ -158,7 +161,9 @@ export function Markdown({ source, className = "", render = lessonToHtml, lang }
     if (!a || !href || a.target === "_blank" || !href.startsWith("/") || href.startsWith("//")) return;
     if (href.startsWith("/api/") || href.startsWith("/content-assets/")) return;
     e.preventDefault();
-    void navigate(href);
+    const topicId = openLessonInPlace ? libraryTopicId(href) : null;
+    if (openLessonInPlace && topicId) openLessonInPlace(topicId);
+    else void navigate(href);
   }
 
   return (
@@ -179,7 +184,8 @@ export function Markdown({ source, className = "", render = lessonToHtml, lang }
 
 // ---------------------------------------------------------------------------
 // Gloss popover: tap (or keyboard focus) a `button.gloss` to see its reading and meaning. One popover per
-// Markdown block, portalled to <body> with fixed positioning so a transformed card or a scrolling table cannot
+// Markdown block, portalled to <body> (or to the enclosing modal <dialog>: the top layer makes the rest of the
+// page inert and paints over it) with fixed positioning so a transformed card or a scrolling table cannot
 // clip it; clamped to the viewport. Esc, a tap outside, or focus leaving closes it.
 // ---------------------------------------------------------------------------
 
@@ -313,7 +319,7 @@ function useGlossPopover(html: string) {
               {open.meaning}
             </p>
           </div>,
-          document.body,
+          open.btn.closest("dialog") ?? document.body,
         )
       : null,
   };

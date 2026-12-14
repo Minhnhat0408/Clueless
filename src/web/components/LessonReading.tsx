@@ -53,7 +53,7 @@ export function useLibraryTopic(id: string): { load: TopicLoad; retry: () => voi
  * The lesson on paper: domain, status, title, then the body with its cards and backlinks (or a planned entry's
  * summary). Shared by the library reading page and the lesson sheet over a review card.
  */
-export function LessonReading({ detail, headingId }: { detail: LibraryTopicDetail; headingId?: string }) {
+export function LessonReading({ detail }: { detail: LibraryTopicDetail }) {
   const { topic } = detail;
   return (
     <div className="paper -mx-1 px-4 pb-8 pt-6 sm:mx-0 sm:px-8 md:px-12 md:pb-12 md:pt-10">
@@ -63,7 +63,6 @@ export function LessonReading({ detail, headingId }: { detail: LibraryTopicDetai
           <StatusChip status={detail.status} />
         </div>
         <h1
-          id={headingId}
           lang={JA.test(topic.title) ? "ja" : undefined}
           className="mt-1 text-[28px] font-extrabold leading-[1.15] tracking-[-0.02em] [overflow-wrap:anywhere] md:text-[36px]"
         >
