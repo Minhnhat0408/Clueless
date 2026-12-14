@@ -69,12 +69,21 @@ export function toDomainsDraft(domains: readonly DomainSetting[]): DomainsDraft 
   return Object.fromEntries(domains.map((d) => [d.id, { enabled: d.enabled, lessonsPerDay: String(d.lessonsPerDay) }]));
 }
 
-/** The domains to PUT (in saved order), or null while any number is invalid. */
-export function parseDomainsDraft(draft: DomainsDraft): DomainSettingInput[] | null {
+/**
+ * The domains to PUT (in draft order), or null while an enabled row's number is invalid. A disabled row's
+ * input is locked, so invalid text left in it must not block Save: it sends its saved number instead.
+ */
+export function parseDomainsDraft(draft: DomainsDraft, saved: readonly DomainSetting[]): DomainSettingInput[] | null {
+  const savedBy = new Map(saved.map((s) => [s.id, s.lessonsPerDay]));
   const out: DomainSettingInput[] = [];
   for (const [id, d] of Object.entries(draft)) {
-    if (fieldError(d.lessonsPerDay, DOMAIN_LESSONS_MAX) !== null) return null;
-    out.push({ id, enabled: d.enabled, lessonsPerDay: Number(d.lessonsPerDay.trim()) });
+    if (fieldError(d.lessonsPerDay, DOMAIN_LESSONS_MAX) === null) {
+      out.push({ id, enabled: d.enabled, lessonsPerDay: Number(d.lessonsPerDay.trim()) });
+    } else if (!d.enabled && savedBy.has(id)) {
+      out.push({ id, enabled: false, lessonsPerDay: savedBy.get(id)! });
+    } else {
+      return null;
+    }
   }
   return out;
 }

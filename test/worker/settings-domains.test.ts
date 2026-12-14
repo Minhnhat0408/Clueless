@@ -75,10 +75,29 @@ describe("PUT /api/settings/domains", () => {
     expect(by.get("be")).toMatchObject({ enabled: true, lessonsPerDay: 1 });
   });
 
-  it("stores the number even when it equals the default, and a later PUT overwrites", async () => {
-    await put({ domains: [{ id: "be", enabled: true, lessonsPerDay: 1 }] });
+  it("stores NULL when the number equals the domain default, so a later default change still reaches the user", async () => {
+    await put({ domains: [{ id: "saa", enabled: true, lessonsPerDay: 3 }, { id: "be", enabled: false, lessonsPerDay: 1 }] });
+    const rows = await env.DB.prepare("SELECT domain_id AS id, enabled, lessons_per_day AS n FROM user_domains ORDER BY domain_id").all<{ id: string; enabled: number; n: number | null }>();
+    expect(rows.results).toEqual([
+      { id: "be", enabled: 0, n: null },
+      { id: "saa", enabled: 1, n: null },
+    ]);
+    await env.DB.prepare("UPDATE domains SET lessons_per_day = 4 WHERE id = 'saa'").run();
+    const saa = (await get()).domains.find((d) => d.id === "saa");
+    expect(saa).toMatchObject({ lessonsPerDay: 4, defaultLessonsPerDay: 4, enabled: true });
+    // a real override is still stored
+    await put({ domains: [{ id: "saa", enabled: true, lessonsPerDay: 2 }] });
+    expect((await get()).domains.find((d) => d.id === "saa")).toMatchObject({ lessonsPerDay: 2, defaultLessonsPerDay: 4 });
+    // changing back to the (new) default clears the override
+    await put({ domains: [{ id: "saa", enabled: true, lessonsPerDay: 4 }] });
+    const row = await env.DB.prepare("SELECT lessons_per_day AS n FROM user_domains WHERE domain_id = 'saa'").first<{ n: number | null }>();
+    expect(row!.n).toBeNull();
+  });
+
+  it("a later PUT overwrites the row", async () => {
+    await put({ domains: [{ id: "be", enabled: true, lessonsPerDay: 2 }] });
     const row = await env.DB.prepare("SELECT enabled, lessons_per_day AS n FROM user_domains WHERE domain_id = 'be'").first<{ enabled: number; n: number }>();
-    expect(row).toEqual({ enabled: 1, n: 1 });
+    expect(row).toEqual({ enabled: 1, n: 2 });
     await put({ domains: [{ id: "be", enabled: false, lessonsPerDay: 4 }] });
     const rows = await env.DB.prepare("SELECT enabled, lessons_per_day AS n FROM user_domains WHERE domain_id = 'be'").all<{ enabled: number; n: number }>();
     expect(rows.results).toEqual([{ enabled: 0, n: 4 }]);

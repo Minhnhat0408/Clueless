@@ -144,7 +144,7 @@ function DomainsForm({ initial }: { initial: DomainSetting[] }) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState<DomainsDraft>(() => toDomainsDraft(initial));
   const [saving, setSaving] = useState(false);
-  const parsed = parseDomainsDraft(draft);
+  const parsed = parseDomainsDraft(draft, saved);
   const dirty = domainsDirty(draft, saved);
 
   async function onSubmit(e: FormEvent) {
@@ -181,7 +181,7 @@ function DomainsForm({ initial }: { initial: DomainSetting[] }) {
             <ul className="mt-2 flex flex-col gap-4">
               {g.domains.map((dom) => {
                 const row = draft[dom.id]!;
-                const error = fieldError(row.lessonsPerDay, DOMAIN_LESSONS_MAX) === null ? null : `Whole number, 0–${DOMAIN_LESSONS_MAX}`;
+                const error = row.enabled && fieldError(row.lessonsPerDay, DOMAIN_LESSONS_MAX) !== null ? `Whole number, 0–${DOMAIN_LESSONS_MAX}` : null;
                 const nameId = `dom-${dom.id}-name`;
                 const numId = `dom-${dom.id}-n`;
                 return (

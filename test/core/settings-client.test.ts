@@ -39,7 +39,7 @@ describe("domain form", () => {
   const saved = [dom("be", "tech"), dom("sd", "tech", { enabled: false, lessonsPerDay: 0, defaultLessonsPerDay: 2 }), dom("saa", "aws", { lessonsPerDay: 3 })];
 
   it("round-trips the saved settings into the PUT body", () => {
-    expect(parseDomainsDraft(toDomainsDraft(saved))).toEqual([
+    expect(parseDomainsDraft(toDomainsDraft(saved), saved)).toEqual([
       { id: "be", enabled: true, lessonsPerDay: 1 },
       { id: "sd", enabled: false, lessonsPerDay: 0 },
       { id: "saa", enabled: true, lessonsPerDay: 3 },
@@ -57,10 +57,22 @@ describe("domain form", () => {
   it("returns null while a number is invalid (0..10 integers, like the server)", () => {
     const draft = toDomainsDraft(saved);
     for (const bad of ["", "11", "-1", "1.5", "x"]) {
-      expect(parseDomainsDraft({ ...draft, be: { ...draft.be!, lessonsPerDay: bad } })).toBeNull();
+      expect(parseDomainsDraft({ ...draft, be: { ...draft.be!, lessonsPerDay: bad } }, saved)).toBeNull();
     }
-    expect(parseDomainsDraft({ ...draft, be: { ...draft.be!, lessonsPerDay: " 10 " } })).not.toBeNull();
-    expect(parseDomainsDraft({ ...draft, be: { ...draft.be!, lessonsPerDay: "0" } })).not.toBeNull();
+    expect(parseDomainsDraft({ ...draft, be: { ...draft.be!, lessonsPerDay: " 10 " } }, saved)).not.toBeNull();
+    expect(parseDomainsDraft({ ...draft, be: { ...draft.be!, lessonsPerDay: "0" } }, saved)).not.toBeNull();
+  });
+
+  it("a disabled row with invalid text does not block Save: it sends its saved number", () => {
+    const draft = toDomainsDraft(saved);
+    const body = parseDomainsDraft({ ...draft, saa: { enabled: false, lessonsPerDay: "oops" } }, saved);
+    expect(body).toEqual([
+      { id: "be", enabled: true, lessonsPerDay: 1 },
+      { id: "sd", enabled: false, lessonsPerDay: 0 },
+      { id: "saa", enabled: false, lessonsPerDay: 3 },
+    ]);
+    // still blocked while the row is enabled
+    expect(parseDomainsDraft({ ...draft, saa: { enabled: true, lessonsPerDay: "oops" } }, saved)).toBeNull();
   });
 
   it("groups domains by track in order", () => {

@@ -94,8 +94,8 @@ export async function getDomainSettings(db: D1Database, userId: number): Promise
 }
 
 /**
- * Upserts one user_domains row per given domain in one batch (the number is stored even when it equals the
- * default). An unknown or retired id is a 400 and nothing is written. Returns the GET shape.
+ * Upserts one user_domains row per given domain in one batch (lessons_per_day is NULL when the number equals the
+ * domain's current default, so the default stays live). An unknown or retired id is a 400 and nothing is written. Returns the GET shape.
  */
 export async function updateDomainSettings(
   db: D1Database,
@@ -103,18 +103,21 @@ export async function updateDomainSettings(
   input: DomainSettingInput[],
 ): Promise<{ domains: DomainSetting[] }> {
   const orm = drizzle(db);
-  const live = new Set((await getDomainSettings(db, userId)).domains.map((d) => d.id));
-  const unknown = input.find((d) => !live.has(d.id));
+  const defaults = new Map((await getDomainSettings(db, userId)).domains.map((d) => [d.id, d.defaultLessonsPerDay]));
+  const unknown = input.find((d) => !defaults.has(d.id));
   if (unknown) throw badRequest(`unknown domain: ${unknown.id}`);
-  const [first, ...rest] = input.map((d) =>
-    orm
+  const [first, ...rest] = input.map((d) => {
+    // A number equal to the content default is stored as NULL ("follow the default"), so a later change of the
+    // default in domains.yaml still reaches this user. Only a real override is stored.
+    const override = d.lessonsPerDay === defaults.get(d.id) ? null : d.lessonsPerDay;
+    return orm
       .insert(userDomains)
-      .values({ userId, domainId: d.id, enabled: d.enabled ? 1 : 0, lessonsPerDay: d.lessonsPerDay })
+      .values({ userId, domainId: d.id, enabled: d.enabled ? 1 : 0, lessonsPerDay: override })
       .onConflictDoUpdate({
         target: [userDomains.userId, userDomains.domainId],
-        set: { enabled: d.enabled ? 1 : 0, lessonsPerDay: d.lessonsPerDay },
-      }),
-  );
+        set: { enabled: d.enabled ? 1 : 0, lessonsPerDay: override },
+      });
+  });
   if (first) await orm.batch([first, ...rest]);
   return getDomainSettings(db, userId);
 }
