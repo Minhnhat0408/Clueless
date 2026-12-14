@@ -81,6 +81,6 @@ Status: approved 2026-12-14 (user added per-domain pacing)
 5. **Gloss feature + JP content → Japanese.** 11 lessons.
 
 ## Left to the builder
-- How per-domain settings are stored: one `settings` row `domains: {[id]: {enabled, lessonsPerDay}}` is expected. `lessonsPerDay` moves from the track to the domain in `domains.yaml` and the DB (migration).
+- Per-domain settings are stored in a table `user_domains(user_id, domain_id, enabled, lessons_per_day)`, decided with the user 2026-12-14 as the future subscription table for shared domains. `lessonsPerDay` moves from the track to the domain in `domains.yaml` and the DB (migration).
 - Whether the Library shows disabled domains dimmed or hidden. Proposal: dimmed, still readable.
 - Exact merge/split of Obsidian notes into lessons. Target 1000–1600 words per lesson, 8–10 cards, 3–5 questions.

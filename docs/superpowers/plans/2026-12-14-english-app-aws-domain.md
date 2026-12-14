@@ -9,8 +9,10 @@
 - Japanese content in Japanese with tap-to-see Vietnamese glosses.
 
 **Architecture**
-- Pacing moves from tracks to domains: `domains.lessons_per_day` is the default, and the user's override is stored in `settings`.
-- Disabled domains are excluded inside SQL through one shared predicate. It reads the `disabledDomains` settings row with `json_each`, so the reminder cron keeps its single-batch read.
+- Pacing moves from tracks to domains: `domains.lessons_per_day` is the default.
+- The user's choices live in a new table `user_domains(user_id, domain_id, enabled, lessons_per_day NULL)`. A missing row means enabled with the domain default.
+- This table is the future "subscriptions" table: per-domain sharing would later add owner/visibility columns elsewhere.
+- Disabled domains are excluded inside SQL through one shared predicate (`NOT EXISTS` on `user_domains` with `enabled = 0`), so the reminder cron keeps its single-batch read.
 - Content phases follow the proven batch flow: writer subagents → reviewer → fixer → `content:validate` → user OK → deploy/seed.
 
 **Tech Stack:** Cloudflare Workers + Hono + D1/Drizzle, React, vitest (node + workerd pools), zod content schema.
@@ -45,7 +47,7 @@
   - Mermaid: no `;`.
 
 ## Review Focus
-1. A settings row with an unknown or deleted domain id must be ignored without error, including garbage JSON. Pinned in Task 1 and Task 2 tests.
+1. A `user_domains` row for an unknown/retired domain id, or for another user, must be ignored without error. Pinned in Task 1 and Task 2 tests.
 2. Disabling a domain while it has a lesson **started but not completed**: that lesson must not show as "next" on Today. Re-enabling must bring it back. Pinned in Task 2.
 3. lessonsPerDay = 0 for a domain: no new lesson, but its due cards still appear in Review. Pinned in Task 2.
 4. All domains disabled: Today shows no lessons, no reviews and no test, and nothing crashes. Pinned in Task 2.
@@ -63,7 +65,10 @@
   - `src/content/compile.ts`, `src/content/sql.ts`:
     - seed writes `domains.lessons_per_day`;
     - tracks still write `lessons_per_day: 0`, because the column stays NOT NULL for the old worker.
-  - `src/worker/db/schema.ts`: `domains.lessonsPerDay = integer("lessons_per_day").notNull().default(1)`.
+  - `src/worker/db/schema.ts`:
+    - `domains.lessonsPerDay = integer("lessons_per_day").notNull().default(1)`;
+    - new table `userDomains` (`user_domains`): `userId int not null`, `domainId text not null`, `enabled int not null default 1`, `lessonsPerDay int` (nullable = use default). PK `(user_id, domain_id)`.
+    - Add `"user_domains"` to `PROGRESS_TABLES`.
   - `content/domains.yaml`:
     - move lessonsPerDay to domains with the defaults above;
     - add track `{ id: aws, name: "AWS" }`;
@@ -73,24 +78,24 @@
   - `src/core/types.ts`: add
     ```ts
     export interface DomainPref { enabled: boolean; lessonsPerDay: number }
-    export const DISABLED_DOMAINS_KEY = "disabledDomains";      // value: string[]
-    export const DOMAIN_LESSONS_KEY = "domainLessonsPerDay";   // value: Record<string, number>
     ```
 - Create:
   - `migrations/0003_domain_lessons_per_day.sql` (via `npm run db:generate` or hand-written to match drizzle meta):
     ```sql
     ALTER TABLE domains ADD lessons_per_day integer DEFAULT 1 NOT NULL;
+    CREATE TABLE user_domains (user_id integer NOT NULL, domain_id text NOT NULL, enabled integer DEFAULT 1 NOT NULL, lessons_per_day integer, PRIMARY KEY(user_id, domain_id));
     ```
   - `src/core/domain-prefs.ts`:
     ```ts
     export function resolveDomainPrefs(
       domains: { id: string; lessonsPerDay: number }[],
-      rows: { key: string; valueJson: string }[],
+      rows: { domainId: string; enabled: number; lessonsPerDay: number | null }[],
     ): Map<string, DomainPref>;
     ```
     How it resolves each domain:
-    - It uses the domain default unless overridden.
-    - Unknown ids, bad JSON and non-integer or negative values are ignored.
+    - It uses the domain default unless a row overrides it.
+    - Rows for unknown ids are ignored.
+    - A null, negative or non-integer `lessonsPerDay` → default.
     - It never throws.
 - Test:
   - `test/core/domain-prefs.test.ts`;
@@ -99,10 +104,9 @@
 **Steps**
 - [ ] Write `test/core/domain-prefs.test.ts`:
   - defaults when no rows;
-  - `disabledDomains=["sd"]` → sd `enabled:false`;
-  - `domainLessonsPerDay={"aws":3,"zz":5}` → aws 3, zz ignored;
-  - garbage JSON `"{"` → defaults;
-  - value `-1` or `1.5` → default kept.
+  - row `{sd, enabled:0}` → sd `enabled:false`, lessonsPerDay = default;
+  - rows `{aws, 1, 3}`, `{zz, 1, 5}` → aws 3, zz ignored;
+  - `lessonsPerDay` null, `-1` or `1.5` → default kept.
 - [ ] Run `npx vitest run test/core/domain-prefs.test.ts`. Expect FAIL (module missing).
 - [ ] Implement the schema/yaml/compile/sql/db-schema/migration/types/domain-prefs changes.
 - [ ] Update test fixtures and `test/content/compile.test.ts` expectations:
@@ -115,7 +119,7 @@
 - Produces:
   - `resolveDomainPrefs`;
   - `DomainPref`;
-  - the two key constants;
+  - `userDomains` table;
   - `domains.lessonsPerDay` column.
 
 ### Task 2: Planner + queries honour domain prefs
@@ -132,9 +136,9 @@
     - `lessonsPerDay = 0` → `topic: null, doneForToday: true`.
   - `src/worker/services/domain-filter.ts` (create):
     ```ts
-    /** SQL predicate: topics.domain_id is not in the user's disabledDomains settings row. */
+    /** SQL predicate: the user has not disabled topics.domain_id (no user_domains row with enabled = 0). */
     export function domainEnabled(userId: number): SQL;
-    // body: sql`${topics.domainId} NOT IN (SELECT j.value FROM settings s, json_each(CASE WHEN json_valid(s.value_json) AND json_type(s.value_json)='array' THEN s.value_json ELSE '[]' END) j WHERE s.user_id = ${userId} AND s.key = 'disabledDomains')`
+    // NOT EXISTS (SELECT 1 FROM user_domains ud WHERE ud.user_id = ? AND ud.domain_id = topics.domain_id AND ud.enabled = 0)
     ```
   - Add `domainEnabled(userId)` to:
     - `liveCard` in `review.ts`;
@@ -146,7 +150,8 @@
   - `src/worker/services/today.ts`:
     - `trackQueries` → `domainQueries`. It selects live domains joined to tracks (id, name, trackId, trackName, lessonsPerDay, orderIndex) plus open topics grouped per domain.
     - `doneToday` is grouped by `domains.id`.
-    - `buildDomainPlans(domainRows, openTopics, doneToday, settingsRows)` applies `resolveDomainPrefs` and drops disabled domains.
+    - The user's `user_domains` rows are loaded in the same batch.
+    - `buildDomainPlans(domainRows, openTopics, doneToday, userDomainRows)` applies `resolveDomainPrefs` and drops disabled domains.
     - Order: track order, then domain order.
     - Next-topic rule per domain:
       - oldest started-but-incomplete first;
@@ -156,11 +161,11 @@
 - Test (workerd + node):
   - `test/core/planner.test.ts`: adapt; add "lessonsPerDay 0 → no topic, doneForToday true".
   - `test/worker/domain-prefs.test.ts` (create), with a seeded bundle of two domains `be`, `aws`, cards due in both, questions in both:
-    - `disabledDomains=["aws"]` → `getReviewQueue` returns only be cards; `countDue` counts only be; `getTestToday` has no aws question; `getToday().lessons` has no aws entry.
+    - aws disabled (user_domains row) → `getReviewQueue` returns only be cards; `countDue` counts only be; `getTestToday` has no aws question; `getToday().lessons` has no aws entry.
     - A started-not-completed aws lesson is hidden while aws is disabled, and is `next` again after re-enabling.
-    - `domainLessonsPerDay={"be":0}` → be lesson topic null, be due cards still in the review queue.
+    - be lessonsPerDay 0 → be lesson topic null, be due cards still in the review queue.
     - All disabled → `lessons` empty, `reviews.due` 0, `test.remaining` 0.
-    - Garbage settings value `"{"` for `disabledDomains` → behaves as nothing disabled.
+    - A user_domains row for another user's id does not affect this user.
   - `test/worker/reminder-plan.test.ts`:
     - add "disabled domain excluded";
     - assert `getReminderPlan` still issues one batch (existing spy pattern in that file).
@@ -192,7 +197,7 @@
     - `PUT /api/settings/domains` with body `{ domains: { id: string; enabled: boolean; lessonsPerDay: number }[] }`.
       - zod validation: lessonsPerDay int 0..10.
       - Unknown id → 400.
-      - Writes both settings rows in one batch and returns the GET shape.
+      - Upserts one `user_domains` row per domain in one batch and returns the GET shape.
   - `src/worker/services/settings.ts`: `getDomainSettings(db, userId)`, `updateDomainSettings(db, userId, input)`.
   - `src/core/types.ts`: `DomainSetting`.
   - `src/web/pages/Settings.tsx`: new section **"What to study"**, grouped by track. Each domain row has:
