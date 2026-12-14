@@ -61,10 +61,10 @@ const free = (id: string, topic: string, relatedCards?: string[]): Question => (
 
 function fixture(retireQuestion?: string): ContentBundle {
   return {
-    tracks: [{ id: "tech", name: "Tech", lessonsPerDay: 1, order: 0 }],
+    tracks: [{ id: "tech", name: "Tech", order: 0 }],
     domains: [
-      { id: "be", track: "tech", name: "Backend", order: 1 },
-      { id: "jpb", track: "tech", name: "Tiếng Nhật thương mại", order: 2 },
+      { id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 },
+      { id: "jpb", track: "tech", name: "Tiếng Nhật thương mại", order: 2, lessonsPerDay: 0 },
     ],
     topics: [topicOf("ta", "be", 1), topicOf("tb", "be", 2), topicOf("tj", "jpb", 1), topicOf("tx", "be", 3)],
     cards: [...cardsFor("ta", 4), ...cardsFor("tb", 1), ...cardsFor("tj", 1), ...cardsFor("tx", 1)],

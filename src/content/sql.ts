@@ -51,10 +51,18 @@ export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {
   const out: string[] = [];
 
   for (const t of bundle.tracks) {
-    out.push(upsert("tracks", { id: t.id, name: t.name, lessons_per_day: t.lessonsPerDay, order_index: t.order }, seedRev));
+    // tracks.lessons_per_day stays NOT NULL until the planner reads domains: write the sum of the track's domains.
+    const lessonsPerDay = bundle.domains.filter((d) => d.track === t.id).reduce((sum, d) => sum + d.lessonsPerDay, 0);
+    out.push(upsert("tracks", { id: t.id, name: t.name, lessons_per_day: lessonsPerDay, order_index: t.order }, seedRev));
   }
   for (const d of bundle.domains) {
-    out.push(upsert("domains", { id: d.id, track_id: d.track, name: d.name, order_index: d.order }, seedRev));
+    out.push(
+      upsert(
+        "domains",
+        { id: d.id, track_id: d.track, name: d.name, order_index: d.order, lessons_per_day: d.lessonsPerDay },
+        seedRev,
+      ),
+    );
   }
   for (const t of bundle.topics) {
     out.push(

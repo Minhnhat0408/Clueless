@@ -32,6 +32,7 @@ export const domains = sqliteTable(
     trackId: text("track_id").notNull(),
     name: text("name").notNull(),
     orderIndex: integer("order_index").notNull(),
+    lessonsPerDay: integer("lessons_per_day").notNull().default(1),
     retired: retired(),
     seedRev: seedRev(),
   },
@@ -235,6 +236,18 @@ export const notificationLog = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.studyDay] })],
 );
 
+/** Per-user domain on/off + lessons/day override (null = the domain's default from content). */
+export const userDomains = sqliteTable(
+  "user_domains",
+  {
+    userId: integer("user_id").notNull(),
+    domainId: text("domain_id").notNull(),
+    enabled: integer("enabled").notNull().default(1),
+    lessonsPerDay: integer("lessons_per_day"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.domainId] })],
+);
+
 export const PROGRESS_TABLES = [
   "users",
   "topic_progress",
@@ -247,4 +260,5 @@ export const PROGRESS_TABLES = [
   "day_flags",
   "push_subscriptions",
   "notification_log",
+  "user_domains",
 ] as const;

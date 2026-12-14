@@ -17,7 +17,6 @@ const Text = z
 export const TrackInput = z.strictObject({
   id: Id,
   name: Text,
-  lessonsPerDay: z.int().min(0),
 });
 
 export const DomainInput = z.strictObject({
@@ -25,6 +24,8 @@ export const DomainInput = z.strictObject({
   track: Id,
   name: Text,
   order: z.int(),
+  /** Default new lessons per day for this domain (the user can override it per domain). */
+  lessonsPerDay: z.int().min(0),
 });
 
 export const DomainsFile = z.strictObject({

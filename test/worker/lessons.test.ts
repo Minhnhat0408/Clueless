@@ -36,13 +36,13 @@ const cardsFor = (topic: string, n: number): Card[] =>
 function fixture(): ContentBundle {
   return {
     tracks: [
-      { id: "tech", name: "Kỹ thuật", lessonsPerDay: 1, order: 0 },
-      { id: "jp", name: "Tiếng Nhật", lessonsPerDay: 1, order: 1 },
+      { id: "tech", name: "Kỹ thuật", order: 0 },
+      { id: "jp", name: "Tiếng Nhật", order: 1 },
     ],
     domains: [
-      { id: "be", track: "tech", name: "Backend", order: 1 },
-      { id: "dbs", track: "tech", name: "Databases", order: 2 },
-      { id: "jlpt", track: "jp", name: "JLPT N3", order: 1 },
+      { id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 },
+      { id: "dbs", track: "tech", name: "Databases", order: 2, lessonsPerDay: 0 },
+      { id: "jlpt", track: "jp", name: "JLPT N3", order: 1, lessonsPerDay: 1 },
     ],
     topics: [
       topicOf("ta", "be", 1),

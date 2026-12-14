@@ -40,13 +40,13 @@ const free = (id: string, topic: string): Question => ({
 
 const fixture = (): ContentBundle => ({
   tracks: [
-    { id: "tech", name: "Tech", lessonsPerDay: 1, order: 0 },
-    { id: "jp", name: "Japanese", lessonsPerDay: 1, order: 1 },
+    { id: "tech", name: "Tech", order: 0 },
+    { id: "jp", name: "Japanese", order: 1 },
   ],
   domains: [
-    { id: "be", track: "tech", name: "Backend", order: 1 },
-    { id: "fe", track: "tech", name: "Frontend", order: 2 },
-    { id: "biz", track: "jp", name: "Business JP", order: 1 },
+    { id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 },
+    { id: "fe", track: "tech", name: "Frontend", order: 2, lessonsPerDay: 0 },
+    { id: "biz", track: "jp", name: "Business JP", order: 1, lessonsPerDay: 1 },
   ],
   topics: [
     topicOf("t1", "be", 1),

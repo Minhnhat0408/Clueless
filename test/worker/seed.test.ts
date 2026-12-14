@@ -10,8 +10,8 @@ async function seed(bundle: ContentBundle, seedRev: number) {
 
 function bundleWith(cards: Card[]): ContentBundle {
   return {
-    tracks: [{ id: "tech", name: "Kỹ thuật", lessonsPerDay: 1, order: 0 }],
-    domains: [{ id: "be", track: "tech", name: "Backend", order: 1 }],
+    tracks: [{ id: "tech", name: "Kỹ thuật", order: 0 }],
+    domains: [{ id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 }],
     topics: [
       {
         id: "t1",
@@ -51,6 +51,19 @@ describe("seed", () => {
   beforeEach(async () => {
     const tables = ["tracks", "domains", "topics", "cards", "questions", "users", "card_state", "review_log"];
     await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  });
+
+  it("seeds domains.lessons_per_day and tracks.lessons_per_day as the sum over the track's domains", async () => {
+    const bundle = bundleWith([card("c1")]);
+    bundle.domains.push({ id: "sd", track: "tech", name: "System Design", order: 2, lessonsPerDay: 2 });
+    await seed(bundle, 1);
+    const d = await env.DB.prepare("SELECT id, lessons_per_day AS n FROM domains ORDER BY id").all<{ id: string; n: number }>();
+    expect(d.results).toEqual([
+      { id: "be", n: 1 },
+      { id: "sd", n: 2 },
+    ]);
+    const t = await env.DB.prepare("SELECT lessons_per_day AS n FROM tracks WHERE id = 'tech'").first<{ n: number }>();
+    expect(t!.n).toBe(3);
   });
 
   it("reseed preserves progress", async () => {

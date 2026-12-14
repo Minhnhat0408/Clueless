@@ -35,8 +35,8 @@ const cardsFor = (topic: string, n: number): Card[] =>
 
 function fixture(retireCard?: string): ContentBundle {
   return {
-    tracks: [{ id: "tech", name: "Tech", lessonsPerDay: 1, order: 0 }],
-    domains: [{ id: "be", track: "tech", name: "Backend", order: 1 }],
+    tracks: [{ id: "tech", name: "Tech", order: 0 }],
+    domains: [{ id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 }],
     topics: [topicOf("ta", 1), topicOf("tb", 2)],
     cards: [...cardsFor("ta", 20), ...cardsFor("tb", 3)].filter((c) => c.id !== retireCard),
     questions: [],

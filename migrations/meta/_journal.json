@@ -22,6 +22,13 @@
       "when": 1797048050290,
       "tag": "0002_topic_planned_section",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797212146536,
+      "tag": "0003_domain_lessons_per_day",
+      "breakpoints": true
     }
   ]
 }

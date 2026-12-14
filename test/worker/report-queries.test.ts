@@ -28,8 +28,8 @@ const topicOf = (id: string, order: number, planned = false): Topic => ({
 });
 
 const bundle: ContentBundle = {
-  tracks: [{ id: "tech", name: "Tech", lessonsPerDay: 1, order: 0 }],
-  domains: [{ id: "be", track: "tech", name: "Backend", order: 1 }],
+  tracks: [{ id: "tech", name: "Tech", order: 0 }],
+  domains: [{ id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 }],
   topics: [topicOf("t1", 1), topicOf("t2", 2), topicOf("p1", 3, true), topicOf("p2", 4, true)],
   cards: [],
   questions: [],

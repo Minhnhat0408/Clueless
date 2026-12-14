@@ -27,10 +27,10 @@ const card = (id: string, topic: string, kind: Card["kind"] = "qa"): Card => ({
 
 function fixture(withC: boolean): ContentBundle {
   return {
-    tracks: [{ id: "tech", name: "Kỹ thuật", lessonsPerDay: 1, order: 0 }],
+    tracks: [{ id: "tech", name: "Kỹ thuật", order: 0 }],
     domains: [
-      { id: "be", track: "tech", name: "Backend", order: 2 },
-      { id: "dbs", track: "tech", name: "Databases", order: 1 },
+      { id: "be", track: "tech", name: "Backend", order: 2, lessonsPerDay: 1 },
+      { id: "dbs", track: "tech", name: "Databases", order: 1, lessonsPerDay: 1 },
     ],
     topics: [
       topicOf("ta", "be", 1, "# Lesson ta\n\nSee [[tb]] for the **zebra** pattern.", ["tb"]),
@@ -104,9 +104,9 @@ describe("GET /api/library", () => {
 
   it("lists every live domain, empty ones with no topics, and hides retired domains", async () => {
     const bundle = fixture(false);
-    bundle.domains.push({ id: "sd", track: "tech", name: "System Design", order: 3 });
-    bundle.tracks.push({ id: "jp", name: "Tiếng Nhật", lessonsPerDay: 1, order: 1 });
-    bundle.domains.push({ id: "jp-biz", track: "jp", name: "JP Business", order: 1 });
+    bundle.domains.push({ id: "sd", track: "tech", name: "System Design", order: 3, lessonsPerDay: 1 });
+    bundle.tracks.push({ id: "jp", name: "Tiếng Nhật", order: 1 });
+    bundle.domains.push({ id: "jp-biz", track: "jp", name: "JP Business", order: 1, lessonsPerDay: 1 });
     await seed(bundle, 3);
     let lib = await getJson<LibraryResponse>("/api/library");
     expect(lib.tracks.map((t) => [t.id, t.domains.map((d) => [d.id, d.topics.length])])).toEqual([

@@ -6,8 +6,8 @@ import { toSeedSql } from "../../src/content/sql";
 import app from "../../src/worker/index";
 
 const BUNDLE: ContentBundle = {
-  tracks: [{ id: "tech", name: "Tech", lessonsPerDay: 1, order: 0 }],
-  domains: [{ id: "be", track: "tech", name: "Backend", order: 1 }],
+  tracks: [{ id: "tech", name: "Tech", order: 0 }],
+  domains: [{ id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 }],
   topics: [
     {
       id: "ta",

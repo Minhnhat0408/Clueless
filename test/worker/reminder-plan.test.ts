@@ -32,12 +32,12 @@ const mcq = (id: string, topic: string): Question => ({
 
 const BUNDLE: ContentBundle = {
   tracks: [
-    { id: "tech", name: "Tech", lessonsPerDay: 1, order: 0 },
-    { id: "jp", name: "JP", lessonsPerDay: 2, order: 1 },
+    { id: "tech", name: "Tech", order: 0 },
+    { id: "jp", name: "JP", order: 1 },
   ],
   domains: [
-    { id: "be", track: "tech", name: "Backend", order: 1 },
-    { id: "biz", track: "jp", name: "Biz", order: 1 },
+    { id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 },
+    { id: "biz", track: "jp", name: "Biz", order: 1, lessonsPerDay: 2 },
   ],
   topics: [topicOf("ta", "be", 1), topicOf("tb", "be", 2), topicOf("tc", "be", 3), topicOf("ja", "biz", 1)],
   cards: [...cardsFor("ta", 20), ...cardsFor("tb", 3), ...cardsFor("ja", 4)],

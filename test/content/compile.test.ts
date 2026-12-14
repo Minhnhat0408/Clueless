@@ -9,9 +9,9 @@ const REPO_CONTENT = resolve(__dirname, "../../content");
 
 const DOMAINS_YAML = `
 tracks:
-  - { id: tech, name: "Kỹ thuật", lessonsPerDay: 1 }
+  - { id: tech, name: "Kỹ thuật" }
 domains:
-  - { id: be, track: tech, name: Backend, order: 1 }
+  - { id: be, track: tech, name: Backend, order: 1, lessonsPerDay: 1 }
 `;
 
 const lesson = (id: string, domain = "be", order = 1) => `---
@@ -96,8 +96,8 @@ afterEach(async () => {
 describe("loadContent", () => {
   it("loads a valid tree; counts and shapes match", async () => {
     const b = await loadContent(await tree());
-    expect(b.tracks).toEqual([{ id: "tech", name: "Kỹ thuật", lessonsPerDay: 1, order: 0 }]);
-    expect(b.domains).toEqual([{ id: "be", track: "tech", name: "Backend", order: 1 }]);
+    expect(b.tracks).toEqual([{ id: "tech", name: "Kỹ thuật", order: 0 }]);
+    expect(b.domains).toEqual([{ id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 }]);
     expect(b.topics.map((t) => t.id)).toEqual(["a", "b"]);
     expect(b.cards).toHaveLength(3);
     expect(b.questions).toHaveLength(2);
@@ -393,6 +393,7 @@ const PROGRESS_TABLES = [
   "day_flags",
   "push_subscriptions",
   "notification_log",
+  "user_domains",
 ];
 const CONTENT_TABLES = ["tracks", "domains", "topics", "cards", "questions"];
 

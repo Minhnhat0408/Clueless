@@ -33,13 +33,19 @@ export type Score = 0 | 1 | 2 | 3;
 // API types shared by the worker and the web app (Task 5).
 // ---------------------------------------------------------------------------
 
-/** Per-user caps, editable in Settings. Lessons per day come from `tracks.lessons_per_day`. */
+/** Per-user caps, editable in Settings. Lessons per day are per domain (see DomainPref). */
 export interface Settings {
   newCardsPerDay: number;
   maxReviewsPerDay: number;
   testSize: number;
   /** New lessons pause while more than this many cards are due. */
   backlogPause: number;
+}
+
+/** A user's resolved setting for one domain: on/off and new lessons per day. */
+export interface DomainPref {
+  enabled: boolean;
+  lessonsPerDay: number;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
