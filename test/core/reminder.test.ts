@@ -51,20 +51,20 @@ describe("buildReminder: morning", () => {
     expect(r!.body).toBe("Today: 23 cards · 8 test questions");
   });
 
-  it("adds the runway warning when a track is running out of topics (FR13)", () => {
+  it("ignores the runway warning: it never changes the push text (FR13 stays on the Today page)", () => {
     const r = buildReminder("morning", plan({ lowRunway: [{ domainId: "be", remainingTopics: 3 }] }), false, 0);
-    expect(r!.body).toContain("Today: 23 cards · 8 test questions · lessons: HTTP caching, Kính ngữ");
-    expect(r!.body).toContain("running out");
+    expect(r!.body).toBe("Today: 23 cards · 8 test questions · lessons: HTTP caching, Kính ngữ");
+    expect(r!.body).not.toContain("running out");
   });
 
   it("is silent on weekends", () => {
     expect(buildReminder("morning", plan(), true, 0)).toBeNull();
   });
 
-  it("is silent when there is nothing to do and no runway warning", () => {
+  it("is silent when there is nothing to do, even when a track is running low on lessons", () => {
     const empty = plan({ reviews: { due: 0, remainingCap: 150 }, test: { remaining: 0 }, lessons: [] });
     expect(buildReminder("morning", empty, false, 0)).toBeNull();
-    expect(buildReminder("morning", { ...empty, lowRunway: [{ domainId: "biz", remainingTopics: 0 }] }, false, 0)).not.toBeNull();
+    expect(buildReminder("morning", { ...empty, lowRunway: [{ domainId: "biz", remainingTopics: 0 }] }, false, 0)).toBeNull();
   });
 });
 
