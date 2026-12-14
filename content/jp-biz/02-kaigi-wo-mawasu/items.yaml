@@ -1,91 +1,91 @@
 cards:
   - id: jpb-kaigi-c01
     kind: produce
-    front: "Bạn chủ trì họp định kỳ với khách. Mở đầu lịch sự: \"Vậy xin phép bắt đầu buổi họp định kỳ dự án X.\""
-    back: "では、プロジェクトXの定例を始めさせていただければと思います。"
-    extra: "Cũng được: では、定例を始めさせていただきます。(cứng hơn một chút). Họp nội bộ: じゃあ、始めましょうか。"
+    front: "お客様との定例会議で、あなたが司会です。全員そろいました。プロジェクトXの定例を始めることを、許可をもらう形でやわらかく言ってください。"
+    back: "では、プロジェクトXの{定例|ていれい|cuộc họp định kỳ}を始めさせていただければと思います。"
+    extra: "言い換え：では、定例を始めさせていただきます。（少し硬め）　社内会議なら：じゃあ、始めましょうか。"
   - id: jpb-kaigi-c02
     kind: qa
-    front: "Trong họp với khách, vì sao 「始めさせていただければと思います」 mềm hơn 「始めさせていただきます」?"
-    back: "〜ば**と思います** thêm sắc thái \"nếu được phép thì tôi muốn…\", nên nghe như xin phép chứ không phải tuyên bố."
+    front: "お客様との会議で、「始めさせていただければと思います」が「始めさせていただきます」よりやわらかく聞こえるのはなぜですか。"
+    back: "〜**ればと思います**で「もしよければ、そうしたい」という気持ちが加わり、宣言ではなく許可を求める言い方になるからです。"
   - id: jpb-kaigi-c03
     kind: produce
-    front: "Trong họp, bạn trình bày xong chủ đề đầu tiên và muốn chốt tạm (vẫn để ngỏ cho người khác hỏi): \"Tạm thời phần thứ nhất là hết.\""
-    back: "一旦、一点目は以上です。"
-    extra: "Cũng được: 一旦、トピックとしては以上です。 Trong Slack thường chỉ viết 以上です。"
+    front: "会議で一つ目の議題の説明が終わりました。「とりあえずここまで。でも、まだ質問があれば戻れる」という気持ちで、一つ目の区切りをつけてください。"
+    back: "{一旦|いったん|tạm thời, trước mắt (chốt nhưng vẫn để ngỏ)}、一点目は以上です。"
+    extra: "言い換え：一旦、トピックとしては以上です。　Slackでは「以上です」だけ書くことが多いです。"
   - id: jpb-kaigi-c04
     kind: qa
-    front: "Trong họp tiếng Nhật, chốt một phần bằng 「一旦、以上です」 khác gì 「以上です」?"
-    back: "**一旦** = \"tạm thời\": chốt phần này nhưng vẫn để ngỏ, ai còn ý kiến thì vẫn quay lại được, nên nghe không áp đặt."
+    front: "日本語の会議で、「一旦、以上です」と「以上です」はどう違いますか。"
+    back: "**一旦**は「ひとまず」という意味で、区切りはつけるが話を閉じきらず、意見があれば戻れる余地を残します。だから押しつけに聞こえません。"
   - id: jpb-kaigi-c05
     kind: cloze
-    front: "Kết một ý khi trình bày trong họp (văn nói, cụm \"là như vậy đó\" có chữ ところ): 念のための共有{{c1::っていうところ}}です。"
-    back: "っていうところです — \"là như vậy đó\", báo rằng mình đã nói xong ý này. Trong Slack viết 念のため共有です。"
+    front: "会議の説明で、一つの話を話し言葉で締める（「ところ」を含む言い方）：念のための共有{{c1::っていうところ}}です。"
+    back: "っていうところです — 「そういうことです」に近く、この話は言い終わったという合図です。Slackでは「念のため共有です。」と書きます。"
   - id: jpb-kaigi-c06
     kind: produce
-    front: "Họp với khách, bạn báo trước có hai chủ đề: \"Đầu tiên là chuyện chức năng đăng nhập, tiếp theo là chuyện môi trường test.\""
-    back: "まず一点目がログイン機能の件で、次にテスト環境の件です。"
-    extra: "Cũng được: 本日は二点ございまして、まずログイン機能の件、次にテスト環境の件です。"
+    front: "お客様との会議で、議題が二つあることを先に伝えます。一つ目はログイン機能、二つ目はテスト環境の話です。順番が分かるように言ってください。"
+    back: "まず一点目がログイン機能の{件|けん|việc, chuyện (về vấn đề…)}で、次にテスト環境の件です。"
+    extra: "言い換え：本日は二点ございまして、まずログイン機能の件、次にテスト環境の件です。"
   - id: jpb-kaigi-c07
     kind: produce
-    front: "Cuối buổi họp với khách, hỏi lịch sự: \"Còn điểm nào muốn xác nhận thêm không ạ?\""
-    back: "他に何か確認しておきたいことなどありますでしょうか。"
-    extra: "Ngắn hơn: 他に何かありますでしょうか。 Nội bộ: 他に何かありますか？"
+    front: "お客様との会議の最後に、「他に確認したいことはないか」を丁寧に聞いてください（ありますか より一段丁寧に）。"
+    back: "他に何か確認しておきたいことなど{ありますでしょうか||có… không ạ (lịch sự hơn ありますか)}。"
+    extra: "短く：他に何かありますでしょうか。　社内：他に何かありますか？"
   - id: jpb-kaigi-c08
     kind: produce
-    front: "Họp nội bộ, không ai còn ý kiến. Xin đồng ý kết thúc một cách nhẹ nhàng: \"Nếu mọi người không còn gì thì mình kết thúc nhé?\""
+    front: "社内会議で、もう誰も意見がありません。「みんな何もなければ、ここで終わりにしていい？」と、全員にうなずいてもらう感じでやわらかく言ってください。"
     back: "皆さんなければ、これで終わりで大丈夫ですかね。"
-    extra: "Cũng được: 特になければ、これで終わりにしましょうか。 Với khách: では、本日はこれで終了とさせていただければと思います。"
+    extra: "言い換え：特になければ、これで終わりにしましょうか。　お客様がいる場合：では、本日はこれで終了とさせていただければと思います。"
   - id: jpb-kaigi-c09
     kind: qa
-    front: "Họp với khách: vì sao kết thúc bằng 「以上です。終わります。」 dễ gây khó chịu?"
-    back: "Nó **cắt ngang**, không cho bên kia cơ hội nói \"còn một việc\". Nên hỏi còn gì không → xin đồng ý kết thúc → câu cảm ơn cố định."
+    front: "お客様との会議を「以上です。終わります。」で締めると、なぜ{角が立ち|かどがたち|gây mất lòng, gây khó chịu}やすいのですか。"
+    back: "話を**{打ち切る|うちきる|cắt ngang, chấm dứt đột ngột}**形になり、相手に「もう一つだけ」と言う機会を与えないからです。他にあるか聞く → 終わってよいか確認する → お礼、の順が自然です。"
   - id: jpb-kaigi-c10
     kind: produce
-    front: "Họp nội bộ bị lạc đề, bạn (chủ trì) kéo lại: \"Xin lỗi, cho tôi quay lại chủ đề chút.\""
+    front: "社内会議で話がそれてしまいました。司会として、軽く謝りながら本題に戻してください。"
     back: "ごめんなさい、ちょっと話を戻します。"
-    extra: "Với khách an toàn hơn: すみません、話を戻しますと…"
+    extra: "お客様に対しては、より安全に：すみません、話を戻しますと…"
 
 questions:
   - id: jpb-kaigi-q01
     kind: mcq
-    prompt: "Bạn chủ trì họp với khách A社, hết agenda. Cách kết thúc nào tự nhiên nhất?"
+    prompt: "A社との会議で、あなたが司会です。議題が全部終わりました。最も自然な締め方はどれですか。"
     choices:
       - "他に何かありますか。…では以上です、終わります。お疲れ様でした。"
       - "他に何かありますでしょうか。…では、本日はこれで終了とさせていただければと思います。本日もありがとうございました。"
       - "他に何かありますでしょうか。…では、これで終わりで大丈夫ですかね。本日もお疲れ様でした。引き続きよろしくお願いします。"
       - "終わりましょう。ありがとうございました。"
     answerIndex: 1
-    explanation: "Đáp án đúng đi đủ ba bước ở mức dành cho khách: hỏi còn gì không (ありますでしょうか), xin phép kết thúc (終了とさせていただければと思います), rồi câu cảm ơn cố định. Câu có 大丈夫ですかね và お疲れ様でした là bản họp nội bộ: 大丈夫ですかね thân, còn お疲れ様でした là lời chào trong công ty, không dùng với khách bên ngoài. Câu 以上です、終わります cắt ngang, không cho khách cơ hội nói thêm."
+    explanation: "正解は、お客様向けの丁寧さで三段階をすべて踏んでいます。他にあるか聞く（ありますでしょうか）、終了の許可をもらう（終了とさせていただければと思います）、決まったお礼。「大丈夫ですかね」と「お疲れ様でした」を使った締め方は社内会議向けです。大丈夫ですかね は親しい言い方で、お疲れ様でした は社内のあいさつなので、社外のお客様には使いません。「以上です、終わります」は話を打ち切る形で、お客様に発言の機会を与えません。"
     relatedCards: [jpb-kaigi-c07, jpb-kaigi-c08, jpb-kaigi-c09]
   - id: jpb-kaigi-q02
     kind: mcq
-    prompt: "Trong họp, đồng nghiệp người Nhật nói 「一旦、この件は以上です」. Ý của họ là gì?"
+    prompt: "会議で日本人の同僚が「一旦、この件は以上です」と言いました。どういう意味ですか。"
     choices:
-      - "Việc này đã xử lý xong hoàn toàn, không cần nhắc lại trong buổi họp nữa."
-      - "Tạm chốt phần này; nếu ai còn ý kiến thì vẫn có thể quay lại."
-      - "Việc này bị hoãn vô thời hạn."
-      - "Họ không muốn bàn thêm về việc này, mọi người nên chuyển chủ đề khác."
+      - "この件は完全に片付いたので、この会議ではもう話題にしなくてよい。"
+      - "この件はひとまず区切るが、意見があればまた戻ってもよい。"
+      - "この件は無期限に延期になった。"
+      - "この件についてはこれ以上話したくないので、別の話題に移ってほしい。"
     answerIndex: 1
-    explanation: "一旦 = \"tạm thời, trước mắt\". Nó chốt phần đang nói nhưng để ngỏ. Hiểu thành \"xong hoàn toàn\" là sai: 一旦 chính là để tránh khẳng định dứt điểm."
+    explanation: "一旦 は「ひとまず、とりあえず」という意味です。話を区切りますが、閉じきってはいません。「完全に片付いた」と受け取るのは誤りで、一旦 はまさに言い切りを避けるための言葉です。"
     relatedCards: [jpb-kaigi-c04]
   - id: jpb-kaigi-q03
     kind: mcq
-    prompt: "Bạn trình bày trong họp và muốn kết một ý theo kiểu văn nói tự nhiên. Câu nào hợp nhất?"
+    prompt: "会議で説明していて、一つの話を自然な話し言葉で締めたいです。最も合うのはどれですか。"
     choices:
       - "ログイン機能は予定通りっていうところです。"
       - "ログイン機能は予定通りであるかと存じます。"
       - "ログイン機能は予定通りだ。"
     answerIndex: 0
-    explanation: "〜っていうところです là cách người Nhật hay đóng một ý khi nói trong họp. Câu かと存じます quá trang trọng, hợp với văn viết gửi khách hơn là nói. Câu 予定通りだ là thể thường, quá suồng sã trong họp."
+    explanation: "〜っていうところです は、日本人が会議で話を締めるときによく使う形です。「かと存じます」は硬すぎて、話すより、お客様への書き言葉に向いています。「予定通りだ」は普通体で、会議ではくだけすぎです。"
     relatedCards: [jpb-kaigi-c05]
   - id: jpb-kaigi-q04
     kind: free
-    prompt: "Bạn chủ trì buổi họp định kỳ với khách, có hai chủ đề. Viết bằng tiếng Nhật: câu mở đầu, câu báo hai chủ đề, và câu chốt tạm sau chủ đề đầu tiên. Giải thích ngắn bằng tiếng Việt vì sao bạn chọn từng câu."
-    modelAnswer: "では、プロジェクトXの定例を始めさせていただければと思います。本日は二点で、まず一点目がログイン機能の件、次にテスト環境の件です。（trình bày xong）一旦、一点目は以上です。 Mở đầu dùng 〜させていただければと思います vì là xin phép lấy thời gian của khách, mềm hơn させていただきます. まず〜、次に〜 báo trước khung để khách biết lúc nào được hỏi. 一旦 chốt tạm nhưng để ngỏ, không áp đặt."
+    prompt: "お客様との定例会議で、あなたが司会です。議題は二つあります。①始めの一言、②議題が二つあることを伝える一言、③一つ目の議題のあとの区切りの一言を日本語で書き、それぞれその表現を選んだ理由を簡単に説明してください。"
+    modelAnswer: "では、プロジェクトXの定例を始めさせていただければと思います。本日は二点で、まず一点目がログイン機能の件、次にテスト環境の件です。（説明のあと）一旦、一点目は以上です。始めの一言は、お客様の時間をいただくので、させていただきます よりやわらかい 〜させていただければと思います を使いました。まず〜、次に〜 で先に全体の枠を伝えると、お客様はいつ質問できるか分かります。一旦 は区切りをつけつつ余地を残すので、押しつけになりません。"
     rubric:
-      - "Câu mở đầu dùng dạng xin phép khiêm nhường (始めさせていただければと思います / 始めさせていただきます), không phải 始めます trống trơn"
-      - "Báo trước số chủ đề bằng khung まず〜、次に〜 (hoặc 一点目・二点目)"
-      - "Chốt phần đầu bằng 一旦〜以上です hoặc tương đương"
-      - "Giải thích được ít nhất một lý do: để ngỏ cho khách hỏi, hoặc mức khiêm nhường khi có khách"
+      - "始めの一言が謙譲の許可の形になっている（始めさせていただければと思います／始めさせていただきます）。ただの「始めます」ではない"
+      - "議題の数を まず〜、次に〜（または 一点目・二点目）の枠で先に伝えている"
+      - "一つ目の議題を 一旦〜以上です などで区切っている"
+      - "理由を一つ以上説明できている：お客様が質問する余地を残す、またはお客様がいる場での謙譲の度合い"
     relatedCards: [jpb-kaigi-c01, jpb-kaigi-c03, jpb-kaigi-c06]

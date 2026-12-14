@@ -1,90 +1,90 @@
 cards:
   - id: jpb-kenen2-c01
     kind: produce
-    front: "Slack, bạn vừa gửi phương án thiết kế: \"Về phương án thiết kế, có lo ngại gì thì cho tôi biết.\""
-    back: "設計案について懸念点等ありましたら教えてください。"
-    extra: "Gửi khách, trang trọng hơn: 懸念点等ありましたら、ご教示いただけますと幸いです。"
+    front: "設計案をSlackで送ったところです。「この案について、心配なことがあったら言ってほしい」と、範囲を広げる言葉を入れて書いてください。"
+    back: "設計案について{懸念点|けねんてん|điểm đáng lo ngại}等ありましたら教えてください。"
+    extra: "お客様へ、よりかしこまって：懸念点等ありましたら、{ご教示いただけますと幸いです|ごきょうじいただけますとさいわいです|xin vui lòng chỉ giáo cho (rất trang trọng)}。"
   - id: jpb-kenen2-c02
     kind: qa
-    front: "Hỏi khách 「他には何か懸念点がありますか」 nghe thế nào, và sửa ra sao?"
-    back: "Nghe **cụt, như hỏi dồn**. Sửa: 「他に何か懸念点などございますか」 (thêm など, dùng ございますか)."
+    front: "お客様に「他には何か懸念点がありますか」と聞くと、どう聞こえますか。どう直しますか。"
+    back: "**そっけなく、{問い詰める|といつめる|dồn hỏi, chất vấn}**ように聞こえます。直し方：「他に何か懸念点などございますか」（など を加え、ございますか を使う）。"
   - id: jpb-kenen2-c03
     kind: qa
-    front: "Khi bạn đề xuất một phương án với phía Nhật, vì sao phải chủ động hỏi 懸念 thay vì coi im lặng là đồng ý?"
-    back: "Người Nhật ít tự phản đối khi **chưa được mời**; im lặng có thể chỉ là chưa có chỗ để nói, và lo ngại sẽ nổ ra muộn."
+    front: "日本側に何かを提案するとき、沈黙を同意と受け取らず、自分から懸念を聞くべきなのはなぜですか。"
+    back: "日本人は**{促され|うながされ|được mời, được thúc}ないと**自分から反対することが少ないからです。沈黙は言う機会がなかっただけかもしれず、懸念はあとになって噴き出します。"
   - id: jpb-kenen2-c04
     kind: produce
-    front: "Trả lời khách (Slack), đã test kỹ trên staging: \"Đã kiểm tra trên staging nên tôi hiểu là không có lo ngại gì.\""
-    back: "ステージング環境で確認済みなので、特に懸念等はない認識です。"
-    extra: "Khi nói trong họp: ステージングで確認したので、特に問題ないかなと思います。"
+    front: "お客様へSlackで答えてください（ステージングでしっかり確認済み）：ステージングで確認したから、特に心配はないと理解している。（絶対の保証にはしない）"
+    back: "ステージング環境で{確認済み|かくにんずみ|đã kiểm tra xong}なので、特に懸念等はない{認識|にんしき|cách hiểu}です。"
+    extra: "会議で話すなら：ステージングで確認したので、特に問題ないかなと思います。"
   - id: jpb-kenen2-c05
     kind: qa
-    front: "Vì sao trả lời khách bằng 「特に懸念等はない認識です」 an toàn hơn 「問題は絶対にありません」?"
-    back: "Nó có **căn cứ + 認識** (đây là cách tôi hiểu), không bảo đảm tuyệt đối; nếu sau này có vấn đề, căn cứ đã rõ."
+    front: "お客様への答えとして、「特に懸念等はない認識です」が「問題は絶対にありません」より安全なのはなぜですか。"
+    back: "**{根拠|こんきょ|căn cứ}＋認識**（これは私の理解です）の形で、絶対の保証をしていないからです。あとで問題が出ても、根拠ははっきりしています。"
   - id: jpb-kenen2-c06
     kind: produce
-    front: "Lead viết Slack nội bộ, muốn chốt: \"Tôi nghĩ chuyển sang thư viện mới là được, có lo ngại gì không?\""
+    front: "リードとして社内のSlackで、方針を決めたいです：新しいライブラリに切り替えていいと思うけど、何か心配なことはある？（短く、親しい形で）"
     back: "新しいライブラリに切り替えて良いと思いますが、懸念なにかありますか？"
-    extra: "Chỉ dùng nội bộ, lead → member. Với khách dùng 懸念点等ございましたら…"
+    extra: "社内で、リードからメンバーへのみ使います。お客様には 懸念点等ございましたら… を使います。"
   - id: jpb-kenen2-c07
     kind: produce
-    front: "Trong thảo luận, nói cụ thể lo ngại của mình: \"Điều tôi lo là thời gian test sẽ không đủ.\""
+    front: "議論の中で、自分の心配が何なのかを具体的に言ってください：私が心配しているのは、テスト期間が足りなくなること。"
     back: "私の懸念としては、テスト期間が足りなくなることです。"
-    extra: "Cũng được: テスト期間が足りなくなることを懸念しています。"
+    extra: "言い換え：テスト期間が足りなくなることを懸念しています。"
   - id: jpb-kenen2-c08
     kind: cloze
-    front: "Lead báo member mức gấp của khách (từ \"cảm giác nhiệt độ\"): この件はA社としても{{c1::温度感}}が高いので、優先でお願いします。"
-    back: "温度感（おんどかん） — mức quan tâm/gấp của một bên. 温度感が高い = đang rất nóng."
+    front: "リードがメンバーに、お客様側の急ぎ具合を伝える（「温度」を使った言葉）：この件はA社としても{{c1::温度感}}が高いので、{優先|ゆうせん|ưu tiên}でお願いします。"
+    back: "温度感（おんどかん） — ある側の関心や急ぎの度合いです。温度感が高い＝とても関心が高く、急いでいるということです。"
   - id: jpb-kenen2-c09
     kind: produce
-    front: "Lead nói với member, mềm hơn cấm thẳng: \"Muốn tránh đụng trực tiếp vào dữ liệu production.\""
-    back: "本番データを直接触るのは避けたいです。"
-    extra: "Cũng được: 本番データを直接触るのはできれば避けたいです。 Thẳng hơn: 本番データは直接触らないでください。"
+    front: "リードがメンバーに、はっきり禁止するよりやわらかく言ってください：本番のデータを直接さわるのは、できればやめてほしい。"
+    back: "{本番|ほんばん|môi trường production}データを直接触るのは{避けたい|さけたい|muốn tránh}です。"
+    extra: "言い換え：本番データを直接触るのはできれば避けたいです。　より直接的：本番データは直接触らないでください。"
   - id: jpb-kenen2-c10
     kind: produce
-    front: "Họp với PM, đề xuất bớt scope mà không nói \"bỏ đi\": \"Hỗ trợ dark mode thì bản đầu chưa bắt buộc.\""
-    back: "ダークモードの対応は、最初のリリースでは必須ではないかなと思います。"
-    extra: "Viết Slack: 初回リリースでは必須ではないかと思います。"
+    front: "PMとの会議で、「やめよう」と言わずにスコープを減らす提案をしてください：ダークモード対応は、最初のリリースにはなくてもいいと思う。（話し言葉）"
+    back: "ダークモードの対応は、最初のリリースでは{必須|ひっす|bắt buộc}ではないかなと思います。"
+    extra: "Slackで書くなら：初回リリースでは必須ではないかと思います。"
 
 questions:
   - id: jpb-kenen2-q01
     kind: mcq
-    prompt: "Bạn gửi khách phương án thiết kế và muốn hỏi còn lo ngại gì khác không. Câu nào hợp nhất?"
+    prompt: "お客様に設計案を送り、他に懸念がないか聞きたいです。最も合うのはどれですか。"
     choices:
       - "他には何か懸念点がありますか。"
       - "他に何か懸念点などございますか。"
       - "設計案について、懸念なにかありますか？"
       - "懸念はないですよね。"
     answerIndex: 1
-    explanation: "など mở rộng câu hỏi, ございますか là bậc lịch sự cao, hợp với khách. 他には何か懸念点がありますか thiếu đệm, nghe như hỏi dồn. 懸念なにかありますか là kiểu lead hỏi member trong nội bộ, quá gọn với khách. 懸念はないですよね ép người kia trả lời \"không\"."
+    explanation: "など で質問の範囲を広げ、ございますか は丁寧さが高いので、お客様に合います。他には何か懸念点がありますか はクッションがなく、問い詰めているように聞こえます。懸念なにかありますか は社内でリードがメンバーに聞く形で、お客様には短すぎます。懸念はないですよね は相手に「ない」と答えさせようとしています。"
     relatedCards: [jpb-kenen2-c01, jpb-kenen2-c02]
   - id: jpb-kenen2-q02
     kind: mcq
-    prompt: "Khách hỏi phương án có rủi ro gì không. Bạn đã kiểm tra trên staging và không thấy vấn đề. Câu trả lời nào phù hợp nhất?"
+    prompt: "お客様に、案に何かリスクがあるか聞かれました。ステージングで確認して、問題は見つかっていません。最も適切な答えはどれですか。"
     choices:
       - "ステージングで確認済みなので、問題は絶対にないと断言できます。"
       - "ステージング環境で確認済みなので、特に懸念等はない認識です。"
       - "たぶん大丈夫です。"
     answerIndex: 1
-    explanation: "Đáp án đúng có căn cứ (確認済み), có 特に và 認識, nên chắc mà không bảo đảm tuyệt đối. Câu 絶対にないと断言できます có căn cứ nhưng cam kết tuyệt đối, sai thì mất uy tín. たぶん大丈夫です nghe không có căn cứ, làm khách lo hơn."
+    explanation: "正解には根拠（確認済み）、特に、認識 があり、確信はあっても絶対の保証はしていません。絶対にないと断言できます も根拠はありますが、絶対の約束をしているので、間違っていたら信用を失います。たぶん大丈夫です は根拠がないように聞こえ、お客様をかえって不安にさせます。"
     relatedCards: [jpb-kenen2-c04, jpb-kenen2-c05]
   - id: jpb-kenen2-q03
     kind: mcq
-    prompt: "Bạn đề xuất một thay đổi trong họp với khách, không ai nói gì. Cách hiểu nào đúng nhất?"
+    prompt: "お客様との会議で変更を提案しましたが、誰も何も言いません。最も正しい受け取り方はどれですか。"
     choices:
-      - "Im lặng là đồng ý; người Nhật không đồng ý thì sẽ nói ngay, nên cứ tiến hành."
-      - "Im lặng chưa chắc là đồng ý; nên chủ động hỏi 懸念点などございますか."
-      - "Khách không quan tâm lắm tới thay đổi này, nên không cần hỏi thêm hay chờ phản hồi."
+      - "沈黙は同意である。日本人は反対ならすぐに言うので、そのまま進めてよい。"
+      - "沈黙は同意とは限らない。自分から 懸念点などございますか と聞くべきだ。"
+      - "お客様はこの変更にあまり関心がないので、それ以上聞いたり返事を待ったりする必要はない。"
     answerIndex: 1
-    explanation: "Người Nhật ít tự phản đối khi chưa được mời, nhất là với đề xuất của bên khác. Coi im lặng là đồng ý khiến lo ngại nổ ra muộn, lúc đã code xong."
+    explanation: "日本人は、特に他の人の提案に対しては、促されないと自分から反対することが少ないです。沈黙を同意と受け取ると、懸念があとになって、もう実装が終わったころに噴き出します。"
     relatedCards: [jpb-kenen2-c03]
   - id: jpb-kenen2-q04
     kind: free
-    prompt: "Bạn đề xuất đổi thư viện cho chức năng đăng nhập. Viết hai tin Slack tiếng Nhật: (1) gửi khách sau khi đưa phương án, hỏi họ có lo ngại gì không; (2) trả lời khi khách hỏi về rủi ro, biết rằng bạn đã kiểm tra trên staging. Giải thích ngắn bằng tiếng Việt."
-    modelAnswer: "(1) 設計案をまとめました。懸念点等ありましたら、ご教示いただけますと幸いです。 (2) ステージング環境で確認済みなので、特に懸念等はない認識です。 Tin (1) mở cửa cho lo ngại bằng 懸念点等, có など/等 để người kia không cần lo ngại \"đủ lớn\" mới được nói; không dùng 他には何か懸念点がありますか vì nghe cụt. Tin (2) có căn cứ + 特に + 認識 nên không bảo đảm tuyệt đối."
+    prompt: "ログイン機能のライブラリを変えることを提案しました。日本語でSlackメッセージを二つ書いてください。①案を送ったあと、お客様に懸念がないか聞くメッセージ。②お客様にリスクを聞かれたときの答え（ステージングで確認済み）。それぞれ簡単に理由も説明してください。"
+    modelAnswer: "①設計案をまとめました。懸念点等ありましたら、ご教示いただけますと幸いです。②ステージング環境で確認済みなので、特に懸念等はない認識です。①は 懸念点等 で懸念への扉を開けています。等（など）があるので、相手は「十分大きな」懸念がなくても言えます。他には何か懸念点がありますか はそっけなく聞こえるので使いませんでした。②は根拠＋特に＋認識 の形なので、絶対の保証になっていません。"
     rubric:
-      - "Tin (1) hỏi lo ngại bằng dạng mềm: 懸念点等ありましたら〜 / 懸念点などございますか (không phải 他には何か懸念点がありますか)"
-      - "Tin (2) có căn cứ cụ thể (確認済み / テスト済み…)"
-      - "Tin (2) dùng 特に…ない認識です hoặc tương đương, không cam kết tuyệt đối (絶対)"
-      - "Giải thích được ít nhất một lý do: mở cửa cho lo ngại, hoặc tránh bảo đảm quá mức"
+      - "①でやわらかい形で懸念を聞いている：懸念点等ありましたら〜／懸念点などございますか（他には何か懸念点がありますか ではない）"
+      - "②に具体的な根拠がある（確認済み／テスト済み など）"
+      - "②で 特に…ない認識です などを使い、絶対の約束（絶対）をしていない"
+      - "理由を一つ以上説明できている：懸念への扉を開ける、または保証しすぎを避ける"
     relatedCards: [jpb-kenen2-c01, jpb-kenen2-c02, jpb-kenen2-c04]

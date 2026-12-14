@@ -1,76 +1,76 @@
 cards:
   - id: jpd-chat-c01
     kind: qa
-    front: "Trong Slack nội bộ, senpai cùng team nhờ bạn xem PR. Vì sao trả lời 「承知いたしました。確認させていただきます。」 lại chưa hợp?"
-    back: "Không sai nhưng **quá trang trọng**, giọng email gửi khách, nghe xa cách. Chat nội bộ dùng です/ます ngắn: **承知です、見ます！**"
+    front: "社内Slackで、同じチームの先輩からPRを見てほしいと頼まれた。「承知いたしました。確認させていただきます。」と返すのがしっくりこないのはなぜですか？"
+    back: "間違いではありませんが**改まりすぎ**で、お客様へのメールの口調になり、{よそよそしく||xa cách, khách sáo}聞こえます。社内チャットは短いです・ます文で：**承知です、見ます！**"
   - id: jpd-chat-c02
     kind: qa
-    front: "「承知です！」 dùng được với ai, và không dùng với ai?"
-    back: "Đồng nghiệp, senpai, lead **trong team**. Với **cấp trên ít gặp hoặc khách** thì dùng 承知しました / 承知いたしました."
-    extra: "承知です là dạng rút gọn nội bộ, vài người thấy hơi lạ; nếu nghi ngờ thì dùng 承知しました."
+    front: "「承知です！」は誰に使えて、誰には使いませんか？"
+    back: "**チーム内の**同僚、先輩、リードには使えます。**あまり会わない上司やお客様**には承知しました／承知いたしましたを使います。"
+    extra: "承知ですは社内向けの略した形で、違和感を持つ人もいます。迷ったら承知しましたにします。"
   - id: jpd-chat-c03
     kind: produce
-    front: "Senpai sửa lỗi giúp bạn rất nhanh. Cảm ơn trong Slack nội bộ, có ý \"giúp tôi nhiều lắm\"."
+    front: "先輩がバグをすぐに直してくれた。社内Slackで、それが本当に役に立ったという気持ちを込めてお礼を言う。"
     back: "ありがとうございます、助かります！"
-    extra: "Cũng được: 早速ありがとうございます、助かります！"
+    extra: "これでも可：{早速|さっそく|nhanh chóng, ngay lập tức}ありがとうございます、助かります！"
   - id: jpd-chat-c04
     kind: produce
-    front: "Lead chỉ ra chỗ cần sửa trong review. Sửa xong, báo lại thật ngắn trong thread: \"Chỗ anh chỉ ra, tôi xử lý rồi ạ!\""
-    back: "ご指摘の箇所、対応しました！"
-    extra: "Cũng được: 修正しました！ご確認お願いします。"
+    front: "レビューで、リードに直すべき箇所を指摘された。直し終えたので、スレッドでごく短く報告する：指摘された箇所は処理済みだ、と。"
+    back: "{ご指摘|ごしてき|điều anh/chị đã chỉ ra}の箇所、{対応|たいおう|xử lý xong}しました！"
+    extra: "これでも可：修正しました！ご確認お願いします。"
   - id: jpd-chat-c05
     kind: produce
-    front: "Nhờ senpai **thân** (hoặc đồng nghiệp ngang hàng) xem lại một lần nữa trong Slack nội bộ, cách mềm: \"Tôi sửa rồi, nếu anh xem lại giúp thì tôi vui lắm.\""
+    front: "**親しい**先輩（または同僚）に、修正したのでもう一度レビューしてほしいと、押しつけにならないよう柔らかく伝える。「してもらえたら自分はどう感じるか」を言う形で。"
     back: "修正したので、もう一回見てもらえると嬉しいです。"
-    extra: "Cũng được: 修正したので、再レビューお願いできますか？ Với lead: もう一度見ていただけると助かります。"
+    extra: "これでも可：修正したので、再レビューお願いできますか？ リードには：もう一度見ていただけると助かります。"
   - id: jpd-chat-c06
     kind: qa
-    front: "Vì sao member không nên viết cho senpai/lead 「〜して欲しいです」?"
-    back: "〜して欲しいです có **hướng lead → member**; nói ngược lên nghe như **ra lệnh**. Đổi sang 〜ていただけると助かります / 〜てもらえますか."
+    front: "メンバーが先輩やリードに「〜して欲しいです」と書かないほうがいいのはなぜですか？"
+    back: "〜して欲しいですは、ふつう**リード→メンバー**の向きで使う言い方で、下から上に言うと**{命令|めいれい|ra lệnh}**のように聞こえます。〜ていただけると助かります／〜てもらえますか に変えます。"
   - id: jpd-chat-c07
     kind: produce
-    front: "Senpai giao một việc nhỏ trong channel team. Nhận việc ngắn gọn, thân thiện: \"Rõ ạ, tôi xem ngay!\""
+    front: "先輩がチームのチャンネルで小さな作業を頼んできた。短く親しみを込めて、引き受けたことと、すぐに見ることを伝える。"
     back: "承知です、見ます！"
-    extra: "Cũng được: 了解です、確認しますね！ (với ngang hàng)"
+    extra: "これでも可：了解です、確認しますね！（同僚に）"
   - id: jpd-chat-c08
     kind: cloze
-    front: "Khen một senpai vừa làm xong việc khó (lịch sự, tự nhiên trong chat nội bộ, ý \"đúng là anh/chị\"): {{c1::さすがです}}！"
-    back: "さすがです — khen người trên rất tự nhiên. すごいっすね chỉ hợp ngang hàng/senpai thân."
-    extra: "Cũng được: すごいですね！ Nhưng khen kiểu chấm điểm kỹ năng (上手ですね, よくできましたね) thì không nói lên trên."
+    front: "難しい作業を終えた先輩をほめる（社内チャットで丁寧かつ自然に。「やはりこの人は違う」という意味）：{{c1::さすがです}}！"
+    back: "さすがです — {目上|めうえ|người trên}をほめるのにとても自然です。すごいっすねは同僚や親しい先輩向きです。"
+    extra: "これでも可：すごいですね！ ただし技能を採点するようなほめ方（上手ですね、よくできましたね）は目上には言いません。"
   - id: jpd-chat-c09
     kind: qa
-    front: "Trong chat nội bộ tiếng Nhật, vì sao người Nhật dùng 「！」 và 「〜」 nhiều, kể cả với cấp trên?"
-    back: "Chúng thay **giọng nói**: câu です/ます ngắn không có chúng đọc lên dễ **lạnh**. 「！」 làm câu thân thiện mà không giảm lịch sự."
+    front: "日本語の社内チャットで、上司に対しても「！」や「〜」をよく使うのはなぜですか？"
+    back: "**声のトーン**の代わりになるからです。これがない短いです・ます文は、**冷たく**読まれやすくなります。「！」は丁寧さを下げずに親しみを出します。"
 
 questions:
   - id: jpd-chat-q01
     kind: mcq
-    prompt: "Channel có cả khách hàng. Khách nhờ bạn kiểm tra một màn hình. Câu trả lời nào đúng mức?"
+    prompt: "お客様もいるチャンネルで、お客様からある画面の確認を頼まれました。レベルが合っている返事は？"
     choices:
       - "承知いたしました。確認いたします。"
       - "承知です！該当の画面、確認しておきますね！"
       - "了解です〜"
       - "承知です、確認しますね！"
     answerIndex: 0
-    explanation: "Có khách thì dùng 承知いたしました / 承知しました. 承知です là dạng rút gọn chỉ dùng nội bộ: dù câu dài, đủ ý, thêm ね！ thân thiện, gửi khách vẫn nghe suồng sã. 了解です〜 còn thân hơn nữa."
+    explanation: "お客様がいるなら承知いたしました／承知しましたを使います。承知ですは社内だけで使う略した形なので、文が長く内容が十分で、親しみのある「ね！」がついていても、お客様にはくだけて聞こえます。了解です〜はさらに親しすぎます。"
     relatedCards: [jpd-chat-c02]
   - id: jpd-chat-q02
     kind: mcq
-    prompt: "Bạn (member) muốn nhờ lead xem lại PR trong Slack nội bộ. Câu nào tự nhiên nhất?"
+    prompt: "メンバーのあなたが、社内Slackでリードにもう一度PRを見てほしいと頼みます。最も自然なのは？"
     choices:
       - "修正したので、もう一度見ていただけると助かります！"
       - "修正したので、もう一回見て欲しいです。"
       - "修正したので、ご査収のほどよろしくお願い申し上げます。"
     answerIndex: 0
-    explanation: "〜ていただけると助かります là cách nhờ lên lead chuẩn trong Slack: mềm, nói lợi ích cho mình. 見て欲しいです có hướng lead → member, member nói lên nghe như ra lệnh. ご査収のほど… là văn thư gửi khách, quá cứng trong Slack nội bộ."
+    explanation: "〜ていただけると助かりますは、Slackでリードに頼むときの定番で、柔らかく、自分にとっての助けを伝えます。見て欲しいですはふつうリード→メンバーの向きで使うので、メンバーが言うと命令のように聞こえます。{ご査収|ごさしゅう|xin vui lòng kiểm tra và nhận (văn bản gửi khách)}のほど…はお客様宛ての文書の言い方で、社内Slackには硬すぎます。"
     relatedCards: [jpd-chat-c05, jpd-chat-c06]
   - id: jpd-chat-q03
     kind: free
-    prompt: "Bạn nhắn trong channel team (có senpai và lead) theo chuỗi: nhận việc senpai nhờ, báo đã xử lý xong, rồi cảm ơn khi senpai approve. Viết 3 tin nhắn tiếng Nhật, và giải thích ngắn bằng tiếng Việt vì sao bạn không dùng タメ口 và cũng không dùng させていただきます."
-    modelAnswer: "1) 承知です、見ます！ 2) 対応しました！ご確認お願いします。 3) ありがとうございます、助かります！ — Channel có lead nên giữ です/ます (承知です, 対応しました), không dùng タメ口 như 了解！ hay あざす. Nhưng đây là nội bộ, nên không cần giọng email gửi khách như させていただきます hay 承知いたしました; câu ngắn kèm 「！」 nghe thân thiện mà vẫn lịch sự. 助かります nói rõ việc senpai làm có ích cho mình."
+    prompt: "チームのチャンネル（先輩とリードがいる）で、次の流れでメッセージを送ります：先輩に頼まれた作業を引き受ける、対応が終わったと報告する、先輩がapproveしてくれたらお礼を言う。日本語のメッセージを3つ書き、なぜタメ口も「させていただきます」も使わないのかを、日本語で短く説明してください。"
+    modelAnswer: "1) 承知です、見ます！ 2) 対応しました！ご確認お願いします。 3) ありがとうございます、助かります！ — リードもいるチャンネルなので、です・ますは保ちます（承知です、対応しました）。了解！やあざすのようなタメ口は使いません。ただし社内なので、させていただきますや承知いたしましたのような、お客様向けメールの口調は不要です。「！」つきの短い文なら、丁寧さを保ったまま親しみが出ます。助かりますは、先輩のしてくれたことが自分にとって役に立ったとはっきり伝えます。"
     rubric:
-      - "Nhận việc bằng câu ngắn có です/ます, không タメ口 (承知です / 見ます！ …)"
-      - "Báo xong việc ngắn gọn (対応しました！ / 修正しました …)"
-      - "Cảm ơn có 助かります hoặc tương đương"
-      - "Giải thích được: là nội bộ nên không cần giọng trang trọng gửi khách (させていただきます / 承知いたしました)"
+      - "短いです・ます文で引き受けている（承知です／見ます！ など）。タメ口ではない"
+      - "作業完了を短く報告している（対応しました！／修正しました など）"
+      - "助かります、またはそれに相当するお礼がある"
+      - "社内なので、お客様向けの改まった口調（させていただきます／承知いたしました）は不要だと説明できている"
     relatedCards: [jpd-chat-c01, jpd-chat-c03, jpd-chat-c04]

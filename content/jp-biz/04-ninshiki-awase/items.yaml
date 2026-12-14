@@ -1,87 +1,87 @@
 cards:
   - id: jpb-ninshiki-c01
     kind: produce
-    front: "Viết Slack: nêu cách hiểu của mình \"Tôi hiểu API này nằm ngoài scope lần này.\""
-    back: "このAPIは今回のスコープ外という認識です。"
-    extra: "Gọn hơn: このAPIは今回スコープ外の認識です。"
+    front: "Slackで、自分の理解として書いてください（言い切らずに）：このAPIは今回やらない範囲だと思っている。"
+    back: "このAPIは今回の{スコープ外|スコープがい|ngoài phạm vi (scope)}という{認識|にんしき|cách hiểu, nhận thức}です。"
+    extra: "短く：このAPIは今回スコープ外の認識です。"
   - id: jpb-ninshiki-c02
     kind: produce
-    front: "Viết Slack cho khách, xin xác nhận: \"Đặt lại mật khẩu nằm ngoài scope, tôi hiểu vậy có đúng không ạ?\""
-    back: "パスワード再設定はスコープ外という認識でよろしいでしょうか。"
-    extra: "Cũng được: 〜という認識で合ってますでしょうか (thân hơn) / 〜という認識で相違ないでしょうか (trang trọng). Nội bộ: 〜って認識で合ってますか？"
+    front: "お客様へSlackで、自分の理解が正しいか確認してください：パスワード再設定は範囲外だと理解しているが、それで合っているか。"
+    back: "パスワード{再設定|さいせってい|đặt lại}はスコープ外という認識でよろしいでしょうか。"
+    extra: "言い換え：〜という認識で合ってますでしょうか（より親しい）／〜という認識で{相違ない|そういない|không sai khác (rất trang trọng)}でしょうか（かしこまった）。社内：〜って認識で合ってますか？"
   - id: jpb-ninshiki-c03
     kind: qa
-    front: "Vì sao không nên kết tin nhắn với khách bằng 「上記の認識で問題がありますか」?"
-    back: "Nó nghe như **thách** (\"có vấn đề gì à?\"). Nên hỏi 「上記の認識でよろしいでしょうか」 — hỏi cách hiểu của mình có đúng không."
+    front: "お客様へのメッセージを「上記の認識で問題がありますか」で締めないほうがよいのはなぜですか。"
+    back: "「何か問題でも？」と**{挑発|ちょうはつ|thách thức, khiêu khích}**しているように聞こえるからです。「上記の認識でよろしいでしょうか」と、自分の理解が正しいかを聞きます。"
   - id: jpb-ninshiki-c04
     kind: qa
-    front: "Khi xác nhận với khách Nhật, vì sao nên nói ra cách hiểu của mình (〜という認識です) thay vì hỏi mở \"X là gì?\""
-    back: "Người kia chỉ cần **trả lời đúng/sai hoặc sửa một điểm**, đỡ công giải thích lại."
-    extra: "Lợi ích phụ: tin nhắn để lại bằng chứng hai bên đã thống nhất gì."
+    front: "日本のお客様に確認するとき、「Xは何ですか？」と聞くより、自分の理解（〜という認識です）を先に言ったほうがよいのはなぜですか。"
+    back: "相手は**合っているかどうか答えるか、一点を直すだけ**で済み、説明し直す手間がかからないからです。"
+    extra: "もう一つの利点：双方が何に合意したかの{記録|きろく|bằng chứng lưu lại}がメッセージに残ります。"
   - id: jpb-ninshiki-c05
     kind: produce
-    front: "Trong họp, khách vừa giải thích dài. Bạn tóm lại: \"Tức là test lại một lần nữa trên staging đúng không?\""
+    front: "会議でお客様が長く説明しました。話し言葉で、内容をまとめて確認してください：要するに、ステージングでもう一度テストするということか。"
     back: "つまり、ステージングでもう一回テストするってことですよね？"
-    extra: "Viết Slack: つまり、ステージングで再度テストするということでしょうか。"
+    extra: "Slackで書くなら：つまり、ステージングで再度テストするということでしょうか。"
   - id: jpb-ninshiki-c06
     kind: cloze
-    front: "Lôi giả định ngầm ra để xác nhận (từ \"tiền đề\"): ログインは必須という{{c1::前提}}ですよね？"
-    back: "前提 — \"tiền đề\". Hỏi 〜前提ですよね？ để kiểm tra giả định mà không ai nói ra."
+    front: "誰も口にしていない{暗黙|あんもく|ngầm, không nói ra}の仮定を表に出して確認する：ログインは必須という{{c1::前提}}ですよね？"
+    back: "前提（ぜんてい） — 話の土台になっている仮定です。〜前提ですよね？ と聞いて、誰も言わなかった仮定を確かめます。"
   - id: jpb-ninshiki-c07
     kind: produce
-    front: "Bạn là BrSE, truyền lại cho team lời của khách: \"Phía A社 nói là làm theo cách này cũng không sao.\""
+    front: "あなたはBrSEです。お客様が言ったことを、自分の意見ではなく「お客様の言葉」だと分かる形でチームに伝えてください：A社は、このやり方で問題ないと言っていた。"
     back: "A社さんとしては、この形で問題ないとのことでした。"
-    extra: "Cũng được: A社さんからは、この形で問題ないと伺っています。 とのことでした tách rõ đây là lời của khách, không phải ý mình."
+    extra: "言い換え：A社さんからは、この形で問題ないと{伺って|うかがって|nghe (khiêm nhường của 聞く)}います。とのことでした は、自分の意見ではなくお客様の言葉だとはっきり分けます。"
   - id: jpb-ninshiki-c08
     kind: produce
-    front: "Viết Slack cho khách, xác nhận họ hiểu đúng: \"Đúng như anh/chị hiểu, tài khoản admin thì đổi được cài đặt.\""
-    back: "ご認識の通り、管理者アカウントであれば設定を変更できます。"
-    extra: "Ngắn: ご認識の通りです。 (尊敬語, chỉ dùng cho cách hiểu của người kia, không dùng cho của mình)"
+    front: "お客様へSlackで、お客様の理解が正しいことを、繰り返さずに丁寧に伝えてください：お客様が書いてきた理解は正しい。管理者アカウントなら設定を変えられる。"
+    back: "{ご認識の通り|ごにんしきのとおり|đúng như anh/chị hiểu (tôn kính)}、管理者アカウントであれば設定を変更できます。"
+    extra: "短く：ご認識の通りです。（尊敬語なので、相手の理解にだけ使い、自分の理解には使いません）"
   - id: jpb-ninshiki-c09
     kind: produce
-    front: "Trong team có người hiểu spec khác nhau, bạn đề xuất trong Slack nội bộ: \"Tuần sau cho tôi thống nhất cách hiểu trong nội bộ một lần.\""
-    back: "来週、社内で一度認識合わせさせてください。"
-    extra: "Cũng được: 来週、社内で一度すり合わせさせてください。 Nếu lệch với khách: 一度、認識合わせのお時間をいただけますでしょうか。"
+    front: "チームの中で仕様の理解がばらばらです。社内のSlackで、来週一度、理解をそろえる場を作らせてほしいと書いてください。"
+    back: "来週、社内で一度{認識合わせ|にんしきあわせ|buổi thống nhất cách hiểu}させてください。"
+    extra: "言い換え：来週、社内で一度{すり合わせ|すりあわせ|căn chỉnh cho khớp}させてください。お客様とずれている場合：一度、認識合わせのお時間をいただけますでしょうか。"
 
 questions:
   - id: jpb-ninshiki-q01
     kind: mcq
-    prompt: "Bạn đã tóm tắt cách hiểu về scope trong Slack và muốn hỏi khách xem có đúng không. Câu kết nào phù hợp nhất?"
+    prompt: "スコープについての理解をSlackにまとめ、お客様に合っているか確認したいです。最も適切な締めの一文はどれですか。"
     choices:
       - "上記の認識で問題がありますか。"
       - "上記の認識でよろしいでしょうか。"
       - "上記の通りです。"
       - "上記の内容について、改めてご説明いただけますでしょうか。"
     answerIndex: 1
-    explanation: "よろしいでしょうか hỏi cách hiểu của mình có được không, là dạng chuẩn khi viết cho khách. 問題がありますか nghe như thách \"có vấn đề gì à?\", như thể mình chắc mình đúng. Câu ご説明いただけますでしょうか lịch sự nhưng đẩy việc giải thích lại cho khách, bỏ mất cách hiểu mình đã tóm tắt. 上記の通りです khẳng định luôn, không xin xác nhận."
+    explanation: "よろしいでしょうか は自分の理解でよいかを聞く形で、お客様に書くときの標準です。問題がありますか は「何か問題でも？」という挑発のように聞こえ、自分が正しいと思い込んでいるようです。ご説明いただけますでしょうか は丁寧ですが、説明をお客様に押し戻してしまい、せっかくまとめた自分の理解が生きません。上記の通りです は言い切っているだけで、確認を求めていません。"
     relatedCards: [jpb-ninshiki-c02, jpb-ninshiki-c03]
   - id: jpb-ninshiki-q02
     kind: mcq
-    prompt: "Khách hỏi lại trong Slack: \"Tài khoản admin thì đổi được cài đặt, đúng không?\" — và họ hiểu đúng. Bạn mở đầu câu trả lời thế nào cho gọn và lịch sự?"
+    prompt: "お客様からSlackで「管理者アカウントなら設定を変更できますよね？」と聞かれ、その理解は正しいです。短く丁寧に答え始めるにはどれがよいですか。"
     choices:
       - "ご認識の通り、管理者アカウントであれば変更できます。"
       - "私の認識の通り、管理者アカウントであれば変更できます。"
       - "はい、管理者アカウントであれば変更できると思います。"
     answerIndex: 0
-    explanation: "ご認識の通り (尊敬語) xác nhận cách hiểu của khách là đúng, không cần nhắc lại. 私の認識の通り khẳng định cách hiểu *của mình* là đúng, chứ không xác nhận cách hiểu của khách: câu nghe như mình là chuẩn để khách so vào. 変更できると思います làm như mình cũng không chắc, không hợp khi trả lời một sự thật về hệ thống."
+    explanation: "ご認識の通り（尊敬語）は、お客様の理解が正しいことを、繰り返さずに確認します。私の認識の通り は「自分の」理解が正しいと言っているだけで、お客様の理解を確認していません。自分が基準で、お客様がそれに合わせるように聞こえます。変更できると思います は自分でも確信がないように聞こえ、システムの事実を答える場面には合いません。"
     relatedCards: [jpb-ninshiki-c08]
   - id: jpb-ninshiki-q03
     kind: mcq
-    prompt: "Bạn là BrSE, muốn báo cho team điều khách đã nói, và tách rõ đó là ý của khách. Câu nào hợp nhất?"
+    prompt: "あなたはBrSEで、お客様が言ったことをチームに伝えたいです。それがお客様の意見だとはっきり分けたいとき、最も合うのはどれですか。"
     choices:
       - "A社さんとしては、この形で問題ないとのことでした。"
       - "A社さんと話しましたが、この形で問題ないです。"
       - "A社さんとしては、この形で問題ないかなと思います。"
     answerIndex: 0
-    explanation: "とのことでした đánh dấu đây là lời truyền lại. 問題ないかなと思います biến thành phỏng đoán của bạn về ý khách, không phải lời khách. 話しましたが、問題ないです nói có trao đổi nhưng kết luận lại thành khẳng định của chính mình."
+    explanation: "とのことでした は伝聞であることを示します。問題ないかなと思います にすると、お客様の言葉ではなく、お客様の考えについてのあなたの推測になります。話しましたが、問題ないです は話したことは伝えていますが、結論があなた自身の断定になっています。"
     relatedCards: [jpb-ninshiki-c07]
   - id: jpb-ninshiki-q04
     kind: free
-    prompt: "Sau buổi họp, bạn không chắc chức năng thông báo email có nằm trong scope không. Viết một tin Slack tiếng Nhật gửi khách để xác nhận. Giải thích bằng tiếng Việt vì sao bạn chọn cách viết đó."
-    modelAnswer: "念のため確認させてください。メール通知機能は今回のスコープ外という認識でよろしいでしょうか。 Tôi mở bằng 念のため確認させてください để báo đây chỉ là xác nhận cho chắc, không phải nghi ngờ khách. Tôi nêu luôn cách hiểu của mình bằng という認識 để khách chỉ cần trả lời đúng/sai. Tôi kết bằng よろしいでしょうか (dạng chuẩn khi viết cho khách, không dùng 問題がありますか) để không nghe như thách."
+    prompt: "会議のあと、メール通知機能がスコープに入っているかどうか自信がありません。お客様に確認するSlackメッセージを日本語で書き、その書き方を選んだ理由を説明してください。"
+    modelAnswer: "念のため確認させてください。メール通知機能は今回のスコープ外という認識でよろしいでしょうか。念のため確認させてください で始めて、お客様を疑っているのではなく、念のための確認だと伝えています。という認識 で自分の理解を先に出しているので、お客様は合っているかどうかだけ答えればよくなります。締めは、お客様に書くときの標準の よろしいでしょうか にして、問題がありますか のような挑発に聞こえる形を避けました。"
     rubric:
-      - "Nêu cách hiểu của mình bằng 〜という認識 / 〜の認識 (không hỏi mở \"X là gì\")"
-      - "Hỏi xác nhận bằng よろしいでしょうか / 相違ないでしょうか / 合ってますでしょうか, không phải 問題がありますか"
-      - "Có câu đệm mở đầu như 念のため確認させてください hoặc tương đương"
-      - "Giải thích được lợi ích: khách chỉ cần trả lời đúng/sai, hoặc để lại bằng chứng thống nhất"
+      - "〜という認識／〜の認識 で自分の理解を述べている（「Xは何ですか」と漠然と聞いていない）"
+      - "よろしいでしょうか／相違ないでしょうか／合ってますでしょうか で確認している（問題がありますか ではない）"
+      - "念のため確認させてください などのクッションで始めている"
+      - "利点を説明できている：相手は合っているかどうか答えるだけで済む、または合意の記録が残る"
     relatedCards: [jpb-ninshiki-c02, jpb-ninshiki-c03, jpb-ninshiki-c04]

@@ -5,70 +5,70 @@ title: "雑談の入口"
 order: 11
 sources: []
 preQuestions:
-  - "Bạn gặp một senpai trước khi họp online bắt đầu, còn khoảng một phút. Bạn chọn câu mở nào: (a) im lặng chờ, (b) 「お元気ですか？」, (c) 「お疲れ様です。週末どうでした？」?"
-  - "Bạn dùng 「お疲れ様です」 để chào lúc 9 giờ sáng với đồng nghiệp người Nhật. Bạn đoán: nghe kỳ hay bình thường?"
+  - "オンライン会議が始まる1分前、先輩と二人になりました。どの始め方を選びますか：(a) 黙って待つ、(b)「お元気ですか？」、(c)「お疲れ様です。週末どうでした？」"
+  - "朝9時に、日本人の同僚に「お疲れ様です」とあいさつしました。不自然だと思いますか、ふつうだと思いますか？"
 ---
 # 雑談の入口
 
-## Vấn đề
+## 問題
 
-雑談（ざつだん） là chuyện phiếm: vài câu trước cuộc họp, ở máy pha cà phê, lúc chờ thang máy. Người Nhật không coi nó là "lãng phí thời gian". Nó là cách giữ quan hệ trong team, và người hay nói chuyện phiếm thường được nhờ giúp, được báo tin sớm hơn.
+{雑談|ざつだん|chuyện phiếm}とは、会議前の数分、コーヒーマシンの前、エレベーター待ちなどで交わす、ちょっとした会話のことです。日本人はこれを「時間の無駄」とは考えません。チームの関係を保つための方法で、よく雑談する人は頼みごとをされやすく、情報も早く回ってきます。
 
-Khó nhất là **câu đầu tiên**. Nhiều người nước ngoài dùng câu sách giáo khoa 「お元気ですか？」. Câu này thực ra chỉ dùng khi **lâu ngày không gặp**; hỏi người gặp hôm qua thì nghe lạ. Câu trả lời cho pre-question thứ nhất là (c).
+いちばん難しいのは**最初の一言**です。外国人の多くは、教科書どおりの「お元気ですか？」を使います。でもこの言葉は、実は**しばらく会っていなかった**ときにしか使いません。昨日会った人に聞くと不自然です。一つ目の事前質問の答えは (c) です。
 
-## Cơ chế: chuyện phiếm Nhật bắt đầu từ thứ "chung"
+## 仕組み：日本の雑談は「共通のもの」から始まる
 
-Chuyện phiếm Nhật hầu như luôn đi theo ba bước:
+日本の雑談は、ほとんどいつも次の三つの段階をたどります。
 
-1. **Chào bằng câu cố định**: お疲れ様です / おはようございます / お久しぶりです.
-2. **Một chủ đề chung, nhẹ**: thời tiết, cuối tuần, kỳ nghỉ sắp tới, đồ ăn, mệt mỏi. Đây là những thứ ai cũng có, nên người kia trả lời dễ.
-3. **Đào thêm một câu**: 「どこ行ったんですか？」「いいですね！」 rồi để người kia dẫn.
+1. **決まったあいさつ**：お疲れ様です／おはようございます／お久しぶりです。
+2. **共通の軽い話題**：天気、週末、近づいている休み、食べ物、疲れ。誰にでもあることなので、相手が答えやすい。
+3. **一歩だけ{掘り下げる|ほりさげる|đào sâu thêm}**：「どこ行ったんですか？」「いいですね！」と返し、あとは相手に話を任せる。
 
-Chủ đề **tránh**: lương, tuổi, chuyện gia đình riêng tư, chính trị. Hỏi về người yêu hay chuyện kết hôn với người chưa thân là vượt ranh giới.
+**避ける**話題：給料、年齢、家族の個人的な事情、政治。あまり親しくない人に恋人や結婚のことを聞くのは{踏み込みすぎ|ふみこみすぎ|xen quá sâu vào chuyện riêng}です。
 
-## Các mẫu câu
+## 表現
 
-**「お疲れ様です」** — "Chào anh/chị (trong công ty)."
-- Mức: 丁寧語. Câu chào dùng **nhiều nhất** trong nội bộ: đầu tin nhắn Slack, khi gặp ở hành lang, khi vào cuộc họp nội bộ.
-- Quy tắc theo kênh: trong **Slack**, お疲れ様です là câu mở mặc định **bất kể giờ** (kể cả tin báo trễ lúc sáng sớm). Khi **gặp hoặc nói trực tiếp** buổi sáng thì 「おはようございます」 tự nhiên hơn. Nói お疲れ様です lúc 9 giờ không sai, nhiều người vẫn dùng, nhưng おはようございます thân hơn (pre-question thứ hai).
-- **Không** dùng với khách bên ngoài: với khách là 「お世話になっております」.
-- Với ngang hàng thân: 「お疲れ〜」 (タメ口). Đừng nói 「ご苦労様です」 với senpai: câu đó là người trên nói với người dưới.
+**「{お疲れ様です|おつかれさまです|câu chào trong nội bộ công ty (Slack, hành lang, họp)}」**
+- レベル：{丁寧語|ていねいご|thể lịch sự です・ます}。社内で**いちばん**よく使うあいさつです。Slackのメッセージの書き出し、廊下で会ったとき、社内会議に入るときなどに使います。
+- チャネル別のルール：**Slack**では、お疲れ様ですが**時間を問わず**定番の書き出しです（朝早くの遅刻連絡でも）。**対面や口頭**で朝会ったときは「おはようございます」のほうが自然です。9時にお疲れ様ですと言っても間違いではなく、使う人も多いですが、おはようございますのほうが親しみがあります（二つ目の事前質問）。
+- 社外のお客様には**使いません**。お客様には「{お世話になっております|おせわになっております|câu chào với khách bên ngoài ("cảm ơn đã luôn giúp đỡ")}」です。
+- 親しい同僚には「お疲れ〜」（{タメ口|ためぐち|nói trống không, kiểu bạn bè}）。先輩に「{ご苦労様です|ごくろうさまです|cảm ơn đã vất vả (người trên nói với người dưới)}」と言ってはいけません。これは上の人が下の人に言う言葉です。
 
-**「お久しぶりです」** — "Lâu rồi không gặp."
-- Mức: 丁寧語. Gặp lại sau vài tuần trở lên. Đây là chỗ hợp để hỏi 「お元気でしたか？」.
-- Với bạn thân: 「久しぶり！」.
+**「お久しぶりです」**
+- レベル：丁寧語。数週間以上たって再会したときに使います。「お元気でしたか？」と聞くのにちょうどいい場面です。
+- 親しい友達なら：「久しぶり！」
 
-**「週末どうでした？」/「週末は何かしましたか？」** — "Cuối tuần thế nào?"
-- Mức: 丁寧語. Câu mở chuyện phiếm an toàn vào thứ Hai. 「どうでした？」 nhẹ hơn, không ép người kia phải kể đã làm gì.
+**「週末どうでした？」／「週末は何かしましたか？」**
+- レベル：丁寧語。月曜日に雑談を始める、安全な一言です。「どうでした？」のほうが軽く、何をしたかを話すことを相手に強いません。
 
-**「〜っていつまでお休みですか？」/「〜っていつまで稼働ですか？」** — "Nghỉ tới khi nào? / Làm tới ngày nào?"
-- Mức: 丁寧語. Chủ đề chuyện phiếm thật vào cuối năm, trước kỳ nghỉ dài: 「年末年始って、いつからお休みですか？」.
-- 稼働（かどう） vốn là "vận hành". Trong IT, nó là "ngày làm việc của người đó". 「今月っていつまで稼働ですか？」 là câu hỏi bình thường giữa đồng nghiệp.
+**「〜っていつからお休みですか？」／「〜っていつまで稼働ですか？」**
+- レベル：丁寧語。年末や長い休みの前によく出る、実際の雑談の話題です：「{年末年始|ねんまつねんし|dịp cuối năm – đầu năm mới}って、いつからお休みですか？」
+- {稼働|かどう|vốn nghĩa "vận hành"; trong IT là ngày làm việc của một người}はもともと「機械が動くこと」。IT業界では「その人が仕事をする日」の意味になります。「今月っていつまで稼働ですか？」は同僚同士のふつうの質問です。
 
-**「〜んですよ」** — kể một tin nhỏ về mình.
-- Mức: 丁寧語. 「先月、会社の近くに引っ越したんですよ」 — "Tháng trước tôi chuyển nhà gần công ty đó." Đuôi んですよ mở cửa cho người kia hỏi tiếp.
+**「〜んですよ」** — 自分の小さなニュースを話す。
+- レベル：丁寧語。「先月、会社の近くに引っ越したんですよ」。んですよという文末が、相手が続けて質問するきっかけになります。
 
-**「おめでとうございます！」** — "Chúc mừng!"
-- Mức: 丁寧語. Chuyển nhà, sinh nhật, được thăng chức, ra mắt sản phẩm. Với senpai vẫn dùng nguyên câu, không rút gọn.
+**「おめでとうございます！」**
+- レベル：丁寧語。引っ越し、誕生日、{昇進|しょうしん|thăng chức}、リリースなど。先輩にも略さず、そのまま使います。
 
-**「寝不足でやばいです」** — "Thiếu ngủ, toang rồi."
-- Mức: タメ口寄り丁寧語. やばい là từ lóng. Với ngang hàng hay senpai thân thì tạo cảm giác gần gũi; với lead ít gặp, đổi sang 「ちょっと寝不足で…」.
+**「寝不足でやばいです」**
+- レベル：丁寧語だが、くだけた言い方（{やばい||toang, kinh khủng (tiếng lóng)}はスラング）。同僚や親しい先輩には親近感が出ますが、あまり会わないリードには「ちょっと{寝不足|ねぶそく|thiếu ngủ}で…」に変えましょう。
 
-**「〜、楽しみにしています！」** — "Rất mong chờ 〜!"
-- Mức: 丁寧語. Đáp lời mời hoặc nói về sự kiện sắp tới: 「忘年会、楽しみにしています！」.
+**「〜、楽しみにしています！」**
+- レベル：丁寧語。誘いへの返事や、これからのイベントについて使います：「{忘年会|ぼうねんかい|tiệc tất niên cuối năm}、楽しみにしています！」
 
-**「よかったら、ランチ行きませんか？」** — "Nếu được thì đi ăn trưa không?"
-- Mức: 丁寧語. 「よかったら」 cho người kia đường lui để từ chối. Rủ senpai vẫn được, người Nhật thường vui khi được rủ.
+**「よかったら、ランチ行きませんか？」**
+- レベル：丁寧語。「よかったら」が、相手に断る{逃げ道|にげみち|đường lui (để dễ từ chối)}を残します。先輩を誘ってもかまいません。日本人は誘われると、たいてい喜びます。
 
-## Hội thoại mẫu (viết lại)
+## 会話例（作例）
 
-Thứ Hai, một phút trước họp online, với 鈴木さん (senpai):
+月曜日、オンライン会議の1分前、鈴木さん（先輩）と：
 
-> **Bạn**: お疲れ様です。週末どうでした？
+> **自分**: お疲れ様です。週末どうでした？
 > **鈴木さん**: お疲れ様です。家族で温泉行ってきました。
-> **Bạn**: えー、いいですね！どこまで行ったんですか？
-> **鈴木さん**: 近場ですけどね。そういえば、年末年始っていつからお休みですか？
-> **Bạn**: 年末は少し早めに休んで、国に帰る予定なんです。
+> **自分**: えー、いいですね！どこまで行ったんですか？
+> **鈴木さん**: {近場|ちかば|chỗ gần nhà}ですけどね。そういえば、年末年始っていつからお休みですか？
+> **自分**: 年末は少し早めに休んで、国に帰る予定なんです。
 > **鈴木さん**: いいですね、楽しみですね。
 
-Câu đáp giữa chừng (いいですね, そうなんですね) là [[jp-daily-02-aizuchi|あいづちとリアクション]]. Nối chuyện tiếp (でしたっけ, ちなみに) là [[jp-daily-04-hanashi-tsunagu|思い出す・話をつなぐ]].
+合間の返事（いいですね、そうなんですね）は [[jp-daily-02-aizuchi|あいづちとリアクション]]、話をつなぐ方法（でしたっけ、ちなみに）は [[jp-daily-04-hanashi-tsunagu|思い出す・話をつなぐ]] にあります。

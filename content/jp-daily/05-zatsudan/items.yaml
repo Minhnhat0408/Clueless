@@ -1,76 +1,76 @@
 cards:
   - id: jpd-zatsudan-c01
     kind: qa
-    front: "Vì sao hỏi 「お元気ですか？」 với đồng nghiệp gặp hằng ngày lại nghe lạ?"
-    back: "お元気ですか dùng khi **lâu ngày không gặp**. Với người gặp hằng ngày, mở chuyện bằng **お疲れ様です** + một chủ đề nhẹ (cuối tuần, thời tiết)."
+    front: "毎日会う同僚に「お元気ですか？」と聞くと、不自然に聞こえるのはなぜですか？"
+    back: "お元気ですかは**しばらく会っていなかった**ときに使います。毎日会う人には、**お疲れ様です**＋軽い話題（週末、天気）で始めます。"
   - id: jpd-zatsudan-c02
     kind: qa
-    front: "「お疲れ様です」 dùng với ai, và với ai thì đổi sang câu khác?"
-    back: "Với **người trong công ty** (bất kể giờ). Với **khách bên ngoài** đổi sang **お世話になっております**."
-    extra: "Trong Slack, お疲れ様です là câu mở mặc định bất kể giờ; gặp trực tiếp buổi sáng thì おはようございます tự nhiên hơn. Đừng nói ご苦労様です với senpai."
+    front: "「お疲れ様です」は誰に使い、誰に対しては別の言葉に変えますか？"
+    back: "**社内の人**に（時間を問わず）。**社外のお客様**には**{お世話になっております|おせわになっております|câu chào với khách bên ngoài}**に変えます。"
+    extra: "Slackでは、時間を問わずお疲れ様ですが定番の書き出しです。対面で朝会ったときはおはようございますのほうが自然です。先輩にご苦労様ですは言いません。"
   - id: jpd-zatsudan-c03
     kind: produce
-    front: "Thứ Hai, một phút trước họp nội bộ, mở chuyện phiếm với senpai: \"Chào anh. Cuối tuần thế nào ạ?\""
+    front: "月曜日、社内会議の1分前。先輩にあいさつしてから、週末のことを軽く聞いて雑談を始める。"
     back: "お疲れ様です。週末どうでした？"
-    extra: "Cũng được: 週末は何かしましたか？"
+    extra: "これでも可：週末は何かしましたか？"
   - id: jpd-zatsudan-c04
     kind: produce
-    front: "Cuối năm, hỏi đồng nghiệp (lịch sự): \"Dịp cuối năm anh nghỉ từ khi nào ạ?\""
+    front: "年末が近い。同僚に丁寧に、年末年始の休みはいつからか聞く。"
     back: "年末年始って、いつからお休みですか？"
-    extra: "Cũng được: 年末年始って、いつまでお休みですか？ / 年末っていつまで稼働ですか？"
+    extra: "これでも可：年末年始って、いつまでお休みですか？／年末っていつまで稼働ですか？"
   - id: jpd-zatsudan-c05
     kind: cloze
-    front: "Trong IT, hỏi đồng nghiệp làm việc tới ngày nào trong tháng (từ vốn nghĩa là \"vận hành\"): 今月っていつまで{{c1::稼働}}ですか？"
-    back: "稼働（かどう） — vốn là \"vận hành\", trong IT là ngày làm việc của một người."
-    extra: "勤務 cũng hiểu được, nhưng giữa dev với nhau 稼働 phổ biến hơn."
+    front: "IT業界で、同僚に今月は何日まで仕事をするのか聞く（もとは「機械が動く」という意味の言葉）：今月っていつまで{{c1::稼働}}ですか？"
+    back: "{稼働|かどう|ngày làm việc của một người (trong IT); vốn nghĩa là vận hành} — もとは「機械が動くこと」。IT業界では、その人が仕事をする日を指します。"
+    extra: "勤務でも通じますが、開発者同士では稼働のほうがよく使われます。"
   - id: jpd-zatsudan-c06
     kind: produce
-    front: "Kể một tin nhỏ về mình để mở chuyện: \"Tháng trước tôi chuyển nhà gần công ty đó.\""
+    front: "自分の小さなニュースで雑談を始める：先月、会社の近くに引っ越したこと。相手が質問しやすい文末で。"
     back: "先月、会社の近くに引っ越したんですよ。"
-    extra: "Cũng được: 実は先月、引っ越ししたんですよ。"
+    extra: "これでも可：実は先月、引っ越ししたんですよ。"
   - id: jpd-zatsudan-c07
     kind: produce
-    front: "Rủ một đồng nghiệp đi ăn trưa, để họ dễ từ chối: \"Nếu được thì hôm nay đi ăn trưa không?\""
+    front: "同僚を今日のランチに誘う。相手が断りやすいような一言を添えて。"
     back: "よかったら、今日ランチ行きませんか？"
-    extra: "Cũng được: よかったら、お昼一緒にどうですか？"
+    extra: "これでも可：よかったら、お昼一緒にどうですか？"
   - id: jpd-zatsudan-c08
     kind: qa
-    front: "Đồng nghiệp ngang hàng than mệt. Khi nào nói 「寝不足でやばいです」 là ổn, khi nào nên đổi?"
-    back: "やばい là **từ lóng**: ổn với ngang hàng/senpai thân. Với lead ít gặp, đổi sang **ちょっと寝不足で…**."
+    front: "同僚が疲れたと話している。「寝不足でやばいです」と言ってもいいのはどんなときで、どんなときは言い換えるべきですか？"
+    back: "{やばい||toang, kinh khủng (tiếng lóng)}は**スラング**です。同僚や親しい先輩ならかまいませんが、あまり会わないリードには**ちょっと寝不足で…**に変えます。"
   - id: jpd-zatsudan-c09
     kind: produce
-    front: "Được mời tiệc cuối năm của team. Đáp lại: \"Tôi rất mong chờ tiệc cuối năm!\""
-    back: "忘年会、楽しみにしています！"
-    extra: "Cũng được: ありがとうございます、楽しみにしてます！"
+    front: "チームの年末の飲み会に誘われた。その日を心待ちにしている、と返す。"
+    back: "{忘年会|ぼうねんかい|tiệc tất niên}、楽しみにしています！"
+    extra: "これでも可：ありがとうございます、楽しみにしてます！"
 
 questions:
   - id: jpd-zatsudan-q01
     kind: mcq
-    prompt: "Bạn gặp lại một senpai cũ sau hai tháng không làm cùng dự án. Câu mở nào hợp nhất?"
+    prompt: "以前同じプロジェクトだった先輩に、2か月ぶりに会いました。最も合う最初の一言は？"
     choices:
       - "あ、お久しぶりです！お元気でしたか？"
       - "ご苦労様です。久しぶりにお会いできて嬉しいです。"
       - "お世話になっております。"
     answerIndex: 0
-    explanation: "Lâu ngày không gặp thì お久しぶりです, và đây là lúc お元気でしたか tự nhiên. ご苦労様です là người trên nói với người dưới, nói với senpai là thất lễ. お世話になっております là câu chào khách bên ngoài, không dùng giữa người cùng công ty."
+    explanation: "しばらく会っていなかったならお久しぶりですで、ここはお元気でしたかが自然に使える場面です。ご苦労様ですは上の人が下の人に言う言葉なので、先輩には失礼です。お世話になっておりますは社外のお客様へのあいさつで、同じ会社の人同士では使いません。"
     relatedCards: [jpd-zatsudan-c01, jpd-zatsudan-c02]
   - id: jpd-zatsudan-q02
     kind: mcq
-    prompt: "Chủ đề nào an toàn nhất để mở chuyện phiếm với một đồng nghiệp người Nhật bạn mới quen?"
+    prompt: "知り合ったばかりの日本人の同僚と雑談を始めるとき、最も安全な話題は？"
     choices:
-      - "Kỳ nghỉ cuối năm sắp tới"
-      - "Họ đã có người yêu chưa"
-      - "Lương ở công ty trước của họ"
-      - "Họ bao nhiêu tuổi"
+      - "近づいている年末の休み"
+      - "恋人がいるかどうか"
+      - "前の会社の給料"
+      - "年齢"
     answerIndex: 0
-    explanation: "Chuyện phiếm Nhật bắt đầu từ thứ chung và nhẹ (thời tiết, cuối tuần, kỳ nghỉ), vì ai cũng trả lời dễ. Người yêu, lương, tuổi là chuyện riêng: hỏi người chưa thân là vượt ranh giới."
+    explanation: "日本の雑談は、共通の軽いもの（天気、週末、休み）から始まります。誰でも答えやすいからです。恋人、給料、年齢は個人的なことで、あまり親しくない人に聞くのは踏み込みすぎです。"
   - id: jpd-zatsudan-q03
     kind: free
-    prompt: "Sáng thứ Hai, bạn và một senpai ít nói chuyện cùng chờ họp nội bộ bắt đầu. Viết 2–3 câu mở chuyện phiếm bằng tiếng Nhật, rồi giải thích bằng tiếng Việt bạn chọn câu chào và chủ đề theo nguyên tắc nào."
-    modelAnswer: "「おはようございます。週末どうでした？」→ (senpai kể) 「えー、いいですね！どこ行ったんですか？」 — Buổi sáng nên chào おはようございます (お疲れ様です cũng được trong nội bộ); không dùng お元気ですか vì hằng ngày vẫn gặp. Chủ đề là cuối tuần: chung, nhẹ, senpai dễ trả lời, và どうでした không ép họ phải kể đã làm gì. Câu thứ hai đào thêm một bước rồi để senpai dẫn chuyện. Giữ 丁寧語 vì là senpai ít nói chuyện."
+    prompt: "月曜の朝、あまり話したことのない先輩と、社内会議が始まるのを待っています。雑談の始めの2〜3文を日本語で書き、あいさつと話題をどんな考え方で選んだのかを日本語で説明してください。"
+    modelAnswer: "「おはようございます。週末どうでした？」→（先輩が話す）「えー、いいですね！どこ行ったんですか？」— 朝なのでおはようございます（社内ならお疲れ様ですでも可）にしました。最近も会っている相手なので、お元気ですかは使いません。話題は週末にしました。共通で軽く、先輩も答えやすいからです。どうでした？なら、何をしたか話すことを強いません。二文目で一歩だけ掘り下げ、あとは先輩に話を任せます。あまり話したことのない先輩なので丁寧語を保ちます。"
     rubric:
-      - "Câu chào đúng ngữ cảnh nội bộ (おはようございます / お疲れ様です), không dùng お元気ですか hay お世話になっております"
-      - "Chọn chủ đề chung, nhẹ (cuối tuần, thời tiết, kỳ nghỉ …), tránh chuyện riêng tư"
-      - "Có một câu đào thêm hoặc phản ứng (いいですね / どこ行ったんですか …)"
-      - "Toàn bộ ở 丁寧語 (không お疲れ〜 / やばい)"
+      - "社内の場面に合ったあいさつ（おはようございます／お疲れ様です）で、お元気ですかやお世話になっておりますを使っていない"
+      - "共通の軽い話題（週末、天気、休み など）を選び、個人的なことを避けている"
+      - "一歩掘り下げる質問か反応がある（いいですね／どこ行ったんですか など）"
+      - "全体が丁寧語である（お疲れ〜／やばい などがない）"
     relatedCards: [jpd-zatsudan-c01, jpd-zatsudan-c03]

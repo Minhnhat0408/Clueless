@@ -5,88 +5,88 @@ title: "遅刻・休みの連絡"
 order: 3
 sources: []
 preQuestions:
-  - "Sáng nay tàu trễ, bạn sẽ vào muộn một chút. Bạn nhắn gì vào channel chung của team (tiếng Nhật, một câu)? Và nếu nhắn riêng cho một senpai thân thì có đổi cách nói không?"
-  - "Bạn đoán xem: 「明日はお休みをいただきます」 có chữ いただく (nhận) — vậy người nói đang \"nhận\" cái gì, từ ai?"
+  - "今朝、電車が遅れていて、少し遅刻しそうです。チームの全体チャンネルに何と送りますか（日本語で一文）。親しい先輩に個別に送るなら、言い方を変えますか？"
+  - "「明日はお休みをいただきます」には「いただく（＝もらう）」が入っています。話し手は何を、誰から「もらって」いるのでしょうか？"
 ---
 # 遅刻・休みの連絡
 
-## Vấn đề
+## 問題
 
-Báo trễ, báo nghỉ là loại tin nhắn bạn gửi gần như mỗi tuần. Nó ngắn, nên dễ nghĩ là "chỉ cần đúng ngữ pháp". Nhưng với team người Nhật, tin nhắn này được đọc theo một khuôn rất cố định. Thiếu một phần (xin lỗi, thời gian, cách liên lạc) là người đọc thấy "thiếu thiếu", dù không ai nói ra.
+遅刻や休みの連絡は、ほぼ毎週送るメッセージです。短いので「文法さえ合っていればいい」と思いがちです。でも日本人のチームは、このメッセージをかなり決まった型で読みます。お詫び、時間、連絡方法のどれかが欠けていると、誰も口には出しませんが「何か足りない」と感じます。
 
-Lỗi hay gặp của người nước ngoài có hai kiểu ngược nhau:
-- **Quá cụt**: 「遅れます。」 — đúng, nhưng nghe như thông báo, không có chút áy náy nào.
-- **Quá trang trọng**: viết như email gửi khách (「大変申し訳ございませんが、本日は休暇を取得させていただきたく…」) vào channel nội bộ. Không sai, nhưng nghe xa cách, và dài hơn mức cần.
+外国人がよくやる失敗は、正反対の二つです。
+- **短すぎる**：「遅れます。」— 正しいのですが、ただの通知に聞こえ、申し訳なさが伝わりません。{素っ気ない|そっけない|cụt lủn, lạnh nhạt}印象になります。
+- **丁寧すぎる**：社内チャンネルに、お客様宛てのメールのような文（「大変申し訳ございませんが、本日は{休暇|きゅうか|ngày nghỉ phép (từ trang trọng)}を{取得|しゅとく|lấy, sử dụng (từ hành chính)}させていただきたく…」）を書いてしまう。間違いではありませんが、{よそよそしく||xa cách, khách sáo}聞こえ、必要以上に長くなります。
 
-## Cơ chế: tin nhắn báo vắng có khuôn
+## 仕組み：不在の連絡には型がある
 
-Người Nhật coi việc báo trước (事前連絡) là một phần của trách nhiệm. Tin nhắn vì vậy thường có 4 mảnh, theo thứ tự:
+日本では、{事前連絡|じぜんれんらく|báo trước (được coi là một phần trách nhiệm)}は仕事の責任の一部と考えられています。そのため、メッセージはふつう次の四つのパーツをこの順番で含みます。
 
-1. **Chào / đệm**: 「お疲れ様です。」 (xem thêm ở [[jp-daily-05-zatsudan|雑談の入口]]).
-2. **Xin lỗi ngắn**: 「すみません、」「直前になってすみませんが、」.
-3. **Sự thật**: vắng *cái gì*, *khi nào* — 「午前は不在にします」「今日はお休みをいただきます」.
-4. **Xử lý**: việc gấp thì sao, ai thay — 「急ぎの件はSlackでご連絡ください」.
+1. **あいさつ・クッション**：「お疲れ様です。」（詳しくは [[jp-daily-05-zatsudan|雑談の入口]]）
+2. **短いお詫び**：「すみません、」「{直前|ちょくぜん|sát giờ, sát nút}になってすみませんが、」
+3. **事実**：「何を」「いつ」休むか —「午前は{不在|ふざい|vắng mặt (không có ở chỗ, lý do gì cũng được)}にします」「今日はお休みをいただきます」
+4. **対応**：急ぎの件はどうするか、誰が代わるか —「{急ぎの件|いそぎのけん|việc gấp}はSlackでご連絡ください」
 
-Lý do (đau, việc nhà, tàu trễ) chỉ cần **một cụm ngắn**. Người Nhật không giải thích dài chuyện riêng; 「体調不良のため」 là đủ, không cần kể triệu chứng.
+理由（体調、家の用事、電車の遅れ）は**短いフレーズ一つ**で十分です。日本人は個人的な事情を長々と説明しません。「{体調不良|たいちょうふりょう|không khỏe (nói chung chung, không cần kể triệu chứng)}のため」で足り、症状まで書く必要はありません。
 
-## Các mẫu câu
+## 表現
 
-**「すみません、ちょっと遅れます。」** — "Xin lỗi, tôi vào trễ chút."
-- Mức: 丁寧語. Ai cũng dùng, gửi vào channel team.
-- Đây là câu Slack báo trễ ngắn và phổ biến nhất. Thêm lý do nếu muốn: 「電車が遅れていて、少し遅れます。」 hoặc gọn hơn, khỏi lặp 遅れ: 「電車遅延のため、少し遅れます。」
-- Bản quá cụt: 「遅れます。」 — thiếu すみません nên nghe lạnh.
-- Với senpai thân, nhắn **riêng**: 「すみません、ちょっと遅れそうです！」 vẫn giữ です. タメ口 kiểu 「ごめん、ちょっと遅れる！」 chỉ dùng với đồng nghiệp ngang hàng rất thân, và **không** dùng trong channel chung.
+**「すみません、ちょっと遅れます。」**
+- レベル：{丁寧語|ていねいご|thể lịch sự です・ます}。誰でも使え、チームのチャンネルに送ります。
+- Slackで遅刻を伝える、最も短く一般的な文です。理由を足すなら「電車が遅れていて、少し遅れます。」。「遅れ」の繰り返しを避けてさらに短くするなら「{電車遅延|でんしゃちえん|tàu trễ (cách viết gọn kiểu văn viết)}のため、少し遅れます。」
+- 短すぎる版：「遅れます。」— 「すみません」がないので冷たく聞こえます。
+- 親しい先輩に**個別のDM**で送るなら「すみません、ちょっと遅れそうです！」。それでも「です」は残します。「ごめん、ちょっと遅れる！」のような{タメ口|ためぐち|nói trống không, kiểu bạn bè}は、とても親しい同僚だけに使い、全体チャンネルでは**使いません**。
 
-**「直前になってすみませんが、〜お休みをいただきます。」** — "Xin lỗi vì báo gấp, 〜 tôi xin nghỉ."
-- Mức: 謙譲語 (khiêm nhường). Dùng cho cả team, kể cả cấp trên.
-- お休みをいただく = "nhận ngày nghỉ (từ công ty/team)". Đây là câu trả lời cho pre-question: bạn không "lấy" ngày nghỉ, bạn "được nhận" nó. Vì vậy câu nghe khiêm tốn.
-- Bản quá cụt: 「明日休みます。」 — nghe như tuyên bố.
+**「直前になってすみませんが、〜お休みをいただきます。」**
+- レベル：{謙譲語|けんじょうご|khiêm nhường ngữ (hạ mình xuống)}。上司を含むチーム全員に使えます。
+- {お休みをいただく||xin nghỉ; nghĩa đen là "nhận" ngày nghỉ từ công ty/team} = 会社やチームから休みを「もらう」。これが二つ目の事前質問の答えです。休みを「取る」のではなく「いただく」ので、控えめに聞こえます。
+- 短すぎる版：「明日休みます。」— 宣言のように聞こえます。
 
-**「〜のため、〜は不在にいたします。」** — "Vì 〜 nên 〜 tôi vắng mặt."
-- Mức: 謙譲語. Hay dùng khi **không nghỉ hẳn**, chỉ vắng khỏi bàn hoặc khỏi chat: đi đào tạo, đi khám, đi gặp khách.
-- 不在（ふざい） = không có mặt, lý do gì cũng được (kể cả nghỉ phép: auto-reply chuẩn là 「休暇のため不在にしております」). Khi chỉ vắng một lúc giữa giờ làm, 不在にします là cách nói tự nhiên; お休みをいただきます thì nói rõ là *nghỉ* (xin nghỉ phép).
-- Trong chat nội bộ, 「不在にします」 cũng đủ lịch sự.
+**「〜のため、〜は不在にいたします。」**
+- レベル：謙譲語。**休むわけではなく**、席やチャットから一時的に離れるときによく使います。たとえば{研修|けんしゅう|khóa đào tạo}、{通院|つういん|đi khám bệnh}、{客先|きゃくさき|chỗ khách hàng}訪問などです。
+- 不在 = その場にいないこと。理由は何でもよく、休暇も含みます（自動返信の定番は「休暇のため不在にしております」）。勤務時間中に少し抜けるだけなら「不在にします」が自然で、「お休みをいただきます」ははっきり「休み」（休暇）だと伝えます。
+- 社内チャットなら「不在にします」でも十分丁寧です。
 
-**「私事で恐縮ですが、」** — "Xin lỗi vì là chuyện riêng…"
-- Mức: 謙譲語. Đặt trước lý do mang tính cá nhân (việc gia đình, thủ tục, chuyển nhà).
-- 私事（わたくしごと）. Câu này làm mềm cả tin nhắn. Với senpai thân thì có thể bỏ, chỉ cần 「ちょっと用事があって」.
+**「私事で恐縮ですが、」**
+- レベル：謙譲語。個人的な理由（家族の用事、手続き、引っ越しなど）の前に置きます。
+- {私事|わたくしごと|việc riêng (cách nói khiêm nhường)}＋{恐縮|きょうしゅく|áy náy, ngại (trang trọng)}。この一言でメッセージ全体が柔らかくなります。親しい先輩なら省いて「ちょっと用事があって」だけでも構いません。
 
-**「お休み中すみません」/「休み中に失礼します」** — "Xin lỗi làm phiền lúc anh/chị đang nghỉ."
-- Mức: 丁寧語. Bạn nhắn cho **người đang nghỉ** mà buộc phải hỏi.
-- Thường đi kèm 「急ぎではないので、戻られてからで大丈夫です」 để người kia không thấy bị ép trả lời.
+**「お休み中すみません」／「休み中に失礼します」**
+- レベル：丁寧語。**休んでいる人**に、どうしても連絡しなければならないときに使います。
+- よく「急ぎではないので、{戻られてから|もどられてから|khi anh/chị quay lại (kính ngữ)}で大丈夫です」を添えて、相手が返信を{急かされて|せかされて|bị hối thúc}いると感じないようにします。
 
-**「ご容赦ください」** — "Mong anh/chị thông cảm."
-- Mức: trang trọng. Dùng khi báo trước rằng mình sẽ trả lời chậm. Nội bộ thì hơi cứng, hợp với khách hoặc thông báo cho nhiều người.
-- Bản nội bộ nhẹ hơn: 「返信が遅くなるかもしれません、すみません。」
+**「{ご容赦ください|ごようしゃください|mong thông cảm, bỏ qua cho (trang trọng)}」**
+- レベル：改まった表現。返信が遅れることを前もって伝えるときに使います。社内ではやや硬く、お客様向けや大勢への告知に向いています。
+- 社内向けの軽い言い方：「返信が遅くなるかもしれません、すみません。」
 
-**「お大事に（してください）」** — "Giữ gìn sức khoẻ nhé."
-- Mức: 丁寧語. Đây là câu **trả lời** khi người khác báo nghỉ ốm. Với senpai vẫn dùng 「お大事にしてください」. Với bạn ngang hàng thân, 「お大事に！」 là đủ.
+**「{お大事に|おだいじに|giữ gìn sức khỏe nhé (câu đáp khi người khác ốm)}（してください）」**
+- レベル：丁寧語。誰かが{病欠|びょうけつ|nghỉ ốm}を伝えてきたときの**返事**です。先輩には「お大事にしてください」。親しい同僚なら「お大事に！」で十分です。
 
-## Khi nào được nói casual
+## カジュアルにしてよいとき
 
-| Kênh | Với ai | Mức nên dùng |
+| チャネル | 相手 | 使うレベル |
 |---|---|---|
-| Channel team | Mọi người | 丁寧語 + mảnh 謙譲語 (いただきます, いたします) |
-| DM | Senpai, lead | 丁寧語 (です/ます), có thể bỏ 私事で恐縮ですが |
-| DM | Bạn ngang hàng thân | タメ口 được, nếu người đó cũng nói タメ口 với bạn |
+| チームのチャンネル | 全員 | 丁寧語＋謙譲語の部分（いただきます、いたします） |
+| DM | 先輩、リード | 丁寧語（です・ます）。「私事で恐縮ですが」は省略可 |
+| DM | 親しい同僚 | 相手もタメ口なら、タメ口でも可 |
 
-Quy tắc an toàn: **người kia chuyển sang タメ口 trước thì bạn mới theo**.
+安全なルール：**相手が先にタメ口に切り替えたら、こちらも合わせる**。
 
-## Hội thoại mẫu (viết lại)
+## 会話例（作例）
 
-Trong channel team buổi sáng:
+朝、チームのチャンネルで：
 
-> **Bạn**: お疲れ様です。すみません、電車が遅れていて、少し遅れます。
+> **自分**: お疲れ様です。すみません、電車が遅れていて、少し遅れます。
 > **田中さん**: 了解です、気をつけて！
 
-Chiều hôm trước, nhắn vào channel:
+前日の午後、チャンネルに：
 
-> **Bạn**: お疲れ様です。直前になってすみませんが、私事で明日の午前はお休みをいただきます。急ぎの件はSlackでご連絡ください。
+> **自分**: お疲れ様です。直前になってすみませんが、私事で明日の午前はお休みをいただきます。急ぎの件はSlackでご連絡ください。
 > **佐藤さん**: 承知です！
 
-Khi một đồng nghiệp báo nghỉ ốm:
+同僚が病欠を連絡してきたとき：
 
 > **鈴木さん**: 体調不良のため、本日はお休みをいただきます。
-> **Bạn**: 承知しました、お大事にしてください。
+> **自分**: 承知しました、お大事にしてください。
 
-Báo cáo công việc trang trọng hơn (申し訳ありません, 改めてご連絡いたします) nằm ở [[jp-biz-05-slack-irai-houkoku|Slackで頼む・報告する]]. Đáp lại tin báo vắng thế nào cho tự nhiên (了解です, 承知です) là chủ đề của [[jp-daily-02-aizuchi|あいづちとリアクション]] và [[jp-daily-03-shanai-chat|社内チャットのカジュアル表現]].
+もっと改まった業務連絡（申し訳ありません、改めてご連絡いたします）は [[jp-biz-05-slack-irai-houkoku|Slackで頼む・報告する]] で扱います。不在の連絡への自然な返し方（了解です、承知です）は [[jp-daily-02-aizuchi|あいづちとリアクション]] と [[jp-daily-03-shanai-chat|社内チャットのカジュアル表現]] のテーマです。

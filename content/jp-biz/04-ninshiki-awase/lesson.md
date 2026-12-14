@@ -5,99 +5,99 @@ title: "認識を合わせる"
 order: 6
 sources: []
 preQuestions:
-  - "Bạn tóm tắt cách hiểu của mình trong Slack rồi muốn hỏi khách xem có đúng không. Bạn kết câu bằng 「上記の認識で問題がありますか」 hay một câu khác? Đoán xem câu đó nghe ra sao với người Nhật."
-  - "Trong họp, khách vừa giải thích dài. Bạn muốn tóm lại \"tức là test lại trên staging đúng không?\". Bạn nói câu tiếng Nhật nào?"
+  - "Slackで自分の理解をまとめ、お客様にそれで合っているか聞きたいです。「上記の認識で問題がありますか」で締めますか、それとも別の文ですか。その文が日本人にどう聞こえるか予想してください。"
+  - "会議でお客様が長く説明しました。「つまり、ステージングでもう一回テストするということ？」とまとめたいです。日本語で何と言いますか。"
 ---
-# 認識を合わせる — Thống nhất cách hiểu
+# 認識を合わせる
 
-Trong dự án outsource, lỗi đắt nhất thường không phải bug mà là **hiểu khác nhau**: khách nghĩ chức năng X nằm trong scope, team nghĩ là không. Người Nhật có cả một bộ từ vựng quanh chữ **認識**（にんしき, "cách hiểu, nhận thức") để bắt lỗi này sớm. Bộ từ này xuất hiện nhiều cả trong Slack lẫn trong họp.
+オフショア開発でいちばん高くつくミスは、バグではなく**理解のずれ**であることが多いです。お客様は機能Xが範囲内だと思っていて、チームは範囲外だと思っている、という状況です。日本人はこのずれを早く見つけるために、**{認識|にんしき|cách hiểu, nhận thức (về một việc)}**という言葉を中心にした表現のセットを持っています。Slackでも会議でもよく使われます。
 
-## Cơ chế: nói ra cách hiểu của mình, rồi xin xác nhận
+## 仕組み：自分の理解を先に出してから確認する
 
-Cách người Nhật xác nhận không phải hỏi "X là gì?" mà là **đặt cách hiểu của mình lên bàn** rồi hỏi "có đúng không". Lý do:
+日本人の確認の仕方は、「Xは何ですか？」と聞くことではありません。**自分の理解を先に示して**から「合っていますか」と聞きます。理由は次のとおりです。
 
-- Hỏi mở ("Scope là gì ạ?") bắt người kia giải thích lại từ đầu, tốn công họ.
-- Nói ra cách hiểu của mình thì người kia chỉ cần trả lời "đúng" hoặc sửa một điểm. Nó cũng để lại bằng chứng trong Slack: sau này ai cũng thấy hai bên đã thống nhất gì.
+- 「スコープは何ですか？」と{漠然と|ばくぜんと|chung chung, mơ hồ}聞くと、相手は最初から説明し直さなければならず、手間をかけさせます。
+- 自分の理解を先に言えば、相手は「合っています」と答えるか、一点を直すだけで済みます。また、Slackに{記録|きろく|ghi chép, bằng chứng lưu lại}が残るので、あとで誰が見ても、双方が何に合意したか分かります。
 
-Vì vậy cấu trúc chuẩn là: **[cách hiểu] + という認識です** → hỏi xác nhận: **〜という認識でよろしいでしょうか** (gửi khách) hoặc **〜で合ってますか** (nội bộ).
+基本の形は **［自分の理解］＋という認識です** → 確認：**〜という認識で{よろしいでしょうか||như vậy có được không ạ (dạng lịch sự của いいですか)}**（お客様へ）または **〜で合ってますか**（社内）です。
 
-## Các mẫu câu
+## 主な表現
 
-### Nêu cách hiểu: 〜という認識です
+### 理解を述べる：〜という認識です
 
-- 「このAPIは今回のスコープ外という認識です。」 — "Tôi hiểu API này nằm ngoài scope lần này."
-  - Mức **丁寧語**, chủ yếu khi viết, ai cũng dùng.
-  - Dạng gọn: 〜の認識です (「スコープ外の認識です」).
-  - Nó mềm hơn khẳng định trần (「スコープ外です」), vì nó nói "đây là cách *tôi* hiểu", chứ không áp đặt sự thật.
+- 「このAPIは今回の{スコープ外|スコープがい|nằm ngoài phạm vi (scope)}という認識です。」
+  - 丁寧語で、主に書くときに使います。誰でも使えます。
+  - 短い形：〜の認識です（「スコープ外の認識です」）。
+  - 言い切り（「スコープ外です」）よりやわらかく聞こえます。「これは**私の**理解です」と言っていて、事実を押しつけていないからです。
 
-### Hỏi xác nhận: 〜という認識でよろしいでしょうか
+### 確認する：〜という認識でよろしいでしょうか
 
-- 「パスワード再設定はスコープ外という認識でよろしいでしょうか。」 — "Đặt lại mật khẩu nằm ngoài scope, tôi hiểu vậy có được không ạ?"
-  - Gửi khách (viết), đây là dạng **chuẩn nhất**. よろしい là dạng lịch sự của いい: "hiểu như vậy có được không".
-  - Trang trọng hơn nữa: 〜という認識で相違ないでしょうか / 間違いないでしょうか.
-  - 〜で合ってますでしょうか hay gặp trong Slack, nhưng là dạng nói rút gọn (合っています → 合ってます) rồi gắn でしょうか. Nó hợp với nội bộ hoặc khách đã thân. Với lead trong team, 〜で合ってますか là đủ.
-- Dạng ngắn để hỏi một sự thật: 「通知機能は田中さんの担当で合ってますか？」 — "Chức năng thông báo là anh Tanaka phụ trách, đúng không?"
+- 「パスワード{再設定|さいせってい|đặt lại (mật khẩu, cài đặt)}はスコープ外という認識でよろしいでしょうか。」
+  - お客様に書くときの**いちばん標準的な形**です。よろしい は いい の丁寧な形で、「このように理解してよいか」を聞いています。
+  - さらにかしこまると：〜という認識で{相違ない|そういない|không sai khác, đúng như vậy (rất trang trọng)}でしょうか／間違いないでしょうか。
+  - 〜で合ってますでしょうか もSlackでよく見ますが、話し言葉の短縮形（合っています → 合ってます）に でしょうか を付けた形です。社内や親しいお客様向けです。チーム内のリードに対してなら 〜で合ってますか で十分です。
+- 事実を確認する短い形：「通知機能は田中さんの{担当|たんとう|phụ trách}で合ってますか？」
 
-**Bẫy hay gặp**: 「上記の認識で問題がありますか。」
+**よくある{落とし穴|おとしあな|cái bẫy, lỗi dễ mắc}**：「上記の認識で問題がありますか。」
 
-- Bạn muốn hỏi "cách hiểu trên có vấn đề gì không?". Nhưng 問題がありますか nghe như **thách**: "Có vấn đề gì à?". Như thể bạn chắc mình đúng và hỏi ngược lại người kia.
-- Sửa: 「上記の認識でよろしいでしょうか。」 (nội bộ: 「上記の認識で合ってますか？」). Câu này hỏi về **sự đúng/sai của cách hiểu của mình**, không đẩy gánh nặng sang người kia.
+- 「上の理解に何か問題はありませんか」と聞きたいつもりです。しかし 問題がありますか は「何か問題でも？」と**{挑発|ちょうはつ|thách thức, khiêu khích}**しているように聞こえます。自分が正しいと思い込んで、相手に聞き返しているようです。
+- 直し方：「上記の認識でよろしいでしょうか。」（社内：「上記の認識で合ってますか？」）。この文は**自分の理解が正しいかどうか**を聞いていて、相手に負担を押しつけません。
 
-### Xin một buổi thống nhất: 認識合わせさせてください
+### 合わせる場を作る：認識合わせさせてください
 
-- 「来週、社内で一度認識合わせさせてください。」 — "Tuần sau cho tôi thống nhất cách hiểu trong nội bộ một lần."
-  - Mức **謙譲語** (させてください = xin phép làm). Dùng trong Slack nội bộ khi thấy **trong team** có người hiểu spec khác nhau và cần một buổi riêng.
-  - Nếu chỗ lệch là giữa team và khách, phải xin thời gian của khách: 「一度、認識合わせのお時間をいただけますでしょうか。」
-  - Từ gần nghĩa: すり合わせ (căn chỉnh cho khớp).
+- 「来週、社内で一度{認識合わせ|にんしきあわせ|buổi thống nhất cách hiểu}させてください。」
+  - させてください（許可を求める形）を使った、へりくだった言い方です。**チーム内**で仕様の理解がずれている人がいて、別に場を設けたいときに、社内のSlackで使います。
+  - ずれがチームとお客様の間にある場合は、お客様の時間をいただく必要があります：「一度、認識合わせのお時間をいただけますでしょうか。」
+  - 似た言葉：{すり合わせ|すりあわせ|căn chỉnh cho khớp (ý kiến, cách hiểu)}。
 
-### Nói ra tiền đề và giả định
+### 前提や想定を言葉にする
 
-- **〜前提ですよね？** — "Tiền đề là 〜, đúng không?"
+- **〜{前提|ぜんてい|tiền đề, giả định ngầm}ですよね？** — 「〜が前提ですよね？」
   - 「ログインは必須という前提ですよね？」
-  - Dùng để lôi giả định ngầm ra ánh sáng. Rất nhiều hiểu lầm nằm ở tiền đề không ai nói ra.
-- **〜想定です / どういう想定ですか** — "Dự kiến là 〜 / Anh/chị giả định thế nào?"
-  - 「リリースは一旦来月想定です。」 — "Release tạm dự kiến tháng sau."
-  - 想定 hay đi với 一旦: dự kiến *tạm*, có thể đổi.
+  - 誰も口にしていない{暗黙|あんもく|ngầm, không nói ra}の仮定を表に出すために使います。誤解の多くは、誰も言わなかった前提に隠れています。
+- **〜{想定|そうてい|dự kiến, giả định (theo kế hoạch)}です／どういう想定ですか** — 「〜の予定です／どう想定していますか」
+  - 「リリースは一旦来月想定です。」
+  - 想定 は 一旦 とよく一緒に使われます。「ひとまずの」予定で、変わる可能性があるという意味になります。
 
-### Tóm lại khi nghe trong họp: 〜ってことですよね？
+### 会議で聞いてまとめる：〜ってことですよね？
 
-- 「つまり、ステージングでもう一回テストするってことですよね？」 — "Tức là test lại một lần nữa trên staging đúng không?"
-- Đây là văn nói, mức 丁寧語. Người nghe dùng để tóm ý người trình bày.
-- Khi viết Slack thì đổi thành 「〜ということでしょうか。」.
+- 「つまり、ステージングでもう一回テストするってことですよね？」
+- 話し言葉の丁寧語です。聞き手が、説明した人の話をまとめるときに使います。
+- Slackで書くときは「〜ということでしょうか。」に変えます。
 
-### Truyền lại lời người khác: 〜とのことでした
+### 人の言葉を伝える：〜とのことでした
 
-- 「A社さんとしては、この形で問題ないとのことでした。」 — "Phía A社 nói là làm theo cách này cũng không sao."
-- Dùng khi bạn là người trung gian (BrSE truyền lời khách cho team). Nó tách rõ "đây là lời họ, không phải ý tôi". Nếu sau này có sai, nguồn đã rõ.
+- 「A社さんとしては、この形で問題ない{とのことでした||nghe nói là…, phía họ nói là… (truyền đạt lại lời người khác)}。」
+- あなたが{仲介|ちゅうかい|trung gian}役（お客様の言葉をチームに伝えるBrSEなど）のときに使います。「これは相手の言葉で、私の意見ではない」とはっきり分けられます。あとで何かが違っていても、{出どころ|でどころ|nguồn gốc (thông tin)}がはっきりしています。
 
-### Trả lời khi khách hiểu đúng: ご認識の通り
+### お客様の理解が正しいときに答える：ご認識の通り
 
-- 「ご認識の通り、管理者アカウントであれば設定を変更できます。」 — "Đúng như anh/chị hiểu, tài khoản admin thì đổi được cài đặt."
-- Mức **尊敬語** (ご + 認識). Bên mình nói với khách. Ngắn gọn mà lịch sự, khỏi phải nhắc lại toàn bộ.
+- 「{ご認識の通り|ごにんしきのとおり|đúng như anh/chị hiểu (tôn kính, chỉ dùng cho cách hiểu của đối phương)}、{管理者|かんりしゃ|quản trị viên (admin)}アカウントであれば設定を変更できます。」
+- ご＋認識 の{尊敬語|そんけいご|tôn kính ngữ}です。こちらからお客様に言います。全部を繰り返さなくても、短く丁寧に答えられます。
 
-## Nói trong họp vs viết Slack
+## 会議で話す vs Slackで書く
 
-| Việc | Nói trong họp | Viết Slack |
+| 場面 | 会議で話す | Slackで書く |
 |---|---|---|
-| Tóm ý người khác | 〜ってことですよね？ | 〜ということでしょうか |
-| Nêu cách hiểu | 〜って認識なんですけど | 〜という認識です |
-| Hỏi đúng không | 〜で合ってますか？ | 〜という認識でよろしいでしょうか (khách) / 〜で合ってますか (nội bộ) |
-| Nói tiền đề | 〜前提ですよね？ | 〜という前提で進めます |
+| 人の話をまとめる | 〜ってことですよね？ | 〜ということでしょうか |
+| 理解を述べる | 〜って認識なんですけど | 〜という認識です |
+| 合っているか聞く | 〜で合ってますか？ | 〜という認識でよろしいでしょうか（お客様）／〜で合ってますか（社内） |
+| 前提を言う | 〜前提ですよね？ | 〜という前提で進めます |
 
-## Ví dụ (tự soạn)
+## 例（作例）
 
-Bạn viết Slack cho 田中さん (A社) sau buổi họp:
+会議のあと、A社の田中さんにSlackで書きます。
 
 > 本日はありがとうございました。念のため確認させてください。パスワード再設定は今回のスコープ外という認識でよろしいでしょうか。
 
-田中さん trả lời:
+田中さんの返信：
 
-> ご認識の通りです。次フェーズで検討予定です。
+> ご認識の通りです。次フェーズで{検討|けんとう|xem xét, cân nhắc}予定です。
 
-Hôm sau bạn báo lại cho team:
+翌日、チームに伝えます。
 
 > パスワード再設定はスコープ外で問題ないとのことでした。
 
-Một vòng: nêu cách hiểu → khách xác nhận → truyền lại cho team bằng とのこと. Không ai phải đoán.
+一周の流れ：理解を述べる → お客様が確認する → とのこと でチームに伝える。誰も推測する必要がありません。
 
-Khi cách hiểu lệch nhau và bạn phải nêu lo ngại, xem [[jp-biz-06-kenen-uketomeru|懸念を確認する・受け止める]]. Cách nhờ và báo cáo trên Slack nằm ở [[jp-biz-05-slack-irai-houkoku|Slackで頼む・報告する]].
+理解がずれていて懸念を伝える必要があるときは [[jp-biz-06-kenen-uketomeru|懸念を確認する・受け止める]] を、Slackでの依頼や報告の仕方は [[jp-biz-05-slack-irai-houkoku|Slackで頼む・報告する]] を見てください。

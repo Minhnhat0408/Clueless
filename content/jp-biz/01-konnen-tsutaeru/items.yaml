@@ -1,38 +1,38 @@
 cards:
   - id: jpb-konnen-c01
     kind: qa
-    front: "「一点、懸念がございまして…」 dùng để làm gì?"
-    back: "Mở đầu mềm khi muốn nêu một lo ngại trong cuộc họp (\"Có một điểm tôi hơi lo…\")."
+    front: "会議で「一点、懸念がございまして…」と言うのは、何のためですか。"
+    back: "懸念を述べる前の**やわらかい{前置き|まえおき|câu đệm mở đầu}**です。「一つ気になることがあるのですが…」と、相手に聞く準備をしてもらいます。"
   - id: jpb-konnen-c02
     kind: qa
-    front: "Vì sao nói 「リスクがあるかと思います」 thay vì 「リスクがあります」?"
-    back: "`かと思います` làm khẳng định nhẹ đi, tránh nghe như đang phủ định ý kiến của đối phương."
+    front: "「リスクがあります」ではなく「リスクがあるかと思います」と言うのはなぜですか。"
+    back: "**かと思います**で{断定|だんてい|khẳng định chắc nịch}を和らげ、相手の意見を否定しているように聞こえないようにするためです。"
   - id: jpb-konnen-c03
     kind: cloze
-    front: "Kết câu bằng đề xuất: リリースを一週間後ろ倒しにするのは{{c1::いかがでしょうか}}。"
-    back: "いかがでしょうか — \"… thì anh/chị thấy sao ạ?\""
+    front: "懸念のあとに提案で締める：リリースを一週間{後ろ倒し|うしろだおし|lùi lịch về sau}にするのは{{c1::いかがでしょうか}}。"
+    back: "いかがでしょうか — 「〜はどうですか」の丁寧な形で、提案しつつ相手の意見を{伺う|うかがう|hỏi (khiêm nhường của 聞く)}言い方です。"
   - id: jpb-konnen-c04
     kind: produce
-    front: "Nói bằng tiếng Nhật (lịch sự): \"Điểm về chi phí làm tôi hơi băn khoăn.\""
-    back: "コストの点が少し気になっております。"
-    extra: "Cũng được: 費用面が少し気になっております。"
+    front: "お客様に丁寧に伝える：費用のことが、ちょっと心配だ。（「心配」という語を使わず、控えめに）"
+    back: "コストの点が少し{気になっております|きになっております|đang hơi băn khoăn (lịch sự)}。"
+    extra: "言い換え：費用面が少し気になっております。"
 
 questions:
   - id: jpb-konnen-q01
     kind: mcq
-    prompt: "Câu nào phù hợp nhất để nêu lo ngại với khách hàng trong cuộc họp?"
+    prompt: "お客様との会議で懸念を伝えるとき、最も適切なのはどれですか。"
     choices:
       - "そのスケジュールは無理です。"
       - "一点、懸念がございまして、テスト期間が足りないリスクがあるかと思います。"
       - "スケジュールが悪いと思います。"
     answerIndex: 1
-    explanation: "Câu 2 có mở đệm (一点、懸念がございまして), nêu rủi ro thay vì phủ định, và dùng かと思います cho mềm."
+    explanation: "正解の文には「一点、懸念がございまして」という前置きがあり、計画を否定せずにリスクとして述べ、かと思いますでやわらげています。「無理です」は相手の計画を{真っ向から|まっこうから|thẳng thừng, trực diện}否定してしまい、「スケジュールが悪い」は計画への批判に聞こえます。"
   - id: jpb-konnen-q02
     kind: free
-    prompt: "Viết một câu tiếng Nhật nêu lo ngại rằng nhân sự không đủ cho sprint tới, kèm một đề xuất."
+    prompt: "次のスプリントは人員が足りないという懸念を、提案と一緒に日本語で伝えてください（お客様向け、一〜二文）。"
     modelAnswer: "一点、懸念がございまして、次のスプリントは人員が足りないリスクがあるかと思います。タスクを一部次回に回すのはいかがでしょうか。"
     rubric:
-      - "Có câu mở đệm mềm (一点、懸念がございまして / 少し気になっております …)"
-      - "Nêu lo ngại dưới dạng rủi ro, có từ giảm nhẹ (かと思います …)"
-      - "Kết bằng đề xuất dạng hỏi ý kiến (〜はいかがでしょうか …)"
+      - "やわらかい前置きがある（一点、懸念がございまして／少し気になっております など）"
+      - "懸念をリスクとして述べ、和らげる表現がある（かと思います など）"
+      - "相手の意見を聞く形の提案で締めている（〜はいかがでしょうか など）"
     relatedCards: [jpb-konnen-c01, jpb-konnen-c03]
