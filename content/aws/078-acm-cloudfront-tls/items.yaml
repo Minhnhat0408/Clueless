@@ -1,0 +1,91 @@
+cards:
+  - id: aws-078-c01
+    kind: qa
+    front: "You have an ACM certificate for `www.example.com` in eu-west-1 and want the same name on a CloudFront distribution. What must you do?"
+    back: "**Request (or import) a certificate in us-east-1.** CloudFront only uses ACM certificates from **US East (N. Virginia)**, and ACM certificates can't be copied between Regions."
+    extra: "Edge-optimized API Gateway custom domains have the same us-east-1 rule, because they use CloudFront."
+  - id: aws-078-c02
+    kind: qa
+    front: "`api.example.com` must be served by ALBs in us-east-1 and ap-northeast-1. How many ACM certificates do you need?"
+    back: "**Two, one per Region.** ACM certificates are **regional resources**, and each one is validated and renewed independently."
+  - id: aws-078-c03
+    kind: qa
+    front: "An ACM-issued, DNS-validated certificate is about to expire and ACM hasn't renewed it. Name the two conditions ACM checks for automatic renewal."
+    back: "The certificate must be **in use by an AWS service** (such as an ELB or CloudFront), and its **ACM validation CNAME records** must still resolve in public DNS."
+    extra: "Detaching the certificate or deleting the CNAME stops automatic renewal. When ACM can't renew, it sends AWS Health and EventBridge events at 30, 15, 7, 3 and 1 days before expiry."
+  - id: aws-078-c04
+    kind: qa
+    front: "Your company imports a certificate from its own CA into ACM and attaches it to an ALB. What happens as it nears expiry?"
+    back: "**Nothing automatic.** ACM provides **no managed renewal for imported certificates**. You get a new certificate from the CA and **reimport** it, which keeps the same ARN and attachments."
+  - id: aws-078-c05
+    kind: qa
+    front: "An ACM certificate for `*.example.com` is attached to a CloudFront distribution. Which of these names does it cover: `example.com`, `shop.example.com`, `eu.shop.example.com`?"
+    back: "**Only `shop.example.com`.** A wildcard covers exactly **one subdomain level** and **not the apex**. Add `example.com` as an extra name on the certificate."
+  - id: aws-078-c06
+    kind: qa
+    front: "Some viewers of a CloudFront distribution with a custom domain use devices from before 2010 that can't send SNI. Which setting lets them connect over HTTPS?"
+    back: "**Dedicated IP** custom SSL (`vip`). CloudFront gives the certificate its own IP addresses at every edge location, so no hostname is needed to pick it."
+    extra: "Dedicated IP has an extra monthly charge. SNI (`sni-only`) is free and recommended, and clients released after 2010 support it."
+  - id: aws-078-c07
+    kind: qa
+    front: "A CloudFront custom origin serves HTTPS with a self-signed or expired certificate, and the origin protocol policy is HTTPS only. What do viewers get on a cache miss?"
+    back: "**502 Bad Gateway.** CloudFront requires an origin certificate that chains to a **CA on the Mozilla Included CA list** and is valid; otherwise it drops the connection."
+    extra: "The certificate must also include the origin domain name (or the forwarded Host header). An ALB's raw `*.elb.amazonaws.com` name won't match a certificate for `origin.example.com`."
+  - id: aws-078-c08
+    kind: qa
+    front: "Card numbers submitted through a CloudFront form must stay encrypted through the web and app tiers, readable only by the payment service. Which CloudFront feature does that?"
+    back: "**Field-level encryption**. CloudFront encrypts the specified POST fields at the edge with **your public key**, and only the component holding the private key can decrypt them."
+    extra: "It works on up to 10 fields per request, not on the whole body."
+  - id: aws-078-c09
+    kind: qa
+    front: "A CloudFront behaviour's viewer protocol policy is HTTPS only. What does a viewer get for a plain-HTTP GET?"
+    back: "**403 Forbidden.** CloudFront refuses the request and doesn't return the object."
+    extra: "With Redirect HTTP to HTTPS instead, a GET gets a 301 to the HTTPS URL, and POST and other methods over HTTP/1.1 get a 307, which preserves the method."
+  - id: aws-078-c10
+    kind: qa
+    front: "Can you install an ACM public certificate directly on an EC2 web server?"
+    back: "**On the exam: no.** ACM public certificates were usable only by integrated services. **As of 2026:** a new certificate **requested with export enabled** (possible on or after **17 June 2025**) can be used outside AWS, and ACM also supports **ACME** issuance on your own hosts."
+questions:
+  - id: aws-078-q01
+    kind: mcq
+    prompt: "A company serves www.example.com from an Application Load Balancer in eu-west-1, using an ACM certificate issued in eu-west-1. It now puts a CloudFront distribution in front of the ALB, with www.example.com as an alternate domain name, and wants HTTPS for viewers on that name. What should a solutions architect do?"
+    choices:
+      - "Share the eu-west-1 certificate with the distribution through AWS Resource Access Manager, because CloudFront is a global service"
+      - "Select the existing eu-west-1 certificate on the distribution, because CloudFront can use certificates from any Region"
+      - "Request a new ACM certificate for www.example.com in us-east-1 and attach it to the distribution"
+      - "Keep the default *.cloudfront.net certificate on the distribution and point www.example.com at it with a CNAME record"
+    answerIndex: 2
+    explanation: "CloudFront reads viewer certificates only from ACM in us-east-1, so request (or import) one there for the same name. ACM certificates are regional and can't be shared to CloudFront through RAM or copied between Regions. The distribution's certificate picker lists only us-east-1 certificates. The default certificate covers *.cloudfront.net, so browsers requesting www.example.com would get a name-mismatch error."
+    relatedCards: [aws-078-c01, aws-078-c02]
+  - id: aws-078-q02
+    kind: mcq
+    prompt: "A healthcare portal uses CloudFront in front of an ALB in ap-southeast-1. Compliance requires encryption in transit from the viewer all the way to the ALB. Certificates must renew without manual work. Which configuration meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Third-party certificates imported into ACM for both CloudFront and the ALB, with origin protocol policy HTTPS only"
+      - "An ACM certificate in us-east-1 on CloudFront with Redirect HTTP to HTTPS, and origin protocol policy HTTP only behind a locked-down ALB security group"
+      - "An ACM certificate in us-east-1 on CloudFront with HTTPS only, and a self-signed certificate on the ALB with origin protocol policy HTTPS only"
+      - "ACM DNS-validated certificates in us-east-1 for CloudFront and in ap-southeast-1 for the ALB, with HTTPS-only viewer and origin policies"
+    answerIndex: 3
+    explanation: "ACM-issued certificates with DNS validation renew automatically. The viewer one must be in us-east-1 and the ALB's in the ALB's own Region, and HTTPS on both legs gives end-to-end encryption. Imported certificates are never renewed by ACM. An HTTP-only origin leg leaves the second hop unencrypted, whatever the security group does. CloudFront rejects self-signed origin certificates and returns 502 errors."
+    relatedCards: [aws-078-c03, aws-078-c04, aws-078-c07]
+  - id: aws-078-q03
+    kind: mcq
+    prompt: "A manufacturer's field devices, built in 2008, download firmware over HTTPS from updates.example.com. The company is moving the downloads behind CloudFront. The devices' TLS stack doesn't support Server Name Indication, and they can't be updated. Which solution keeps the devices working?"
+    choices:
+      - "Configure the distribution's custom SSL certificate to use dedicated IP addresses instead of SNI"
+      - "Choose the TLSv1 security policy so the distribution accepts the oldest supported protocol"
+      - "Request a wildcard *.example.com certificate so a single certificate matches every hostname"
+      - "Place AWS Global Accelerator in front of the CloudFront distribution to give it static IPs"
+    answerIndex: 0
+    explanation: "Without SNI, CloudFront can only pick the right certificate if the IP address the device connects to belongs to that certificate alone. Dedicated IP custom SSL gives exactly that at every edge location, for an extra monthly charge. Lowering the TLS version doesn't help a client that can't send the hostname. A wildcard certificate is still served by SNI on shared IPs. Global Accelerator can't use a CloudFront distribution as an endpoint."
+    relatedCards: [aws-078-c06]
+  - id: aws-078-q04
+    kind: free
+    prompt: "An operations lead says: \"ACM renews everything automatically, so we never need to watch certificate expiry.\" Explain when that is true and when it isn't, covering the conditions ACM checks, the imported-certificate case, and what being regional means for a domain served from CloudFront and from ALBs in two Regions."
+    modelAnswer: "It is true only for ACM-issued certificates that meet the renewal conditions. ACM renews a DNS-validated certificate automatically if it is in use by an AWS service and its validation CNAME records still resolve, so detaching it or deleting the CNAME breaks renewal. Imported certificates are never renewed by ACM: you get a new one from your CA and reimport it, which keeps the ARN. Certificates are regional resources, so this domain needs one certificate in us-east-1 for CloudFront and one in each ALB Region. Each of the three renews independently and has its own CNAME and in-use requirements. It's still worth alerting on ACM's EventBridge and Health renewal events."
+    rubric:
+      - "States that automatic renewal requires the certificate to be in use by an AWS service and the DNS validation CNAMEs to still resolve"
+      - "States that imported certificates are not renewed by ACM and must be reimported"
+      - "Explains that certificates are regional, so CloudFront needs one in us-east-1 and each ALB Region needs its own"
+      - "Notes that each regional certificate renews independently, or recommends monitoring renewal events and alerts"
+    relatedCards: [aws-078-c03, aws-078-c04, aws-078-c02]

@@ -1,0 +1,89 @@
+cards:
+  - id: aws-079-c01
+    kind: qa
+    front: "A private S3 bucket behind CloudFront uses OAC and a correct bucket policy, but objects encrypted with SSE-KMS (customer managed key) return AccessDenied. What is missing?"
+    back: "A **KMS key policy** statement allowing `cloudfront.amazonaws.com` to use the key (`kms:Decrypt`, and `Encrypt` and `GenerateDataKey*` for uploads), with the **same `AWS:SourceArn` condition**."
+  - id: aws-079-c02
+    kind: qa
+    front: "A CloudFront distribution reaches S3 through a legacy origin access identity (OAI). Name three requirements that force a move to origin access control (OAC)."
+    back: "Any of: **SSE-KMS** encrypted objects, **PUT or DELETE** requests to S3 through CloudFront, or a bucket in an **opt-in Region launched after December 2022**. OAI doesn't support these, or needs workarounds."
+    extra: "OAC signs requests with SigV4 as the `cloudfront.amazonaws.com` service principal. OAI is a special identity used as the bucket-policy principal."
+  - id: aws-079-c03
+    kind: qa
+    front: "An internet-facing ALB's security group allows inbound only from the CloudFront managed prefix list. Why can someone still reach the app without going through YOUR distribution?"
+    back: "The prefix list holds the origin-facing IPs of **all** CloudFront servers, so **any customer's distribution** can be pointed at your ALB. Add a **secret custom origin header** that only your distribution sends."
+  - id: aws-079-c04
+    kind: qa
+    front: "CloudFront adds `X-Origin-Verify: <secret>` to every origin request. How do you make the ALB enforce it?"
+    back: "Add a **listener rule** that forwards requests carrying that header and value, and change the **default rule to return a fixed 403**."
+    extra: "Keep the name and value secret, use HTTPS to the origin, and rotate the value periodically. A VPC origin (private ALB) avoids the need for this."
+  - id: aws-079-c05
+    kind: qa
+    front: "Premium files in S3 are served through a CloudFront behaviour that requires signed URLs, but the bucket still allows public reads. What is the hole?"
+    back: "Users can **bypass CloudFront** and fetch the objects from the S3 URL, where no signature is checked. Make the bucket private and allow only CloudFront through **OAC**."
+  - id: aws-079-c06
+    kind: qa
+    front: "Why are signed cookies, not signed URLs, the usual choice for an HLS video made of hundreds of segment files?"
+    back: "One set of **signed cookies** (with a wildcard custom policy) authorises **many files without changing their URLs**. Signed URLs would mean signing and rewriting every segment URL in the playlist."
+  - id: aws-079-c07
+    kind: qa
+    front: "A CloudFront signed URL must work only from the office network and only from next Monday 09:00. Can a canned policy do this?"
+    back: "**No.** You need a **custom policy**: `DateGreaterThan` for the start time and `IpAddress` (`AWS:SourceIp`, an IPv4 CIDR) for the network. A canned policy holds only an expiry time."
+    extra: "IPv6 addresses aren't supported in `IpAddress`, so disable IPv6 on a distribution that uses IP-restricted policies."
+  - id: aws-079-c08
+    kind: qa
+    front: "A viewer sends a request to CloudFront carrying both a signed URL and valid signed cookies for the same file. Which one does CloudFront evaluate?"
+    back: "**Only the signed URL.** Signed URLs take precedence over signed cookies."
+  - id: aws-079-c09
+    kind: qa
+    front: "A CloudFront signed URL expires at 12:00. A user starts a 4 GB download at 11:59, and the connection drops at 12:05. Do the download and the resume succeed?"
+    back: "The **original download completes**, because the expiry is checked **when the request arrives**. The **resume fails**: it is a new request after expiry."
+  - id: aws-079-c10
+    kind: qa
+    front: "Why does AWS recommend trusted key groups over CloudFront key pairs for signing URLs and cookies?"
+    back: "CloudFront key pairs require the **AWS account root user** (at most 2 active per account) and console-only management. **Key groups** are managed through IAM and the API, so key rotation can be automated."
+    extra: "Quotas page: 5 public keys per key group and 4 key groups per cache behaviour. Keys are RSA 2048 or ECDSA 256."
+questions:
+  - id: aws-079-q01
+    kind: mcq
+    prompt: "A company serves documents from an S3 bucket through CloudFront. The objects are encrypted with SSE-KMS using a customer managed key. Security requires that the bucket is never publicly accessible and that only this specific distribution can read the objects. Which solution meets these requirements?"
+    choices:
+      - "Create an origin access identity, grant it s3:GetObject in the bucket policy, and keep Block Public Access enabled"
+      - "Use OAC, allow cloudfront.amazonaws.com in the bucket policy and the KMS key policy, both conditioned on this distribution's ARN"
+      - "Enable static website hosting and allow s3:GetObject only for requests whose Referer header matches the CloudFront domain"
+      - "Re-encrypt the objects with SSE-S3, and allow the cloudfront.amazonaws.com principal in the bucket policy without conditions"
+    answerIndex: 1
+    explanation: "OAC signs requests to S3 and supports SSE-KMS. The bucket policy and the KMS key policy must both allow the CloudFront service principal, and the AWS:SourceArn condition pins access to this one distribution. OAI doesn't support SSE-KMS without workarounds. A website endpoint requires a public bucket, can't use OAC, and Referer headers are easy to forge. An unconditioned service-principal grant lets any distribution in any account read the bucket."
+    relatedCards: [aws-079-c01, aws-079-c02]
+  - id: aws-079-q02
+    kind: mcq
+    prompt: "An internet-facing ALB sits behind CloudFront. Its security group already allows inbound HTTPS only from the CloudFront managed prefix list. A penetration tester still reached the application without passing the company's AWS WAF rules, by creating their own CloudFront distribution with the ALB as its origin. Which change closes this gap with the LEAST effort?"
+    choices:
+      - "Have CloudFront send a secret custom origin header, and add ALB listener rules that forward only requests carrying it"
+      - "Replace the prefix-list rule with a network ACL that allows only the IP ranges listed for CloudFront in ip-ranges.json"
+      - "Attach an origin access control to the ALB origin so that CloudFront signs every request with SigV4"
+      - "Add an AWS WAF geo-match rule on the ALB that blocks requests from countries the company doesn't serve"
+    answerIndex: 0
+    explanation: "Every CloudFront distribution, including the tester's, sends requests from the same origin-facing IP ranges. Only a secret that your distribution adds, checked by the ALB listener rules, proves the request came through your distribution. A NACL with CloudFront IP ranges has the same weakness as the prefix list, and it's harder to maintain. OAC signs requests for S3, Lambda function URLs and some media origins; an ALB can't verify those signatures. A geo-match rule filters by country, not by distribution."
+    relatedCards: [aws-079-c03, aws-079-c04]
+  - id: aws-079-q03
+    kind: mcq
+    prompt: "A training company streams paid courses as HLS video from a private S3 bucket through CloudFront, using OAC. Each lesson has a playlist and hundreds of segment files, and the player requests them by their normal URLs. Only logged-in subscribers may watch, and access must end when the subscription session expires. Which approach requires the LEAST change to the player and content?"
+    choices:
+      - "Generate a CloudFront signed URL with a canned policy for every segment and rewrite each playlist per user"
+      - "Generate S3 presigned URLs for every segment at login and serve the playlists and segments directly from S3"
+      - "At login, set signed cookies whose custom policy covers the lesson path, and restrict viewer access on it"
+      - "Enable CloudFront geo restriction for the countries where subscribers live, and require HTTPS on the behaviour"
+    answerIndex: 2
+    explanation: "Signed cookies with a wildcard custom policy authorise every file under the lesson path without changing any URL, and their expiry matches the session. Per-segment signed URLs force a per-user rewrite of every playlist. S3 presigned URLs bypass CloudFront's cache and also require rewriting the playlists. Geo restriction filters by country, not by subscription, so anyone in an allowed country could watch."
+    relatedCards: [aws-079-c06, aws-079-c07]
+  - id: aws-079-q04
+    kind: free
+    prompt: "A startup sells downloadable e-books from a private S3 bucket and uses CloudFront with signed URLs. Its developer asks why they also need OAC, since \"the URLs are already signed\". Explain the two different problems that OAC and signed URLs solve, how each is enforced, and what an attacker could do if either one were missing."
+    modelAnswer: "Signed URLs protect the viewer side. The behaviour requires a signature made with a private key whose public key is in a trusted key group, so CloudFront serves only viewers whose URL has a valid signature and policy, such as an unexpired time window. OAC protects the origin side. CloudFront signs its requests to S3 with SigV4, and the bucket policy allows only the CloudFront service principal for this distribution's ARN, so the private bucket can't be read directly. Without OAC, with a public bucket instead, anyone who learns an object key could download it from S3 and bypass the signature check. Without signed URLs, the content is locked to CloudFront but CloudFront serves it to anyone who has the link."
+    rubric:
+      - "Explains that signed URLs restrict which viewers CloudFront serves, verified with a public key in a trusted key group, plus an expiry or policy"
+      - "Explains that OAC makes CloudFront sign origin requests and that the bucket policy allows only that distribution (AWS:SourceArn), so the bucket stays private"
+      - "Describes the risk without OAC: users fetch objects directly from S3 and bypass the signed URL check"
+      - "Describes the risk without signed URLs: anyone with the CloudFront link can download"
+    relatedCards: [aws-079-c05, aws-079-c10]

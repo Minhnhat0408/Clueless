@@ -1,0 +1,89 @@
+cards:
+  - id: aws-061-c01
+    kind: qa
+    front: "An AWS Backup vault has Vault Lock in Compliance mode and its grace time has ended. The account root user tries to delete a recovery point before its retention ends. What happens?"
+    back: "**It is denied.** After the grace time a Compliance-mode lock can't be changed or removed by **any user, root, or AWS**, and recovery points can't be deleted before their lifecycle ends."
+    extra: "Assessed for SEC 17a-4, CFTC and FINRA retention rules. Watch out for \"keep forever\" retention: it becomes permanent cost."
+  - id: aws-061-c02
+    kind: qa
+    front: "Why is AWS Backup Vault Lock in Governance mode NOT enough when the requirement says backups must be immutable for everyone?"
+    back: "A Governance-mode lock **can be removed by users with sufficient IAM permissions**, so a privileged or compromised admin could still lift it. Only **Compliance mode** is immutable."
+  - id: aws-061-c03
+    kind: cloze
+    front: "When you create an AWS Backup Vault Lock in Compliance mode, the grace time before it becomes immutable must be at least {{c1::72 hours}}."
+    back: "**72 hours (3 days)**. During the grace time you can still change or remove the lock, so it is the window to catch mistakes."
+  - id: aws-061-c04
+    kind: qa
+    front: "Why can't AWS Backup continuous backups (point-in-time recovery) be moved to cold storage?"
+    back: "Cold storage needs a **minimum of 90 days** in cold, but continuous backups have a **maximum retention of 35 days**, so the two can never fit together."
+    extra: "For long retention, add a separate snapshot-backup rule (snapshots can be kept up to 100 years)."
+  - id: aws-061-c05
+    kind: qa
+    front: "An engineer takes an EBS snapshot by hand in the EC2 console. Do your AWS Backup plans, vault access policies and Vault Lock protect it?"
+    back: "**No.** AWS Backup only governs backups **created through AWS Backup**; snapshots made outside it are not in a backup vault and follow none of its rules."
+  - id: aws-061-c06
+    kind: qa
+    front: "With tag-based resource assignment in AWS Backup, what has to happen for a brand-new RDS database to start being backed up?"
+    back: "Only that it **carries the plan's tag** (for example `backup=daily`). The plan picks it up automatically, with no change to the plan."
+    extra: "This is why exam answers pair AWS Backup with tags for \"every new resource must be protected\". Tag policies or SCPs can enforce the tag."
+  - id: aws-061-c07
+    kind: qa
+    front: "You want AWS Backup to copy recovery points from workload accounts into a central backup account. What is the account prerequisite?"
+    back: "The accounts must belong to the **same AWS Organization**, with cross-account backup turned on in AWS Backup."
+    extra: "Organizations backup policies can push the plan (including the copy action) into every account of an OU."
+  - id: aws-061-c08
+    kind: qa
+    front: "You add a Vault Lock with a minimum retention of 365 days to a vault that already holds 30-day recovery points. What happens to the old points and to a new 30-day backup job?"
+    back: "**Existing recovery points keep their old lifecycle**; the **new 30-day job fails** because new backup and copy jobs must conform to the lock's retention range."
+  - id: aws-061-c09
+    kind: qa
+    front: "For resource types with full AWS Backup management, which KMS key encrypts the backup, and why does that help security?"
+    back: "The **backup vault's KMS key**, not the source resource's key. Losing or compromising the source key no longer breaks the backups or locks you out of them."
+  - id: aws-061-c10
+    kind: cloze
+    front: "In an AWS Backup lifecycle with MoveToColdStorageAfterDays = 30, DeleteAfterDays must be at least {{c1::120}}."
+    back: "**120**: a recovery point must stay in cold storage for at least **90 days**, so deletion must come 90 or more days after the move to cold."
+questions:
+  - id: aws-061-q01
+    kind: mcq
+    prompt: "After a ransomware incident, a company requires that its AWS Backup recovery points cannot be deleted or have their retention shortened for one year by anyone, including administrators and the root user. Which solution meets this requirement?"
+    choices:
+      - "Apply AWS Backup Vault Lock in governance mode to the vault"
+      - "Add a vault access policy that denies backup:DeleteRecoveryPoint to all principals"
+      - "Apply AWS Backup Vault Lock in compliance mode to the vault"
+      - "Turn on S3 Object Lock in compliance mode for the bucket that holds the backups"
+    answerIndex: 2
+    explanation: "Compliance-mode Vault Lock becomes immutable after its grace time; nobody, including root and AWS, can remove it or delete recovery points early. Governance mode can be removed by users with enough IAM permissions. A vault access policy can be edited or deleted by an administrator, so it does not stop a privileged attacker. AWS Backup vaults are not S3 buckets you manage, so S3 Object Lock cannot be applied to them."
+    relatedCards: [aws-061-c01, aws-061-c02]
+  - id: aws-061-q02
+    kind: mcq
+    prompt: "A company has 40 AWS accounts in AWS Organizations. Every EC2 instance and RDS database tagged env=prod must be backed up daily, and each backup must be copied to a central backup account. New accounts must be covered automatically. Which solution has the LEAST operational overhead?"
+    choices:
+      - "A scheduled Lambda function in each account that snapshots tagged resources and shares them with the central account"
+      - "An AWS Organizations backup policy with tag-based assignment and a copy action to the central vault"
+      - "Amazon Data Lifecycle Manager policies in each account, with cross-account snapshot copy enabled"
+      - "An AWS Config rule that flags untagged or unprotected resources, followed by manual backups"
+    answerIndex: 1
+    explanation: "An Organizations backup policy pushes the same AWS Backup plan, with tag-based assignment and a cross-account copy action, into every account, including new ones. Per-account Lambda functions are custom code to build and maintain across 40 accounts. Data Lifecycle Manager manages EBS snapshots and EBS-backed AMIs only, so it cannot protect the RDS databases, and it must be set up in every account. AWS Config only detects problems; manual backups are the opposite of low overhead."
+    relatedCards: [aws-061-c06, aws-061-c07]
+  - id: aws-061-q03
+    kind: mcq
+    prompt: "A team must be able to restore an Amazon RDS database to any second within the last 14 days. It must also keep one backup per month for 10 years at the lowest storage cost. Which AWS Backup configuration meets both requirements?"
+    choices:
+      - "One continuous backup rule with 14-day retention, plus a monthly snapshot rule kept for 10 years"
+      - "One continuous backup rule with a retention of 10 years, transitioned to cold storage after 14 days"
+      - "One continuous backup rule with 35-day retention that moves to cold storage after 30 days"
+      - "One daily snapshot backup rule with 10-year retention that moves to cold storage after 14 days"
+    answerIndex: 0
+    explanation: "Continuous backups give per-second restore but are limited to 35 days and can't go to cold storage, so long retention needs a separate monthly snapshot rule (snapshot backups can be kept up to 100 years), and monthly rather than daily snapshots keep storage low. A 10-year continuous backup is not possible (35-day maximum). Continuous backups can't transition to cold storage because cold requires 90 days. Daily snapshots don't allow restoring to any second, and keeping every daily snapshot for 10 years costs far more than monthly ones."
+    relatedCards: [aws-061-c04, aws-061-c10]
+  - id: aws-061-q04
+    kind: free
+    prompt: "Your security team wants backups that still exist and can be restored even if an attacker fully controls the production AWS account, root user included. Describe an AWS Backup design for this and explain why each part is needed."
+    modelAnswer: "Back up production resources with an AWS Backup plan, and add a copy action that sends every recovery point to a vault in a separate backup account in the same AWS Organization, ideally in another Region too. The separate account matters because credentials stolen in production then give no access to that vault. Lock the destination vault with Vault Lock in Compliance mode, with minimum retention set to the policy period, so that even the backup account's own admins or root cannot delete recovery points early. Use the grace time (at least 72 hours) to check the retention settings before the lock becomes permanent, because after that mistakes such as \"keep forever\" cannot be undone. Finally, run restore testing or Audit Manager reports so you know the copies actually restore; a logically air-gapped vault is a newer option for the same goal."
+    rubric:
+      - "Copies backups to a separate account (in the same Organization), explaining that it isolates them from the compromised production credentials"
+      - "Applies Vault Lock in Compliance mode (not Governance) so no one, including root, can delete or shorten retention"
+      - "Mentions the grace time of at least 72 hours as the window to verify settings before the lock becomes immutable"
+      - "Adds a further safeguard: cross-Region copy, restore testing/Audit Manager, or a logically air-gapped vault"
+    relatedCards: [aws-061-c01, aws-061-c03, aws-061-c07]

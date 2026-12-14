@@ -1,0 +1,92 @@
+cards:
+  - id: aws-060-c01
+    kind: qa
+    front: "In Amazon EFS, instances in three AZs all mount the file system by the same DNS name. Which endpoint does each instance actually connect to?"
+    back: "The **mount target in its own AZ**: the EFS DNS name resolves to the IP of the same-AZ mount target, which is better for latency and avoids cross-AZ charges."
+    extra: "You can create one mount target per AZ, in one subnet of that AZ. All of a file system's mount targets live in one VPC at a time. On-premises clients are advised to mount by mount-target IP instead of DNS."
+  - id: aws-060-c02
+    kind: cloze
+    front: "To mount Amazon EFS, the mount target's security group must allow inbound TCP port {{c1::2049}} (NFS) from the clients."
+    back: "**2049**, the NFS port. A missing rule shows up as a mount that hangs or times out."
+  - id: aws-060-c03
+    kind: qa
+    front: "EFS lifecycle management moved a file to Infrequent Access. An application now reads it. With default lifecycle settings, where is the file afterwards?"
+    back: "**Still in IA.** By default the \"transition into Standard\" policy is **None**; only **On first access** moves it back."
+    extra: "Each read from IA/Archive incurs a per-GB data access charge. For latency-sensitive workloads with many small files, AWS suggests On first access."
+  - id: aws-060-c04
+    kind: qa
+    front: "A team wants Amazon EFS as a shared drive for a fleet of Windows Server instances using SMB. What is wrong with that plan?"
+    back: "EFS is an **NFSv4 file system for Linux** and Windows clients are **not supported**. Use **Amazon FSx for Windows File Server** for SMB/Active Directory workloads."
+  - id: aws-060-c05
+    kind: qa
+    front: "You add an EFS lifecycle policy that moves files to the Archive storage class. Later you try to switch the file system to Bursting throughput. What happens?"
+    back: "It is **not allowed**: the Archive class requires **Elastic throughput**, so with an Archive policy you can't switch to Bursting or Provisioned."
+    extra: "Archive also has a 90-day minimum storage duration and, like IA, a 128 KiB minimum billing size per file."
+  - id: aws-060-c06
+    kind: qa
+    front: "An existing Amazon EFS file system was created without encryption at rest. How do you end up with the data encrypted?"
+    back: "**Replicate** it to a **new encrypted file system** (EFS replication) and move clients over; encryption at rest can't be changed after creation."
+    extra: "Exam era: encryption was a console default but off unless requested via CLI/API. As of December 2026 AWS encrypts all new EFS file systems regardless of tool."
+  - id: aws-060-c07
+    kind: qa
+    front: "What happens to the data in an EFS One Zone file system if its Availability Zone is destroyed?"
+    back: "The data **may be lost**: One Zone stores data in a single AZ. That is why AWS turns on **automatic AWS Backup** for One Zone file systems by default."
+    extra: "Backups can be restored to another AZ or another Region. Use Regional EFS (3 or more AZs) for production data that must survive an AZ loss."
+  - id: aws-060-c08
+    kind: qa
+    front: "Two applications share one EFS file system. Each must see only its own directory and always write as a fixed POSIX UID, whatever user the client runs as. Which EFS feature does this?"
+    back: "**EFS access points**: each enforces a **POSIX user/group** and a **root directory** for every request made through it."
+    extra: "Combine with IAM policies so an app can only mount through its own access point. Security groups still apply at the mount target, not the access point."
+  - id: aws-060-c09
+    kind: qa
+    front: "Why is choosing the EFS Max I/O performance mode usually the wrong answer today?"
+    back: "Max I/O is a **previous-generation** mode with **higher per-operation latency**; AWS recommends **General Purpose** for all file systems."
+    extra: "Max I/O isn't supported with One Zone file systems or with Elastic throughput. Performance mode is chosen at creation."
+  - id: aws-060-c10
+    kind: cloze
+    front: "With EFS Bursting throughput, a file system holding 100 GiB in Standard has a baseline throughput of {{c1::5 MiBps}}."
+    back: "**5 MiBps**: baseline is 50 KiBps per GiB stored in Standard. Saved credits let it burst to 100 MiBps for about 72 minutes a day."
+questions:
+  - id: aws-060-q01
+    kind: mcq
+    prompt: "A company runs a Linux web application on EC2 instances in an Auto Scaling group across three Availability Zones. Users upload images that every instance must be able to read and write immediately, using normal file paths. The storage must survive the loss of an AZ. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "An S3 bucket, with a cron job on each instance syncing a local folder every minute"
+      - "An io2 EBS volume with Multi-Attach enabled, attached to every instance"
+      - "Amazon FSx for Windows File Server, mapped as an SMB share on each instance"
+      - "An Amazon EFS Regional file system with a mount target in each of the AZs"
+    answerIndex: 3
+    explanation: "EFS is a shared NFS file system that Linux instances in every AZ mount at once, and a Regional file system stores data across three or more AZs. Multi-Attach io2 works only within one AZ, for a limited number of instances, and needs a cluster-aware file system. FSx for Windows is an SMB service for Windows workloads, a poor fit for a Linux fleet that needs POSIX paths. Syncing S3 with cron adds scripts to run and leaves instances inconsistent between syncs."
+    relatedCards: [aws-060-c01, aws-060-c04]
+  - id: aws-060-q02
+    kind: mcq
+    prompt: "An Amazon EFS Regional file system holds 5 TB of project files. Analysis shows that most files are not read after their first month, but any of them may be opened occasionally and must open within a fraction of a second. The data must stay resilient to an AZ failure. Which change is the MOST cost-effective?"
+    choices:
+      - "Convert the data to an EFS One Zone file system with Infrequent Access"
+      - "Enable lifecycle management to move files to IA after 30 days without access"
+      - "Copy month-old files to S3 Glacier Deep Archive nightly and delete them from EFS"
+      - "Switch the file system to Provisioned throughput sized for the average load"
+    answerIndex: 1
+    explanation: "Lifecycle management tiers files to Infrequent Access automatically, keeps them in the same file system path and Regional resilience, and IA reads still have tens-of-milliseconds latency. One Zone would be cheaper but fails the AZ-resilience requirement. Glacier Deep Archive retrieval takes hours and needs custom scripts, so files would not open within a second. Throughput mode changes what you pay for throughput, not the per-GB storage cost that dominates here."
+    relatedCards: [aws-060-c03, aws-060-c07]
+  - id: aws-060-q03
+    kind: mcq
+    prompt: "An EFS file system has mount targets in subnets in AZ-a and AZ-b. Their security group allows TCP 2049 from the web tier's security group. A new web instance launched in AZ-c, with the web tier's security group, cannot mount the file system using its DNS name. What should a solutions architect do?"
+    choices:
+      - "Attach an IAM role to the instance that allows elasticfilesystem:ClientMount"
+      - "Turn on encryption in transit by adding the tls option to the mount command"
+      - "Create an additional mount target for the file system in a subnet in AZ-c"
+      - "Add inbound TCP 2049 to the web tier's security group from the VPC CIDR"
+    answerIndex: 2
+    explanation: "The EFS DNS name resolves to the mount target in the client's own AZ, and AZ-c has none, so the mount fails. Creating one mount target in AZ-c fixes it. An IAM permission only matters when IAM authorization is in use and would not create a network path. The tls option encrypts traffic but does not provide an endpoint in AZ-c. The inbound rule must be on the mount target's security group, which already allows the web tier; changing the instance's inbound rules does nothing for outbound NFS connections."
+    relatedCards: [aws-060-c01, aws-060-c02]
+  - id: aws-060-q04
+    kind: free
+    prompt: "A 200 GiB EFS file system uses Bursting throughput. A nightly job writes at 150 MiBps for 3 hours and the file system is nearly idle the rest of the day. Explain whether Bursting can meet this, and which throughput mode you would choose instead and why."
+    modelAnswer: "With Bursting, baseline throughput is 50 KiBps per GiB in Standard, so 200 GiB gives about 10 MiBps. Burst credits let the file system go above baseline, but only up to the burst ceiling of 100 MiBps per TiB with a 100 MiBps minimum, so it can never reach 150 MiBps of writes however many credits it saves. The fix is a mode that decouples throughput from size. AWS's rule of thumb is Elastic when average-to-peak throughput is 5% or less and Provisioned when it is 5% or more; this job averages about 150 x 3 / 24 = 18.75 MiBps against a 150 MiBps peak, roughly 12.5%, so by that rule it leans Provisioned at 150 MiBps. Elastic, which scales automatically and charges per GB transferred, is still worth pricing because the file system sits idle 21 hours a day while Provisioned bills 150 MiBps around the clock (and after changing it you can't decrease or switch away for 24 hours). Compare the two on cost before committing."
+    rubric:
+      - "Computes or states a baseline of about 10 MiBps (50 KiBps per GiB x 200 GiB)"
+      - "Explains that credits cannot help because the burst ceiling (100 MiBps minimum for this size) is below 150 MiBps"
+      - "Recommends Elastic or Provisioned throughput, which do not depend on stored size"
+      - "Applies the 5% average-to-peak rule (about 12.5% here, which points to Provisioned) or compares Elastic vs Provisioned cost for the idle hours"
+    relatedCards: [aws-060-c10, aws-060-c09]

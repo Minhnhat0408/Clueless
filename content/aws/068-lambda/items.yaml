@@ -1,0 +1,138 @@
+cards:
+  - id: aws-068-c01
+    kind: qa
+    front: "A CPU-bound Lambda function is too slow. There is no CPU setting. What do you change?"
+    back: "Raise its **memory**: Lambda allocates CPU **in proportion to memory**, and **1,769 MB** equals one vCPU."
+    extra: "Memory ranges from 128 MB to 10,240 MB in 1 MB steps."
+  - id: aws-068-c02
+    kind: cloze
+    front: "A Lambda function's maximum timeout is 15 minutes in SAA-C03-era questions, and {{c1::30 minutes (1,800 s)}} for on-demand functions since Nov 2026."
+    back: "**30 minutes (1,800 s)**, announced 19 Nov 2026. Exam questions written earlier assume **15 minutes (900 s)**. The default timeout is 3 s."
+  - id: aws-068-c03
+    kind: qa
+    front: "An asynchronously invoked Lambda function returns an error. What does Lambda do by default?"
+    back: "It **retries twice more** (after about 1 minute, then 2 minutes). If all attempts fail, it sends the event to the **on-failure destination or DLQ** if one is set, otherwise discards it."
+    extra: "Throttles and 5xx system errors are different: the event stays queued and is retried for up to 6 hours."
+  - id: aws-068-c04
+    kind: qa
+    front: "API Gateway invokes a Lambda function synchronously and the function throws an error. Does Lambda retry it?"
+    back: "**No.** For synchronous invocations Lambda doesn't retry. The **caller** decides, and API Gateway relays the error to the client."
+  - id: aws-068-c05
+    kind: qa
+    front: "For failed asynchronous Lambda invocations, what does an on-failure destination give you that a dead-letter queue doesn't?"
+    back: "A destination receives an **invocation record with response details** (such as the error). A DLQ receives **only the event content**."
+    extra: "Destinations: standard SQS, standard SNS, S3 (on failure only), Lambda, EventBridge. FIFO queues and topics aren't supported."
+  - id: aws-068-c06
+    kind: qa
+    front: "How does Lambda reserved concurrency differ from provisioned concurrency?"
+    back: "**Reserved** guarantees **and caps** a function's share of account concurrency, at no charge, but doesn't pre-warm. **Provisioned** keeps environments **initialised** to remove cold starts, for an extra charge."
+  - id: aws-068-c07
+    kind: qa
+    front: "You set a Lambda function's reserved concurrency to 0. What happens?"
+    back: "The function is **throttled completely**: it processes no events until you change the setting."
+    extra: "Async events then go straight to the DLQ or on-failure destination without retries."
+  - id: aws-068-c08
+    kind: qa
+    front: "A VPC-attached Lambda function sits in a public subnet with an internet gateway route. Why can't it reach the internet?"
+    back: "Its **Hyperplane ENI gets no public IP**, so the internet gateway can't serve it. Put the function in **private subnets** that route through a **NAT gateway**."
+  - id: aws-068-c09
+    kind: qa
+    front: "For a Lambda function, which policy decides what it can access, and which decides who can invoke it?"
+    back: "The **execution role** (assumed by Lambda) decides what the function **can access**. The **resource-based policy** on the function decides **who can invoke** it."
+  - id: aws-068-c10
+    kind: qa
+    front: "Lambda reads an SQS queue through an event source mapping. How should the queue's visibility timeout relate to the function timeout, and why?"
+    back: "At least **six times the function timeout**, so that a batch delayed by throttling can be retried before its messages **reappear** for another consumer."
+    extra: "If you set a batching window, add MaximumBatchingWindowInSeconds on top."
+
+questions:
+  - id: aws-068-q01
+    kind: mcq
+    prompt: >-
+      A nightly data-reconciliation job is packaged as a container image. It runs for about 2 hours and needs 8 GB of
+      memory. The team wants no servers to manage and the LEAST operational overhead. Which solution meets these
+      requirements?
+    choices:
+      - "A Lambda function with 10,240 MB of memory and the maximum timeout"
+      - "An EventBridge Scheduler schedule that runs an ECS task on Fargate"
+      - "An EC2 instance in an Auto Scaling group of 1 with a cron entry"
+      - "A Lambda function with provisioned concurrency and a 1-hour EventBridge rule"
+    answerIndex: 1
+    explanation: >-
+      Fargate runs the container for as long as it needs with no servers to manage, and EventBridge Scheduler starts it
+      every night. Two hours is far beyond Lambda's maximum timeout, 15 minutes in exam-era questions and 30 minutes
+      today, whatever the memory. Provisioned concurrency only removes cold starts and doesn't extend the timeout. An
+      EC2 instance with cron works but leaves an OS to patch and pays for idle hours.
+    relatedCards: [aws-068-c02]
+  - id: aws-068-q02
+    kind: mcq
+    prompt: >-
+      A Java Lambda function behind API Gateway serves a mobile app. Every morning, the first requests after the
+      traffic ramp see multi-second latency. The business requires consistent double-digit-millisecond responses
+      during business hours and accepts extra cost. Which solution meets this requirement?
+    choices:
+      - "Set reserved concurrency on the function equal to the peak concurrency"
+      - "Raise the function's memory to 10,240 MB to speed up the runtime start"
+      - "Turn on SnapStart and provisioned concurrency together on the same version"
+      - "Schedule provisioned concurrency on the live alias during business hours"
+    answerIndex: 3
+    explanation: >-
+      Provisioned concurrency keeps environments initialised before requests arrive, giving consistent low latency,
+      and it can be scheduled for business hours. Reserved concurrency guarantees capacity but doesn't pre-initialise
+      anything, so cold starts remain. More memory shortens init somewhat but doesn't remove it. SnapStart can't be
+      combined with provisioned concurrency.
+    relatedCards: [aws-068-c06]
+  - id: aws-068-q03
+    kind: mcq
+    prompt: >-
+      In one account, a reporting function processes S3 batch drops and sometimes scales to almost all of the
+      account's 1,000 concurrent executions. During those bursts, the customer-facing checkout function is throttled
+      with HTTP 429 errors. Which change BEST protects checkout?
+    choices:
+      - "Configure provisioned concurrency on the reporting function"
+      - "Set reserved concurrency on checkout and cap the reporting function"
+      - "Increase the memory of checkout so that each request finishes faster"
+      - "Move checkout into a VPC so that it uses a separate concurrency pool"
+    answerIndex: 1
+    explanation: >-
+      Reserved concurrency sets aside capacity that no other function can use, and a reserved value on reporting caps
+      its bursts. Provisioned concurrency on reporting pre-warms it but doesn't cap it. Faster checkout requests help
+      a little but don't stop reporting from taking the whole pool. VPC-attached functions share the same account
+      concurrency.
+    relatedCards: [aws-068-c06, aws-068-c07]
+  - id: aws-068-q04
+    kind: mcq
+    prompt: >-
+      A Lambda function must read from an Amazon RDS database in private subnets and also call a payment provider's
+      public HTTPS API. Which configuration meets both requirements?
+    choices:
+      - "Attach the function to private subnets that route outbound traffic to a NAT gateway"
+      - "Attach the function to public subnets that route to an internet gateway"
+      - "Keep the function outside the VPC and allow its IPs in the RDS security group"
+      - "Use private subnets plus a VPC gateway endpoint for the provider's API"
+    answerIndex: 0
+    explanation: >-
+      In private subnets the function's Hyperplane ENIs reach RDS, and the NAT gateway gives outbound internet access.
+      VPC-attached functions get no public IP, so a public subnet doesn't give them internet access. A function outside
+      the VPC can't reach private RDS endpoints, and it has no fixed IP range to allow. Gateway endpoints exist only for
+      S3 and DynamoDB, not for third-party APIs.
+    relatedCards: [aws-068-c08]
+  - id: aws-068-q05
+    kind: free
+    prompt: >-
+      S3 invokes a Lambda function asynchronously for every uploaded file. Explain what happens when the function
+      fails, from the moment S3 hands over the event until the event is either processed or captured, and what the
+      code must assume as a result.
+    modelAnswer: >-
+      S3 hands the event to Lambda, which puts it on an internal queue and returns success to S3 straight away. Lambda
+      then invokes the function. If the function returns an error, Lambda retries twice more, about one and then two
+      minutes later. If the function was throttled or hit a system error, the event stays queued and is retried for up
+      to six hours. When all attempts fail or the event expires, Lambda sends it to an on-failure destination, which
+      gets the event plus response details, or to a DLQ, which gets only the event. Without either, the event is lost.
+      Because the internal queue can deliver an event more than once, the handler must be idempotent.
+    rubric:
+      - "States that async invocation queues the event and returns to the caller immediately"
+      - "States that function errors are retried twice, and throttles or system errors for up to 6 hours"
+      - "States that failed events go to an on-failure destination or DLQ, or are discarded without one"
+      - "States that duplicate delivery is possible, so the handler must be idempotent"
+    relatedCards: [aws-068-c03, aws-068-c05]

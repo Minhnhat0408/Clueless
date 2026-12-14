@@ -1,0 +1,120 @@
+cards:
+  - id: aws-074-c01
+    kind: qa
+    front: "A mobile app has a Cognito user pool access token. Can it use that token to call S3 PutObject directly with the AWS SDK?"
+    back: "**No.** S3 needs **SigV4-signed requests**, which means AWS credentials. The app must exchange the token at a Cognito **identity pool** for **temporary AWS credentials**."
+    extra: "User pool JWTs are for your own APIs, API Gateway authorizers and ALB authentication."
+  - id: aws-074-c02
+    kind: qa
+    front: "What does a Cognito user pool output, and what does a Cognito identity pool output?"
+    back: "A **user pool** outputs **JWTs**: ID, access and refresh tokens. An **identity pool** outputs **temporary AWS credentials** for an IAM role."
+  - id: aws-074-c03
+    kind: qa
+    front: "In a Cognito user pool, what is the difference between the ID token and the access token?"
+    back: "The **ID token** carries claims about **who the user is**, such as username and email. The **access token** carries **scopes** and is meant for **authorizing API calls**."
+    extra: "Both are JWTs. The third token, the refresh token, is opaque and only gets new ID and access tokens."
+  - id: aws-074-c04
+    kind: cloze
+    front: "A Cognito user pool refresh token is valid for {{c1::30 days}} by default, configurable from 60 minutes to 10 years."
+    back: "**30 days** by default. It's used to get new ID and access tokens without signing in again, and it can be revoked."
+  - id: aws-074-c05
+    kind: qa
+    front: "How can a Cognito identity pool give visitors who haven't signed in limited access to AWS?"
+    back: "Enable **guest access**: unauthenticated identities receive credentials for the **unauthenticated IAM role**, which should be far narrower than the authenticated role."
+  - id: aws-074-c06
+    kind: qa
+    front: "All app users share one Cognito authenticated IAM role. How do you stop user A from reading user B's S3 objects?"
+    back: "Use the policy variable **${cognito-identity.amazonaws.com:sub}** in the resource ARN or conditions, for example `bucket/${cognito-identity.amazonaws.com:sub}/*`. IAM substitutes each caller's **identity ID** at request time."
+    extra: "For DynamoDB, use the dynamodb:LeadingKeys condition with the same variable on the partition key."
+  - id: aws-074-c07
+    kind: qa
+    front: "Walk through the Cognito identity pool enhanced flow for getting AWS credentials."
+    back: "The app calls **GetId** with the provider token to get a stable **identity ID**, then **GetCredentialsForIdentity** with the same token. Cognito picks an **IAM role** and returns **temporary STS credentials**."
+    extra: "In the basic (classic) flow, the app gets an OpenID token from Cognito and calls STS AssumeRoleWithWebIdentity itself, choosing the role."
+  - id: aws-074-c08
+    kind: qa
+    front: "A web app runs on EC2 behind an Application Load Balancer. How can users be forced to sign in with Cognito without changing the app's code?"
+    back: "Add an **authenticate-cognito** action to the ALB listener rule, before the forward action. The ALB signs the user in through the user pool, and only authenticated requests reach the targets."
+    extra: "Authenticate actions are supported only on HTTPS listeners. authenticate-oidc works with other OIDC providers."
+  - id: aws-074-c09
+    kind: qa
+    front: "Older SAA questions mention \"web identity federation\" for letting users sign in with Google or Facebook and then access AWS. What implements that today?"
+    back: "A Cognito **identity pool**: it trusts the social or OIDC provider's token and exchanges it for **temporary AWS credentials** of a mapped IAM role."
+    extra: "Usually the user signs in via a user pool federated with the social provider, and the user pool token goes to the identity pool."
+questions:
+  - id: aws-074-q01
+    kind: mcq
+    prompt: >-
+      A recipe app lets anyone browse recipe photos stored in an S3 bucket, but only signed-in users may upload new
+      photos. The mobile app calls S3 directly with the AWS SDK, and the bucket must keep S3 Block Public Access
+      enabled. Which solution grants the required access while
+      following least privilege?
+    choices:
+      - "Make the photos prefix public through a bucket policy, and give signed-in users presigned PUT URLs from a back end"
+      - "Embed one IAM user's access keys in the app, with a policy allowing GetObject and PutObject on the bucket"
+      - "Use an identity pool with guest access: a read-only unauthenticated role and an upload-enabled authenticated role"
+      - "Use a user pool and send its ID token with each S3 request, enforced through an S3 bucket policy condition"
+    answerIndex: 2
+    explanation: >-
+      An identity pool issues temporary credentials for a narrow unauthenticated role to guests and a broader
+      authenticated role to signed-in users, which matches the two levels of access. Making the prefix public conflicts
+      with Block Public Access and exposes it to the whole internet, and presigned URLs add a back end to run. Embedded IAM user keys are
+      long-term secrets that anyone can extract from the app, and they give guests upload rights. S3 doesn't accept
+      user pool JWTs; requests must be signed with AWS credentials.
+    relatedCards: [aws-074-c05, aws-074-c01]
+  - id: aws-074-q02
+    kind: mcq
+    prompt: >-
+      A note-taking app stores each user's files in one S3 bucket and lets users access S3 directly with credentials
+      from a Cognito identity pool. A security review requires that users can only access their own files. The app
+      has 2 million users. Which solution meets the requirement with the LEAST operational overhead?
+    choices:
+      - "Create one IAM role per user, and map each user to their own role in the identity pool"
+      - "Use ${cognito-identity.amazonaws.com:sub} in the authenticated role's resource ARNs"
+      - "Create an S3 access point for each user, with a policy limited to that user's prefix"
+      - "Have a Lambda function validate each request's key against the user before allowing access"
+    answerIndex: 1
+    explanation: >-
+      The policy variable resolves to each caller's identity ID at request time, so one authenticated role confines
+      every user to their own prefix. Two million roles or access points far exceed account quotas and would be
+      unmanageable. A validating Lambda function would have to sit between the app and S3, which removes the direct
+      access the design relies on and adds code and cost.
+    relatedCards: [aws-074-c06]
+  - id: aws-074-q03
+    kind: mcq
+    prompt: >-
+      A company's mobile app signs users in with a Cognito user pool. The app calls a REST API in Amazon API Gateway
+      backed by Lambda, and only signed-in users of that pool may call it. Which solution requires the LEAST custom
+      code?
+    choices:
+      - "A Lambda authorizer that downloads the pool's signing keys and validates each JWT"
+      - "IAM authorization, with the app signing requests using identity pool credentials"
+      - "API keys issued at sign-up, attached to a usage plan for the REST API"
+      - "A Cognito user pool authorizer configured on the API methods"
+    answerIndex: 3
+    explanation: >-
+      A Cognito user pool authorizer makes API Gateway validate the pool's ID or access token itself, with no code.
+      A Lambda authorizer works but means writing and maintaining JWT validation. IAM authorization would need an
+      identity pool plus SigV4 signing in the app, an extra component for something the authorizer does directly. API
+      keys identify client apps for usage plans; they don't authenticate individual users and aren't meant for
+      authorization.
+    relatedCards: [aws-074-c02, aws-074-c03]
+  - id: aws-074-q04
+    kind: free
+    prompt: >-
+      A teammate thinks a Cognito user pool and an identity pool are "two ways of doing the same login". Explain what
+      each one actually does, what it outputs, and describe a design where you'd need both.
+    modelAnswer: >-
+      A user pool is a user directory and OIDC provider: it handles sign-up, sign-in, MFA and federation with social
+      or SAML/OIDC providers, and outputs JWTs (ID, access and refresh tokens). Those tokens prove identity to your own
+      API, an API Gateway Cognito authorizer or an ALB. An identity pool doesn't store users; it trusts tokens from
+      providers such as a user pool and exchanges them for temporary AWS credentials for an IAM role, including a
+      guest role for users who haven't signed in. You need both when users sign in through the user pool and the app
+      must call AWS services directly, for example uploading to S3: the app sends the user pool token to the identity
+      pool, gets credentials, and a policy variable on the identity ID restricts each user to their own data.
+    rubric:
+      - "States that the user pool authenticates users and issues JWTs (ID, access, refresh)"
+      - "States that the identity pool exchanges a trusted token for temporary AWS credentials via an IAM role"
+      - "Gives a design needing both, such as direct S3 or DynamoDB access after user pool sign-in"
+      - "Mentions guest access or per-user scoping with the identity ID policy variable"
+    relatedCards: [aws-074-c02, aws-074-c01, aws-074-c06]

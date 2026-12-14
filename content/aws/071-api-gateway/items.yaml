@@ -1,0 +1,119 @@
+cards:
+  - id: aws-071-c01
+    kind: qa
+    front: "A REST API in API Gateway invokes a Lambda function that runs for 45 seconds. The function's timeout is 2 minutes. What does the client get?"
+    back: "A **504** after about **29 seconds**: the REST **integration timeout** caps how long API Gateway waits, whatever the Lambda timeout. The function keeps running, but the response is lost."
+    extra: "Fix: return 202 with a job ID and process asynchronously (SQS, Step Functions). Since June 2024 Regional and private REST APIs can request a higher timeout, but edge-optimized ones can't."
+  - id: aws-071-c02
+    kind: qa
+    front: "An API Gateway API returns 429 to clients while its Lambda back end is barely busy. Where is the request rejected?"
+    back: "At **API Gateway's throttle**, a **token bucket** applied per account and Region, then per stage, method or usage plan. The request never reaches the back end."
+    extra: "The account limit is shared by every API in that account and Region, so another busy API can consume it."
+  - id: aws-071-c03
+    kind: cloze
+    front: "By default, API Gateway throttles each account to {{c1::10,000}} requests per second per Region, with a burst bucket of 5,000 requests."
+    back: "**10,000 RPS** steady state with a **5,000**-request burst, across all APIs in the Region. The RPS quota can be raised on request."
+    extra: "The burst size is set by API Gateway and is not adjustable. Some newer Regions default to 2,500 RPS and a 1,250 burst."
+  - id: aws-071-c04
+    kind: qa
+    front: "A team needs response caching, AWS WAF and per-customer API keys on its API. Can it use an API Gateway HTTP API?"
+    back: "**No.** Caching, WAF integration, API keys with **usage plans**, request validation and X-Ray are **REST API** features. HTTP APIs trade them for **lower price and latency**."
+  - id: aws-071-c05
+    kind: qa
+    front: "What makes an API Gateway REST API \"private\", and how do you limit which VPCs can call it?"
+    back: "It is reachable **only through an interface VPC endpoint** for execute-api, not from the internet. A **resource policy** with **aws:SourceVpc** or **aws:SourceVpce** conditions restricts which VPCs or endpoints may call it."
+    extra: "Only REST APIs can be private. HTTP APIs are Regional only."
+  - id: aws-071-c06
+    kind: qa
+    front: "What is the difference between an edge-optimized and a Regional API Gateway endpoint, and when would you pick Regional with your own CloudFront?"
+    back: "**Edge-optimized** routes clients through the nearest **CloudFront** point of presence, managed by API Gateway. **Regional** serves from the Region only. Pick Regional plus **your own distribution** when you want to control the CloudFront settings yourself."
+    extra: "Edge-optimized is the default endpoint type for REST APIs."
+  - id: aws-071-c07
+    kind: qa
+    front: "What does an API Gateway Lambda authorizer return, and why does caching its result matter?"
+    back: "It returns an **IAM policy** plus a **principal ID**, which API Gateway evaluates to allow or deny. With **authorization caching**, repeated calls with the same token skip invoking the authorizer function."
+    extra: "TOKEN authorizers read a bearer token; REQUEST authorizers read headers, query strings, stage variables and context."
+  - id: aws-071-c08
+    kind: cloze
+    front: "API Gateway REST API stage caching has a default TTL of {{c1::300}} seconds and a maximum of 3,600 seconds."
+    back: "**300 seconds** default, 3,600 maximum, and a TTL of 0 disables caching. By default only GET methods are cached."
+  - id: aws-071-c09
+    kind: qa
+    front: "Why might you integrate API Gateway directly with SQS or DynamoDB instead of putting a Lambda function in between?"
+    back: "An **AWS service integration** calls the service action itself, such as SendMessage or PutItem, through an IAM role. With **no Lambda**, there is less code, cost, latency and cold-start risk."
+    extra: "Mapping templates transform the HTTP request into the service API's parameters."
+questions:
+  - id: aws-071-q01
+    kind: mcq
+    prompt: >-
+      A company exposes a report-generation endpoint through an API Gateway edge-optimized REST API backed by AWS
+      Lambda. Reports take 1–5 minutes to build, and clients currently receive 504 errors. The company wants reliable
+      report delivery. Which solution meets these requirements?
+    choices:
+      - "Increase the Lambda function timeout to 15 minutes and redeploy the API to its stage"
+      - "Return 202 with a job ID, queue the work for async processing, and let clients poll"
+      - "Switch the API to an HTTP API, whose integration timeout is longer than REST's"
+      - "Enable stage caching on the report method so that repeated report requests are served from the cache"
+    answerIndex: 1
+    explanation: >-
+      The 504 comes from the integration timeout, about 29 seconds on an edge-optimized REST API, which can't be
+      raised. Accepting the request, processing it asynchronously and letting the client poll removes the limit. The
+      Lambda timeout isn't what fails, because API Gateway stops waiting first. HTTP APIs cap integrations at 30
+      seconds, still far below several minutes. Caching only helps identical repeat requests, and the first request
+      still times out.
+    relatedCards: [aws-071-c01]
+  - id: aws-071-q02
+    kind: mcq
+    prompt: >-
+      A SaaS company sells access to its data API. Each customer must have its own request rate limit and a monthly
+      request quota, and malicious IP ranges must be blocked. The API runs on Lambda. Which solution meets these
+      requirements?
+    choices:
+      - "An HTTP API with a JWT authorizer and per-route throttling limits for each customer"
+      - "An Application Load Balancer with Lambda targets and listener rules per customer"
+      - "A REST API with usage plans and API keys per customer, and AWS WAF on the stage"
+      - "Lambda function URLs with reserved concurrency set separately for each customer"
+    answerIndex: 2
+    explanation: >-
+      Usage plans tie per-client throttling and quotas to API keys, and AWS WAF can be attached to a REST API stage;
+      both are REST API features. HTTP APIs have neither API keys and usage plans nor WAF integration, and route
+      throttling isn't per customer. An ALB has no per-customer rate limits or monthly quotas. Reserved concurrency
+      limits parallel executions, not request rates per customer, and function URLs have no quota mechanism.
+    relatedCards: [aws-071-c04]
+  - id: aws-071-q03
+    kind: mcq
+    prompt: >-
+      An internal HR API must be callable only from applications in two specific VPCs, with no exposure to the
+      internet. The API is built with API Gateway and Lambda. Which configuration meets these requirements?
+    choices:
+      - "A private REST API with interface VPC endpoints and a resource policy limiting aws:SourceVpce"
+      - "A Regional REST API that uses IAM authorization, with invoke roles granted only to the two VPCs' instances"
+      - "An HTTP API placed behind a security group that only allows the two VPC CIDR ranges"
+      - "An edge-optimized REST API with AWS WAF rules allowing only the two VPC CIDR ranges"
+    answerIndex: 0
+    explanation: >-
+      A private REST API has no internet endpoint; clients reach it through an interface VPC endpoint, and a
+      resource policy on aws:SourceVpce or aws:SourceVpc restricts which endpoints can call it. A Regional API with
+      IAM authorization still has a public endpoint. HTTP APIs can't be private, and API Gateway endpoints don't take
+      security groups. Instances in VPCs reach an edge-optimized API from public IPs, so CIDR rules in WAF don't
+      match the VPC ranges, and the endpoint stays public.
+    relatedCards: [aws-071-c05]
+  - id: aws-071-q04
+    kind: free
+    prompt: >-
+      Walk through what API Gateway does with a request before and after it reaches the back end, and explain which
+      stage produces a 403, a 429 and a 504.
+    modelAnswer: >-
+      The request first reaches the API's endpoint, which is edge-optimized through CloudFront, Regional, or private
+      through an interface VPC endpoint. API Gateway then checks the resource policy and the configured authorizer,
+      such as IAM, a Cognito user pool or a Lambda authorizer, and a denial returns 403. API Gateway also applies throttling: the
+      token bucket at account, stage, method or usage-plan level, and an empty bucket returns 429 without touching
+      the back end. If stage caching is on and the response is cached, it is returned directly. Otherwise API Gateway
+      calls the integration, and if that doesn't answer within the integration timeout, about 29 seconds by default
+      on REST, the client gets 504.
+    rubric:
+      - "Places authorization (resource policy or authorizer) before the back end and links it to 403"
+      - "Explains token-bucket throttling at account, stage, method or usage-plan level and links it to 429"
+      - "Mentions that a cache hit is served without calling the integration"
+      - "Links 504 to the integration timeout, about 29 seconds by default for REST APIs"
+    relatedCards: [aws-071-c01, aws-071-c02, aws-071-c07]

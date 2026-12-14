@@ -1,0 +1,124 @@
+cards:
+  - id: aws-070-c01
+    kind: qa
+    front: "An SQS queue is subscribed to an SNS topic, but no messages arrive in the queue. SNS shows the subscription as confirmed. What is the most common cause?"
+    back: "The **SQS queue policy** doesn't allow **sqs:SendMessage** from the topic, typically scoped with an **aws:SourceArn** condition on the topic ARN. SNS needs that permission to deliver."
+    extra: "If the queue is encrypted, its KMS key must be a customer managed key whose key policy also lets the SNS service principal use it."
+  - id: aws-070-c02
+    kind: qa
+    front: "In Amazon SNS, where does a filter policy live, and what happens to a message that doesn't match it?"
+    back: "On the **subscription**, not the topic. A non-matching message is simply **not delivered to that subscriber**; other subscriptions still get it."
+    extra: "A policy can match message attributes (default) or the JSON message body, depending on its filter policy scope. Quota: 200 filter policies per topic."
+  - id: aws-070-c03
+    kind: qa
+    front: "An SNS subscription's Lambda function was deleted. Does SNS retry delivery for 23 days?"
+    back: "**No.** A deleted endpoint or a policy that blocks SNS is a **client-side error**, which SNS **does not retry**. The message is discarded unless the subscription has a **dead-letter queue**."
+    extra: "The 100,015-attempts-over-23-days policy applies to server-side errors (endpoint unavailable) for SQS and Lambda endpoints."
+  - id: aws-070-c04
+    kind: cloze
+    front: "For SQS and Lambda endpoints, Amazon SNS retries a server-side delivery failure up to {{c1::100,015 times over 23 days}}."
+    back: "**100,015 attempts over 23 days**, using a fixed AWS-managed delivery policy. Only HTTP/S delivery policies can be customised."
+    extra: "Email, SMS and mobile push: 50 attempts over 6 hours. Custom HTTP/S policies: total retry time capped at 3,600 seconds."
+  - id: aws-070-c05
+    kind: qa
+    front: "In Amazon SNS, what is a dead-letter queue attached to, and what kind of resource is it?"
+    back: "It's an **SQS queue** attached to **one subscription** (not the topic), in the same account and Region as that subscription. It catches messages SNS couldn't deliver."
+    extra: "FIFO topic subscriptions use FIFO DLQs, standard topic subscriptions use standard DLQs."
+  - id: aws-070-c06
+    kind: qa
+    front: "Which endpoint types can subscribe to an Amazon SNS FIFO topic, and why?"
+    back: "**Only SQS queues** (FIFO or standard). Lambda, HTTP/S, email, SMS and mobile push are rejected, because those endpoints **can't guarantee ordering**."
+    extra: "To reach Lambda in order: SNS FIFO topic → SQS FIFO queue → Lambda event source mapping."
+  - id: aws-070-c07
+    kind: qa
+    front: "How do you get high throughput from an Amazon SNS FIFO topic, given that ordering is strict?"
+    back: "Use **many distinct message group IDs**. Order is kept only within a group, each group delivers up to **300 messages per second**, and different groups are delivered in parallel."
+  - id: aws-070-c08
+    kind: qa
+    front: "An SQS consumer subscribed to SNS has to parse an outer JSON wrapper with Type, TopicArn and Signature fields. How do you deliver just the published payload?"
+    back: "Enable **raw message delivery** on the subscription. SNS then strips its **JSON envelope** and sends the body as published."
+    extra: "Raw delivery is available for SQS, HTTP/S and Firehose subscriptions."
+  - id: aws-070-c09
+    kind: qa
+    front: "SAA-C03 questions say an SNS message is limited to 256 KB. What is the situation as of 2026?"
+    back: "**256 KiB is still the default**, but a topic's **MaximumMessageSize** can be raised to **1 MiB** per topic."
+    extra: "A topic set above 256 KiB accepts only **SQS, Lambda and Firehose** subscriptions, up to 100. Above 1 MiB: put the payload in S3 and publish a pointer (Extended Client Library). Announced September 2026."
+questions:
+  - id: aws-070-q01
+    kind: mcq
+    prompt: >-
+      A logistics company publishes shipment events to one Amazon SNS topic. The events have a message attribute
+      eventType with values created, delayed and delivered. A customer-alerts service must only receive delayed
+      events, and an audit service must receive all of them. Which solution meets these requirements with the LEAST
+      operational overhead?
+    choices:
+      - "Create three topics, one per eventType, and have the publisher choose the topic for each event"
+      - "Add a subscription filter policy on eventType to the customer-alerts subscription only"
+      - "Subscribe both services and discard unwanted events inside the customer-alerts code"
+      - "Route the topic through an EventBridge rule that forwards delayed events to the service"
+    answerIndex: 1
+    explanation: >-
+      A filter policy on the customer-alerts subscription makes SNS deliver only matching messages to it, while the
+      audit subscription without a policy keeps receiving everything. Three topics push routing logic into the
+      publisher, and the audit service would need three subscriptions. Filtering in consumer code works but wastes
+      deliveries and invocations and spreads routing logic across services. SNS cannot target an EventBridge rule
+      as a subscriber in this way, and adding a second service is more to run than one filter policy.
+    relatedCards: [aws-070-c02]
+  - id: aws-070-q02
+    kind: mcq
+    prompt: >-
+      A payments platform must send account events to three microservices, each implemented as an AWS Lambda
+      function. Events for the same account must be processed in the order they were published, and duplicates must
+      be avoided. Which architecture meets these requirements?
+    choices:
+      - "An SNS FIFO topic with each Lambda function subscribed directly to the topic"
+      - "An SNS standard topic fanning out to three SQS FIFO queues, each queue triggering one function"
+      - "An SNS FIFO topic fanning out to three SQS FIFO queues, each triggering one function"
+      - "One SQS FIFO queue with the three Lambda functions as event sources on that queue"
+    answerIndex: 2
+    explanation: >-
+      An SNS FIFO topic keeps order per message group ID and deduplicates, and SQS FIFO queues preserve that order
+      for each consumer, which then triggers its Lambda function. Lambda can't subscribe directly to an SNS FIFO
+      topic; only SQS queues can. A standard topic gives only best-effort ordering and may duplicate, so the queues
+      behind it receive messages out of order. Three functions on one queue compete for messages, so each message
+      reaches only one service instead of all three.
+    relatedCards: [aws-070-c06, aws-070-c07]
+  - id: aws-070-q03
+    kind: mcq
+    prompt: >-
+      An SNS topic delivers notifications to a partner's HTTPS endpoint and to an internal Lambda function. Last week
+      a misconfigured resource policy on the function blocked SNS for six hours, and those notifications were never
+      processed. The company wants undeliverable messages kept for later reprocessing. Which change should be made?
+    choices:
+      - "Attach an SQS dead-letter queue to the Lambda subscription with a redrive policy"
+      - "Raise the delivery policy retry count on the topic so that SNS keeps retrying delivery for longer"
+      - "Enable message archiving on the topic and replay the missed messages afterwards"
+      - "Configure a dead-letter queue on the Lambda function for failed async invocations"
+    answerIndex: 0
+    explanation: >-
+      A blocked resource policy is a client-side error, which SNS doesn't retry, so the message is dropped unless
+      the subscription has an SQS dead-letter queue. Custom delivery policies apply only to HTTP/S endpoints, and
+      more retries wouldn't help with a client-side error anyway. Message archiving and replay exist only on FIFO
+      topics, and FIFO topics can't have Lambda or HTTPS subscribers. A Lambda DLQ catches failures after Lambda
+      accepted the event, but here SNS never got the event into Lambda.
+    relatedCards: [aws-070-c03, aws-070-c05]
+  - id: aws-070-q04
+    kind: free
+    prompt: >-
+      An SNS topic has three subscriptions: an SQS queue, a partner's HTTPS endpoint and a Lambda function. Explain
+      how SNS retries a failed delivery to each of them, which failures it doesn't retry at all, and what finally
+      happens to a message it cannot deliver.
+    modelAnswer: >-
+      For AWS-managed endpoints such as SQS and Lambda, SNS uses a fixed delivery policy that retries server-side
+      failures up to 100,015 times over about 23 days, so those subscribers rarely lose messages to an outage. For the
+      HTTPS endpoint, the delivery policy can be customised at topic or subscription level, but its total retry time
+      is capped at 3,600 seconds. Client-side errors, such as a deleted Lambda function or an endpoint policy that no
+      longer lets SNS in, are not retried at all. When retries are exhausted or a client-side error occurs, SNS
+      discards the message unless that subscription has a dead-letter queue: an SQS queue in the same account and
+      Region, attached per subscription, where the message can be inspected and reprocessed.
+    rubric:
+      - "States that SQS and Lambda endpoints get a fixed, long retry policy (100,015 attempts over about 23 days)"
+      - "States that only HTTP/S delivery policies are customisable, with total retry time capped at one hour"
+      - "States that client-side errors such as a deleted endpoint or blocked policy are not retried"
+      - "States that undeliverable messages are discarded unless the subscription has an SQS dead-letter queue"
+    relatedCards: [aws-070-c03, aws-070-c04, aws-070-c05]

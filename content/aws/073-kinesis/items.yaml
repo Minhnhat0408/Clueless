@@ -1,0 +1,121 @@
+cards:
+  - id: aws-073-c01
+    kind: qa
+    front: "One consumer of a Kinesis data stream restarts from a checkpoint taken 2 hours ago. What happens to the data and to the other consumers?"
+    back: "The records are **still in the stream** (reading never removes them) as long as they're within the **retention period**, so it simply re-reads them. Other consumers are **unaffected**, because each tracks **its own position** per shard."
+  - id: aws-073-c02
+    kind: cloze
+    front: "A Kinesis Data Streams shard accepts writes of up to 1 MB per second or {{c1::1,000}} records per second, and serves reads of up to 2 MB per second."
+    back: "**1,000 records per second** (or 1 MB/s) in, 2 MB/s out. Stream capacity is the sum of its shards."
+  - id: aws-073-c03
+    kind: qa
+    front: "In Kinesis Data Streams, how does a record's partition key decide its shard, and what ordering does that give?"
+    back: "Kinesis **MD5-hashes** the key into a 128-bit value, and each shard owns a hash-key range. The same key always maps to the **same shard**, so records with one key are **ordered**."
+    extra: "Ordering is per shard, not across the stream."
+  - id: aws-073-c04
+    kind: qa
+    front: "A Kinesis stream has plenty of total shards, but producers get ProvisionedThroughputExceededException. Most records use partition key \"US\". What is happening?"
+    back: "A **hot shard**: a low-cardinality key sends most traffic to **one shard**, which hits its per-shard limit while the others idle. Use a **high-cardinality partition key**, such as a user or device ID."
+    extra: "Splitting the hot shard helps only if the keys can spread over the new hash ranges; one single key always maps to one shard."
+  - id: aws-073-c05
+    kind: cloze
+    front: "Kinesis Data Streams keeps records for 24 hours by default, and retention can be extended to {{c1::365 days}}."
+    back: "**365 days** (8,760 hours), at extra cost. Records stay readable for that whole period, which is what makes replay possible."
+  - id: aws-073-c06
+    kind: qa
+    front: "Five applications read the same Kinesis stream, and latency has grown to about a second. What changes with enhanced fan-out?"
+    back: "Each registered consumer gets its **own 2 MB/s per shard**, **pushed** over HTTP/2, at about **70 ms**. Without it, all consumers **share** 2 MB/s per shard and poll with GetRecords."
+    extra: "Shared consumers: about 200 ms with one reader, about 1,000 ms with five. EFO has extra cost."
+  - id: aws-073-c07
+    kind: qa
+    front: "Why is Amazon Data Firehose called near real time, and can you replay data from it?"
+    back: "It **buffers** until a size (default **5 MiB**) or interval (default **300 s**) is reached, whichever is first, then writes. **No replay:** it doesn't retain data, it only delivers it."
+    extra: "Buffer ranges: 1–128 MiB, 0–900 seconds."
+  - id: aws-073-c08
+    kind: qa
+    front: "How does Amazon Data Firehose load data into Amazon Redshift?"
+    back: "It writes the data to an **S3 bucket first**, then issues a Redshift **COPY** command from that bucket."
+  - id: aws-073-c09
+    kind: qa
+    front: "An older SAA-style question offers Kinesis Data Analytics for SQL to run SQL over a stream. What is the 2026 situation?"
+    back: "It is **discontinued**: no new applications since October 15, 2025, and existing ones are deleted from January 27, 2026. The replacement is **Amazon Managed Service for Apache Flink**, which also supports Flink SQL."
+  - id: aws-073-c10
+    kind: qa
+    front: "A Lambda function consuming a Kinesis shard keeps failing on one batch. What happens to the newer records in that shard?"
+    back: "They **wait**. Lambda processes each shard **in order** and stops advancing that shard until the batch succeeds or its records expire, so one poison batch **blocks the shard**."
+    extra: "Mitigations include bisecting the batch, a maximum retry count, and an on-failure destination."
+questions:
+  - id: aws-073-q01
+    kind: mcq
+    prompt: >-
+      A gaming company collects player telemetry at 20,000 events per second. A cheat-detection service needs events
+      within a second, a leaderboard service aggregates them, and analysts want to reprocess the last 3 days whenever
+      a detection rule changes. Which service should ingest the events?
+    choices:
+      - "An Amazon SQS standard queue per service, with the producer sending each event to all three queues"
+      - "Amazon Kinesis Data Streams with retention raised to 3 days"
+      - "Amazon Data Firehose delivering to S3 every 60 seconds"
+      - "Amazon SNS topic fanning out to each of the services' HTTPS endpoints"
+    answerIndex: 1
+    explanation: >-
+      KDS lets several consumers read the same records in real time, and extended retention allows replay of the last
+      3 days. Separate SQS queues give each service its own copy, but a message is deleted once processed, so nothing can be replayed, and the producer must write every event three times.
+      Firehose buffers and delivers to storage, so it adds latency and stores nothing to replay from. SNS fans out but
+      keeps no history to reprocess, and pushing 20,000 events per second to service endpoints shifts all buffering
+      onto them.
+    relatedCards: [aws-073-c01, aws-073-c05]
+  - id: aws-073-q02
+    kind: mcq
+    prompt: >-
+      A company streams JSON application logs and wants them stored in Amazon S3 as Parquet files for Athena queries.
+      A delay of a few minutes is acceptable, and the team wants no servers or consumer code to manage. Which
+      solution meets these requirements with the LEAST operational overhead?
+    choices:
+      - "Kinesis Data Streams with a KCL application on EC2 that writes Parquet files to S3"
+      - "SQS queue drained by a Lambda function that converts batches and writes them to S3"
+      - "Amazon Data Firehose with record format conversion to Parquet, delivering to S3"
+      - "Managed Service for Apache Flink with a job that writes windowed Parquet output to S3"
+    answerIndex: 2
+    explanation: >-
+      Firehose is serverless delivery, and its record format conversion turns JSON into Parquet using a Glue Data
+      Catalog schema before writing to S3. A KCL app on EC2 means servers and conversion code to run. The SQS and
+      Lambda option needs custom batching and Parquet-writing code. A Flink job can do it but is custom code built
+      for real-time analytics, more than simple delivery requires.
+    relatedCards: [aws-073-c07]
+  - id: aws-073-q03
+    kind: mcq
+    prompt: >-
+      A Kinesis data stream in provisioned mode has 10 shards. Producers send IoT readings using the device's region
+      name as the partition key, and 70% of devices are in one region. Producers receive throttling errors although
+      total throughput is far below 10 MB per second. What should the solutions architect do FIRST?
+    choices:
+      - "Double the number of shards in the stream with UpdateShardCount"
+      - "Register all of the downstream consumers for enhanced fan-out"
+      - "Raise the stream's data retention period to 7 days so producers can retry later"
+      - "Switch the partition key to the device ID of each reading"
+    answerIndex: 3
+    explanation: >-
+      With region as the key, 70% of records hash to one shard, which hits its 1 MB/s or 1,000 records/s limit while
+      the other shards idle. A high-cardinality device ID spreads writes across all shards. Adding shards doesn't help
+      because one key still maps to exactly one shard. Enhanced fan-out adds read throughput, but the throttling is on
+      writes. Retention controls how long data is kept, not how fast it can be written.
+    relatedCards: [aws-073-c03, aws-073-c04, aws-073-c02]
+  - id: aws-073-q04
+    kind: free
+    prompt: >-
+      A colleague wants to replace an SQS queue with Kinesis Data Streams "because Kinesis is faster". The queue feeds
+      one fleet of workers that process independent jobs. Explain the mechanical differences that matter and give your
+      recommendation.
+    modelAnswer: >-
+      SQS hands each message to one consumer, hides it with a visibility timeout and deletes it when processed, so a
+      worker fleet scales simply by adding pollers, and a failed job just reappears. Kinesis is an ordered log split
+      into shards: records aren't deleted when read, each consumer tracks a position per shard, and parallelism is
+      bounded by the shard count. A failing record blocks progress on its shard, because the consumer can't skip and
+      delete a single record. Kinesis earns its place when several applications need the same records, ordering per
+      key or replay. For one fleet of independent jobs, keep SQS.
+    rubric:
+      - "States that SQS delivers each message to one consumer and deletes it after processing"
+      - "States that Kinesis keeps records for the retention period and each consumer tracks its own position"
+      - "Notes that Kinesis parallelism is per shard, or that a failing record blocks its shard"
+      - "Recommends keeping SQS for independent jobs, reserving Kinesis for multiple consumers, ordering or replay"
+    relatedCards: [aws-073-c01, aws-073-c10]

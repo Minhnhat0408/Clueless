@@ -1,0 +1,88 @@
+cards:
+  - id: aws-062-c01
+    kind: qa
+    front: "A load balancer has 2 targets in AZ-A and 8 in AZ-B, cross-zone load balancing is off, and each AZ's node receives half the client traffic. What share does each AZ-A target get?"
+    back: "**25% each** (50% ÷ 2), while each AZ-B target gets only **6.25%** (50% ÷ 8). With cross-zone on, every target gets 10%."
+  - id: aws-062-c02
+    kind: qa
+    front: "You create a Network Load Balancer with default settings. Is cross-zone load balancing on, and what happens to cost if you turn it on?"
+    back: "**Off by default** for NLB (and GWLB). Turning it on lets nodes send traffic to other AZs, which incurs **EC2 inter-AZ data transfer charges**."
+    extra: "ALB: always on at load balancer level, can be turned off per target group. CLB: on via console, off via API/CLI."
+  - id: aws-062-c03
+    kind: qa
+    front: "You register EC2 instances in AZ-C with a load balancer's target group, but AZ-C is not one of the load balancer's enabled Availability Zones. What happens?"
+    back: "Those targets **receive no traffic**. ELB only places a node in AZs you enable by choosing a subnet there."
+  - id: aws-062-c04
+    kind: qa
+    front: "Every target in an ALB target group is failing its health checks at the same time. What does the ALB do with incoming requests?"
+    back: "It **fails open**: it routes requests to **all** the targets regardless of health, rather than rejecting everything."
+    extra: "AWS's reasoning: if every target fails at once, a broken health check is more likely than a fully broken fleet."
+  - id: aws-062-c05
+    kind: cloze
+    front: "By default an ELB target group waits {{c1::300 seconds}} for in-flight requests to finish on a deregistering (draining) target."
+    back: "**300 seconds** (deregistration delay, also called connection draining). The range is 0 to 3600 seconds."
+  - id: aws-062-c06
+    kind: qa
+    front: "Why can EC2 targets behind an internet-facing load balancer sit in private subnets with no public IP?"
+    back: "The load balancer **terminates the client connection** and opens a new one to each target using the target's **private IP**, for both internet-facing and internal schemes."
+  - id: aws-062-c07
+    kind: qa
+    front: "What does an internal load balancer's DNS name resolve to, and who can therefore connect to it?"
+    back: "It resolves (publicly) to the nodes' **private IPs only**, so only clients with network access to the VPC can connect, for example a web tier calling an app tier."
+  - id: aws-062-c08
+    kind: qa
+    front: "Why does the DNS record of an Elastic Load Balancing load balancer have a TTL of only 60 seconds?"
+    back: "ELB **adds, removes and replaces nodes** as it scales, and a short TTL lets clients pick up the **new node IPs** quickly. It is also why you never hard-code an ALB's IP."
+  - id: aws-062-c09
+    kind: qa
+    front: "An instance behind an ALB hangs completely. With the default health check settings for instance targets, roughly how long until the ALB marks it unhealthy?"
+    back: "About **1 minute**: the unhealthy threshold is **2** consecutive failures and the interval is **30 s** (each check also has a 5 s timeout)."
+    extra: "Getting back to healthy takes 5 consecutive successes, about 2.5 minutes. Lower the interval or thresholds to react faster."
+  - id: aws-062-c10
+    kind: cloze
+    front: "Each subnet you enable for an Application Load Balancer should be at least a {{c1::/27}} with at least 8 free IP addresses."
+    back: "**/27**, so the ALB's nodes have room to scale. An ALB also needs subnets in **at least two AZs**."
+questions:
+  - id: aws-062-q01
+    kind: mcq
+    prompt: "A company is building a three-tier application. The web tier must be reachable from the internet; the application tier must be reachable only from the web tier. No EC2 instance may have a public IP address. Which architecture meets these requirements?"
+    choices:
+      - "An internet-facing ALB for the web tier and an internal ALB for the app tier, with all instances in private subnets"
+      - "An internet-facing ALB in public subnets, with web instances given public IPs and app instances kept in private subnets"
+      - "A single internet-facing ALB with path-based rules that forward /app/* requests to the app tier in private subnets"
+      - "An internal ALB in front of the web tier and a NAT gateway for inbound access, with all instances in private subnets"
+    answerIndex: 0
+    explanation: "Load balancers reach targets over private IPs, so an internet-facing ALB in public subnets can serve private web instances, and an internal ALB keeps the app tier unreachable from the internet. Giving web instances public IPs breaks the no-public-IP rule and is unnecessary. A single internet-facing ALB with an /app/* rule would expose the app tier to the internet. A NAT gateway only allows outbound connections, so it cannot bring internet clients to an internal ALB."
+    relatedCards: [aws-062-c06, aws-062-c07]
+  - id: aws-062-q02
+    kind: mcq
+    prompt: "Users upload large files through an ALB to an Auto Scaling group; an upload can take up to 8 minutes. During scale-in events some uploads fail midway. The target group's deregistration delay was set to 30 seconds. What should a solutions architect change?"
+    choices:
+      - "Enable duration-based sticky sessions on the target group"
+      - "Raise the target group's unhealthy threshold count to 10"
+      - "Increase the deregistration delay to about 600 seconds"
+      - "Turn on cross-zone load balancing for the target group"
+    answerIndex: 2
+    explanation: "A deregistering target stays in draining state for the deregistration delay, finishing in-flight requests before it is removed; 30 seconds cuts off 8-minute uploads, so the delay must exceed the longest request. Sticky sessions keep a client on one target but do nothing when that target is removed. The unhealthy threshold affects health-check failures, not scale-in deregistration. Cross-zone changes how traffic spreads across AZs, not how long removed targets keep serving."
+    relatedCards: [aws-062-c05]
+  - id: aws-062-q03
+    kind: mcq
+    prompt: "A Network Load Balancer spans two AZs. After a capacity shortage, the Auto Scaling group runs 2 instances in AZ-A and 8 in AZ-B, and the AZ-A instances are overloaded while AZ-B instances are mostly idle. Which change spreads the load evenly with the LEAST effort?"
+    choices:
+      - "Switch the target group's routing algorithm to least outstanding requests"
+      - "Turn on cross-zone load balancing on the Network Load Balancer"
+      - "Enable source_ip sticky sessions on the NLB's target group"
+      - "Lower the healthy threshold so overloaded targets recover sooner"
+    answerIndex: 1
+    explanation: "Cross-zone load balancing is off by default on NLB, so each node only uses targets in its own AZ and AZ-A's two instances take half the traffic; turning it on spreads traffic across all ten (with inter-AZ data charges). Least outstanding requests is an ALB algorithm and still would not cross AZs. Source-IP stickiness pins clients to targets and can make imbalance worse. Health-check thresholds don't change how a node distributes healthy traffic."
+    relatedCards: [aws-062-c01, aws-062-c02]
+  - id: aws-062-q04
+    kind: free
+    prompt: "Walk through what happens, from the DNS lookup to the target's response, when a browser sends a request to an internet-facing Application Load Balancer. Explain why the targets can sit in private subnets and how the application can still learn the client's IP."
+    modelAnswer: "The browser resolves the ALB's DNS name; AWS DNS returns the public IPs of the load balancer nodes, one per enabled AZ, with a 60-second TTL so the list can change as the ALB scales. The client connects to one of those node IPs. The node terminates the connection, evaluates the listener's rules to pick a target group, and chooses a healthy target (round robin by default, and only in other AZs if cross-zone is on, which it is for ALB). It then opens a separate connection to the target's private IP, which is why targets need no public IP and can live in private subnets. Because the target sees the node as the source, the ALB adds the original client address in the X-Forwarded-For header."
+    rubric:
+      - "DNS returns the IPs of the load balancer nodes (one per enabled AZ, short 60 s TTL) and the client picks one"
+      - "The node terminates the client connection and a listener rule selects a target group and a healthy target"
+      - "The node opens a new connection to the target's private IP, so targets need no public IP"
+      - "The client IP is passed in the X-Forwarded-For header because the target sees the load balancer as the source"
+    relatedCards: [aws-062-c06, aws-062-c08]

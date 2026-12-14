@@ -1,0 +1,137 @@
+cards:
+  - id: aws-069-c01
+    kind: qa
+    front: "What is the difference between choreography with EventBridge and orchestration with Step Functions?"
+    back: "In **choreography**, producers emit events and each consumer reacts independently, with no central process state. In **orchestration**, a **state machine** directs each step in order and tracks where every run stands."
+  - id: aws-069-c02
+    kind: qa
+    front: "You want a Lambda function to run whenever any EC2 instance in the account changes to stopped. Which EventBridge bus receives that event?"
+    back: "The **default event bus**, which automatically receives **AWS service events** in every account. Create a rule there with an event pattern on the EC2 state-change event."
+  - id: aws-069-c03
+    kind: cloze
+    front: "An EventBridge rule (classic event bus) can send each matching event to at most {{c1::5}} targets."
+    back: "**5** targets per rule, a quota that isn't adjustable. For more consumers, create more rules or fan out through **SNS**."
+  - id: aws-069-c04
+    kind: qa
+    front: "EventBridge can't deliver an event to a target because the target is temporarily unavailable. What happens by default?"
+    back: "It **retries with backoff for 24 hours, up to 185 attempts**. If it still fails, the event goes to the target's **SQS dead-letter queue** if one is set, otherwise it is dropped."
+    extra: "Non-retriable errors such as a deleted target or missing permissions go straight to the DLQ."
+  - id: aws-069-c05
+    kind: qa
+    front: "A consumer had a bug for two days. How can it reprocess the EventBridge events it mishandled?"
+    back: "Use **archive and replay**: an archive keeps matching events (indefinitely by default), and a **replay** sends them back to the original bus."
+  - id: aws-069-c06
+    kind: qa
+    front: "Why does AWS recommend EventBridge Scheduler over EventBridge scheduled rules for new scheduled jobs?"
+    back: "AWS calls scheduled rules **legacy**. **Scheduler** adds **one-time** schedules, **time zones**, flexible windows, retry settings and far more target APIs."
+  - id: aws-069-c07
+    kind: qa
+    front: "When would you use EventBridge Pipes instead of an event bus with rules?"
+    back: "For a **point-to-point** integration: **one source** (such as SQS, Kinesis or DynamoDB Streams) → optional filter → optional **enrichment** → **one target**, with no glue code."
+  - id: aws-069-c08
+    kind: qa
+    front: "In Step Functions, how do Standard and Express workflows differ in maximum duration and execution semantics?"
+    back: "**Standard**: up to **1 year**, **exactly-once**. **Express**: up to **5 minutes**, **at-least-once** when async (at-most-once when sync)."
+    extra: "Standard is billed per state transition; Express per execution, duration and memory."
+  - id: aws-069-c09
+    kind: qa
+    front: "A Step Functions workflow must pause until a manager approves a request in an external system. Which integration pattern, and which workflow type?"
+    back: "**Wait for Callback (`.waitForTaskToken`)**: send a task token out and pause until `SendTaskSuccess` or `SendTaskFailure` returns it. Only **Standard** workflows support it."
+  - id: aws-069-c10
+    kind: qa
+    front: "A Step Functions state needs to pass a 5 MB document to the next state. What goes wrong, and what is the usual fix?"
+    back: "State input and output are limited to **256 KiB**, so the execution fails. Store the document in **S3** and pass its key."
+
+questions:
+  - id: aws-069-q01
+    kind: mcq
+    prompt: >-
+      A security team wants a Lambda function to run within seconds whenever any security group in the account is
+      modified, so that it can check the change and revert it if needed. Which solution meets this requirement with
+      the LEAST operational overhead?
+    choices:
+      - "Deliver CloudTrail logs to S3 and have a Lambda function parse each new log file"
+      - "An EventBridge rule on the default event bus matching the security group API calls"
+      - "A Step Functions workflow that lists security groups every minute and compares them"
+      - "A CloudWatch alarm on the security group change metric that invokes the function"
+    answerIndex: 1
+    explanation: >-
+      API calls recorded by CloudTrail appear as events on the default event bus, so a rule matching the security
+      group API calls can invoke the function directly. Parsing log files from S3 works but adds delay and code to
+      maintain. A polling workflow is heavy and misses short-lived changes between polls. There is no built-in
+      CloudWatch metric for security group changes, and alarms don't carry the event details.
+    relatedCards: [aws-069-c02, aws-069-c01]
+  - id: aws-069-q02
+    kind: mcq
+    prompt: >-
+      An insurance claim process validates a claim, waits for an adjuster to approve it in an external tool (often
+      2–5 days), then pays it. Failed payment calls must be retried, and auditors need a visual history of every claim.
+      Which solution BEST meets these requirements?
+    choices:
+      - "A Step Functions Standard workflow that pauses on a task token for approval"
+      - "A Step Functions Express workflow with a Wait state until the adjuster decides"
+      - "Lambda functions chained through asynchronous invocations and on-success destinations"
+      - "An SQS queue with a delivery delay that holds each claim until it is approved"
+    answerIndex: 0
+    explanation: >-
+      A Standard workflow can run for up to a year, pause on .waitForTaskToken until the external tool sends the token
+      back, retry payment declaratively and keep a visual execution history. Express workflows end after 5 minutes and
+      don't support callbacks. Chained functions spread the process state across functions, give no single history,
+      and can't wait days for a human. An SQS delivery delay is a fixed, short delay, not a wait for approval.
+    relatedCards: [aws-069-c09, aws-069-c08]
+  - id: aws-069-q03
+    kind: mcq
+    prompt: >-
+      An IoT platform receives tens of thousands of device messages per second. Each message needs a short sequence of
+      steps (validate, enrich, branch, store) that finishes within a few seconds. Duplicate processing is harmless.
+      Which option is the MOST cost-effective way to run these steps?
+    choices:
+      - "Start a Step Functions Standard workflow for each message"
+      - "Archive every message on an EventBridge bus and replay hourly"
+      - "Start a Step Functions Express workflow for each message"
+      - "Run one Lambda function per step, chained with destinations"
+    answerIndex: 2
+    explanation: >-
+      Express workflows suit high-volume, short executions, and their at-least-once semantics are fine when duplicates
+      are harmless. They are billed by executions and duration rather than per transition. Standard workflows bill
+      every state transition, which is expensive at this volume. Archive and replay is for recovery, not for
+      processing. A chain of functions adds invocations and loses the built-in branching and retries.
+    relatedCards: [aws-069-c08]
+  - id: aws-069-q04
+    kind: mcq
+    prompt: >-
+      A new consumer must receive every OrderPlaced event from the company's custom event bus. The bus already has a
+      rule for these events with 5 targets, and two more teams plan to subscribe soon. What should the architect do?
+    choices:
+      - "Ask AWS Support to raise the targets-per-rule quota for the account"
+      - "Replace the rule with a Step Functions workflow that calls each consumer"
+      - "Have the producer call PutEvents once for each consumer that needs the event"
+      - "Create another rule with the same event pattern for the new consumers"
+    answerIndex: 3
+    explanation: >-
+      Each rule can have at most 5 targets, but any number of rules can match the same event, so a second rule adds
+      more consumers without touching the producer. The targets-per-rule quota can't be raised. A workflow that calls
+      each consumer turns choreography into orchestration and must be edited for every new team. Sending the event
+      once per consumer couples the producer to its consumers.
+    relatedCards: [aws-069-c03, aws-069-c01]
+  - id: aws-069-q05
+    kind: free
+    prompt: >-
+      An e-commerce team asks whether to build its post-order processing with EventBridge or with Step Functions.
+      After an order, payment must be captured, then stock reserved, then a shipment created, with a refund if shipping
+      fails. Separately, analytics, email and loyalty services all want to know that an order happened. Recommend a
+      design and justify it.
+    modelAnswer: >-
+      The payment, stock and shipment steps are an ordered process where each step depends on the previous one and a
+      failure needs compensation, so they fit a Step Functions Standard workflow. It tracks the state of every order,
+      retries failed steps, and can catch a shipping failure to run the refund step, with a visible history. The
+      analytics, email and loyalty services only need to react to a fact and don't affect the order's outcome, so they
+      fit EventBridge choreography: the order service or the workflow publishes an OrderPlaced event, and each service
+      has its own rule. New consumers can then be added without changing the workflow. The two combine: an event can
+      start the workflow, and the workflow can publish events when it finishes.
+    rubric:
+      - "Assigns the ordered, dependent payment-stock-shipment steps to Step Functions"
+      - "Justifies it with state tracking, retries, or a Catch-based compensation (refund) on failure"
+      - "Assigns the independent notification consumers to EventBridge rules on an event"
+      - "Explains that EventBridge lets consumers be added without changing the producer or workflow"
+    relatedCards: [aws-069-c01, aws-069-c09]

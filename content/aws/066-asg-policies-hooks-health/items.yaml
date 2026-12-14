@@ -1,0 +1,137 @@
+cards:
+  - id: aws-066-c01
+    kind: qa
+    front: "An Auto Scaling group has several target tracking policies. When does it scale out, and when does it scale in?"
+    back: "It **scales out if any** policy wants to, and **scales in only if all** of them agree. Auto Scaling favours availability."
+  - id: aws-066-c02
+    kind: qa
+    front: "In EC2 Auto Scaling, how does a simple scaling policy differ from a step scaling policy after it has scaled?"
+    back: "Simple scaling **waits for the cooldown** (default **300 s**) before reacting again. Step scaling **keeps reacting** to new breaches and uses **instance warmup** instead of a cooldown."
+    extra: "AWS recommends target tracking or step scaling over simple scaling and cooldowns."
+  - id: aws-066-c03
+    kind: qa
+    front: "Why is raw SQS queue length a poor target tracking metric for a worker Auto Scaling group?"
+    back: "Target tracking needs a metric that **changes in proportion to the number of instances**. Queue length doesn't, so use **backlog per instance** (messages ÷ in-service instances)."
+  - id: aws-066-c04
+    kind: cloze
+    front: "For SQS workers in an Auto Scaling group, the target backlog per instance = acceptable latency ÷ {{c1::average processing time per message}}."
+    back: "**Average processing time per message**. The AWS example: 10 s ÷ 0.1 s = target of 100 messages per instance."
+    extra: "1,500 messages and 10 instances = 150 per instance, so the group grows to 15. Metric math can compute this without a custom metric."
+  - id: aws-066-c05
+    kind: qa
+    front: "Traffic follows the same business-hours shape every week, and instances take 10 minutes to boot. Why add predictive scaling instead of relying on target tracking alone?"
+    back: "Target tracking reacts **after** load rises, so the slow boot creates a gap. **Predictive scaling** forecasts the cycle from history and launches capacity **ahead** of it."
+    extra: "Predictive scaling doesn't handle unexpected spikes, so keep a dynamic policy alongside it."
+  - id: aws-066-c06
+    kind: cloze
+    front: "An EC2 Auto Scaling lifecycle hook waits {{c1::1 hour}} by default. Heartbeats can extend this up to 48 hours or 100 × the heartbeat timeout, whichever is smaller."
+    back: "**1 hour** (heartbeat timeout). The global maximum is **48 h or 100 × heartbeat**, whichever is smaller."
+  - id: aws-066-c07
+    kind: qa
+    front: "An EC2 Auto Scaling termination lifecycle hook times out before your log-copy script finishes. What happens to the instance?"
+    back: "It is **terminated anyway**. Termination hooks are **best-effort** by default: both CONTINUE and ABANDON let the instance terminate."
+    extra: "On a launch hook, the default result on timeout is ABANDON unless you set CONTINUE, which terminates and replaces the instance."
+  - id: aws-066-c08
+    kind: qa
+    front: "An instance's application has crashed, but the OS is fine. Why doesn't the Auto Scaling group replace it by default?"
+    back: "The default health check is **EC2 status checks**, which only see the instance and its host. You must **turn on ELB health checks** for the ASG to act on the load balancer's view."
+  - id: aws-066-c09
+    kind: qa
+    front: "An Auto Scaling group created with the AWS CLI keeps terminating new instances before they finish booting. What is the likely cause?"
+    back: "The **health check grace period** is **0 s** by default in the CLI and SDK (300 s in the console). Set it long enough for bootstrapping."
+  - id: aws-066-c10
+    kind: qa
+    front: "An instance in an Auto Scaling group has scale-in protection. Can it still be terminated by the group?"
+    back: "**Yes.** Scale-in protection only blocks **scale-in**. The instance is still replaced if it **fails health checks** or is terminated with `terminate-instance-in-auto-scaling-group`."
+    extra: "To troubleshoot one instance without replacement, use Standby or suspend ReplaceUnhealthy."
+
+questions:
+  - id: aws-066-q01
+    kind: mcq
+    prompt: >-
+      A web application runs on EC2 instances in an Auto Scaling group behind an Application Load Balancer. Several
+      times a week, one instance's application hangs. The ALB stops routing to it, but the instance stays in the group
+      and capacity is reduced until an engineer terminates it. Which change fixes this with the LEAST operational overhead?
+    choices:
+      - "Add a CloudWatch alarm on the instance's StatusCheckFailed metric with a reboot action"
+      - "Add a step scaling policy on the ALB HTTPCode_Target_5XX_Count metric"
+      - "Increase the health check grace period of the group to 900 seconds"
+      - "Turn on ELB health checks so the group replaces instances the ALB marks unhealthy"
+    answerIndex: 3
+    explanation: >-
+      With ELB health checks on, the ASG marks an instance unhealthy when the load balancer does, and replaces it.
+      StatusCheckFailed doesn't fire because the OS and host are fine, so the reboot alarm never triggers. A longer
+      grace period only delays checks on new instances. A step scaling policy adds instances but leaves the hung
+      one in the group.
+    relatedCards: [aws-066-c08]
+  - id: aws-066-q02
+    kind: mcq
+    prompt: >-
+      Worker instances in an Auto Scaling group process messages from an Amazon SQS queue. Each message takes about
+      2 seconds, and messages must be processed within 60 seconds of arrival. Which scaling approach keeps up with
+      the queue MOST accurately?
+    choices:
+      - "Target tracking on ApproximateNumberOfMessagesVisible with a target of 30 messages"
+      - "Step scaling on the group's average CPU with steps at 60% and 80%"
+      - "Target tracking on the queue's backlog per instance with a target value of 30"
+      - "Scheduled scaling that doubles the workers during business hours"
+    answerIndex: 2
+    explanation: >-
+      Backlog per instance (visible messages ÷ in-service instances) moves in proportion to group size, and the target
+      is 60 s ÷ 2 s = 30. Raw queue length doesn't change in proportion to the number of workers, so a target of 30
+      total messages over-scales. CPU may not reflect how much work is waiting, for example when workers wait on I/O.
+      A schedule ignores the actual queue.
+    relatedCards: [aws-066-c03, aws-066-c04]
+  - id: aws-066-q03
+    kind: mcq
+    prompt: >-
+      Compliance requires that application logs on every EC2 instance in an Auto Scaling group are copied to Amazon S3
+      before the instance is terminated by scale-in. Which solution meets this requirement?
+    choices:
+      - "Enable scale-in protection on all instances and remove it after logs are copied"
+      - "Set DeleteOnTermination to false on the root volume and copy logs from it later"
+      - "Add a termination lifecycle hook, and use an EventBridge rule to run an SSM script"
+      - "Install a shutdown script in user data that uploads the logs when the OS stops"
+    answerIndex: 2
+    explanation: >-
+      A termination lifecycle hook holds the instance in Terminating:Wait, and an EventBridge rule can run an SSM
+      document that uploads the logs and then completes the lifecycle action. Toggling scale-in protection by hand
+      doesn't scale and does nothing for health-check terminations. Keeping volumes leaves orphaned EBS volumes and a
+      manual copy job. A shutdown script gets no guaranteed time to finish an upload during termination.
+    relatedCards: [aws-066-c06, aws-066-c07]
+  - id: aws-066-q04
+    kind: mcq
+    prompt: >-
+      An internal application has a steady weekday pattern: load rises sharply at 8 a.m. and falls after 6 p.m., with
+      the exact timing drifting a little from week to week. New instances need 12 minutes to become ready. The team
+      doesn't want to maintain schedules by hand. Which solution BEST meets these requirements?
+    choices:
+      - "Simple scaling on CPU with a shorter 60-second cooldown"
+      - "Scheduled actions that raise desired capacity at 7:45 a.m. on weekdays"
+      - "Step scaling on CPU with larger steps for bigger breaches"
+      - "Predictive scaling combined with a target tracking policy on CPU"
+    answerIndex: 3
+    explanation: >-
+      Predictive scaling learns the daily and weekly cycle and launches capacity before it is needed, which covers the
+      12-minute boot, and target tracking handles any deviation. Scheduled actions would work but must be maintained
+      by hand as the timing drifts. Simple and step scaling both react only after the load arrives, so users wait
+      through the boot time.
+    relatedCards: [aws-066-c05]
+  - id: aws-066-q05
+    kind: free
+    prompt: >-
+      A team turns on ELB health checks for an Auto Scaling group created with the AWS CLI. Afterwards, new instances
+      are terminated and replaced in an endless loop. Explain why this happens and how to fix it.
+    modelAnswer: >-
+      With ELB health checks on, the ASG treats an instance as unhealthy as soon as the load balancer's health check
+      fails. A new instance fails that check while it is still booting and installing the application. The health
+      check grace period is meant to ignore failures during boot, but the CLI and SDK default it to 0 seconds (the
+      console defaults to 300), so the ASG replaces instances before they ever become ready, and the replacements meet
+      the same fate. The fix is to set the grace period longer than the real boot time, and ideally also set a default
+      instance warmup. Shortening boot, for example with a baked AMI, also helps.
+    rubric:
+      - "Explains that ELB health checks make the ASG act on the load balancer's failed checks"
+      - "States that new instances fail the check while still booting"
+      - "States that the grace period defaults to 0 seconds in the CLI or SDK"
+      - "Prescribes a grace period longer than the boot time"
+    relatedCards: [aws-066-c08, aws-066-c09]

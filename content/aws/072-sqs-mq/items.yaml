@@ -1,0 +1,122 @@
+cards:
+  - id: aws-072-c01
+    kind: qa
+    front: "In Amazon SQS, a consumer receives a message and processes it successfully, but never calls DeleteMessage. What happens?"
+    back: "When the **visibility timeout** expires, the message **becomes visible again** and is delivered again. Receiving a message never deletes it; only **DeleteMessage** does."
+  - id: aws-072-c02
+    kind: qa
+    front: "An SQS consumer needs 90 seconds per message, and the queue's visibility timeout is 30 seconds. What goes wrong, and what are the two fixes?"
+    back: "The message reappears while still being processed, so it is **processed several times**. Raise the **visibility timeout** above the worst-case processing time, or extend it from the worker with **ChangeMessageVisibility**, and make processing **idempotent**."
+    extra: "Visibility timeout: default 30 seconds, maximum 12 hours."
+  - id: aws-072-c03
+    kind: qa
+    front: "Why does switching an SQS consumer from short polling to long polling lower cost?"
+    back: "Short polling queries a **subset of servers** and returns immediately, often empty. **Long polling** queries all servers and waits up to **20 seconds** for a message, so there are far fewer empty, billable ReceiveMessage calls."
+  - id: aws-072-c04
+    kind: cloze
+    front: "An SQS message that isn't deleted is retained for 4 days by default, and for at most {{c1::14 days}}."
+    back: "**14 days** maximum; the range is 60 seconds to 14 days. After that SQS drops the message."
+  - id: aws-072-c05
+    kind: qa
+    front: "In an SQS FIFO queue, what does the message group ID control?"
+    back: "It is the **unit of ordering**: messages are delivered in strict order **within a group**, and different groups are processed **in parallel**. More distinct group IDs means more throughput."
+    extra: "In high-throughput mode, SQS hashes the group ID to pick a partition. A whole queue with one group ID is strictly serial."
+  - id: aws-072-c06
+    kind: cloze
+    front: "Without high-throughput mode, an SQS FIFO queue supports 300 API calls per second per action, or {{c1::3,000}} messages per second when using batches of 10."
+    back: "**3,000 messages per second**: 300 calls × 10 messages. High-throughput mode raises the limit much further."
+  - id: aws-072-c07
+    kind: qa
+    front: "Why should an SQS dead-letter queue for a standard queue have a longer retention period than the source queue?"
+    back: "For standard queues, expiry uses the **original enqueue timestamp**, which doesn't reset when a message moves to the DLQ. A message that spent days in the source queue could **expire almost immediately** in the DLQ."
+    extra: "For FIFO queues the timestamp resets on the move. A DLQ must be in the same account and Region, and of the same type as its source queue."
+  - id: aws-072-c08
+    kind: qa
+    front: "When is Amazon MQ the right answer instead of Amazon SQS?"
+    back: "When an existing application uses a broker over **open protocols**, such as **JMS, AMQP, MQTT, STOMP or NMS** on ActiveMQ or RabbitMQ, and must move to AWS **without rewriting its messaging code**."
+    extra: "New cloud-native apps → SQS/SNS. Kafka → Amazon MSK, not Amazon MQ."
+  - id: aws-072-c09
+    kind: qa
+    front: "How do you make an Amazon MQ for ActiveMQ broker highly available, and why is a single-instance broker not enough?"
+    back: "Use an **active/standby** deployment: two brokers in **two AZs** sharing EFS storage, with clients on failover transport. A **single-instance broker** runs in **one AZ**, so an AZ failure takes it down."
+    extra: "RabbitMQ equivalent: a cluster deployment of three nodes across AZs behind an NLB."
+  - id: aws-072-c10
+    kind: qa
+    front: "SAA-C03 material says an SQS message is limited to 256 KB. What is the limit as of 2026?"
+    back: "**1 MiB**, raised in August 2025. For larger payloads, store the body in **S3** and send a pointer with the **Extended Client Library**."
+questions:
+  - id: aws-072-q01
+    kind: mcq
+    prompt: >-
+      An image-processing application uses an Amazon SQS standard queue and an Auto Scaling group of EC2 workers.
+      Each image takes up to 3 minutes to process. The team sees many images processed two or three times, and
+      CloudWatch shows no worker failures. What should a solutions architect do to stop the duplicate processing?
+    choices:
+      - "Convert the queue to a FIFO queue with content-based deduplication"
+      - "Enable long polling on the queue with a 20-second receive message wait time"
+      - "Set the queue's visibility timeout higher than the 3-minute processing time"
+      - "Add a dead-letter queue with maxReceiveCount set to 1 on the source queue"
+    answerIndex: 2
+    explanation: >-
+      With healthy workers, repeats come from the visibility timeout expiring before the worker deletes the message,
+      so other workers receive it. Raising the timeout above processing time fixes the cause. FIFO deduplication
+      only rejects duplicate sends within 5 minutes; it doesn't stop a message reappearing after its visibility
+      timeout. Long polling reduces empty receives but doesn't change redelivery. A DLQ with maxReceiveCount 1
+      would move good messages aside after the first timeout instead of finishing them.
+    relatedCards: [aws-072-c01, aws-072-c02]
+  - id: aws-072-q02
+    kind: mcq
+    prompt: >-
+      A retailer is migrating an on-premises order system to AWS. Its services exchange messages through Apache
+      ActiveMQ using JMS and must keep doing so without code changes. The messaging layer must survive the loss of an
+      Availability Zone, and the team doesn't want to patch broker software. Which solution meets these requirements?
+    choices:
+      - "Rewrite the producers and consumers to use Amazon SQS FIFO queues and Amazon SNS"
+      - "Run ActiveMQ on EC2 instances in an Auto Scaling group spread across two AZs"
+      - "Use Amazon MSK with a cluster spread over three Availability Zones"
+      - "Use Amazon MQ for ActiveMQ with an active/standby broker deployment"
+    answerIndex: 3
+    explanation: >-
+      Amazon MQ runs ActiveMQ as a managed service that speaks JMS, so the code doesn't change, and the
+      active/standby deployment spans two AZs. Moving to SQS and SNS means rewriting the messaging code. Self-managed
+      ActiveMQ on EC2 keeps the patching work and leaves the team to build broker failover and shared storage. Amazon
+      MSK is managed Kafka, which doesn't speak JMS to an ActiveMQ client.
+    relatedCards: [aws-072-c08, aws-072-c09]
+  - id: aws-072-q03
+    kind: mcq
+    prompt: >-
+      A banking application sends account commands (open, deposit, withdraw, close) through Amazon SQS. Commands for
+      the same account must be processed in the order sent, but different accounts can be processed in parallel.
+      Peak load is about 2,000 commands per second. Which design meets these requirements MOST efficiently?
+    choices:
+      - "An SQS FIFO queue using the account ID as the message group ID, with batched sends"
+      - "An SQS standard queue with a sequence number in each message, reordered by consumers"
+      - "An SQS FIFO queue using one fixed message group ID for every command, with batched sends"
+      - "One SQS standard queue per account, with a dedicated consumer polling each queue"
+    answerIndex: 0
+    explanation: >-
+      A FIFO queue keeps strict order within each message group, so the account ID as group ID orders each account's
+      commands while different accounts run in parallel. Batches of 10 reach 3,000 messages per second without
+      high-throughput mode. Reordering a standard queue in consumers is fragile and still has to deal with
+      duplicates. One fixed group ID makes the whole queue serial, so only one command is in flight at a time. A
+      queue per account doesn't scale with the number of accounts and still gives no ordering or deduplication.
+    relatedCards: [aws-072-c05, aws-072-c06]
+  - id: aws-072-q04
+    kind: free
+    prompt: >-
+      Explain step by step what happens to an SQS message from the moment a consumer receives it, covering the paths
+      for a successful worker, a slow worker and a message that always crashes the worker.
+    modelAnswer: >-
+      On ReceiveMessage the message isn't removed; it becomes in flight and is hidden from other consumers for the
+      visibility timeout. A successful worker calls DeleteMessage before the timeout, and only then is the message
+      gone. If the worker is too slow or crashes, the timeout expires and the message becomes visible again, so
+      another consumer receives it and its receive count goes up; that is why consumers must be idempotent and the
+      timeout must exceed processing time. A message that always crashes the worker keeps coming back until its
+      receive count exceeds the redrive policy's maxReceiveCount, and then SQS moves it to the dead-letter queue,
+      where it can be inspected and later redriven to the source queue.
+    rubric:
+      - "States that receiving hides the message for the visibility timeout instead of deleting it"
+      - "States that only an explicit DeleteMessage removes the message"
+      - "Explains that an expired visibility timeout makes the message visible again, causing reprocessing"
+      - "Explains that exceeding maxReceiveCount moves the message to a dead-letter queue"
+    relatedCards: [aws-072-c01, aws-072-c02, aws-072-c07]

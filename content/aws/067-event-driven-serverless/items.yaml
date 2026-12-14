@@ -1,0 +1,116 @@
+cards:
+  - id: aws-067-c01
+    kind: qa
+    front: "A web tier and a processing tier each sit behind their own load balancer and Auto Scaling group. Why are they still coupled?"
+    back: "They talk **synchronously**: the web tier waits for each response, so a slow or failed processing tier makes web requests **slow or fail** too."
+  - id: aws-067-c02
+    kind: qa
+    front: "With an SQS queue between a front-end tier and back-end workers, what happens to new jobs while every worker is down?"
+    back: "They **wait in the queue** until workers return. The front end keeps accepting work and never notices the outage."
+    extra: "That is why queue decoupling lets tiers fail independently. The price is that results arrive later, not in the same request."
+  - id: aws-067-c03
+    kind: qa
+    front: "In a queue-decoupled design on EC2, how can the worker tier cost nothing while there is no work?"
+    back: "Give the worker Auto Scaling group **min 0** and scale on queue backlog. An empty queue scales the group **to zero**."
+  - id: aws-067-c04
+    kind: qa
+    front: "What are the three parts of an event-driven architecture, and which one decides who receives an event?"
+    back: "**Producers**, an **event router** and **consumers**. The **router** filters events and pushes them to interested consumers, so producers don't know who consumes."
+  - id: aws-067-c05
+    kind: qa
+    front: "Among SQS, SNS and EventBridge, which one makes consumers pull messages, and which push to targets?"
+    back: "**SQS** consumers **poll (pull)**. **SNS** and **EventBridge** **push** to their subscribers or targets."
+  - id: aws-067-c06
+    kind: qa
+    front: "Besides Lambda, name AWS services that count as serverless, and the properties that make them so."
+    back: "For example **S3, DynamoDB, API Gateway, SQS, SNS, EventBridge, Step Functions, Fargate**. They need **no server management**, **scale automatically**, are **pay-for-use** and are **highly available** by default."
+  - id: aws-067-c07
+    kind: qa
+    front: "Why must consumers in an event-driven AWS design be idempotent?"
+    back: "Queues, async Lambda and event routers deliver **at least once**, so the same event can arrive **twice**. Processing it again must not double the effect."
+    extra: "Typical technique: record the event ID, for example with a DynamoDB conditional write, and skip IDs already processed."
+  - id: aws-067-c08
+    kind: qa
+    front: "A design needs an ordered, replayable stream of records that several independent applications each read at their own position. Which AWS service fits?"
+    back: "**Kinesis Data Streams**. SQS removes a message once it is consumed, and SNS doesn't store messages for replay."
+  - id: aws-067-c09
+    kind: qa
+    front: "An S3 upload event invokes a Lambda function that writes thumbnails. Why should it write them to a different bucket (or a prefix the trigger doesn't match)?"
+    back: "Writing back to the triggering location emits another **ObjectCreated** event, which invokes the function again: an **infinite recursive loop** that burns concurrency and money."
+    extra: "Lambda's recursive loop detection now stops some loops involving S3, SQS, SNS and EventBridge Custom buses, but the design fix is still a separate output bucket or prefix."
+
+questions:
+  - id: aws-067-q01
+    kind: mcq
+    prompt: >-
+      A media company's upload service calls its transcoding service over HTTP through an internal Application Load
+      Balancer. During marketing campaigns, uploads spike, transcoding falls behind and uploads start timing out. Users
+      can wait several minutes for the finished video. Which change MOST improves the upload service's availability?
+    choices:
+      - "Move the transcoding tier to larger compute-optimized instances"
+      - "Have the upload tier publish each job to an SNS topic subscribed by the transcoders' HTTPS endpoint"
+      - "Add a second internal ALB and split the transcoding fleet between them"
+      - "Send each job to an SQS queue that transcoders poll, scaling the workers on backlog"
+    answerIndex: 3
+    explanation: >-
+      A queue lets the upload tier hand off a job and return immediately, while workers pull at their own pace and
+      scale on the backlog. Spikes wait in the queue instead of failing uploads. Bigger instances only raise the
+      ceiling, and the tiers stay synchronously coupled. SNS pushes to the HTTPS endpoint, so an overloaded transcoder
+      still receives the burst. Another load balancer spreads requests but keeps the synchronous dependency.
+    relatedCards: [aws-067-c01, aws-067-c02, aws-067-c05]
+  - id: aws-067-q02
+    kind: mcq
+    prompt: >-
+      A startup must create thumbnails for images users upload to Amazon S3. Uploads are unpredictable: often none
+      for hours, then thousands in a few minutes. The team wants the MOST cost-effective solution with the least
+      infrastructure to manage.
+    choices:
+      - "An EC2 Auto Scaling group with min 1 that polls the bucket for new objects"
+      - "An S3 event notification that invokes a Lambda function writing to a second bucket"
+      - "An Amazon ECS service on Fargate with one task that lists the bucket every minute"
+      - "An Amazon EMR cluster that runs a thumbnail job every hour on new objects"
+    answerIndex: 1
+    explanation: >-
+      S3 events invoke Lambda only when an object arrives, Lambda scales with the bursts, and nothing bills while it's
+      idle. Writing to a second bucket avoids re-triggering the function. An EC2 group with min 1 always bills for an
+      instance and needs patching. A permanently running Fargate task also bills while idle, and polling adds delay.
+      An hourly EMR job is heavy infrastructure for small tasks and adds up to an hour of latency.
+    relatedCards: [aws-067-c06]
+  - id: aws-067-q03
+    kind: mcq
+    prompt: >-
+      When an order is placed, billing, shipping and analytics must each process it independently, at their own pace,
+      and survive their own outages without losing orders. More consumers will be added later without changing the
+      order service. Which design meets these requirements?
+    choices:
+      - "The order service writes the order to three SQS queues, one per consumer"
+      - "One SQS queue that the billing, shipping and analytics services all poll"
+      - "An SNS topic with a separate SQS queue subscribed for each consuming service"
+      - "A Step Functions workflow that the order service starts for every order"
+    answerIndex: 2
+    explanation: >-
+      SNS fans each order out to every subscribed queue, and each queue buffers for its own consumer, so a consumer
+      outage loses nothing. Adding a consumer only adds a subscription. Writing to three queues directly works but
+      couples the producer to every consumer, so adding one means changing the order service. A single shared queue
+      gives each message to only one consumer. A Step Functions workflow orchestrates the consumers instead of letting them
+      work at their own pace: a consumer outage fails or stalls the execution instead of buffering the order, and
+      adding a consumer means editing the workflow.
+    relatedCards: [aws-067-c04, aws-067-c05]
+  - id: aws-067-q04
+    kind: free
+    prompt: >-
+      Explain to a teammate why putting an SQS queue between a web tier and a processing tier improves availability and
+      scaling compared with calling the processing tier synchronously, and what new responsibilities the design creates.
+    modelAnswer: >-
+      With a synchronous call, the web tier waits for the processing tier, so a slow or failed processing tier makes
+      web requests slow or fail, and both tiers must be sized for the peak together. With a queue, the web tier writes
+      a job message and returns at once. Workers pull messages at their own pace, so bursts wait in the queue instead
+      of overloading the workers, and the worker tier can scale on backlog, even to zero. If the workers fail, the
+      messages stay queued and are processed later. The new responsibilities are that results arrive asynchronously,
+      so the app needs a way to report completion, and that delivery is at least once, so workers must be idempotent.
+    rubric:
+      - "Explains that synchronous calls couple failures and latency between the tiers"
+      - "States that the queue buffers work so the producer returns immediately and messages survive worker failure"
+      - "States that workers scale independently, for example on queue backlog"
+      - "Names a new responsibility: asynchronous result reporting or idempotent processing of duplicate messages"
+    relatedCards: [aws-067-c01, aws-067-c02, aws-067-c07]

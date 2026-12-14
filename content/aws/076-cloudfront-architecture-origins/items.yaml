@@ -1,0 +1,91 @@
+cards:
+  - id: aws-076-c01
+    kind: qa
+    front: "A CloudFront distribution lists `/docs/*` (public) above `/docs/private/*` (signed URLs required). A viewer requests `/docs/private/plan.pdf` with no signature. What happens, and why?"
+    back: "**It is served.** Behaviours are evaluated **in listed order and the first match wins** (not the longest match), so `/docs/*` matches first and requires no signature."
+    extra: "The fix is to move `/docs/private/*` above `/docs/*`. The default `*` behaviour is always evaluated last."
+  - id: aws-076-c02
+    kind: qa
+    front: "A CloudFront behaviour has the path pattern `*.jpg`. Does it match a request for `/img/LOGO.JPG`?"
+    back: "**No.** CloudFront path patterns are **case-sensitive**, so the request falls through to a later behaviour or to the default `*`."
+    extra: "Query strings and cookies are ignored when matching path patterns."
+  - id: aws-076-c03
+    kind: qa
+    front: "A viewer POSTs an upload through CloudFront. Which caching tiers does the request pass through on its way to the origin?"
+    back: "**Only the POP.** Proxy methods (PUT, POST, PATCH, OPTIONS, DELETE) go **from the POP straight to the origin**, skipping the regional edge cache, and nothing is cached."
+    extra: "This is still faster than going direct: the TCP and TLS handshakes end at a nearby POP, and the long haul runs over AWS's network on persistent connections."
+  - id: aws-076-c04
+    kind: qa
+    front: "A product photo becomes unpopular and a CloudFront POP evicts it. The next viewer in that area requests it. Does the request go to the origin?"
+    back: "Usually **not**: the POP asks its **regional edge cache**, which is larger and keeps less popular objects longer. Only a miss there goes to the origin."
+  - id: aws-076-c05
+    kind: qa
+    front: "A CloudFront origin group's primary origin returns 503. Which viewer requests are retried on the secondary origin?"
+    back: "Only **GET, HEAD and OPTIONS** requests. A POST or PUT is not retried, so it fails."
+    extra: "OPTIONS fails over only if OPTIONS is also a cached method on the behaviour. The status codes that trigger failover are the ones you choose from 400, 403, 404, 416, 429, 500, 502, 503 and 504."
+  - id: aws-076-c06
+    kind: qa
+    front: "A CloudFront origin group fails a request over to its secondary origin. Where does the next cache-miss request go?"
+    back: "To the **primary** again. Failover is decided **per request**, and the origin group never stays on the secondary."
+  - id: aws-076-c07
+    kind: cloze
+    front: "By default CloudFront tries to connect to an origin group's primary for up to {{c1::30 seconds (3 attempts × 10 s)}} before failing over to the secondary."
+    back: "**30 s (3 × 10 s).** To fail over faster, lower the connection timeout (1–10 s) and the connection attempts (1–3)."
+  - id: aws-076-c08
+    kind: qa
+    front: "Viewers on five continents hit a CloudFront distribution whose on-premises origin has little bandwidth. Several regional edge caches miss on the same object at once. Which feature cuts those duplicate origin fetches?"
+    back: "**Origin Shield**: one extra caching layer in a Region you choose. All regional caches fetch through it, and concurrent misses are consolidated into **as few as one** origin request."
+    extra: "It has additional charges, and AWS says it fits poorly for dynamic or rarely requested content."
+  - id: aws-076-c09
+    kind: qa
+    front: "Can a CloudFront distribution use an internal ALB in a private subnet as its origin?"
+    back: "**Yes, as of 2026**, through **VPC origins** (launched November 2024). CloudFront reaches the ALB, NLB or EC2 instance through a service-managed ENI in the private subnet."
+    extra: "On older exam questions, the ALB had to be internet-facing and locked down with the CloudFront prefix list and a secret header. The VPC still needs an internet gateway attached, though traffic doesn't route through it. Gateway Load Balancers can't be VPC origins."
+  - id: aws-076-c10
+    kind: qa
+    front: "A distribution has a CloudFront geographic restriction allow list containing only Japan. What does a viewer in Brazil receive?"
+    back: "**HTTP 403 (Forbidden).** Geo restriction is a distribution-level allow list or block list of countries."
+questions:
+  - id: aws-076-q01
+    kind: mcq
+    prompt: "A company hosts a single-page application's static files in an S3 bucket and its REST API behind an Application Load Balancer in us-east-1. Users worldwide must reach both under https://app.example.com, with static assets cached near users and API calls never cached. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Create two CloudFront distributions, one per origin, and use Route 53 weighted records to split traffic between them"
+      - "Use the existing ALB as the only entry point, with a listener rule that forwards every non-API path to the S3 website endpoint"
+      - "Create one CloudFront distribution with both origins: /api/* to the ALB without caching, the default to S3"
+      - "Put AWS Global Accelerator in front of the ALB and the S3 bucket, with an endpoint group for each origin"
+    answerIndex: 2
+    explanation: "One distribution can hold several origins, and path-based cache behaviours send /api/* to the ALB with caching disabled while the default behaviour serves cached files from S3, all on one domain. Weighted records split traffic by percentage, not by path, so half the API calls would reach the S3 distribution. An ALB can't forward to an S3 website endpoint, because its target types are only instance, ip and lambda, and it doesn't cache at all, so static assets would not be served near users. Global Accelerator doesn't cache content, routes at layer 4, and doesn't take S3 buckets as endpoints."
+    relatedCards: [aws-076-c01, aws-076-c03]
+  - id: aws-076-q02
+    kind: mcq
+    prompt: "A media site serves images through CloudFront from an S3 bucket in us-east-1. An S3 issue in that Region recently caused image errors for 40 minutes. The bucket already replicates to eu-west-1 with Cross-Region Replication. The company wants image reads to keep working during a similar event, at the lowest cost. What should a solutions architect do?"
+    choices:
+      - "Point the image behaviour at an origin group: the us-east-1 bucket as primary, the eu-west-1 replica as secondary"
+      - "Create a second distribution for the eu-west-1 bucket and use Route 53 failover records with health checks between the two"
+      - "Enable Origin Shield in eu-west-1 so that cached copies of the images are kept in a Region outside us-east-1"
+      - "Raise the image behaviour's minimum TTL to seven days so that images stay in edge caches during an outage"
+    answerIndex: 0
+    explanation: "An origin group retries failed GET requests (for example 500 or 503 responses) on the secondary origin, and the replica already exists, so this adds no new infrastructure. Two distributions with Route 53 failover can work, but they add a distribution, health checks and DNS failover delay for a problem CloudFront handles per request. Origin Shield is a cache, not a failover target: objects that aren't cached there still have to come from the failing bucket. A long minimum TTL helps only objects that are already cached, and it delays every legitimate image update."
+    relatedCards: [aws-076-c05, aws-076-c06]
+  - id: aws-076-q03
+    kind: mcq
+    prompt: "A video platform runs just-in-time packaging on servers in its own data centre, behind a CloudFront distribution. Viewers are spread across North America, Europe and Asia. During live events the packaging servers are overwhelmed, because many CloudFront locations request the same new segments at the same moment. Which change MOST reduces the load on the origin?"
+    choices:
+      - "Add a second data centre to an origin group so that requests fail over when the first one is overloaded"
+      - "Enable CloudFront Origin Shield in the AWS Region with the lowest latency to the data centre"
+      - "Place AWS Global Accelerator in front of the data centre so that CloudFront connects over the AWS network"
+      - "Turn on S3 Transfer Acceleration and have the packaging servers upload segments to a bucket for CloudFront"
+    answerIndex: 1
+    explanation: "Origin Shield is an extra cache layer that all regional edge caches go through, and it collapses simultaneous misses for the same segment into as few as one origin request. AWS lists just-in-time packaging and constrained on-premises origins as its use cases. An origin group only fails over after errors and does nothing to reduce duplicate requests. Global Accelerator improves the network path but still delivers every duplicate request. Transfer Acceleration speeds up uploads to S3, which this design doesn't do, and it would require re-architecting the packaging workflow."
+    relatedCards: [aws-076-c08, aws-076-c04]
+  - id: aws-076-q04
+    kind: free
+    prompt: "A colleague proposes a CloudFront origin group as the disaster recovery plan for an e-commerce site: primary origin an ALB in us-east-1, secondary an ALB in eu-west-1, behind the default behaviour that also carries checkout POSTs. Explain what the origin group will and won't do during a us-east-1 failure, and what you would recommend instead or in addition."
+    modelAnswer: "An origin group fails over request by request, and only on a cache miss. When the primary returns a configured status code, or the connection fails or times out, CloudFront retries that request on the secondary. It does this only for GET, HEAD and OPTIONS, so checkout POSTs that reach the failing primary simply fail. Each new request tries the primary first again, and by default CloudFront spends up to 30 seconds (3 × 10 s connection attempts) before failing over, unless the timeouts are lowered. The origin group is therefore fine for keeping cacheable reads available, but it isn't application-level DR. For the whole application, including writes, use Route 53 failover routing with health checks, or Global Accelerator, to move all traffic to the healthy Region."
+    rubric:
+      - "States that failover happens only for GET, HEAD and OPTIONS, so POST checkout requests are not failed over"
+      - "Explains that failover is per request on a cache miss, and the next request goes back to the primary"
+      - "Mentions the default failover delay of up to 30 s (3 × 10 s) or tuning the connection timeout and attempts"
+      - "Recommends Route 53 failover routing or Global Accelerator for application-level Region failover"
+    relatedCards: [aws-076-c05, aws-076-c06, aws-076-c07]

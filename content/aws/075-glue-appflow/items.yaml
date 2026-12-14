@@ -1,0 +1,92 @@
+cards:
+  - id: aws-075-c01
+    kind: qa
+    front: "You drop a Glue Data Catalog table that Athena uses for `s3://lake/raw/clicks/`. What happens to the CSV files in S3?"
+    back: "**Nothing.** The Data Catalog stores only **metadata** (schema, format, location, partitions). The data stays in S3, and only the table definition is gone."
+    extra: "That is also why one catalog can serve Athena, EMR and Redshift Spectrum at the same time: they all read the same table definitions."
+  - id: aws-075-c02
+    kind: qa
+    front: "A Glue crawler scans `s3://lake/sales/` and finds folders `year=2025/month=01/`, `year=2025/month=02/` and so on, all with the same columns. Does it create many tables or one?"
+    back: "**One table with partitions.** When most folders at a level share a similar schema, the crawler treats them as **partitions** (`year`, `month`) of a single table."
+    extra: "To force separate tables, add each table's root folder as its own data store in the crawler."
+  - id: aws-075-c03
+    kind: qa
+    front: "A Glue crawler has two custom classifiers and the built-in ones. In what order are they tried, and which result is used?"
+    back: "Custom classifiers run **first, in the order you listed them**, then the built-in ones. The **first classifier that recognises the data** sets the schema, and the rest are skipped."
+  - id: aws-075-c04
+    kind: qa
+    front: "A nightly Glue Spark job re-reads and re-writes every file in its S3 source on each run, creating duplicates in the target. Which feature fixes this, and why was it missing?"
+    back: "**Job bookmarks.** They persist which data each run processed so the next run reads only new data. They are **disabled by default**."
+    extra: "For S3 sources, bookmarks use the objects' last-modified time. They also work for JDBC sources."
+  - id: aws-075-c05
+    kind: cloze
+    front: "In AWS Glue, one DPU (data processing unit) provides {{c1::4 vCPUs and 16 GB}} of memory."
+    back: "**4 vCPUs and 16 GB.** A `G.1X` worker is 1 DPU, and `G.2X` is 2 DPUs."
+  - id: aws-075-c06
+    kind: qa
+    front: "A Glue crawler finishes in 2 minutes but is scheduled every 5 minutes. Why is its bill much higher than 2 minutes per run suggests?"
+    back: "Crawlers are billed per DPU-hour with a **10-minute minimum per crawl**, so each short crawl is charged as 10 minutes."
+    extra: "Glue Spark jobs (Glue 2.0 and later) have a 1-minute minimum instead. To recrawl a large bucket more efficiently, use S3 event notifications so the crawler re-lists only the folders that changed."
+  - id: aws-075-c07
+    kind: qa
+    front: "Which AWS service copies Salesforce, Zendesk or ServiceNow records into S3 or Redshift on a schedule without custom code?"
+    back: "**Amazon AppFlow.** A flow has a source, a destination, field mapping and filters, and a trigger (on demand, on event or on schedule)."
+    extra: "DMS migrates databases, not SaaS APIs. Writing a Lambda poller means owning the code, retries and OAuth token refresh."
+  - id: aws-075-c08
+    kind: qa
+    front: "You create a scheduled incremental Amazon AppFlow flow from Salesforce. How much history does its first run transfer?"
+    back: "The **past 30 days** of records. Later runs transfer only records added or changed since the last successful run."
+    extra: "For older history, run an on-demand flow with a date filter first, then switch the flow to the schedule."
+  - id: aws-075-c09
+    kind: qa
+    front: "Amazon AppFlow must move Salesforce data into AWS without it crossing the public internet. What do you enable?"
+    back: "A **private flow over AWS PrivateLink**, available for supported sources such as Salesforce and Snowflake."
+    extra: "The console's metadata calls, which list objects and fields, still use public endpoints. Only the data transfer during the flow run is private."
+  - id: aws-075-c10
+    kind: qa
+    front: "Why can't an Amazon AppFlow 'run on event' trigger be used with every SaaS source?"
+    back: "It needs the source to **emit change events** (Salesforce does, for example). For a source without change events, use **on demand** or **on schedule**."
+questions:
+  - id: aws-075-q01
+    kind: mcq
+    prompt: "A company stores daily JSON exports from several systems in an S3 bucket. New fields appear in the files from time to time. Analysts want to query the data with Amazon Athena using standard SQL, without data engineers maintaining table definitions by hand. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Launch an Amazon EMR cluster with a Hive metastore, and run a daily Hive script that recreates the tables from the latest files"
+      - "Schedule an AWS Glue crawler on the bucket so it infers the schema and updates tables in the Glue Data Catalog for Athena"
+      - "Write a Lambda function, invoked by S3 events, that parses each new file and runs CREATE TABLE statements in Athena"
+      - "Load the files into Amazon Redshift with a nightly COPY command and point Athena at the Redshift tables"
+    answerIndex: 1
+    explanation: "A scheduled Glue crawler infers schemas, picks up new fields and partitions, and writes table definitions to the Data Catalog that Athena reads, with no servers or DDL to maintain. EMR with a Hive metastore works but adds a cluster to run and a script to maintain. A Lambda function generating DDL is custom code that must handle schema evolution itself. Loading into Redshift with COPY needs target tables that someone defines and maintains, which is exactly what the analysts want to avoid, and it adds a warehouse to run."
+    relatedCards: [aws-075-c01, aws-075-c02]
+  - id: aws-075-q02
+    kind: mcq
+    prompt: "A sales operations team needs Salesforce opportunity records copied into an S3 data lake every hour. Only new or changed records should be copied, the transfer must not traverse the public internet, and the company wants no custom code to maintain. Which solution meets these requirements?"
+    choices:
+      - "An Amazon AppFlow flow with a schedule trigger, incremental transfer, and a private connection that uses AWS PrivateLink"
+      - "An AWS DMS replication task with Salesforce as the source endpoint and S3 as the target, running ongoing change data capture"
+      - "An hourly EventBridge rule that invokes a Lambda function in a private subnet, which calls the Salesforce API through a NAT gateway"
+      - "An AWS Glue streaming ETL job that reads from the Salesforce API and writes micro-batches to S3 every hour"
+    answerIndex: 0
+    explanation: "AppFlow is the managed SaaS-to-AWS service: a scheduled incremental flow copies only new or changed records, and Salesforce supports private flows over PrivateLink. DMS migrates and replicates databases and has no Salesforce source endpoint. The Lambda approach is custom code, and its traffic leaves through a NAT gateway onto the internet. Glue streaming jobs read from streams such as Kinesis or Kafka, not from a SaaS API."
+    relatedCards: [aws-075-c07, aws-075-c09]
+  - id: aws-075-q03
+    kind: mcq
+    prompt: "A data team runs a nightly AWS Glue Spark job that converts new CSV files in s3://lake/raw/ into Parquet in s3://lake/curated/. Each night the job takes longer and the curated zone contains duplicate rows, because the job reads every file in the raw zone. Which change fixes this with the LEAST effort?"
+    choices:
+      - "Add a step to the job that moves processed CSV files to an archive prefix after each successful run"
+      - "Migrate the job to an Amazon EMR cluster that runs Spark Structured Streaming against the raw zone"
+      - "Enable job bookmarks so the job keeps state and processes only new files"
+      - "Add a Glue crawler before the job so that the Data Catalog tracks which files are new"
+    answerIndex: 2
+    explanation: "Job bookmarks are built for this: Glue persists which S3 objects each run processed, using last-modified times, and the next run reads only new data. Bookmarks are off by default. Moving files works but is extra custom logic that you must make safe on failure. Rewriting the job on EMR streaming adds clusters for a batch problem. A crawler updates schemas and partitions in the catalog, but the job still reads every file."
+    relatedCards: [aws-075-c04]
+  - id: aws-075-q04
+    kind: free
+    prompt: "Your team plans to land Zendesk tickets and application logs in S3 and query both with Athena. Explain which parts AppFlow and Glue would each play, how a query engine like Athena finds the schema, and one setting you would turn on to keep a nightly Glue job from reprocessing old data."
+    modelAnswer: "AppFlow would copy the Zendesk tickets into S3 without custom code, as a scheduled flow, ideally incremental so each run moves only new or changed tickets. It can also register the output in the Glue Data Catalog. Glue crawlers would scan the S3 prefixes, infer formats and schemas with their classifiers, and write tables and partitions into the Data Catalog. Athena doesn't keep its own schema store: it reads the table definitions from the Data Catalog, while the data stays in S3. A Glue Spark job could then convert the raw data to Parquet. With job bookmarks enabled, which they aren't by default, it processes only files that are new since the last run."
+    rubric:
+      - "Assigns AppFlow to the SaaS (Zendesk) to S3 transfer without custom code, for example a scheduled or incremental flow"
+      - "Explains that Glue crawlers infer schemas and write tables or partitions into the Glue Data Catalog"
+      - "States that Athena reads table definitions from the Data Catalog while the data itself stays in S3"
+      - "Names job bookmarks as the setting that stops reprocessing of old data"
+    relatedCards: [aws-075-c01, aws-075-c04, aws-075-c07]

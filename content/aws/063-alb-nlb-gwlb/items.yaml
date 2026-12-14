@@ -1,0 +1,90 @@
+cards:
+  - id: aws-063-c01
+    kind: qa
+    front: "A partner's firewall only allows traffic to a fixed list of IP addresses. Which Elastic Load Balancing type can give your service fixed addresses, and why not an ALB?"
+    back: "A **Network Load Balancer**: one static IP per enabled AZ, optionally **your own Elastic IP per subnet**. ALB node IPs **change** as it scales, so it can only be reached by DNS name."
+  - id: aws-063-c02
+    kind: qa
+    front: "You need static IP addresses AND host- or path-based HTTP routing behind one entry point. Which load balancer layout provides both?"
+    back: "An **NLB with an ALB registered as its target**: the NLB supplies static IPs, the ALB does the layer-7 routing."
+    extra: "The NLB passes the client IP to the ALB, which adds it to X-Forwarded-For. Alternative: Global Accelerator in front of the ALB."
+  - id: aws-063-c03
+    kind: qa
+    front: "Which Elastic Load Balancing type can use an AWS Lambda function as a target?"
+    back: "Only the **Application Load Balancer** (target type `lambda`). NLB and GWLB targets are instances or IPs (NLB can also target an ALB)."
+  - id: aws-063-c04
+    kind: cloze
+    front: "A Gateway Load Balancer sends packets to its appliances encapsulated in GENEVE on UDP port {{c1::6081}}."
+    back: "**6081**. GWLB works at layer 3, listening for all IP packets on all ports, so the appliances must support GENEVE."
+  - id: aws-063-c05
+    kind: qa
+    front: "How does traffic in an application VPC get steered through a Gateway Load Balancer's firewall fleet?"
+    back: "Through a **Gateway Load Balancer endpoint** in the application VPC, set as the **next hop in route tables** (for example the internet gateway's ingress route table)."
+    extra: "The GWLB and appliances usually live in a separate security (provider) VPC; the endpoint is a PrivateLink connection to it."
+  - id: aws-063-c06
+    kind: qa
+    front: "An NLB forwards TCP to an `ip`-type target group with default settings. What source IP does the target see, and how can it get the real client IP?"
+    back: "It sees the **NLB's private IP**, because client IP preservation is **off by default for TCP/TLS ip targets**. Enable `preserve_client_ip.enabled` or use **Proxy Protocol v2**."
+    extra: "Instance-type target groups preserve the client IP by default; UDP/TCP_UDP ip targets always do."
+  - id: aws-063-c07
+    kind: qa
+    front: "Exam-era material says a Network Load Balancer has no security groups. What do the current AWS docs say?"
+    back: "NLBs **support security groups**, but only if you associate one **when you create** the NLB; an NLB created without one can't get one later."
+    extra: "With SGs on the NLB, targets can allow traffic from the NLB's SG instead of every client CIDR."
+  - id: aws-063-c08
+    kind: qa
+    front: "A question asks for inline inspection using a vendor's third-party firewall appliances. Why is AWS Network Firewall not the answer?"
+    back: "Network Firewall is an **AWS-managed** firewall service. Running and scaling **your own third-party appliances** transparently is the job of the **Gateway Load Balancer**."
+  - id: aws-063-c09
+    kind: qa
+    front: "You want to send 10% of traffic to a new version of a service behind one ALB listener. Which ALB rule action does that?"
+    back: "A **forward action with multiple weighted target groups** (for example 90/10), a standard way to do canary or blue/green on an ALB."
+    extra: "Each ALB rule ends in exactly one terminal action: forward, redirect or fixed-response."
+  - id: aws-063-c10
+    kind: qa
+    front: "You want to offer a TCP service to other VPCs and accounts privately as a VPC endpoint service (PrivateLink). Which load balancer must front it?"
+    back: "A **Network Load Balancer**. PrivateLink endpoint services are fronted by an NLB (GWLB has its own Gateway Load Balancer endpoints); an ALB can't be the endpoint service front."
+questions:
+  - id: aws-063-q01
+    kind: mcq
+    prompt: "A multiplayer game server fleet communicates with players over UDP. Players' home routers and some ISPs only allow traffic to a published list of IP addresses. The fleet runs on EC2 instances in three AZs. Which load balancing solution should a solutions architect choose?"
+    choices:
+      - "An Application Load Balancer with an Elastic IP attached in each subnet"
+      - "A Network Load Balancer with a UDP listener and an Elastic IP per AZ"
+      - "A Gateway Load Balancer with the game servers registered as appliances"
+      - "A Classic Load Balancer with TCP listeners and cross-zone enabled"
+    answerIndex: 1
+    explanation: "An NLB supports UDP listeners and gives one static IP per AZ, which can be your own Elastic IPs, so the IP list can be published. An ALB only handles HTTP/HTTPS and cannot have Elastic IPs. A GWLB is for transparent network appliances using GENEVE, not for serving players. A CLB is previous generation, has no UDP support and no static IPs."
+    relatedCards: [aws-063-c01]
+  - id: aws-063-q02
+    kind: mcq
+    prompt: "A security team must inspect all inbound and outbound traffic for several application VPCs using a third-party firewall product that runs on EC2. The firewall fleet must scale out and stay highly available, and the application teams should not change their code. Which solution meets these requirements?"
+    choices:
+      - "An Application Load Balancer in each VPC with AWS WAF web ACLs that apply the security team's inspection rules"
+      - "A Network Load Balancer in each application VPC, forwarding all TCP and UDP ports to an Auto Scaling group of firewall instances"
+      - "AWS Network Firewall in each application VPC, with stateful rule groups that replicate the vendor product's policy"
+      - "A Gateway Load Balancer in a security VPC, reached through GWLB endpoints used as route-table next hops"
+    answerIndex: 3
+    explanation: "A GWLB transparently inserts and load-balances third-party appliances; endpoints placed as route-table next hops steer traffic through the fleet without application changes. An NLB is a layer-4 proxy for services, not a transparent gateway; it would need application traffic addressed to it. Network Firewall is AWS-managed, so it does not run the required vendor product. An ALB with WAF only inspects HTTP(S) requests to that ALB, not all traffic."
+    relatedCards: [aws-063-c05, aws-063-c08]
+  - id: aws-063-q03
+    kind: mcq
+    prompt: "A company exposes three HTTPS microservices under one domain, routed by host name. A large customer requires a small set of fixed IP addresses to allowlist. The company wants a single entry point with the LEAST operational overhead. Which solution meets these requirements?"
+    choices:
+      - "An Application Load Balancer with host-based rules, and an Elastic IP attached to each ALB node"
+      - "A Network Load Balancer with listener rules that forward on the Host header to each service"
+      - "A Network Load Balancer with Elastic IPs that targets an Application Load Balancer with host rules"
+      - "Three Network Load Balancers with Elastic IPs, one per service, and a Route 53 record for each"
+    answerIndex: 2
+    explanation: "An NLB provides one static or Elastic IP per AZ and can use an ALB as its target, and the ALB does the host-based routing. ALB nodes cannot have Elastic IPs; their IPs change. An NLB works at layer 4 and cannot see the HTTP Host header; its newer listener rules only match the client's IP version (IPv4 or IPv6). Three NLBs triple the IPs to allowlist and the resources to run, and still do no host-based routing within one entry point."
+    relatedCards: [aws-063-c02, aws-063-c01]
+  - id: aws-063-q04
+    kind: free
+    prompt: "Explain, in terms of how each load balancer handles a connection, why a Network Load Balancer can offer static IPs and show targets the client's real IP while an Application Load Balancer cannot, and what you give up by choosing the NLB."
+    modelAnswer: "An ALB is a layer-7 proxy: it terminates the client's HTTP(S) connection, parses the request and opens a new connection to the target, so the target sees the ALB node as the source and the client IP only arrives in the X-Forwarded-For header. ALB nodes are added and replaced as it scales, so its IPs change and clients must use the DNS name. An NLB works at layer 4: it forwards each TCP connection or UDP flow to one target chosen by a flow hash without reading the payload, and each AZ has one fixed IP (optionally your Elastic IP). For instance targets it preserves the client's source IP at the packet level. The price is that the NLB cannot route on path, host or headers, cannot redirect or authenticate, cannot invoke Lambda and cannot use WAF, which is why NLB-in-front-of-ALB exists."
+    rubric:
+      - "States that the ALB terminates the connection and opens a new one, so the client IP is only in X-Forwarded-For"
+      - "States that ALB IPs change as it scales (use DNS), while the NLB has one static/Elastic IP per AZ"
+      - "Explains the NLB forwards connections/flows at layer 4 without reading the payload, preserving the client IP (at least for instance targets)"
+      - "Names what is lost with an NLB: path/host/header routing, redirects/auth, Lambda targets or WAF"
+    relatedCards: [aws-063-c01, aws-063-c06, aws-063-c03]

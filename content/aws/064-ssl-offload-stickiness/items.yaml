@@ -1,0 +1,91 @@
+cards:
+  - id: aws-064-c01
+    kind: qa
+    front: "Compliance requires that the load balancer never decrypts HTTPS traffic; the instances must terminate TLS themselves. Which load balancer and listener do you configure?"
+    back: "A **Network Load Balancer with a TCP listener on port 443** (TLS pass-through). It forwards the encrypted bytes untouched to targets that hold the certificate."
+    extra: "A Classic Load Balancer TCP:443 listener can also pass through. An ALB cannot: its HTTPS listener always terminates TLS."
+  - id: aws-064-c02
+    kind: qa
+    front: "An architect proposes an NLB **TLS** listener to satisfy \"the load balancer must not decrypt traffic\". Why is that wrong?"
+    back: "An NLB **TLS listener terminates** TLS using a server certificate on the load balancer. Only a **TCP** listener passes encrypted traffic through."
+    extra: "TLS listener → TCP target group is offload; TLS listener → TLS target group is re-encryption. Both decrypt at the NLB."
+  - id: aws-064-c03
+    kind: qa
+    front: "An ALB forwards to an HTTPS target group, and the instances use self-signed certificates. Will the ALB reject the connections?"
+    back: "**No.** The ALB **does not validate target certificates**, so self-signed or even expired certificates work. Traffic inside the VPC is authenticated at the packet level."
+  - id: aws-064-c04
+    kind: qa
+    front: "One ALB HTTPS listener on port 443 serves `shop.example.com` and `blog.example.org`, each with its own certificate. How does the ALB choose which certificate to present?"
+    back: "Through **SNI**: the client sends the hostname in the TLS handshake and the ALB picks the matching certificate from the listener's **certificate list**. The **default certificate** is used if there is no SNI or no match."
+    extra: "Quota: 25 certificates per ALB, not counting default certificates (adjustable)."
+  - id: aws-064-c05
+    kind: qa
+    front: "You try to enable sticky sessions on an ALB target group that has cross-zone load balancing turned off. What happens?"
+    back: "**It fails.** ALB sticky sessions are **not supported when cross-zone load balancing is disabled** on the target group."
+  - id: aws-064-c06
+    kind: qa
+    front: "With ALB duration-based stickiness, the instance a user is stuck to crashes. What happens to the user's next request, and to the session data held in that instance's memory?"
+    back: "The ALB sends the request to a **healthy target and rewrites the `AWSALB` cookie**; the in-memory session data is **lost**, so stickiness does not provide high availability."
+  - id: aws-064-c07
+    kind: qa
+    front: "Users behind an ALB lose their login when requests land on different instances. What is the durable fix that AWS architecture questions prefer over sticky sessions?"
+    back: "Make the instances **stateless**: store session state in a **shared external store** such as **ElastiCache** or **DynamoDB**, so any instance can serve any request."
+    extra: "Stickiness also causes uneven load: scaled-out instances only receive new users."
+  - id: aws-064-c08
+    kind: qa
+    front: "How does Network Load Balancer stickiness identify a client, and what goes wrong for a company whose users all sit behind one NAT gateway?"
+    back: "It uses the **source IP** (`source_ip`, no cookies), so every user behind that NAT shares one IP and is **pinned to the same target**, unbalancing the load."
+    extra: "NLB stickiness isn't supported on TLS or QUIC listeners, and may reset when target health or registration changes."
+  - id: aws-064-c09
+    kind: qa
+    front: "You create an ALB HTTPS listener with the AWS CLI and don't specify a security policy. Which policy do you get, and why might an auditor object?"
+    back: "**`ELBSecurityPolicy-2016-08`**, which still allows **TLS 1.0 and 1.1**. Set a TLS 1.2+ or TLS 1.3 policy explicitly."
+    extra: "The console default is now `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09` (TLS 1.3 + 1.2, post-quantum key exchange); CLI, CloudFormation and CDK still default to 2016-08."
+  - id: aws-064-c10
+    kind: cloze
+    front: "ALB stickiness duration can be set from 1 second to 7 days, and the default is {{c1::1 day}}."
+    back: "**1 day** (86,400 seconds). The cookie's own expiry is a fixed 7 days; the configured duration decides when it is stale."
+questions:
+  - id: aws-064-q01
+    kind: mcq
+    prompt: "A financial application runs on EC2 instances behind a load balancer. A new regulation states that TLS traffic from clients must be decrypted only on the instances, and no load balancer may hold the private key. Which configuration meets the requirement?"
+    choices:
+      - "An Application Load Balancer with an HTTPS listener that forwards to an HTTPS target group"
+      - "A Network Load Balancer with a TLS listener that forwards to a TLS target group on the instances"
+      - "A Network Load Balancer with a TCP listener on port 443 forwarding to the instances"
+      - "An Application Load Balancer with mutual TLS in passthrough mode on its HTTPS listener"
+    answerIndex: 2
+    explanation: "An NLB TCP listener on 443 passes the encrypted stream through untouched, so only the instances hold the key and decrypt. An ALB HTTPS listener always terminates TLS before re-encrypting to an HTTPS target group. An NLB TLS listener also terminates TLS with a certificate on the load balancer, even when it re-encrypts to a TLS target group. ALB mutual TLS passthrough forwards the client certificate to targets, but the ALB still terminates the TLS session."
+    relatedCards: [aws-064-c01, aws-064-c02]
+  - id: aws-064-q02
+    kind: mcq
+    prompt: "An e-commerce application stores shopping carts in each web server's memory. Behind an ALB in an Auto Scaling group, users report empty carts, especially during scale-in events and instance failures. Which solution is MOST resilient?"
+    choices:
+      - "Turn on duration-based sticky sessions with a 7-day duration on the ALB target group"
+      - "Move the cart data into an Amazon ElastiCache cluster shared by all web servers"
+      - "Replace the ALB with an NLB and enable source_ip stickiness on its target group"
+      - "Raise the deregistration delay so instances drain for a full hour before removal"
+    answerIndex: 1
+    explanation: "Storing carts in a shared ElastiCache cluster makes the web tier stateless, so any instance can serve any request and carts survive failures and scale-in. Sticky sessions keep users on one instance, but carts still vanish when that instance fails or is removed. NLB source-IP stickiness has the same flaw and pins everyone behind one NAT to one target. A longer deregistration delay only lets in-flight requests finish; it doesn't move in-memory carts anywhere."
+    relatedCards: [aws-064-c06, aws-064-c07]
+  - id: aws-064-q03
+    kind: mcq
+    prompt: "A company hosts 20 customer websites on separate domain names (not subdomains of one domain), all served by the same fleet. Each site needs its own HTTPS certificate. The company wants to use a single Application Load Balancer with the LEAST operational overhead. What should a solutions architect do?"
+    choices:
+      - "Request one wildcard ACM certificate for *.example.com that covers all 20 sites"
+      - "Create 20 HTTPS listeners on port 443, each with a single ACM certificate"
+      - "Add the 20 ACM certificates to the HTTPS listener's certificate list and rely on SNI"
+      - "Deploy 20 ALBs, one per domain, each with its own ACM certificate and listener"
+    answerIndex: 2
+    explanation: "An HTTPS listener can hold a certificate list; with SNI the ALB presents the certificate that matches the requested hostname, and ACM-issued certificates renew automatically. A wildcard covers subdomains of one domain only, not 20 unrelated domains. A load balancer can have only one listener per port, so 20 listeners on 443 is impossible. Twenty ALBs work but multiply cost and management, the opposite of least overhead."
+    relatedCards: [aws-064-c04]
+  - id: aws-064-q04
+    kind: free
+    prompt: "Compare SSL offload, SSL bridging and SSL pass-through on AWS load balancers. Then choose one for this requirement and justify it: \"traffic must be encrypted all the way to the instances, and requests must still be filtered by AWS WAF and routed by URL path\"."
+    modelAnswer: "With offload, an ALB HTTPS listener decrypts and sends plain HTTP to an HTTP target group, so targets need no certificate and do no crypto, but traffic inside the VPC is unencrypted. With bridging, the ALB decrypts, applies layer-7 features, then opens a new TLS connection to an HTTPS target group; targets need a certificate, but the ALB doesn't validate it, so self-signed works. With pass-through, an NLB TCP:443 listener forwards the encrypted stream untouched, so only the targets hold the key, but the load balancer can't see paths or apply WAF. The requirement needs both encryption to the instance and layer-7 inspection, so bridging fits: WAF and path rules run on the ALB after decryption, and the leg to the instance is re-encrypted. Pass-through would meet the encryption part but makes WAF and path routing impossible at the load balancer."
+    rubric:
+      - "Describes offload: the ALB decrypts and sends plain HTTP to the targets (no target certificate)"
+      - "Describes bridging: the ALB decrypts and re-encrypts to an HTTPS target group, keeping layer-7 features"
+      - "Describes pass-through: an NLB TCP:443 listener never decrypts and loses layer-7 routing/WAF"
+      - "Chooses bridging for the stated requirement and explains why pass-through or offload fail it"
+    relatedCards: [aws-064-c01, aws-064-c03]

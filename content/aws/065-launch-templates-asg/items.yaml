@@ -1,0 +1,123 @@
+cards:
+  - id: aws-065-c01
+    kind: qa
+    front: "In EC2 Auto Scaling, you need to change the AMI that an existing launch configuration uses. What do you do?"
+    back: "You can't edit it: launch configurations are **immutable**. Create a new one (or better, a **launch template**, which has numbered **versions**) and point the ASG at it."
+    extra: "Accounts created on or after 1 Oct 2024 can't create launch configurations by any method; AWS recommends migrating to launch templates."
+  - id: aws-065-c02
+    kind: qa
+    front: "Why can't an Auto Scaling group that uses a launch configuration run On-Demand and Spot across several instance types?"
+    back: "That needs a **mixed instances policy**, and a mixed instances group is built from a **launch template** with instance-type overrides. Launch configurations don't support it."
+  - id: aws-065-c03
+    kind: cloze
+    front: "In EC2 Auto Scaling, while rebalancing AZs at or near max capacity, a group can temporarily exceed its max by {{c1::10 percent or one instance, whichever is greater}}."
+    back: "**10% or 1 instance, whichever is greater**, because rebalancing launches new instances before terminating old ones. The extension lasts only as long as the rebalance."
+    extra: "An instance maintenance policy (min/max healthy percentage) can replace this default range."
+  - id: aws-065-c04
+    kind: qa
+    front: "An Auto Scaling group spans three AZs and needs one more instance. How does it choose the AZ and the subnet?"
+    back: "It picks the **AZ with the fewest instances**, then the subnet in that AZ with the **most available IP addresses**. If the launch fails, it tries another AZ."
+  - id: aws-065-c05
+    kind: qa
+    front: "With the default termination policy, an Auto Scaling group scales in by one. Which instance does it pick first?"
+    back: "It first picks the **AZ with the most instances**, then prefers an instance on an **outdated configuration** (launch configuration, then a different launch template, then the oldest template version)."
+    extra: "Ties go to the instance closest to its next billing hour, then random. Scale-in therefore phases out old configurations by itself."
+  - id: aws-065-c06
+    kind: qa
+    front: "A legacy app can only run as one instance. How can an Auto Scaling group still help it survive an AZ failure?"
+    back: "Set **min = max = desired = 1** with subnets in **two or more AZs**. If the instance or its AZ fails, the ASG launches a replacement, in another AZ if needed."
+    extra: "Data on the old instance is lost, so its state must live elsewhere (EBS snapshots, EFS, RDS, S3)."
+  - id: aws-065-c07
+    kind: qa
+    front: "An EC2 Auto Scaling warm pool can hold instances Stopped, Hibernated or Running. Which is cheapest, and what do you still pay for?"
+    back: "**Stopped**: you pay only for the **EBS volumes and Elastic IPs**, not for compute. Running is strongly discouraged because you pay for idle instances."
+    extra: "Hibernated also skips compute charges but stores RAM on the EBS root volume, which you pay for as storage."
+  - id: aws-065-c08
+    kind: qa
+    front: "When does a warm pool help an Auto Scaling group more than baking a custom AMI does?"
+    back: "When the app must still do slow **first-start initialisation** that an AMI can't capture (for example, writing large data to disk or warming caches). The warm pool does that work **ahead of time**."
+    extra: "Default pool size is max capacity minus desired capacity; MaxGroupPreparedCapacity overrides it."
+  - id: aws-065-c09
+    kind: cloze
+    front: "In an EC2 Auto Scaling instance refresh with no instance maintenance policy, the minimum healthy percentage defaults to {{c1::90}}%."
+    back: "**90%** of desired capacity must stay healthy, so a group of 6 replaces one instance at a time."
+    extra: "Max healthy defaults to 100%. Auto rollback and checkpoints are off by default. Skip matching is off in the CLI/SDK but on in the console."
+  - id: aws-065-c10
+    kind: qa
+    front: "A launch template has no AMI. Can you supply the AMI when you create the Auto Scaling group?"
+    back: "**No.** The AMI must be in the launch template. You can, however, add **instance types** in the ASG if the template omits them."
+
+questions:
+  - id: aws-065-q01
+    kind: mcq
+    prompt: >-
+      A web tier runs in an Auto Scaling group from a launch template behind an Application Load Balancer. The security team
+      publishes a patched AMI and wants every instance replaced gradually while most capacity stays in service. Which
+      solution meets this with the LEAST operational overhead?
+    choices:
+      - "Create a new launch configuration with the AMI, attach it, and terminate the instances one by one"
+      - "Create a new launch template version with the patched AMI and start an instance refresh"
+      - "Build a second Auto Scaling group with the AMI and shift DNS with Route 53 weighted records"
+      - "Patch the running instances with SSM Run Command and update the template later"
+    answerIndex: 1
+    explanation: >-
+      A new launch template version plus an instance refresh replaces instances in a managed, rolling way that keeps the
+      minimum healthy percentage (90% by default) in service. Switching to a new launch configuration is a step backwards
+      and still leaves you terminating instances by hand. A second group with weighted DNS works but means building and
+      tearing down a whole parallel fleet. Patching in place with Run Command leaves the template stale, so any
+      replacement instance would launch from the old AMI.
+    relatedCards: [aws-065-c01, aws-065-c09]
+  - id: aws-065-q02
+    kind: mcq
+    prompt: >-
+      A batch API must always keep 4 On-Demand instances for its baseline and use Spot for everything above that,
+      across m5, m6i and m7i instance types. The team wants a single Auto Scaling group. What must they use?
+    choices:
+      - "A launch configuration that requests Spot with a maximum price, plus a separate On-Demand group"
+      - "A Spot Fleet request for the Spot part, registered behind the same target group"
+      - "Four Reserved Instances plus a launch configuration listing three instance types"
+      - "A launch template with a mixed instances policy: an On-Demand base of 4, Spot above it"
+    answerIndex: 3
+    explanation: >-
+      A mixed instances policy sets an On-Demand base capacity, a Spot share above it and several instance types in one
+      group, and it is built from a launch template. A launch configuration supports neither several instance types nor
+      mixing purchase options, so it forces two groups. A separate Spot Fleet isn't part of the group, so the ASG can't
+      manage it as one fleet. Reserved Instances are a billing discount, and a launch configuration can't list several
+      instance types.
+    relatedCards: [aws-065-c02]
+  - id: aws-065-q03
+    kind: mcq
+    prompt: >-
+      A licensing server can run only one copy at a time. It must come back automatically, within minutes, if its
+      instance or its whole Availability Zone fails. State is on Amazon EFS. Which solution is MOST cost-effective?
+    choices:
+      - "An Auto Scaling group with min, max and desired set to 1, using subnets in two AZs"
+      - "A CloudWatch alarm that triggers the EC2 recover action on a status check failure"
+      - "Two instances in different AZs with Route 53 failover records between them"
+      - "One instance in a spread placement group with termination protection enabled"
+    answerIndex: 0
+    explanation: >-
+      An ASG of exactly one instance across two AZs replaces a failed instance, launching in the healthy AZ if needed,
+      and costs nothing beyond the single instance. The EC2 recover action keeps the instance in the same AZ, so it
+      doesn't survive an AZ outage. Two instances double the cost and break the single-copy licence. A spread placement
+      group spreads across racks, not AZs, and termination protection does nothing about failures.
+    relatedCards: [aws-065-c06, aws-065-c04]
+  - id: aws-065-q04
+    kind: free
+    prompt: >-
+      An Auto Scaling group has min 4, desired 4 and max 4 across two AZs, two instances in each. AZ-b becomes
+      unavailable for an hour and then recovers. Explain what the group does during the outage and after recovery,
+      and why it may briefly run more than 4 instances.
+    modelAnswer: >-
+      When AZ-b fails, its two instances are lost or fail health checks, so actual capacity drops below desired. The
+      group launches replacements in the remaining healthy AZ, so AZ-a runs all four. When AZ-b recovers, the group is
+      unbalanced and starts AZ rebalancing. Rebalancing launches new instances in AZ-b first and only then terminates
+      the extra ones in AZ-a, so capacity never dips. Because the group is at max, launching first would break the
+      limit, so AWS lets it exceed max temporarily by 10 percent or one instance, whichever is greater, which is one
+      instance here. An instance maintenance policy can control this range instead.
+    rubric:
+      - "States that the group replaces the lost capacity in the healthy AZ to keep desired capacity"
+      - "States that after recovery the group rebalances across AZs"
+      - "Explains that rebalancing launches new instances before terminating old ones"
+      - "States the temporary overshoot of max by 10 percent or 1 instance, whichever is greater"
+    relatedCards: [aws-065-c03, aws-065-c04]

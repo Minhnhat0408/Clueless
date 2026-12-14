@@ -1,0 +1,92 @@
+cards:
+  - id: aws-077-c01
+    kind: qa
+    front: "A CloudFront origin returns `Cache-Control: max-age=60`, and the behaviour's cache policy has a minimum TTL of 3600 s and a maximum TTL of 86,400 s. How long is the object cached at the edge?"
+    back: "**3600 s.** The minimum and maximum TTL **clamp** the header value, and 60 s is below the minimum."
+  - id: aws-077-c02
+    kind: qa
+    front: "A CloudFront cache policy has default TTL 86,400 s and maximum TTL 31,536,000 s. The origin sends no `Cache-Control` or `Expires` header. Which TTL applies?"
+    back: "The **default TTL** (86,400 s). Minimum and maximum only clamp values that the origin's headers provide; the default applies when there are none."
+    extra: "Without any cache policy (legacy settings), the default TTL is 24 hours."
+  - id: aws-077-c03
+    kind: qa
+    front: "You want objects cached for a day at CloudFront but for only a minute in users' browsers. Which origin header does that?"
+    back: "`Cache-Control: s-maxage=86400, max-age=60`. CloudFront uses **s-maxage** (still clamped by min and max TTL), and browsers use **max-age**."
+  - id: aws-077-c04
+    kind: qa
+    front: "An origin returns `Cache-Control: no-store`, but the CloudFront cache policy's minimum TTL is 1 second (as in CachingOptimized). Does CloudFront cache the response?"
+    back: "**Yes, for the minimum TTL.** With a minimum TTL above 0, CloudFront caches at least that long even when the origin says `no-cache`, `no-store` or `private`."
+    extra: "For responses that must never be cached, use a behaviour with CachingDisabled, where min, default and max are all 0."
+  - id: aws-077-c05
+    kind: cloze
+    front: "In CloudFront, the first {{c1::1,000}} invalidation paths each month are free per account, and a path with a `*` wildcard counts as one path."
+    back: "**1,000** paths per month, across all distributions in the account. `/*` costs the same as one file."
+  - id: aws-077-c06
+    kind: qa
+    front: "After a CloudFront invalidation of `/app.js` completes, some users still run the old script. Why, and what prevents it next time?"
+    back: "Invalidation clears only **CloudFront's caches**, not **browser or proxy caches**. **Versioned file names** (`app.3f9c1.js`) prevent it, because every cache sees a new URL."
+    extra: "AWS recommends versioning for frequently updated files. It is also cheaper and makes rollback easy."
+  - id: aws-077-c07
+    kind: qa
+    front: "Why does adding a `session_id` cookie to a CloudFront cache policy's cache key ruin the hit ratio?"
+    back: "Each distinct cookie value creates a **separate cache entry**, so every user gets their own copy and almost every request misses."
+    extra: "If the origin needs the cookie, forward it with an origin request policy, which sends values to the origin without adding them to the cache key."
+  - id: aws-077-c08
+    kind: qa
+    front: "Why put expensive Lambda@Edge logic on the origin request event instead of the viewer request event?"
+    back: "**Origin request runs only on a cache miss**, while viewer request runs on **every request**, including hits. Doing the work on origin request cuts invocations and added latency."
+    extra: "Origin response runs once per fetch, before the object is cached, so whatever it changes is served from cache afterwards."
+  - id: aws-077-c09
+    kind: qa
+    front: "Edge code must look up the user in a DynamoDB table and pick an origin. Can CloudFront Functions do it?"
+    back: "**No. Use Lambda@Edge.** CloudFront Functions run only on **viewer** events, can't use the AWS SDK, and (as of 2026) can make just one network call, to an origin on the same distribution."
+    extra: "On the exam, the short form is: CloudFront Functions have no network access, while Lambda@Edge has network access, the request body and origin events."
+  - id: aws-077-c10
+    kind: qa
+    front: "You create a Lambda function in eu-west-1 for a distribution whose viewers are in Europe and try to associate it with a CloudFront trigger as Lambda@Edge. What goes wrong?"
+    back: "The association fails: a Lambda@Edge function must be created in **us-east-1 (N. Virginia)** and a **published version** is associated. CloudFront then **replicates** it to locations near viewers."
+    extra: "Lambda@Edge also can't use VPC access, environment variables, layers or arm64."
+questions:
+  - id: aws-077-q01
+    kind: mcq
+    prompt: "A news site behind CloudFront has a low cache hit ratio. Analysis shows that the same articles are requested with different marketing query strings (utm_source, utm_campaign) and mixed-case paths. The site serves millions of requests per second at peak. Which solution raises the hit ratio MOST cost-effectively?"
+    choices:
+      - "A Lambda@Edge function on the origin request event that removes utm_* parameters and lower-cases the path"
+      - "A CloudFront Function on the viewer request event that removes utm_* parameters and lower-cases the path"
+      - "A cache policy that includes all query strings, so that every variant of an article is cached separately"
+      - "A Lambda@Edge function on the viewer request event that removes utm_* parameters and lower-cases the path"
+    answerIndex: 1
+    explanation: "Normalising the request before the cache lookup makes the variants share one cache key, and CloudFront Functions are built for this: sub-millisecond, millions of requests per second, and the cheapest option. Origin request runs only after the cache key has been computed and the lookup has missed, so it can't merge variants. Including all query strings makes the fragmentation worse. Lambda@Edge on viewer request works, but it costs more per invocation and is limited to 10,000 requests per second per Region, which doesn't fit this peak."
+    relatedCards: [aws-077-c07, aws-077-c08]
+  - id: aws-077-q02
+    kind: mcq
+    prompt: "A team deploys its web front end to S3 behind CloudFront several times a day. After each deploy they invalidate /*, but some users keep running the previous JavaScript for hours, which breaks their sessions. Which change solves this MOST reliably?"
+    choices:
+      - "Invalidate each changed file by its exact path instead of using the /* wildcard"
+      - "Set the JavaScript behaviour's minimum, default and maximum TTL to 0 so nothing is cached"
+      - "Give each build's files content-hashed names and reference the new names from index.html"
+      - "Run the invalidation before uploading the new files to S3, so the edge fetches them on next request"
+    answerIndex: 2
+    explanation: "The stale copies are in browser and proxy caches, which CloudFront invalidation can't reach. Content-hashed file names give each build new URLs that no cache has seen, which is what AWS recommends for frequent updates. Exact-path invalidations have the same blind spot and cost more paths. TTLs of 0 stop caching at the edge, which loses the CDN's benefit, and browsers would still follow the long max-age the old objects were served with. Invalidating before the upload can even re-cache the old files if a request arrives in between."
+    relatedCards: [aws-077-c06, aws-077-c05]
+  - id: aws-077-q03
+    kind: mcq
+    prompt: "An e-commerce site wants product images resized on demand to the width requested in the URL, using an open-source image library. Each size should be generated once on a cache miss and then served from the CloudFront cache. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "A CloudFront Function on the viewer request event that resizes the image before the cache lookup"
+      - "An Auto Scaling group of EC2 instances behind an ALB, added as a second origin for resizing"
+      - "A Lambda@Edge function on the viewer response event that resizes each image before returning it"
+      - "A Lambda@Edge function on the origin response event that fetches the original and returns the resized image"
+    answerIndex: 3
+    explanation: "Origin events run only when CloudFront goes to the origin, so each size is generated once, and the result of an origin-response function is cached. Lambda@Edge supports third-party libraries and the AWS SDK, so it can fetch the original from S3 and return a generated response (up to 1 MB on origin events). CloudFront Functions have a 10 KB code limit, can't load libraries, and can't access bodies. An EC2 fleet works but means servers to patch and scale. A viewer-response function would resize on every request, including cache hits, and its output isn't cached."
+    relatedCards: [aws-077-c08, aws-077-c09]
+  - id: aws-077-q04
+    kind: free
+    prompt: "A product catalogue behind CloudFront has a 15% cache hit ratio and the origin is overloaded. Its cache policy includes all headers, all cookies and all query strings in the cache key, and the origin sends no Cache-Control headers. Explain why the hit ratio is so low and describe the changes you would make."
+    modelAnswer: "CloudFront looks up objects by cache key. With every header, cookie and query string in the key, almost every request is unique (different User-Agent, session cookie, tracking parameters), so it misses and goes to the origin. I would include in the cache key only the values the response actually varies on, such as a category query string or Accept-Language. Values the origin needs but that don't change the response, like a session cookie, would go through an origin request policy. Because the origin sends no Cache-Control headers, the policy's default TTL decides freshness, so I would set a sensible default TTL or have the origin send max-age. A CloudFront Function on viewer request could also normalise URLs, for example by stripping tracking parameters, so equivalent requests share one key."
+    rubric:
+      - "Explains that each extra header, cookie or query string in the cache key creates separate cache entries, so requests rarely match"
+      - "Recommends keeping only values the response varies on in the cache key"
+      - "Recommends an origin request policy to forward values the origin needs without adding them to the cache key"
+      - "Addresses TTL: with no origin headers the default TTL applies, so set it or have the origin send Cache-Control, or normalise requests with a CloudFront Function"
+    relatedCards: [aws-077-c07, aws-077-c02]
