@@ -24,7 +24,9 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
   - In `sequenceDiagram`, no `(` `)` anywhere in its text: messages, participant names/aliases and notes. Rephrase instead (`A->>B: commit, phase 2 of 2PC`).
   - Keep node labels short. In a flowchart, wrap any label that has special characters in quotes (`A["SELECT (cached)"]`).
   - Code blocks (SQL, etc.) may use `;` normally.
-- Images (mostly non-tech domains such as chess boards or guitar chord charts): use SVG or PNG files in `content/<domain>/assets/`, referenced as `/content-assets/<domain>/<file>`. Prefer hand-written SVG and keep it small.
+- Images (lesson bodies only; never in cards or questions):
+  - Local: SVG or PNG files in `content/<domain>/assets/`, referenced as `/content-assets/<domain>/<file>`. Prefer hand-written SVG and keep it small. Mostly for non-tech domains such as chess boards or guitar chord charts.
+  - Remote: allowed only as `https://` on exactly `docs.aws.amazon.com`, `d1.awsstatic.com` or `d2908q01vomqb2.cloudfront.net` (no other host, no subdomain, no port, no userinfo). Verify each URL with `curl -sIL <url>`: final `200` and `content-type: image/…`. Put an italic caption line right under every remote image: `*Source: <AWS doc page title>, <page URL>*`. `content:validate` rejects any other host; `npm run content:check-images` fetches every remote URL (run it before deploying).
 - **Pre-questions (1–2)** must make the learner commit to a concrete answer before reading: a prediction, a choice or a "what happens if". Do not ask "what is X?". They must be answerable by guessing from experience, and the lesson must resolve them.
   - Good: "Bảng 10 triệu dòng, không có index — `WHERE email = ?` phải làm gì?"
   - Bad: "Index là gì?"
@@ -125,4 +127,4 @@ The goal is to pass SAA-C03 (around Feb 2027) *and* understand the mechanisms. T
   - there are no real names, features, figures, schedules, incidents or system names;
   - there are no multi-sentence passages;
   - there are no Gmail or Slack URLs, permalinks or message ids anywhere.
-- [ ] Images use `/content-assets/<domain>/…`, and the files exist under `content/<domain>/assets/`.
+- [ ] Images: local ones use `/content-assets/<domain>/…` and the files exist under `content/<domain>/assets/`; remote ones are only on the three AWS hosts above, checked with `curl -sIL` (200, `image/*`), each with an italic `*Source: …*` caption line, and none in cards or questions.

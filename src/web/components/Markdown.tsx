@@ -36,8 +36,13 @@ function purifier(): ReturnType<typeof DOMPurify> {
         node.remove();
         return;
       }
+      // srcset could name hosts the src check never saw.
+      node.removeAttribute("srcset");
+      node.removeAttribute("sizes");
       node.setAttribute("loading", "lazy");
       node.setAttribute("decoding", "async");
+      // A remote (AWS-hosted) image must not learn which lesson, or which app, the reader is on.
+      if (!src.startsWith("/")) node.setAttribute("referrerpolicy", "no-referrer");
     } else if (node.tagName === "BUTTON") {
       // Only the gloss buttons lesson.ts emits survive; any other (authored) button is unwrapped to its content.
       const gloss = node.getAttribute("class") === "gloss" && node.getAttribute("type") === "button" && node.hasAttribute("data-meaning");

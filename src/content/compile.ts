@@ -22,6 +22,9 @@ import {
 } from "./schema";
 import { findGlossesInLinkLabels, findMalformedGlosses, hasGlossMarkup } from "../core/gloss";
 import { extractWikilinks } from "../core/wikilinks";
+import { ALLOWED_IMAGE_HOSTS } from "../core/image-hosts";
+import { isAllowedImageSrc } from "../web/lesson";
+import { findImages, isRemoteSrc } from "./images";
 
 export { ContentError } from "./schema";
 export type { ContentBundle } from "./schema";
@@ -53,7 +56,7 @@ function check<S extends z.ZodType>(file: string, schema: S, data: unknown): z.o
 }
 
 /** Splits `---\n<yaml>\n---\n<body>`; body is returned without the frontmatter. */
-function splitFrontmatter(file: string, text: string): { data: unknown; body: string } {
+export function splitFrontmatter(file: string, text: string): { data: unknown; body: string } {
   const m = /^﻿?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/.exec(text);
   if (!m) throw new ContentError(file, "lesson.md must start with YAML frontmatter between --- lines");
   return { data: parseYamlText(file, m[1]!), body: m[2]!.replace(/^\s*\n/, "") };
@@ -74,6 +77,37 @@ function checkLessonGlosses(file: string, raw: string, body: string): void {
   if (bad) throw new ContentError(file, `malformed gloss "${bad.snippet}" (${GLOSS_HINT})`, at(bad.index));
   const link = findGlossesInLinkLabels(body)[0];
   if (link) throw new ContentError(file, `${LINK_GLOSS}: "${link.snippet}"`, at(link.index));
+}
+
+/** Every image in a lesson body must be an own /content-assets/ file or an official AWS diagram → error at its line in lesson.md. */
+function checkLessonImages(file: string, raw: string, body: string): void {
+  for (const img of findImages(body)) {
+    if (isAllowedImageSrc(img.src)) continue;
+    const at = lineAt(raw, raw.length - body.length + img.index);
+    throw new ContentError(
+      file,
+      `image "${img.src}" is not allowed (use /content-assets/<domain>/<file>, or https from ${ALLOWED_IMAGE_HOSTS.join(", ")}; no port, no userinfo)`,
+      at,
+    );
+  }
+}
+
+/** Cards and questions show no images at all (they render inline); a remote one is an error → line where it appears in items.yaml. */
+function checkYamlImages(file: string, raw: string, value: unknown, where: string, anchor: RegExp): void {
+  const strings: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === "string") strings.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+  };
+  walk(value);
+  for (const text of strings) {
+    const img = findImages(text).find((i) => isRemoteSrc(i.src));
+    if (!img) continue;
+    let at = raw.indexOf(img.src);
+    if (at < 0) at = anchor.exec(raw)?.index ?? -1;
+    throw new ContentError(file, `${where}: remote image "${img.src}" (images are allowed in lesson bodies only)`, at < 0 ? undefined : lineAt(raw, at));
+  }
 }
 
 /** Titles and names render as plain text everywhere: no gloss markup at all, well-formed or not. */
@@ -191,6 +225,7 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       if (body.trim() === "") throw new ContentError(lessonPath, "lesson body is empty");
       if (CONTROL_CHAR.test(body)) throw new ContentError(lessonPath, "lesson body contains a control character (only \\n, \\r, \\t allowed)");
       checkLessonGlosses(lessonPath, lessonRaw, body);
+      checkLessonImages(lessonPath, lessonRaw, body);
       checkYamlGlosses(lessonPath, lessonRaw, fm.preQuestions, "preQuestions", null);
       claim(fm.id, lessonPath);
       topics.push({ ...fm, preQuestions: fm.preQuestions!, lessonMd: body, links: extractWikilinks(body) });
@@ -201,11 +236,13 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       const idLine = (id: string) => new RegExp(`id:\\s*["']?${escapeRegExp(id)}(?![\\w-])`);
       for (const c of items.cards) {
         checkYamlGlosses(itemsPath, itemsRaw, c, `card "${c.id}"`, idLine(c.id));
+        checkYamlImages(itemsPath, itemsRaw, c, `card "${c.id}"`, idLine(c.id));
         claim(c.id, itemsPath);
         cards.push({ ...c, topic: fm.id });
       }
       for (const q of items.questions) {
         checkYamlGlosses(itemsPath, itemsRaw, q, `question "${q.id}"`, idLine(q.id));
+        checkYamlImages(itemsPath, itemsRaw, q, `question "${q.id}"`, idLine(q.id));
         claim(q.id, itemsPath);
         questions.push({ ...q, topic: fm.id });
         if (q.relatedCards) related.push({ file: itemsPath, qid: q.id, ids: q.relatedCards });

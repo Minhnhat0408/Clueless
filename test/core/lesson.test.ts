@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isAllowedRemoteImage } from "../../src/core/image-hosts";
 import {
   completeMessage,
   draftKey,
@@ -62,6 +63,39 @@ describe("isAllowedImageSrc", () => {
     expect(isAllowedImageSrc("//evil.example/content-assets/x.png")).toBe(false);
     expect(isAllowedImageSrc("data:image/png;base64,AAAA")).toBe(false);
     expect(isAllowedImageSrc("/api/backup")).toBe(false);
+  });
+
+  it("allows https images on the official AWS hosts, via isAllowedImageSrc too", () => {
+    expect(isAllowedImageSrc("https://docs.aws.amazon.com/vpc/latest/userguide/images/a.png")).toBe(true);
+    expect(isAllowedImageSrc("https://d1.awsstatic.com/a.png")).toBe(true);
+    expect(isAllowedImageSrc("https://d2908q01vomqb2.cloudfront.net/a/b.png?x=1")).toBe(true);
+  });
+
+  it("rejects remote images that are not plain https on an allowed host", () => {
+    for (const src of [
+      "http://docs.aws.amazon.com/a.png",
+      "https://example.com/a.png",
+      "https://docs.aws.amazon.com.evil.com/a.png",
+      "https://evil-docs.aws.amazon.com/a.png",
+      "https://x.docs.aws.amazon.com/a.png",
+      "https://x@docs.aws.amazon.com/a.png",
+      "https://x:y@docs.aws.amazon.com/a.png",
+      "https://docs.aws.amazon.com:8443/a.png",
+      "https://docs.aws.amazon.com:443/a.png",
+      "https://evil.com\\@docs.aws.amazon.com/a.png",
+      "data:image/png;base64,AAAA",
+      "//docs.aws.amazon.com/a.png",
+      "javascript:alert(1)",
+      "docs.aws.amazon.com/a.png",
+      "",
+    ]) {
+      expect(isAllowedImageSrc(src), src).toBe(false);
+    }
+  });
+
+  it("matches hosts case-insensitively", () => {
+    expect(isAllowedRemoteImage("https://DOCS.AWS.Amazon.com/a.png")).toBe(true);
+    expect(isAllowedRemoteImage("HTTPS://docs.aws.amazon.com/a.png")).toBe(true);
   });
 
   it("rejects path traversal out of /content-assets/", () => {

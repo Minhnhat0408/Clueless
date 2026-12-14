@@ -295,6 +295,50 @@ describe("loadContent", () => {
     await expectContentError(root2, join("be", "01-a", "items.yaml"), /items\.yaml:\d+: question "a-q1": malformed gloss "\{y\|z"/);
   });
 
+  it("accepts local and official AWS images in a lesson body (and ignores image syntax in code)", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace(
+        "It's a lesson body.",
+        "![local](/content-assets/be/x.png)\n\n![vpc](https://docs.aws.amazon.com/vpc/a.png)\n\n*Source: AWS docs*\n\n`![x](https://evil.example/x.png)`\n\n```\n![x](https://evil.example/x.png)\n```\n",
+      ),
+    });
+    await expect(loadContent(root)).resolves.toBeTruthy();
+  });
+
+  it("rejects an image from another host in a lesson body with file:line", async () => {
+    const root = await tree({
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "ok\n\n![x](https://evil.example/x.png)\n"),
+    });
+    const err = await loadContent(root).then(
+      () => null,
+      (e: unknown) => e as ContentError,
+    );
+    expect(err).toBeInstanceOf(ContentError);
+    // frontmatter (10 lines) + "# a" + blank + "ok" + blank → line 15
+    expect(err!.line).toBe(15);
+    expect(err!.message).toMatch(/01-a\/lesson\.md:15: image "https:\/\/evil\.example\/x\.png" is not allowed/);
+    for (const bad of [
+      "![x](http://docs.aws.amazon.com/a.png)",
+      "![x](https://docs.aws.amazon.com.evil.com/a.png)",
+      "![x](data:image/png;base64,AAAA)",
+      '<img src="https://evil.example/x.png">',
+    ]) {
+      const r = await tree({ "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", bad) });
+      await expectContentError(r, join("be", "01-a", "lesson.md"), /is not allowed/);
+    }
+  });
+
+  it("rejects a remote image in a card or question (items.yaml), even on an AWS host", async () => {
+    const root = await tree({
+      "be/02-b/items.yaml": `cards:\n  - id: k\n    kind: qa\n    front: "ok"\n    back: "![d](https://docs.aws.amazon.com/a.png)"\nquestions: []\n`,
+    });
+    await expectContentError(root, join("be", "02-b", "items.yaml"), /items\.yaml:5: card "k": remote image "https:\/\/docs\.aws\.amazon\.com\/a\.png"/);
+    const root2 = await tree({
+      "be/01-a/items.yaml": ITEMS_A.replace('explanation: "z is right"', 'explanation: "see ![d](https://evil.example/a.png)"'),
+    });
+    await expectContentError(root2, join("be", "01-a", "items.yaml"), /question "a-q1": remote image/);
+  });
+
   it("rejects any gloss markup in a lesson title or section, with file:line", async () => {
     const root = await tree({ "be/01-a/lesson.md": lesson("a").replace('title: "Bài a"', 'title: "{冗長化|じょうちょうか|dự phòng}"') });
     await expectContentError(root, join("be", "01-a", "lesson.md"), /lesson\.md:4: title: glosses are not allowed in titles/);

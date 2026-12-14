@@ -6,6 +6,7 @@ import { Marked, type Tokens } from "marked";
 import type { CompleteResult } from "../core/types";
 import { type Gloss, parseGlosses, replaceGlosses, stripGlosses } from "../core/gloss";
 import { wikilinksToMarkdown } from "../core/wikilinks";
+import { isAllowedRemoteImage } from "../core/image-hosts";
 
 /** Prefix of the only image sources a lesson may use (assets copied by `content:build`). */
 export const CONTENT_ASSETS_PREFIX = "/content-assets/";
@@ -117,11 +118,16 @@ export function lessonToHtml(
   return markdownToHtml(wikilinksToMarkdown(body, resolve)) + vocabTableHtml(parseGlosses(body));
 }
 
-/** Only same-origin images under /content-assets/ are allowed (no remote trackers, no data: blobs). */
-export function isAllowedImageSrc(src: string): boolean {
+/** Same-origin `/content-assets/` path with no traversal tricks. */
+export function isContentAssetSrc(src: string): boolean {
   if (!src.startsWith(CONTENT_ASSETS_PREFIX) || /%2e|\\/i.test(src)) return false;
   // Reject path tricks such as /content-assets/../api/... and protocol-relative variants.
   return !src.split(/[?#]/)[0]!.split("/").some((seg) => seg === ".." || seg === ".");
+}
+
+/** Images a lesson may show: its own /content-assets/ files, or an official AWS diagram (see core/image-hosts.ts). No trackers, no data: blobs. */
+export function isAllowedImageSrc(src: string): boolean {
+  return isContentAssetSrc(src) || isAllowedRemoteImage(src);
 }
 
 /** True when `href` leaves the app (absolute URL on another origin, or a non-http scheme like mailto:). */
