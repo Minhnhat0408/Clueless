@@ -17,6 +17,7 @@ content/<domain>/<NN-slug>/items.yaml     cards + questions
 content/<domain>/assets/**                optional images (SVG/PNG)
 ```
 
+- **Language**: UI English; `be`/`sd`/`aws` content English; `jp-biz`/`jp-daily` content Japanese with Vietnamese `{表層|よみ|nghĩa}` glosses. Details in `authoring-rules.md` "Language".
 - **Ids**: lowercase slug `^[a-z0-9][a-z0-9-]*$`. Topic, card and question ids share ONE global namespace (validate rejects duplicates). Never reuse an id, not even a retired one: the seed would un-retire it and it would inherit the old FSRS history. Retired ids are gone from `content/` but remain in git, so if you are unsure run `git log --oneline -S "<id>" -- content`.
 - **lesson.md frontmatter** (strict, no extra keys): `id`, `domain` (must equal the folder name), `title`, `order` (int), `section` (roadmap group name in English, e.g. `Internet`, `Databases`; optional, the library graph groups topics by it), `roadmap` (URL, optional), `sources` (list, may be `[]`), `preQuestions` (1–2 strings). Body must be non-empty.
 - **Planned topic** (a roadmap entry not written yet): frontmatter only, with `planned: true` (never `planned: false`: omit the key on a written lesson). Rules enforced by validate:

@@ -4,8 +4,16 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 
 ## Language
 
-- Lessons, cards, questions and explanations are in **Vietnamese, keeping English technical terms** (index, B-tree, replication, isolation level, …). Do not translate terms the user will meet in English docs.
-- JP content: the Japanese is the material; nuance, politeness level and usage are explained in Vietnamese.
+- The app UI is English.
+- **Tech domains (`be`, `sd`) and `aws`**: lessons, cards, questions and explanations are in **English** (technical, clear, natural).
+- **JP domains (`jp-biz`, `jp-daily`)**: everything is **fully in Japanese**. Explanations are in plain, clear 丁寧体; example sentences are at the register they teach. Vietnamese appears only inside glosses.
+- **Vietnamese glosses (JP only)**: `{表層|よみ|nghĩa tiếng Việt}`, or `{表層||nghĩa}` when no reading is needed.
+  - Gloss hard business/keigo terms, set phrases whose nuance matters, and kanji words above ~N2. Do not gloss everyday words.
+  - About 10–25 per lesson body, a few per card. Keep the meaning short but capture the nuance.
+  - NOT allowed: in titles, section names, headings, link/wikilink labels or MCQ choices; nested; a `{` inside a gloss; inside code.
+  - A gloss inside a markdown table cell is fine (the renderer masks it).
+  - Use ``` fences for code: indented code blocks and `~~~` fences are not recognised as code by the gloss/wikilink parsers.
+  - Lessons get an automatic "語彙 / Vocabulary" table, and card backs list their glosses, so do not write a vocabulary list by hand.
 
 ## Lessons (`lesson.md`)
 
@@ -22,7 +30,7 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
   - Bad: "Index là gì?"
 - Length: 400–1600 words of body. If it needs more, split the topic.
 - Liên kết giữa bài: `[[topic-id|chữ]]`, chỉ trỏ tới topic có thật (id trong frontmatter của bài đó, không phải id card), tối đa khoảng 5 liên kết mỗi bài, đặt ở chỗ thật sự cần đọc thêm. `[[topic-id]]` không có chữ sẽ hiện tiêu đề bài. Không tự trỏ vào chính bài đang viết. `content:validate` báo lỗi nếu id không tồn tại. Wikilink trong code span hoặc fenced code bị bỏ qua.
-- Every claim that carries a number (limits, defaults, complexities, timeouts, version-specific behavior) must be checked against the primary doc first. If you cannot verify a number, drop it or mark it "(tuỳ engine/phiên bản)".
+- Every claim that carries a number (limits, defaults, complexities, timeouts, version-specific behavior) must be checked against the primary doc first. If you cannot verify a number, drop it or mark it "(engine/version dependent)".
 - `sources`: primary docs first (official manuals, RFCs, vendor docs, the original paper), then 1–2 high-quality secondary sources. Use real, public URLs you actually read. JP topics drawn from private sources (meetings, Slack, Anki) use `sources: []`. Never put Gmail or Slack URLs, permalinks or message ids in `sources`, `extra` or anywhere else in content.
 
 ## roadmap.sh (BE / SD domains)
@@ -43,7 +51,7 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 - The back is short, 1–2 sentences with the key term in **bold**. Put nuance, exceptions and "cũng được: …" alternatives in `extra`.
 - `cloze`: hide one key term or number with `{{c1::…}}`. The surrounding sentence must make it unambiguous. The `back` repeats the answer plus a short reason.
   - The answer inside `{{c1::…}}` is shown as **plain text**: markdown in it renders literally (`{{c1::**B-tree**}}` shows the asterisks). The one exception is an answer that is entirely one code span, `{{c1::`EXPLAIN`}}`, which renders as code. Put other formatting outside the cloze: `**{{c1::B-tree}}**`.
-- `produce`: the front is a Vietnamese situation or meaning, and the back is the target-language sentence (Japanese for JP, a move or a chord name for other domains, and so on).
+- `produce`: the front is a situation or meaning in the domain's content language (Japanese for JP), and the back is the target-language sentence (Japanese for JP, a move or a chord name for other domains, and so on).
 - A card must stand alone. It is reviewed months later, outside the lesson, so name the context ("Trong PostgreSQL, …", "Trong cuộc họp với khách, …").
 
 ## Questions (`items.yaml` → `questions`)
@@ -73,15 +81,15 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
   - Lift the expression (〜かと思います, 一点、懸念がございまして, …). Rewrite everything around it into a generic IT scenario: no real features, figures, schedules, incidents, system names, client, company, person or project names (use A社, 田中さん, プロジェクトX, ログイン機能).
   - Never paste multi-sentence transcript or message passages, not even anonymised. Quote at most one sentence, already rewritten.
   - Content lives in git and D1 and may be shown to a second user.
-- For each pattern, explain in Vietnamese: the meaning, the **politeness level** (タメ口 / 丁寧語 / 尊敬語 / 謙譲語), who says it to whom, and what a too-blunt version would sound like.
-- Every JP topic includes **`produce` cards**: a Vietnamese situation goes on the front ("Nói lịch sự với khách: …") and the natural Japanese on the back, with acceptable variants in `extra`.
-- Give furigana (`漢字（かんじ）`) only for words above the user's level or that are rare. Do not add it everywhere.
+- For each pattern, explain in Japanese (plain 丁寧体, hard words glossed): the meaning, the **politeness level** (タメ口 / 丁寧語 / 尊敬語 / 謙譲語), who says it to whom, and what a too-blunt version would sound like.
+- Every JP topic includes **`produce` cards**: a situation in Japanese goes on the front ("お客様に丁寧に伝える: …") and the natural Japanese on the back, with acceptable variants in `extra`.
+- Readings for hard or rare words go inside the gloss (`{表層|よみ|nghĩa}`), not as `漢字（かんじ）`. Do not add them everywhere.
 
 ## AWS domain (`aws`)
 
 The goal is to pass SAA-C03 (around Feb 2027) *and* understand the mechanisms. The full writer brief is `.superpowers/sdd/2026-12-14-english-app-aws-domain/aws-shared.md`.
 
-- **English everywhere**: lesson, cards, questions and explanations. This overrides the Language section above.
+- **English everywhere**: lesson, cards, questions and explanations (as in the Language section above).
 - **Lesson**
   - Body is 1000–1600 words, with ≥ 1 mermaid diagram.
   - Include a `## Exam tips & traps` section covering stem keywords, the classic wrong answer, and the numbers to memorise.
@@ -110,7 +118,8 @@ The goal is to pass SAA-C03 (around Feb 2027) *and* understand the mechanisms. T
 - [ ] Mermaid blocks have no `;`, and sequence diagrams have no `(` `)` anywhere in their text (messages, participants, notes).
 - [ ] The pre-questions force a concrete answer, and the lesson answers them.
 - [ ] MCQs have no position-dependent choices, and the explanation covers the main distractor.
-- [ ] JP: the sentences are real or plausible, there are `produce` cards, and the nuance is explained in Vietnamese.
+- [ ] JP: the sentences are real or plausible, there are `produce` cards, and the nuance is explained in Japanese with glosses that follow the Language rules.
+- [ ] Language: tech/aws content is English; JP content has no Vietnamese outside glosses, and no gloss in a title, heading, link label, MCQ choice, code or nested.
 - [ ] Gmail/Slack material:
   - only phrase patterns were taken, and the business content was rewritten as a generic scenario;
   - there are no real names, features, figures, schedules, incidents or system names;
