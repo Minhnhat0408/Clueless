@@ -1393,6 +1393,12 @@ a.stone:active {
   height: auto;
   border-radius: 12px;
 }
+/* AWS diagrams are drawn for white pages (many are transparent PNGs with dark strokes): give them a paper backing. */
+.lesson-prose img[src^="https://"] {
+  background: #fff;
+  padding: 10px;
+  margin-inline: auto;
+}
 .lesson-prose .mermaid-svg {
   background: var(--surface);
   border: 1px solid var(--line);
