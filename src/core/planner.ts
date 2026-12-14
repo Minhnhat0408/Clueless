@@ -8,7 +8,7 @@ export function remainingReviewCap(settings: Settings, busy: boolean, reviewsDon
 
 /**
  * Today screen plan (FR6, FR7, FR13, FR14). Pure: all counts are gathered by the today service.
- * `input.domains` holds only the user's enabled domains: one lesson entry each.
+ * `input.domains` holds only the user's enabled domains: one lesson entry each, except lessonsPerDay 0 (omitted).
  * Pause priority: busy > backlog (due > backlogPause) > pending (un-introduced cards > newCardsPerDay).
  */
 export function planToday(input: PlanInput): TodayPlan {
@@ -20,12 +20,14 @@ export function planToday(input: PlanInput): TodayPlan {
   else if (input.pendingNewCards > settings.newCardsPerDay) pauseReason = "pending";
   const paused = pauseReason !== null;
 
+  // lessonsPerDay 0 = review only: no lesson entry and no runway warning (its cards still reach review).
+  const lessonDomains = input.domains.filter((d) => d.lessonsPerDay > 0);
+
   return {
     studyDay: input.studyDay,
     reviews: { due: input.dueCount, remainingCap: remainingReviewCap(settings, busy, input.reviewsDoneToday) },
     test: { remaining: busy ? 0 : input.testRemaining },
-    lessons: input.domains.map((d) => {
-      // lessonsPerDay 0 → done before starting (0 >= 0): no new lesson from this domain today.
+    lessons: lessonDomains.map((d) => {
       const doneForToday = d.completedToday >= d.lessonsPerDay;
       return {
         domainId: d.id,
@@ -39,7 +41,7 @@ export function planToday(input: PlanInput): TodayPlan {
     pausedNewLessons: paused,
     pauseReason,
     busy,
-    lowRunway: input.domains
+    lowRunway: lessonDomains
       .filter((d) => d.remainingTopics < LOW_RUNWAY_BELOW)
       .map((d) => ({ domainId: d.id, remainingTopics: d.remainingTopics })),
     streak: input.streak,

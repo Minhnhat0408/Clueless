@@ -128,11 +128,18 @@ describe("planToday", () => {
     expect(plan.lessons[1]).toMatchObject({ domainId: "aws", doneForToday: false, topic: topic("a2") });
   });
 
-  it("lessonsPerDay 0 → no topic, doneForToday true", () => {
-    const plan = planToday(input({ domains: [domain({ id: "be", lessonsPerDay: 0, completedToday: 0 })] }));
-    expect(plan.lessons).toEqual([
-      { domainId: "be", domainName: "Backend", trackId: "tech", trackName: "Kỹ thuật", topic: null, doneForToday: true },
-    ]);
+  it("lessonsPerDay 0 → domain omitted from lessons and lowRunway (review only)", () => {
+    const plan = planToday(
+      input({
+        domains: [
+          domain({ id: "be", lessonsPerDay: 0, completedToday: 0, remainingTopics: 2 }),
+          domain({ id: "aws", remainingTopics: 3, next: topic("a1") }),
+        ],
+      }),
+    );
+    expect(plan.lessons.map((l) => l.domainId)).toEqual(["aws"]);
+    expect(plan.lowRunway).toEqual([{ domainId: "aws", remainingTopics: 3 }]);
+    expect(plan.lessons.some((l) => l.doneForToday)).toBe(false);
   });
 
   it("doneForToday is still reported while paused", () => {

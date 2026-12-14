@@ -161,10 +161,12 @@ describe("domain prefs", () => {
     expect(plan.lessons.find((l) => l.domainId === "aws")).toMatchObject({ topic: { id: "a3" }, doneForToday: false });
   });
 
-  it("be lessonsPerDay 0: no be lesson today, be due cards still reviewed", async () => {
+  it("be lessonsPerDay 0: be absent from lessons and lowRunway, be due cards still reviewed", async () => {
     await pref("be", 1, 0).run();
     const plan = await getToday(env.DB, UID, NOW);
-    expect(plan.lessons.find((l) => l.domainId === "be")).toMatchObject({ topic: null, doneForToday: true });
+    expect(plan.lessons.map((l) => l.domainId)).toEqual(["aws"]);
+    expect(plan.lowRunway.map((r) => r.domainId)).not.toContain("be");
+    expect(plan.reviews.due).toBe(4);
     expect(plan.lessons.find((l) => l.domainId === "aws")).toMatchObject({ topic: { id: "a2" } });
     expect(await queueIds()).toEqual(["a1-c01", "a1-c02", "b1-c01", "b1-c02"]);
   });
