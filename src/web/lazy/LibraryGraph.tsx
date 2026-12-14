@@ -36,13 +36,14 @@ import {
 } from "../../core/graph-layout";
 
 /**
- * Domain colours, rotated in domain order. Existing tokens only, so both tones follow data-tone. --accent is
- * left out (it is the "in progress" ring) and so is --danger (it reads as an error).
+ * Domain colours, rotated in domain order. Tokens only, so both tones follow data-tone. --accent is left out (it is
+ * the "in progress" ring) and so is --danger (it reads as an error). --graph-clay is a graph-only warm hue, so the
+ * third domain does not read as another teal next to --info.
  */
 const DOMAIN_COLOURS = [
   "--lily",
   "--info",
-  "--mastery-3",
+  "--graph-clay",
   "--warn",
   "--mastery-2",
 ];
@@ -61,16 +62,20 @@ const PLANNED_HIT_R = 12;
 const PLANNED_OPACITY = 0.35;
 /** Leaving a hub (mouse) keeps its lessons out this long, so the pointer can cross the gap to one of them. */
 const PEEK_LINGER_MS = 220;
-/** Furthest zoom out (also the fit-to-view floor): a whole roadmap on a phone fits at about 0.3. */
-const MIN_K = 0.2;
+/** Furthest zoom out (also the fit-to-view floor): every hub of the full library fits a phone at about 0.17. */
+const MIN_K = 0.12;
 /** Fit-to-view never zooms in further than this, so a small library fills the panel without huge gaps. */
 const MAX_FIT_K = 2.5;
+/** A hub title's second line (lesson count, 11 px): its height in screen px. */
+const SUB_LINE = 13;
+/** A pinned hub zooms in to fit its lessons, never closer than this (a one-lesson section would otherwise fill the panel). */
+const PIN_MAX_K = 1.8;
 /** Every topic shows its title cut to this many characters; the highlighted one is shown in full. */
 const SHORT_LABEL = 20;
 const short = (s: string) =>
   s.length > SHORT_LABEL ? `${s.slice(0, SHORT_LABEL - 1).trimEnd()}…` : s;
-/** Fit-to-view margins: wider across (a short title is ~140 px, centred on its node); room for the buttons on top. */
-const PAD_X = 84;
+/** Fit-to-view margins: wider across (a hub title is ~120 px, centred on its node); room for the buttons on top. */
+const PAD_X = 64;
 const PAD_TOP = 84;
 const PAD_BOTTOM = 48;
 /** Extra bottom margin while the preview card covers the bottom of the panel. */
@@ -158,6 +163,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     [base, pinned, peek, showAll, local],
   );
   const lessonCount = useMemo(() => hubLessonCount(graph), [graph]);
+  const maxCount = Math.max(1, ...lessonCount.values());
   /** Radii come from the whole graph, so a node keeps its size in the filtered views. */
   const radius = useMemo(
     () => new Map(simNodes(graph).map((n) => [n.id, n.r])),
@@ -202,7 +208,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const hubLabelGs = useRef(new Map<string, SVGGElement>());
   /** Measured title sizes, re-measured when an element's text changes (a hub shows its full name when highlighted). */
   const labelWidth = useRef(
-    new WeakMap<SVGTextElement, { text: string; w: number; h: number }>(),
+    new WeakMap<SVGTextElement, { text: string; w: number; w2: number }>(),
   );
   const viewGraphRef = useRef(view);
   viewGraphRef.current = view;
@@ -229,6 +235,8 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       x: number;
       y: number;
       anchor: "middle" | "start" | "end";
+      /** A hub title's second line (its lesson count), centred under the first. */
+      more?: Box;
     };
     const items: { el: SVGTextElement; prio: number; places: Place[] }[] = [];
     const add = (id: string, el: SVGTextElement) => {
@@ -238,14 +246,15 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       const size = parseFloat(el.style.fontSize) || 12;
       let m = labelWidth.current.get(el);
       if (m?.text !== text) {
-        // A hub title is two lines (name, then its lesson count): its box is the whole block.
-        const b = el.dataset.block ? el.getBBox() : null;
-        m = b
-          ? { text, w: b.width, h: b.height }
-          : { text, w: el.getComputedTextLength(), h: size + 3 };
+        // A hub title is two lines (name, then its lesson count), each measured and boxed on its own: the short
+        // count line must not block a neighbour's title the way one wide block would.
+        const [name, sub] = el.querySelectorAll("tspan");
+        m = sub
+          ? { text, w: name!.getComputedTextLength(), w2: sub.getComputedTextLength() }
+          : { text, w: el.getComputedTextLength(), w2: 0 };
         labelWidth.current.set(el, m);
       }
-      const { w, h } = m;
+      const { w, w2 } = m;
       const cx = tx + k * (n.x ?? 0);
       const cy = ty + k * (n.y ?? 0);
       const place = (x: number, y: number, anchor: Place["anchor"]): Place => {
@@ -262,7 +271,16 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
           x0: left - 2,
           x1: left + w + 2,
           y0: cy + y - size,
-          y1: cy + y - size + h,
+          y1: cy + y + 3,
+          more:
+            w2 > 0
+              ? {
+                  x0: cx + x - w2 / 2 - 2,
+                  x1: cx + x + w2 / 2 + 2,
+                  y0: cy + y + 3,
+                  y1: cy + y + 3 + SUB_LINE,
+                }
+              : undefined,
         };
       };
       let places: Place[];
@@ -318,11 +336,15 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       // Highlighted, hub and lesson titles may cross a dot (the halo keeps them readable), never another title;
       // planned titles also keep clear of dots.
       const ok = it.places.find(
-        (p) => !hit(p, kept) && !(it.prio > 2 && hit(p, dots)),
+        (p) =>
+          !hit(p, kept) &&
+          !(p.more && hit(p.more, kept)) &&
+          !(it.prio > 2 && hit(p, dots)),
       );
       set(it.el, "visibility", ok ? "visible" : "hidden");
       if (!ok) continue;
       kept.push(ok);
+      if (ok.more) kept.push(ok.more);
       if (it.el.dataset.free) {
         set(it.el, "x", String(ok.x));
         set(it.el, "y", String(ok.y));
@@ -330,6 +352,19 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       }
     }
   }, []);
+
+  // Titles measured before the web font loaded are too narrow or too wide: measure again once it has.
+  useEffect(() => {
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (!live) return;
+      labelWidth.current = new WeakMap();
+      declutter();
+    });
+    return () => {
+      live = false;
+    };
+  }, [declutter]);
 
   /** Writes every node / edge / title position from the simulation nodes into the DOM. */
   const ticked = useCallback(() => {
@@ -387,11 +422,11 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   }, [declutter]);
 
   /**
-   * Zooms so the given nodes fit the panel (default: every drawn node). With `zoomInOnly`, a fit that would zoom out
-   * leaves the camera where it is.
+   * Zooms so the given nodes fit the panel (default: every drawn node). `pin` (a hub just pinned, ids = it and its
+   * lessons): never zooms out and never past PIN_MAX_K, but always pans so those lessons are centred.
    */
   const fit = useCallback(
-    (animate: boolean, ids?: string[], zoomInOnly = false) => {
+    (animate: boolean, ids?: string[], pin = false) => {
       const svg = svgRef.current;
       const z = zoomRef.current;
       // Fit to what is drawn (just the hubs, collapsed): planned dots may spill past the edge, so a big roadmap
@@ -417,12 +452,14 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
         Math.max(...ys),
       ];
       const bottom = selectedRef.current ? PAD_CARD : PAD_BOTTOM;
-      const k = Math.min(
+      const fitK = Math.min(
         MAX_FIT_K,
         (W - 2 * PAD_X) / Math.max(x1 - x0, 1),
         (H - PAD_TOP - bottom) / Math.max(y1 - y0, 1),
       );
-      if (zoomInOnly && k <= tRef.current.k) return;
+      const k = pin
+        ? Math.max(tRef.current.k, Math.min(PIN_MAX_K, fitK))
+        : fitK;
       const t = zoomIdentity
         .translate(W / 2, PAD_TOP + (H - PAD_TOP - bottom) / 2)
         .scale(Math.max(k, MIN_K))
@@ -645,6 +682,9 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     const next = new Set(pinned);
     if (next.delete(hubId)) {
       if (selected && nodeById.get(selected)?.hubId === hubId) setSelected(null);
+      // Unpinning under the mouse must fold the lessons away now, not when the pointer leaves.
+      window.clearTimeout(peekTimer.current);
+      setPeek(null);
     } else {
       next.add(hubId);
       // At overview zoom a section's lessons are a knot around the hub: zoom in (never out) until they fit.
@@ -695,11 +735,15 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       )
     : [];
   const matchSet = q ? new Set(matches.map((n) => n.id)) : null;
+  /** Matches per hub: a folded hub holding a match stays lit and says how many it holds. */
+  const hubMatches = new Map<string, number>();
+  for (const n of matches)
+    if (n.hubId) hubMatches.set(n.hubId, (hubMatches.get(n.hubId) ?? 0) + 1);
   const isLit = (id: string) =>
     activeId
       ? id === activeId || !!lit?.has(id)
       : matchSet
-        ? matchSet.has(id)
+        ? matchSet.has(id) || hubMatches.has(id)
         : true;
   /** Pins the lesson's hub open, selects it and pans/zooms so it sits in the middle of the panel. */
   const goTo = (id: string) => {
@@ -835,7 +879,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                     }}
                     onClick={() => onNodeClick(n.id, "domain")}
                     onKeyDown={(e) => onKey(e, n.id, "domain")}
-                    onFocus={() => setFocused(n.id)}
+                    onFocus={(e) => {
+                      // A mouse click focuses the hub too: only keyboard focus rings and highlights it.
+                      if (isFocusVisible(e.currentTarget)) setFocused(n.id);
+                    }}
                     onBlur={() => setFocused(null)}
                   >
                     <g style={unscale}>
@@ -988,6 +1035,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               {/* Hub titles above every dot: the name, then its lesson count in a smaller line. */}
               {domains.map((n) => {
                 const count = lessonCount.get(n.id) ?? 0;
+                const found = hubMatches.get(n.id) ?? 0;
                 return (
                   <g
                     key={n.id}
@@ -1008,19 +1056,27 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                           if (el) hubLabelEls.current.set(n.id, el);
                           else hubLabelEls.current.delete(n.id);
                         }}
-                        data-prio={activeId && isLit(n.id) ? 0 : 1}
-                        data-block="1"
+                        // Highlighted first; then bigger sections, then studied domains before turned-off ones.
+                        data-prio={
+                          (activeId || matchSet) && isLit(n.id)
+                            ? 0
+                            : 1 +
+                              (offDomains.has(n.domainId) ? 0.5 : 0) +
+                              0.4 * (1 - count / maxCount)
+                        }
                         textAnchor="middle"
                         y={rOf(n.id) + 17}
                         style={labelStyle(13, 700)}
                       >
-                        {activeId === n.id ? n.label : short(n.label)}
+                        <tspan>{activeId === n.id ? n.label : short(n.label)}</tspan>
                         <tspan
                           x={0}
                           dy="1.3em"
                           style={{ fill: "var(--muted)", fontSize: 11, fontWeight: 500 }}
                         >
-                          {count} {count === 1 ? "lesson" : "lessons"}
+                          {found
+                            ? `${found} ${found === 1 ? "match" : "matches"}`
+                            : `${count} ${count === 1 ? "lesson" : "lessons"}`}
                         </tspan>
                       </text>
                     </g>

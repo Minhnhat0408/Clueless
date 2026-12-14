@@ -140,18 +140,23 @@ export function localSubgraph(g: Graph, id: string): Graph {
 }
 
 /**
- * Roadmap physics (tuned on ~340 nodes, ~85% planned, ~40 hubs): hubs push each other apart and sit PATH_LEN apart
- * along their domain's path; planned dots barely push and hug their hub, so each section reads as one cluster.
- * A whole roadmap then fits a 672 px panel at zoom ~0.35 and a phone at ~0.23; titles fill in as you zoom.
+ * Roadmap physics (retuned on the full library: ~280 lessons, 5 domains, 62 hubs): hubs push each other apart and
+ * sit PATH_LEN apart along their domain's path; planned dots barely push and hug their hub, so each section reads as
+ * one cluster. The graph opens on the hubs alone, so hubs get wide room (HUB_COLLIDE) and written lessons push
+ * gently (TOPIC_CHARGE), keeping sections compact: no two hubs overlap at the overview fit (≥ ~50 px apart on a
+ * 672 px panel at zoom ~0.25, ~35 px on a phone at ~0.17) and about half the hub titles fit there; the rest
+ * appear as you zoom.
  */
 const PATH_LEN = 130;
 const HUB_CHARGE = -400;
 const P_DIST = 18;
 const P_CHARGE = -8;
 /** Share of the panel's long axis between the first and the last domain anchor. */
-const DOMAIN_SPREAD = 0.6;
-/** Hubs keep this much room (graph units) so their titles have space once zoomed in. */
-const HUB_COLLIDE = 60;
+const DOMAIN_SPREAD = 0.7;
+/** Hubs keep this much room (graph units) so their titles have space in the hubs-only overview. */
+const HUB_COLLIDE = 100;
+/** A written lesson's push on its neighbours. */
+const TOPIC_CHARGE = -150;
 
 export type SimNode = SimulationNodeDatum & { id: string; kind: GraphNode["kind"]; r: number; planned: boolean; domainId: string };
 export type SimLink = SimulationLinkDatum<SimNode> & { kind: GraphEdge["kind"] };
@@ -183,7 +188,7 @@ export function makeSimulation(g: Graph, nodes: SimNode[], { width, height }: { 
         .strength((l) => (l.kind === "domain" ? 0.5 : l.kind === "path" ? 0.4 : 0.3)),
     )
     // Planned dots push less and pack tighter: a roadmap of ~300 entries still fits the panel at a usable zoom.
-    .force("charge", forceManyBody<SimNode>().strength((n) => (n.kind === "domain" ? HUB_CHARGE : n.planned ? P_CHARGE : -280)))
+    .force("charge", forceManyBody<SimNode>().strength((n) => (n.kind === "domain" ? HUB_CHARGE : n.planned ? P_CHARGE : TOPIC_CHARGE)))
     .force("collide", forceCollide<SimNode>((n) => (n.kind === "domain" ? HUB_COLLIDE : n.planned ? n.r + 6 : n.r + 16)))
     .force("x", forceX<SimNode>((n) => cx + (wide ? offset(n) : 0)).strength(0.05 * Math.min(2.5, Math.max(0.6, height / width))))
     .force("y", forceY<SimNode>((n) => cy + (wide ? 0 : offset(n))).strength(0.05 * Math.min(2.5, Math.max(0.6, width / height))))
