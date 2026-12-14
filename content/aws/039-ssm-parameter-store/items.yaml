@@ -1,0 +1,104 @@
+cards:
+  - id: aws-039-c01
+    kind: qa
+    front: "An EC2 instance role has `ssm:GetParameter` on a SecureString parameter, but reading it with decryption fails. Which permission is missing?"
+    back: "**`kms:Decrypt`** on the KMS key that encrypts the parameter. Parameter Store calls KMS Decrypt on the caller's behalf."
+    extra: "With a customer managed key, the key policy must allow it too. Without WithDecryption, GetParameter returns the ciphertext."
+  - id: aws-039-c02
+    kind: qa
+    front: "Two teams store SecureStrings in Parameter Store, and each team must decrypt only its own. Why can't they both use the default `aws/ssm` key?"
+    back: "AWS does not let you set **access-control policies on the AWS managed `aws/ssm` key**. Per-team control needs a **customer managed KMS key** per team, with its own key policy."
+  - id: aws-039-c03
+    kind: qa
+    front: "Can AWS Systems Manager Parameter Store rotate a database password automatically?"
+    back: "**No.** Parameter Store has no rotation. Its policies can only delete a parameter or send EventBridge notifications. Automatic rotation is a **Secrets Manager** feature."
+  - id: aws-039-c04
+    kind: cloze
+    front: "In Parameter Store, a standard parameter value can be up to {{c1::4 KB}}, and an advanced parameter value up to 8 KB."
+    back: "**4 KB** for standard. Standard also allows 10,000 parameters per account and Region, against 100,000 for advanced."
+  - id: aws-039-c05
+    kind: qa
+    front: "You created a Parameter Store parameter in the advanced tier and want to move it back to standard to save money. What happens?"
+    back: "You **can't downgrade** it. You must delete it and recreate it as a standard parameter."
+    extra: "Upgrading from standard to advanced is allowed at any time."
+  - id: aws-039-c06
+    kind: qa
+    front: "Which Parameter Store features require the advanced tier?"
+    back: "**Parameter policies** (Expiration, ExpirationNotification, NoChangeNotification), **sharing with other accounts**, and values **larger than 4 KB** (up to 8 KB)."
+    extra: "Advanced storage is billed per parameter per month (illustratively $0.05)."
+  - id: aws-039-c07
+    kind: cloze
+    front: "By default, Parameter Store's GetParameter, GetParameters and GetParametersByPath share a limit of {{c1::40}} transactions per second per account and Region."
+    back: "**40 TPS shared.** Higher throughput raises GetParameter to 10,000 TPS, at a cost per API interaction."
+    extra: "With higher throughput, GetParameters gets 1,000 TPS and GetParametersByPath 500 TPS. A call returning 10 parameters counts as 10 interactions."
+  - id: aws-039-c08
+    kind: qa
+    front: "Why name Parameter Store parameters hierarchically, such as `/payments/prod/db/password`?"
+    back: "You can **grant IAM access by path prefix** (`parameter/payments/prod/*`) and **load a subtree in a few paginated calls** (up to 10 parameters per call) with GetParametersByPath."
+    extra: "Up to 15 levels. Names without a path are called root parameters."
+  - id: aws-039-c09
+    kind: qa
+    front: "An ECS task reads a database URL from Parameter Store through the task definition's `secrets` field. You update the parameter. When do running containers see the new value?"
+    back: "**Not until a new task starts.** The value is injected when the container starts, so you need new tasks or a forced deployment."
+    extra: "The task execution role is the role that fetches the value."
+  - id: aws-039-c10
+    kind: qa
+    front: "How can EC2 launches and CloudFormation always use the latest Amazon Linux AMI without anyone editing an AMI ID?"
+    back: "Reference the **AWS public parameter** under `/aws/service/ami-amazon-linux-latest/`, for example with `resolve:ssm:` as the image ID."
+    extra: "In CloudFormation, use a `{{resolve:ssm:...}}` dynamic reference, or a template parameter of type `AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>`."
+
+questions:
+  - id: aws-039-q01
+    kind: mcq
+    prompt: "A company stores about 200 configuration values for each of its dev, test and prod environments. Some values are passwords that must be encrypted at rest, but none needs rotation. Each environment's instances must read only their own values. Which solution is the MOST cost-effective?"
+    choices:
+      - "AWS Secrets Manager, with one secret per value and resource policies scoped to each environment's role"
+      - "Parameter Store standard parameters in per-environment paths, SecureString for passwords, IAM by path"
+      - "An encrypted S3 bucket with one JSON file per environment and bucket policies for each role"
+      - "Parameter Store advanced parameters with parameter policies that restrict each environment"
+    answerIndex: 1
+    explanation: "Standard parameters cost nothing extra, SecureString encrypts the passwords with KMS, and IAM policies on path prefixes such as /prod/* keep environments apart. Secrets Manager charges per secret per month, which is wasted when no rotation is needed. An S3 JSON file works, but every change rewrites a shared file, and it gives no per-value versioning or typed parameters. Advanced parameters cost money per parameter, and parameter policies handle expiry and notifications, not access control."
+    relatedCards: [aws-039-c08, aws-039-c03]
+  - id: aws-039-q02
+    kind: mcq
+    prompt: "A compliance rule requires the production database password to be changed automatically every 30 days, with the new value applied to the Amazon RDS instance. Which solution meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Store the password in Parameter Store as an advanced parameter with a NoChangeNotification policy of 30 days"
+      - "Store the password in Parameter Store with an Expiration policy of 30 days"
+      - "Store the password in AWS Secrets Manager and enable automatic rotation every 30 days"
+      - "Store the password in Parameter Store and write a scheduled Lambda function that changes it in both places"
+    answerIndex: 2
+    explanation: "Secrets Manager has built-in rotation with native RDS integration, so it changes both the secret and the database password on a schedule. A NoChangeNotification policy only sends an EventBridge event when the value has not changed. It changes nothing. An Expiration policy deletes the parameter, which would break the application. A custom Lambda function can work, but you build and maintain the rotation logic yourself, which is more overhead than the managed feature."
+    relatedCards: [aws-039-c03]
+  - id: aws-039-q03
+    kind: mcq
+    prompt: "An Auto Scaling group scales from 10 to 300 instances within a minute during a flash sale. At boot, each instance calls GetParameter 15 times. Many launches now fail with ThrottlingException from Parameter Store. Which change fixes this with the LEAST effort while keeping the values in Parameter Store?"
+    choices:
+      - "Move every parameter to the advanced tier, which has higher request limits"
+      - "Batch the reads with GetParametersByPath and enable higher throughput"
+      - "Store the values in the launch template's user data and read them at boot"
+      - "Split the parameters across two AWS Regions and read half from each"
+    answerIndex: 1
+    explanation: "Throughput is separate from tier: by default the Get APIs share 40 TPS, so batching the 15 reads into GetParametersByPath (2 paginated calls of up to 10 parameters) cuts the request rate from 15 to 2 calls per instance, and enabling higher throughput raises the limit for the burst. The advanced tier changes storage limits and features, not throughput. User data moves the values out of Parameter Store, exposes secrets through instance metadata, and breaks central management. Reading from two Regions adds latency and complexity, and Parameter Store is regional, so values would have to be duplicated."
+    relatedCards: [aws-039-c07]
+  - id: aws-039-q04
+    kind: mcq
+    prompt: "A security team requires that only the payments application's IAM role can decrypt the payments database password stored in Parameter Store, even if another role is accidentally granted ssm:GetParameter on it. Which solution meets this requirement?"
+    choices:
+      - "Encrypt it with a customer managed KMS key whose key policy allows kms:Decrypt only for the payments role"
+      - "Encrypt the SecureString with the AWS managed aws/ssm key and attach a key policy that allows only the payments role"
+      - "Store it as a String parameter in the /payments/ path and restrict the path with IAM"
+      - "Store it as an advanced parameter shared through AWS RAM with only the payments role"
+    answerIndex: 0
+    explanation: "Decryption needs kms:Decrypt on the key, so a customer managed key whose key policy allows only the payments role blocks every other role, even one with SSM read access. You cannot set access-control policies on the AWS managed aws/ssm key. A String parameter is not encrypted, and path-based IAM is exactly the control that might be granted by accident. RAM sharing shares advanced parameters with other accounts, not with individual roles, and does not restrict decryption."
+    relatedCards: [aws-039-c01, aws-039-c02]
+  - id: aws-039-q05
+    kind: free
+    prompt: "Your team is choosing between Parameter Store and Secrets Manager for three items: the latest approved AMI ID, a third-party API key that never changes, and an RDS master password that must rotate every 30 days. Recommend a store for each and justify the choice, including any IAM or KMS permissions the application needs."
+    modelAnswer: "The AMI ID is plain configuration, so a standard Parameter Store String is enough and costs nothing extra. Using a label or version lets the team pin an approved image. The API key is a secret with no rotation requirement, so a Parameter Store SecureString is the cheapest encrypted option, read with WithDecryption, which needs both ssm:GetParameter and kms:Decrypt on the key. The RDS password needs automatic rotation, which Parameter Store does not offer, so it belongs in Secrets Manager with rotation every 30 days. If decryption must be limited to specific roles, use a customer managed KMS key, because the aws/ssm key cannot have access policies."
+    rubric:
+      - "AMI ID goes in a Parameter Store String (standard tier, no cost, can be versioned or labelled)"
+      - "API key goes in a Parameter Store SecureString because it needs encryption but no rotation"
+      - "RDS password goes in Secrets Manager because Parameter Store has no automatic rotation"
+      - "States that reading a SecureString needs kms:Decrypt as well as ssm:GetParameter, or that per-role decrypt control needs a customer managed key"
+    relatedCards: [aws-039-c01, aws-039-c03, aws-039-c02]

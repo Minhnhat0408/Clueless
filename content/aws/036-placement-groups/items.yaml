@@ -1,0 +1,101 @@
+cards:
+  - id: aws-036-c01
+    kind: cloze
+    front: "In EC2, a spread placement group supports a maximum of {{c1::7}} running instances per Availability Zone."
+    back: "**7 per AZ**, because each instance needs its own rack. In a 3-AZ Region that is 21 instances in one group."
+    extra: "For more instances, use several spread groups. Instances are only guaranteed to be spread within each group, not across groups."
+  - id: aws-036-c02
+    kind: cloze
+    front: "In EC2, a partition placement group supports a maximum of {{c1::7 partitions}} per Availability Zone, and the number of instances is limited only by account limits."
+    back: "**7 partitions** per AZ. Unlike spread, the cap is on partitions, not instances, so hundreds of instances are fine."
+  - id: aws-036-c03
+    kind: qa
+    front: "Why can't an EC2 cluster placement group give you multi-AZ high availability?"
+    back: "A cluster placement group is, by definition, **confined to a single Availability Zone**, so an AZ problem affects the whole group."
+    extra: "For HA plus low latency, run one cluster group per AZ and accept that traffic between AZs gets no cluster benefit."
+  - id: aws-036-c04
+    kind: qa
+    front: "You add instances to an existing EC2 cluster placement group and get an insufficient capacity error. What does AWS suggest?"
+    back: "**Stop and start all instances in the group**, then retry. Starting them may move the whole group to hardware with room for everyone."
+    extra: "Prevention: launch every instance in one request, use one instance type, and reserve capacity with an On-Demand Capacity Reservation in the cluster group."
+  - id: aws-036-c05
+    kind: qa
+    front: "In an EC2 cluster placement group with enhanced networking, how fast can a single TCP flow between two instances go, compared with outside a cluster group?"
+    back: "Up to **10 Gbps** inside the group, against **5 Gbps** outside it."
+    extra: "Traffic to the internet or over Direct Connect stays limited to 5 Gbps. Between two instances, the slower instance sets the limit."
+  - id: aws-036-c06
+    kind: qa
+    front: "Why is a partition placement group a better fit than a spread group for a 300-node HDFS cluster?"
+    back: "Partition isolates **groups of instances per rack set** with no instance cap, and it **exposes which partition each instance is in**, so HDFS can place replicas in different partitions."
+    extra: "Spread would stop at 7 instances per AZ. The unit of failure in spread is one instance, in partition it is one partition."
+  - id: aws-036-c07
+    kind: qa
+    front: "You want to move a running EC2 instance into a placement group. What must you do first?"
+    back: "**Stop the instance.** Its placement group can only be changed while it is in the `stopped` state."
+    extra: "An instance can be in only one placement group at a time, and placement groups cannot be merged."
+  - id: aws-036-c08
+    kind: qa
+    front: "Which EC2 tenancy option can never be launched into a placement group?"
+    back: "**Dedicated Hosts.** AWS lists them as not supported in any placement group."
+    extra: "Also blocked (not tenancy options): Capacity Blocks for ML, and Spot Instances set to stop or hibernate on interruption. Dedicated Instances cannot use spread groups and are limited to 2 partitions in a partition group."
+  - id: aws-036-c09
+    kind: qa
+    front: "How do you guarantee capacity for the instances in an EC2 cluster placement group?"
+    back: "Create an **On-Demand Capacity Reservation in the cluster placement group**."
+    extra: "Zonal RIs cannot reserve capacity explicitly in a placement group, and Capacity Reservations do not reserve capacity in spread or partition groups. Capacity Blocks for ML do not support placement groups."
+
+questions:
+  - id: aws-036-q01
+    kind: mcq
+    prompt: "A research team runs a tightly coupled MPI simulation on 32 instances. Nodes exchange data constantly, and job time is dominated by node-to-node latency. The team can rerun a job if an AZ has problems. Which deployment gives the BEST performance?"
+    choices:
+      - "A spread placement group across three AZs with enhanced networking enabled"
+      - "A cluster placement group in one AZ, launched in a single request with one instance type"
+      - "A partition placement group with 7 partitions in one AZ"
+      - "No placement group, with the instances split evenly over two AZs behind a Network Load Balancer"
+    answerIndex: 1
+    explanation: "A cluster placement group packs instances into one high-bisection-bandwidth network segment in one AZ, giving the lowest latency and higher per-flow throughput. Launching once with one type reduces capacity errors. A spread group puts every instance on a different rack and is capped at 7 per AZ, so 32 nodes would not even fit in three AZs, and it optimises for isolation, not latency. A partition group isolates racks for resilience, not for proximity. Spreading over two AZs adds cross-AZ latency, and a load balancer plays no part in MPI traffic."
+    relatedCards: [aws-036-c03, aws-036-c05]
+  - id: aws-036-q02
+    kind: mcq
+    prompt: "A company runs five domain controllers in one AZ. Losing two of them at the same time to a single hardware failure would cause an outage, so the company wants the strongest guarantee that no two share underlying hardware. Which solution meets this requirement?"
+    choices:
+      - "A cluster placement group"
+      - "A partition placement group with 2 partitions"
+      - "Five Dedicated Instances in a dedicated-tenancy VPC"
+      - "A spread placement group"
+    answerIndex: 3
+    explanation: "A spread placement group puts each instance on a distinct rack with its own network and power, and five instances fit within the 7-per-AZ limit. A cluster group places instances close together, which raises correlated-failure risk. A partition group with 2 partitions would put several controllers in the same partition, so one rack-set failure could take out more than one. Dedicated Instances only keep other customers off the hardware. They do not keep your own instances apart."
+    relatedCards: [aws-036-c01]
+  - id: aws-036-q03
+    kind: mcq
+    prompt: "A data platform team is deploying a 200-node Apache Kafka cluster in one AZ. Kafka must know which rack each broker is on so that replicas of a partition are never placed on the same rack. Which solution meets these requirements?"
+    choices:
+      - "Launch the brokers into a partition placement group and map each EC2 partition to a Kafka rack ID"
+      - "Launch the brokers into several spread placement groups of 7 instances each"
+      - "Launch the brokers into one cluster placement group for the lowest replication latency"
+      - "Launch the brokers on Dedicated Hosts and use host affinity to pin them"
+    answerIndex: 0
+    explanation: "A partition placement group gives each partition its own racks, allows hundreds of instances, and exposes the partition number so Kafka can use it as a rack ID. Many spread groups would need about 29 groups, and nothing tells Kafka which instances share a rack across groups. A cluster group optimises latency and gives no rack isolation or topology information. Dedicated Hosts cannot be launched into placement groups, and host affinity pins instances to hosts rather than describing rack failure domains."
+    relatedCards: [aws-036-c06, aws-036-c02]
+  - id: aws-036-q04
+    kind: mcq
+    prompt: "An HPC team launched 8 instances into a cluster placement group last month. Today, launching 8 more of the same type into that group fails with InsufficientInstanceCapacity. The team wants the new instances in the same group. What should they do?"
+    choices:
+      - "Change the placement group strategy from cluster to spread, then launch again"
+      - "Merge the existing group with a new cluster group created in another AZ"
+      - "Stop and start all instances already in the group, then retry the launch"
+      - "Launch the new instances as a burstable T3 type, which needs less capacity"
+    answerIndex: 2
+    explanation: "AWS's documented fix is to stop and start all instances in the group and retry. Starting them may move the whole group to hardware with room for all requested instances. You cannot change a group's strategy in place, and spread would end the low-latency benefit anyway. Placement groups cannot be merged, and a cluster group cannot span AZs. Burstable T instances are not supported in cluster placement groups."
+    relatedCards: [aws-036-c04, aws-036-c09]
+  - id: aws-036-q05
+    kind: free
+    prompt: "Compare spread and partition placement groups. For each one, say what the unit of failure is, what limit applies, and give one workload that fits it. Then explain why neither is a good choice for an MPI job."
+    modelAnswer: "A spread placement group puts every instance on its own rack, so the unit of failure is a single instance, and it allows at most 7 running instances per AZ. It fits a small set of critical instances such as a primary and standby database, or a few quorum nodes. A partition placement group splits instances into partitions that each own their racks, so the unit of failure is one partition. It allows up to 7 partitions per AZ with no comparable instance cap, and it exposes partition numbers to topology-aware software such as HDFS, Cassandra or Kafka. Neither suits MPI, because both deliberately place instances apart, while a tightly coupled MPI job needs the low latency and high bisection bandwidth of a cluster placement group."
+    rubric:
+      - "Spread: one instance per rack, unit of failure is one instance, limit of 7 running instances per AZ"
+      - "Partition: partitions own separate racks, unit of failure is one partition, limit of 7 partitions per AZ with instances limited only by account limits"
+      - "Gives a fitting workload for each (small critical set for spread, large topology-aware system such as HDFS, Cassandra or Kafka for partition)"
+      - "Explains that MPI needs low latency between nodes, which only a cluster placement group provides"
+    relatedCards: [aws-036-c01, aws-036-c02, aws-036-c06]

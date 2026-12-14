@@ -1,0 +1,94 @@
+cards:
+  - id: aws-030-c01
+    kind: qa
+    front: "You take nightly EBS snapshots of a volume where only a few GiB change per day. What does each snapshot after the first actually store?"
+    back: "Only the **blocks changed since the previous snapshot** (snapshots are **incremental**); unchanged blocks are referenced, not copied."
+    extra: "The first snapshot stores every written block. You pay for stored data, not for the volume's provisioned size."
+  - id: aws-030-c02
+    kind: qa
+    front: "You delete the oldest EBS snapshot in a chain. What happens to the newer snapshots that relied on its blocks?"
+    back: "Nothing breaks: EBS deletes only blocks **no other snapshot references**, so every remaining snapshot can still restore a full volume."
+    extra: "The flip side: deleting a snapshot may free little storage, because most of its blocks are still referenced."
+  - id: aws-030-c03
+    kind: qa
+    front: "An EBS volume lives in us-east-1a. How do you get its data onto a new volume in us-east-1c, and how in eu-west-1?"
+    back: "Same Region: **snapshot, then create a volume in us-east-1c** (snapshots are Regional, stored across all AZs). Other Region: **copy the snapshot** to eu-west-1 first."
+  - id: aws-030-c04
+    kind: qa
+    front: "Why is a freshly restored EBS volume slow on first reads, even though it is attached and usable?"
+    back: "Its blocks are **lazily loaded from S3** on first access (**volume initialization**), so each first read pays extra latency until every block has been pulled down."
+    extra: "Fixes: read every block yourself (dd/fio), Fast Snapshot Restore, or a Provisioned Rate for Volume Initialization (100–300 MiB/s, newer than the exam)."
+  - id: aws-030-c05
+    kind: cloze
+    front: "In EBS, Fast Snapshot Restore can be enabled on at most {{c1::5}} snapshots per Region, and it is billed per snapshot per AZ for as long as it is enabled."
+    back: "**5 per Region**. Each snapshot + AZ pair is billed by the minute (1-hour minimum); AWS's example rate is $0.75/hour, so $540 per snapshot-AZ for 30 days."
+    extra: "FSR snapshots must be 16 TiB or smaller. Copies of an FSR snapshot are not FSR-enabled automatically."
+  - id: aws-030-c06
+    kind: qa
+    front: "In EBS encryption, what does the KMS key actually encrypt, and where does the per-volume key live while the volume is attached?"
+    back: "The KMS key wraps a per-volume **data key** (AES-256). On attach, KMS decrypts the data key and the plaintext copy stays in the **Nitro host hardware's memory** while the volume is attached."
+    extra: "Because of this, disabling the KMS key doesn't stop I/O on an attached volume; the next attach fails."
+  - id: aws-030-c07
+    kind: qa
+    front: "How do you encrypt an existing unencrypted EBS volume?"
+    back: "You can't do it in place: **snapshot it, create an encrypted copy (or an encrypted volume) from the snapshot, and swap the volumes.**"
+    extra: "Encryption is one-way: you can never decrypt a volume or snapshot by copying it, and you can't change a volume's KMS key in place."
+  - id: aws-030-c08
+    kind: qa
+    front: "You turn on EBS encryption by default in a Region. What happens to the unencrypted volumes that already exist there?"
+    back: "**Nothing**: encryption by default affects only **new** volumes and snapshot copies, and it is a **per-Region** setting."
+    extra: "Once it is on, you can't opt individual new volumes out in that Region."
+  - id: aws-030-c09
+    kind: qa
+    front: "Exam answer: how do you share an EBS snapshot encrypted with the AWS managed key aws/ebs with another account?"
+    back: "**Copy it, re-encrypting with a customer managed key**, grant the other account in that key's policy, then share the copy. The aws/ebs key policy can't admit other accounts."
+    extra: "As of 2026 the docs also allow 'associated KMS keys' (attach and share an extra customer managed key without re-encrypting). Encrypted snapshots can never be made public."
+  - id: aws-030-c10
+    kind: qa
+    front: "When does moving EBS snapshots to the Snapshots Archive tier save money, and when does it backfire?"
+    back: "It saves (up to **75%**) on rarely used snapshots kept **90+ days**, such as monthly or yearly ones. It backfires on **daily** snapshots, because each archived snapshot becomes a **full** copy and early deletion is billed to 90 days."
+    extra: "Restoring to the standard tier takes up to 72 hours; an archived snapshot can't create a volume, be shared or be copied until restored."
+questions:
+  - id: aws-030-q01
+    kind: mcq
+    prompt: "A company launches 40 analytics instances at 08:00 each day from the same EBS snapshot in two AZs. Users complain that the first hour of queries is slow because disk reads are slow, then performance becomes normal. The instances must be fully performant as soon as they launch. Which solution meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Run a dd script in user data to read every block before starting the application"
+      - "Enable Fast Snapshot Restore on the snapshot in both Availability Zones"
+      - "Switch the volumes from gp3 to io2 Block Express with higher provisioned IOPS"
+      - "Copy the snapshot to the same Region each morning so that it is fresh"
+    answerIndex: 1
+    explanation: "Fast Snapshot Restore makes volumes created from that snapshot, in the enabled AZs, fully initialized at creation. A dd script works but delays readiness by the time it takes to read the whole volume, and adds scripting. More IOPS doesn't help, because the bottleneck is the first-access fetch of blocks from S3, not the volume's provisioned performance. A copy of a snapshot is still lazily loaded and is not FSR-enabled automatically."
+    relatedCards: [aws-030-c04, aws-030-c05]
+  - id: aws-030-q02
+    kind: mcq
+    prompt: "A security audit finds several unencrypted EBS data volumes attached to production instances. The company must encrypt them with a customer managed KMS key and must ensure that every future volume in the Region is encrypted. Which combination of actions meets these requirements?"
+    choices:
+      - "Modify each attached volume to set Encrypted=true with the customer managed key, then enable automatic rotation on that key"
+      - "Enable EBS encryption by default, which encrypts the existing volumes in the background"
+      - "Snapshot each volume, restore encrypted volumes from the snapshots, swap them in, and enable encryption by default"
+      - "Use AWS Backup to copy every volume into a vault encrypted with the customer managed key, enforced by an organization backup policy"
+    answerIndex: 2
+    explanation: "Existing volumes can only be encrypted through a snapshot and a new encrypted volume (or an encrypted snapshot copy), then swapped in; encryption by default covers all new volumes in the Region. A volume's encryption can't be turned on in place, and key rotation does nothing for unencrypted data. Encryption by default has no effect on existing volumes. Backing up into an encrypted vault protects the backups but leaves the attached volumes unencrypted."
+    relatedCards: [aws-030-c07, aws-030-c08]
+  - id: aws-030-q03
+    kind: mcq
+    prompt: "A team must keep a final snapshot of each decommissioned project's 2 TiB volume for 7 years for audit. The snapshots will almost never be read, and a restore taking up to 3 days is acceptable. Which option is MOST cost-effective?"
+    choices:
+      - "Keep the snapshots in the EBS Snapshot standard tier with a Recycle Bin retention rule"
+      - "Create volumes from the snapshots and keep them detached as sc1 Cold HDD volumes"
+      - "Copy the snapshots to a second Region for durability"
+      - "Move each final snapshot to the EBS Snapshots Archive tier"
+    answerIndex: 3
+    explanation: "The archive tier is up to 75% cheaper for snapshots kept 90 days or longer and rarely accessed, and a restore of up to 72 hours (back to the standard tier, only when an audit needs it) fits the requirement; an end-of-project snapshot is the documented use case. The standard tier is the most expensive way to hold it, and Recycle Bin only protects deleted snapshots. Keeping detached sc1 volumes means paying for full provisioned volumes. A cross-Region copy adds a second full copy and doubles the cost."
+    relatedCards: [aws-030-c10]
+  - id: aws-030-q04
+    kind: free
+    prompt: "A colleague says: \"Our nightly EBS snapshots are basically full disk images. We should keep only the last 3, because older ones cost as much as the volume each.\" Explain what is wrong with this reasoning, using how EBS snapshots store and delete data, and say what really drives the cost."
+    modelAnswer: "EBS snapshots are incremental: the first stores every written block, and each later one stores only the blocks changed since the previous snapshot, referencing the rest. So a nightly snapshot of a volume that changes a few GiB a day adds only a few GiB, not the volume's size. When you delete a snapshot, EBS removes only blocks no other snapshot references, so newer snapshots still restore completely, but deleting old ones may free little. The cost is driven by the amount of unique changed data across the retained chain, so the right retention is a business decision, ideally automated with DLM or AWS Backup. For long-kept, rarely used snapshots, the archive tier can cut costs further, but not for daily ones."
+    rubric:
+      - "States that snapshots are incremental: after the first, only changed blocks are stored"
+      - "Explains that billing is for stored data, not the volume size"
+      - "Explains that deleting a snapshot keeps blocks referenced by other snapshots, so newer snapshots still work and savings may be small"
+      - "Names a sensible retention mechanism (DLM/AWS Backup) or correctly limits archive tier to long-kept, rarely used snapshots"
+    relatedCards: [aws-030-c01, aws-030-c02, aws-030-c10]

@@ -1,0 +1,103 @@
+cards:
+  - id: aws-031-c01
+    kind: qa
+    front: "With Systems Manager Session Manager, why does the instance's security group need no inbound rule?"
+    back: "The **SSM Agent dials out** over HTTPS 443 to the Systems Manager endpoints, and your shell rides that **outbound** channel, so nothing has to be allowed in."
+    extra: "Requirements: SSM Agent, an instance role with Systems Manager permissions (e.g. AmazonSSMManagedInstanceCore), and a path to ssm, ssmmessages and ec2messages (NAT or interface VPC endpoints)."
+  - id: aws-031-c02
+    kind: qa
+    front: "A private subnet has no NAT gateway and no internet route. What must you add so Session Manager works there?"
+    back: "**Interface VPC endpoints** for **ssm**, **ssmmessages** and **ec2messages**, so the agent can reach Systems Manager privately."
+  - id: aws-031-c03
+    kind: qa
+    front: "How does EC2 Instance Connect avoid long-lived SSH keys?"
+    back: "An **IAM-authorised API call pushes a temporary public key** into the instance metadata, where it stays for **60 seconds**; sshd checks it during that window."
+    extra: "Plain Instance Connect still needs a network path (e.g. a public IP). For instances with no public IP, use EC2 Instance Connect Endpoint."
+  - id: aws-031-c04
+    kind: qa
+    front: "When would you pick EC2 Instance Connect Endpoint over Session Manager?"
+    back: "When admins must use real **SSH or RDP** to instances with **no public IP** and no bastion: the endpoint opens a **private tunnel inside the VPC**, controlled by IAM."
+    extra: "The instance's security group must allow SSH/RDP from the endpoint. Session Manager instead needs no inbound rule but needs the SSM Agent and a role."
+  - id: aws-031-c05
+    kind: qa
+    front: "You stop an EC2 instance, change its user data script and start it again. Does the new script run?"
+    back: "**No, not by default**: user data runs only at the **first boot**, unless you configure it to run on every boot."
+    extra: "You can only modify user data while the instance is stopped. Debug output on Linux: /var/log/cloud-init-output.log."
+  - id: aws-031-c06
+    kind: cloze
+    front: "EC2 user data is limited to {{c1::16 KB}} in raw form, before base64 encoding."
+    back: "**16 KB raw, before base64.** The console and CLI do the base64 encoding for you."
+  - id: aws-031-c07
+    kind: qa
+    front: "Why is user data a bad place for a database password?"
+    back: "Anything on the instance can read it back from **IMDS at /latest/user-data**, unencrypted. Use an **instance role** plus Secrets Manager or Parameter Store."
+    extra: "User data also runs as root and is not copied into an AMI made from the instance."
+  - id: aws-031-c08
+    kind: qa
+    front: "An attacker exploits an SSRF bug in a web app on EC2. Why is IMDSv1 dangerous here?"
+    back: "A plain **GET** to `169.254.169.254/latest/meta-data/iam/security-credentials/<role>` returns the **role's temporary credentials**, so the attacker can make the app fetch and leak them."
+  - id: aws-031-c09
+    kind: qa
+    front: "What makes IMDSv2 resist SSRF?"
+    back: "Every request needs a **session token** obtained with a **PUT** plus a custom header. Simple SSRF can't send that, **PUTs with X-Forwarded-For are rejected**, and the token response's **hop limit (default 1)** keeps it on the instance."
+    extra: "Token TTL is at most 6 hours (21,600 s). Use hop limit 2 for containers on EC2."
+  - id: aws-031-c10
+    kind: qa
+    front: "As of 2026, how can an account make sure no new instance in a Region can launch with IMDSv1 allowed?"
+    back: "Set the account-level default to **HttpTokens=required** with **IMDSv2 enforcement (HttpTokensEnforced=enabled)**: any launch that would allow IMDSv1 then **fails**."
+    extra: "Exam-era alternative that still works: an IAM/SCP condition on ec2:MetadataHttpTokens that denies RunInstances unless it is 'required'. Precedence: launch parameters > account default > AMI setting."
+questions:
+  - id: aws-031-q01
+    kind: mcq
+    prompt: "A company runs EC2 instances in private subnets with no NAT gateway. Security policy forbids inbound ports, bastion hosts and SSH keys, and requires every administrative session to be authorised through IAM and logged. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Deploy a hardened bastion host in a public subnet and log SSH sessions with CloudWatch Logs"
+      - "Use EC2 Instance Connect with the console's browser-based client"
+      - "Use Session Manager with an instance role and interface VPC endpoints for ssm, ssmmessages and ec2messages"
+      - "Create a Site-to-Site VPN to the VPC and allow SSH only from the corporate network range, with keys stored in Secrets Manager"
+    answerIndex: 2
+    explanation: "Session Manager needs no inbound ports or keys, uses IAM for access, can log sessions, and works without internet access through the three interface endpoints. A bastion host violates the no-bastion rule and still needs keys and inbound 22. Plain EC2 Instance Connect needs a network path such as a public IP plus inbound 22, which private instances don't have. A VPN with SSH still opens port 22 and relies on SSH keys."
+    relatedCards: [aws-031-c01, aws-031-c02]
+  - id: aws-031-q02
+    kind: mcq
+    prompt: "A penetration test shows that an SSRF flaw in a web application on EC2 lets an attacker retrieve the instance role's credentials from the instance metadata. The application uses a current AWS SDK. Which change MOST directly mitigates this?"
+    choices:
+      - "Add a security group rule that denies outbound traffic to 169.254.169.254"
+      - "Require IMDSv2 on the instances by setting HttpTokens to required"
+      - "Move the role's permissions into access keys stored in the user data"
+      - "Rotate the instance role's credentials every hour with a Lambda function"
+    answerIndex: 1
+    explanation: "With IMDSv2 required, metadata requests need a token obtained by a PUT with a custom header, which a typical SSRF can't send, and current SDKs support it. Security groups only have allow rules, so you can't write a deny rule. Access keys in user data are long-lived and readable through IMDS, making things worse. Role credentials are already temporary and rotated by AWS; rotating them faster doesn't stop the attacker reading the current set."
+    relatedCards: [aws-031-c08, aws-031-c09]
+  - id: aws-031-q03
+    kind: mcq
+    prompt: "A launch template's user data script contains a database password and writes it into the application's config file at boot. A security review notes that the web application on the same instances has a known SSRF weakness. The team wants the password out of the launch configuration with the LEAST operational overhead. Which solution meets these requirements?"
+    choices:
+      - "Base64-encode the password in the user data so that it is not stored as plain text"
+      - "Store it as a SecureString parameter and read it at boot using the instance role"
+      - "Encrypt the root EBS volume with a customer managed KMS key"
+      - "Pass the password as an EC2 instance tag and read the tag at boot with the instance role"
+    answerIndex: 1
+    explanation: "User data is readable by anything on the instance at **/latest/user-data** in IMDS, so an SSRF bug can leak it. Storing the password as a **Parameter Store SecureString** (or in Secrets Manager) and fetching it with the **instance role** keeps it out of user data and gates it by IAM. Base64 is an encoding, not encryption: EC2 already base64-encodes user data, and IMDS returns it decoded. Encrypting the EBS volume protects data at rest, not the user data that IMDS serves. Tags are plain metadata, readable through the EC2 API and optionally through IMDS, so they are no safer than user data."
+    relatedCards: [aws-031-c07]
+  - id: aws-031-q04
+    kind: mcq
+    prompt: "Administrators need RDP access to Windows instances in a private subnet. The instances have no public IP, the company will not run a bastion host, and access must be granted through IAM. Which solution meets these requirements?"
+    choices:
+      - "EC2 Instance Connect with an ED25519 key pair pushed for each session"
+      - "An Elastic IP on each instance with RDP allowed from the office IP range"
+      - "A NAT gateway in a public subnet with an inbound port-forward rule for 3389"
+      - "An EC2 Instance Connect Endpoint in the VPC"
+    answerIndex: 3
+    explanation: "An EC2 Instance Connect Endpoint opens an IAM-authorised private tunnel to instances without public IPs and supports RDP; the instances' security group only has to allow RDP from the endpoint. Plain EC2 Instance Connect is SSH-based and ED25519 keys aren't supported on Windows. Elastic IPs give the instances public addresses, which the design avoids. A NAT gateway only handles outbound connections and can't forward inbound ports."
+    relatedCards: [aws-031-c04]
+  - id: aws-031-q05
+    kind: free
+    prompt: "Explain how an instance's IAM role credentials reach the AWS SDK on an EC2 instance, why that path is a target for SSRF attacks, and how IMDSv2 (including the hop limit) reduces the risk."
+    modelAnswer: "EC2 publishes the role's temporary credentials through the Instance Metadata Service at 169.254.169.254, under iam/security-credentials/<role>, and the SDK fetches them from there automatically. Because IMDS is reachable from any process on the instance, an app with an SSRF bug can be tricked into requesting that URL and returning the credentials to the attacker; with IMDSv1 a plain GET is enough. IMDSv2 requires a session token obtained with a PUT request carrying a TTL header, and every metadata GET must carry that token, which typical SSRF primitives can't produce; PUTs with an X-Forwarded-For header are rejected. The token response has a hop limit, 1 by default, so it can't travel beyond the instance (2 is used for containers). Requiring IMDSv2 via HttpTokens=required, and enforcing it with account defaults or SCP conditions, closes the gap fleet-wide."
+    rubric:
+      - "States that role credentials are served by IMDS at 169.254.169.254 and the SDK reads them from there"
+      - "Explains SSRF: the app can be made to request the metadata URL, and IMDSv1 answers a plain GET"
+      - "Explains the IMDSv2 token flow (PUT for a token, token header on GETs) and why SSRF usually can't do it"
+      - "Explains the hop limit (default 1, 2 for containers) or how to enforce IMDSv2 across the fleet"
+    relatedCards: [aws-031-c08, aws-031-c09, aws-031-c10]

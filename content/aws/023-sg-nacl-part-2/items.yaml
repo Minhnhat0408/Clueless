@@ -1,0 +1,87 @@
+cards:
+  - id: aws-023-c01
+    kind: qa
+    front: "A network ACL has rule 100 ALLOW TCP 80 from 0.0.0.0/0 and rule 110 DENY TCP 80 from 198.51.100.7/32. Is 198.51.100.7 blocked?"
+    back: "**No.** NACL rules are evaluated **lowest number first and the first match wins**, so rule 100 allows it and rule 110 never runs. The deny needs a lower number (e.g. 90)."
+  - id: aws-023-c02
+    kind: qa
+    front: "What is the behavioural difference between a VPC's default network ACL and a newly created custom network ACL?"
+    back: "The **default NACL allows all** inbound and outbound traffic; a **custom NACL denies all** (only the `*` rule) until you add rules."
+    extra: "Both end with the `*` catch-all DENY, which can't be modified or deleted."
+  - id: aws-023-c03
+    kind: qa
+    front: "Two EC2 instances are in the same subnet. Does that subnet's network ACL filter the traffic between them?"
+    back: "**No.** NACL rules are evaluated when traffic **enters or leaves the subnet**, not as it is routed within it. Use **security groups** to separate instances in one subnet."
+  - id: aws-023-c04
+    kind: qa
+    front: "A web server behind a custom NACL receives requests on 443, but clients time out. The inbound rules look correct. What is the classic missing rule?"
+    back: "An **outbound allow for the clients' ephemeral ports** (e.g. 1024–65535). NACLs are **stateless**, so replies need their own rule."
+  - id: aws-023-c05
+    kind: cloze
+    front: "Per AWS, many Linux kernels including Amazon Linux use ephemeral ports {{c1::32768–61000}}, while Windows Server 2008 and later use 49152–65535."
+    back: "**32768–61000** for Linux. ELB, NAT gateways and Lambda use 1024–65535, which is why AWS suggests opening 1024–65535 in practice."
+  - id: aws-023-c06
+    kind: qa
+    front: "An instance in a subnet with a custom NACL runs `yum update` over HTTPS. In which NACL direction must the ephemeral port range be opened?"
+    back: "**Inbound.** The instance is the **client**, so replies come back to its own ephemeral ports; a server would need the range **outbound** instead."
+  - id: aws-023-c07
+    kind: qa
+    front: "Can a network ACL rule use a security group ID as its source?"
+    back: "**No.** NACL rules take **CIDR ranges only**; security groups can use CIDRs, prefix lists or SG IDs."
+  - id: aws-023-c08
+    kind: qa
+    front: "According to AWS, what role should network ACLs play next to security groups?"
+    back: "Security groups are the **primary** control; NACLs are a **secondary, coarse-grained** control, for example to deny specific traffic or as **subnet guard rails** if an instance is launched without the right SG."
+  - id: aws-023-c09
+    kind: cloze
+    front: "By default an AWS network ACL can hold {{c1::20}} inbound and 20 outbound rules."
+    back: "**20 per direction**, adjustable up to 40 inbound and 40 outbound; AWS warns network performance might be affected. Rule numbers run 1–32766."
+  - id: aws-023-c10
+    kind: qa
+    front: "Can a network ACL or security group block an instance's DNS queries to the Amazon-provided resolver?"
+    back: "**No.** Traffic to the Route 53 Resolver (VPC + 2) bypasses both; use **Route 53 Resolver DNS Firewall**."
+    extra: "Same for instance metadata (IMDS): control it with instance metadata options instead."
+questions:
+  - id: aws-023-q01
+    kind: mcq
+    prompt: "A public web application is being scraped by a single IP address range, 203.0.113.0/24. The company wants to block this range from reaching any instance in the web subnets while still allowing all other internet users. The web subnets' network ACL has rule 100 allowing inbound 443 from 0.0.0.0/0. Which solution meets the requirement?"
+    choices:
+      - "Add a deny rule for 203.0.113.0/24 to the web instances' security group"
+      - "Add a network ACL inbound rule 200 that denies 203.0.113.0/24"
+      - "Add a network ACL inbound rule 50 that denies 203.0.113.0/24"
+      - "Remove the 0.0.0.0/0 rule from the security group and allow every other range individually"
+    answerIndex: 2
+    explanation: "NACLs evaluate the **lowest-numbered rule first** and stop at the first match, so the **deny must be numbered below** the broad allow. A deny at 200 is never reached because rule 100 matches first. Security groups have no deny rules. Allow-listing every other range is impractical and would quickly exceed the 60-rule SG quota."
+    relatedCards: [aws-023-c01, aws-023-c08]
+  - id: aws-023-q02
+    kind: mcq
+    prompt: "A team associates a new custom network ACL with an application subnet. They add an inbound rule allowing TCP 8080 from the load balancer subnets and an outbound rule allowing TCP 8080 to the same subnets. The load balancer now marks every target unhealthy. What is the MOST likely fix?"
+    choices:
+      - "Add an outbound rule allowing TCP 1024-65535 to the load balancer subnets"
+      - "Add an inbound rule allowing TCP 1024-65535 from the load balancer subnets"
+      - "Change the targets' security group to reference the load balancer's security group"
+      - "Associate the default network ACL with the load balancer subnets"
+    answerIndex: 0
+    explanation: "The NACL is stateless: the targets' replies go **to the load balancer's ephemeral ports (1024–65535)**, so an **outbound** rule for that range is needed; the outbound 8080 rule doesn't match replies. Opening the range inbound helps only when the targets act as clients. The security group is stateful and isn't the issue. The load balancer subnets' NACL isn't what is dropping replies leaving the application subnet."
+    relatedCards: [aws-023-c04, aws-023-c06, aws-023-c05]
+  - id: aws-023-q03
+    kind: mcq
+    prompt: "A compliance rule says that application servers and a reporting server, which run in the same subnet, must not be able to communicate with each other. Which control enforces this with the LEAST effort?"
+    choices:
+      - "A network ACL deny rule between the two servers' private IP addresses"
+      - "A separate route table associated with the reporting server's network interface"
+      - "Security groups whose rules do not allow traffic between the two groups"
+      - "A VPC Flow Logs alarm that triggers when the servers communicate"
+    answerIndex: 2
+    explanation: "**Security groups** filter at each network interface, including traffic within one subnet, so simply not allowing the other group isolates them. A NACL only evaluates traffic entering or leaving the subnet, so it never sees this traffic. Route tables are per subnet, not per interface, and the local route can't be removed. Flow Logs only record traffic; they don't block it."
+    relatedCards: [aws-023-c03]
+  - id: aws-023-q04
+    kind: free
+    prompt: "A colleague says: 'Security groups are enough, NACLs are legacy.' Argue when a network ACL adds real value, and explain the operational cost of using a custom NACL compared with security groups."
+    modelAnswer: "AWS recommends security groups as the primary control, but a NACL adds value where SGs can't help: it has deny rules, so it can block a specific IP or range; it applies to a whole subnet, so it is a guard rail if someone launches an instance with a too-open security group; and a NACL deny breaks existing connections immediately, which an SG rule change does not for tracked flows. The cost is that NACLs are stateless: every rule needs a matching return rule for ephemeral ports (1024–65535 to cover ELB, NAT gateway, Lambda and most OSes), in the correct direction depending on whether the subnet acts as client or server. Rules are also ordered, first match wins, so a deny must be numbered below the allow it overrides, and the default quota is only 20 rules per direction. Getting either wrong silently drops traffic."
+    rubric:
+      - "Names a capability only NACLs have: deny rules or blocking specific IPs"
+      - "Mentions subnet-wide guard rail or immediately cutting existing connections"
+      - "Explains the stateless cost: explicit ephemeral-port return rules in the correct direction"
+      - "Mentions rule ordering (lowest number first, first match wins) or the small rule quota as an operational risk"
+    relatedCards: [aws-023-c08, aws-023-c04, aws-023-c01]

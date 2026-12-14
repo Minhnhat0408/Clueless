@@ -1,0 +1,104 @@
+cards:
+  - id: aws-037-c01
+    kind: qa
+    front: "A CloudFormation stack launches an EC2 instance whose user data script fails halfway. With no CreationPolicy, what status does the instance resource reach, and why?"
+    back: "**CREATE_COMPLETE.** CloudFormation only knows that EC2 created the instance. Nothing inside the instance reports the script's result."
+    extra: "Fix: add a CreationPolicy and call cfn-signal after the install, so a failure rolls the stack back."
+  - id: aws-037-c02
+    kind: qa
+    front: "In CloudFormation, how does `cfn-init` differ from writing the same setup as plain user data commands?"
+    back: "`cfn-init` applies a **declared desired state** (packages, files, services) from the resource's `AWS::CloudFormation::Init` metadata, instead of running a one-off list of commands."
+    extra: "Declared state can be re-applied safely, which is what lets cfn-hup push metadata changes to running instances."
+  - id: aws-037-c03
+    kind: qa
+    front: "Amazon Linux AMIs ship with the CloudFormation helper scripts in `/opt/aws/bin`. Do they run automatically at boot?"
+    back: "**No.** They are installed but never run on their own. You call `cfn-init` and `cfn-signal` from the instance's **user data**."
+    extra: "They are not preinstalled on optimised AMIs such as the ECS-optimised image. AWS examples run `yum install -y aws-cfn-bootstrap` first to get the latest version."
+  - id: aws-037-c04
+    kind: cloze
+    front: "In a CloudFormation CreationPolicy, the ResourceSignal Timeout defaults to {{c1::5 minutes (PT5M)}} and can be at most 12 hours."
+    back: "**PT5M.** A timeout that is too short rolls the stack back even if the install was only slow."
+    extra: "Count defaults to 1. The timer starts after CloudFormation stabilises the resource."
+  - id: aws-037-c05
+    kind: qa
+    front: "In CloudFormation, what does `cfn-signal -e $?` send, and what happens if it reports failure?"
+    back: "It sends **SUCCESS if the previous command exited 0, otherwise FAILURE**. A failure signal fails the resource and **rolls the stack back**."
+  - id: aws-037-c06
+    kind: qa
+    front: "You change the `AWS::CloudFormation::Init` metadata of a running instance and update the stack. Nothing changes on the instance. What is missing?"
+    back: "The **`cfn-hup`** daemon. It watches the metadata (every 15 minutes by default) and re-runs `cfn-init` when it changes."
+  - id: aws-037-c07
+    kind: qa
+    front: "In CloudFormation, a CreationPolicy on an Auto Scaling group waits for signals when the group is created. What do you use to wait for signals during a rolling replacement of its instances?"
+    back: "An **UpdatePolicy** with `AutoScalingRollingUpdate` and **`WaitOnResourceSignals: true`**. A CreationPolicy applies only at creation."
+  - id: aws-037-c08
+    kind: qa
+    front: "For an EC2 instance in CloudFormation, why does AWS recommend a CreationPolicy over a WaitCondition with a WaitConditionHandle?"
+    back: "The **CreationPolicy sits on the instance itself** and receives `cfn-signal` through the CloudFormation API. A WaitCondition is a separate resource signalled through a **presigned S3 URL**, which adds pieces to wire up."
+    extra: "WaitConditions remain useful for signals from outside the stack. Both cap the timeout at 12 hours (43,200 seconds)."
+  - id: aws-037-c09
+    kind: qa
+    front: "In `AWS::CloudFormation::Init`, `cfn-init` always installs packages before it runs commands. How do you make a command run before a package install?"
+    back: "Split the work into **several config keys** and order them with a **configSet**, then run `cfn-init -c <configSet>`."
+    extra: "The fixed order within one config key is packages, groups, users, sources, files, commands, services. Commands run alphabetically by name."
+  - id: aws-037-c10
+    kind: qa
+    front: "An instance in a private subnet with no NAT gateway runs cfn-init and cfn-signal, but the stack always times out. Credentials are not the problem. What is?"
+    back: "The instance **cannot reach the CloudFormation endpoint**, so it can neither fetch metadata nor signal. Add a NAT gateway or a **CloudFormation interface VPC endpoint**."
+    extra: "By default the helper scripts need no credentials: CloudFormation checks that the instance belongs to the stack."
+
+questions:
+  - id: aws-037-q01
+    kind: mcq
+    prompt: "A CloudFormation stack creates an EC2 instance, then a Route 53 record that points to it. The instance's user data installs and starts an application. Sometimes the install fails, but the stack still completes and the DNS record points to a broken server. Which change ensures the stack rolls back when the install fails?"
+    choices:
+      - "Add a DependsOn attribute so the Route 53 record waits for the instance"
+      - "Enable termination protection on the stack and the instance"
+      - "Add a CreationPolicy to the instance and call cfn-signal with the install's exit code"
+      - "Move the install commands into a Lambda-backed custom resource that runs after the instance"
+    answerIndex: 2
+    explanation: "A CreationPolicy keeps the instance in CREATE_IN_PROGRESS until cfn-signal reports success. A non-zero exit code sends FAILURE, which fails the resource and rolls the stack back. DependsOn only orders resource creation, and the instance is already complete when EC2 reports it created. Termination protection prevents deletion, not bad deployments. A custom resource running outside the instance cannot install software inside the OS and adds code to maintain."
+    relatedCards: [aws-037-c01, aws-037-c05]
+  - id: aws-037-q02
+    kind: mcq
+    prompt: "An operations team manages a fleet of web servers created by CloudFormation. They often change configuration files in the template's `AWS::CloudFormation::Init` metadata and want running instances to pick up the changes after each stack update, without replacing the instances. What should they do?"
+    choices:
+      - "Run the cfn-hup daemon on each instance, configured to re-run cfn-init when the metadata changes"
+      - "Change the instance user data on every update so the script runs again"
+      - "Add an UpdatePolicy with WaitOnResourceSignals set to true to each instance resource in the template"
+      - "Add a CreationPolicy with a longer timeout"
+    answerIndex: 0
+    explanation: "cfn-hup polls the resource metadata and runs a hook, typically cfn-init, when it changes, so declared state is re-applied in place. User data runs only at first boot by default, and changing it on a running instance needs a stop and start. UpdatePolicy with WaitOnResourceSignals controls Auto Scaling group rolling updates, which replace instances. A CreationPolicy only acts when the resource is first created."
+    relatedCards: [aws-037-c06, aws-037-c02]
+  - id: aws-037-q03
+    kind: mcq
+    prompt: "A template creates an Auto Scaling group with a desired capacity of 4 behind a load balancer. The stack must not report CREATE_COMPLETE until at least 3 of the 4 instances have finished bootstrapping successfully. Which configuration meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "A WaitCondition with a Count of 3 and a WaitConditionHandle URL passed to every instance in user data"
+      - "A CloudWatch alarm on the target group's HealthyHostCount, checked manually after creation"
+      - "A CreationPolicy on the ASG with MinSuccessfulInstancesPercent 75, with each instance running cfn-signal"
+      - "An UpdatePolicy on the ASG with WaitOnResourceSignals set to true and MinInstancesInService set to 3"
+    answerIndex: 2
+    explanation: "A CreationPolicy on the Auto Scaling group with MinSuccessfulInstancesPercent of 75 needs 3 of 4 success signals, and each instance signals with cfn-signal. This is the pattern AWS recommends for EC2 and Auto Scaling. A WaitCondition can work but adds a separate resource and a presigned URL to wire up, which AWS does not recommend for this case. A manual alarm check does not hold the stack. An UpdatePolicy applies only to updates, not to the group's creation."
+    relatedCards: [aws-037-c07, aws-037-c08]
+  - id: aws-037-q04
+    kind: mcq
+    prompt: "A stack creates an instance in a private subnet that has no internet access. The instance has a CreationPolicy and runs cfn-init and cfn-signal in user data. The resource always fails after the timeout, although the same template works in a public subnet. What is the MOST likely fix?"
+    choices:
+      - "Attach an instance role with cloudformation:SignalResource to the instance"
+      - "Raise the CreationPolicy Timeout to the 12-hour maximum"
+      - "Use a WaitCondition instead, so the signal goes to Amazon S3 rather than CloudFormation"
+      - "Add an interface VPC endpoint for CloudFormation to the VPC"
+    answerIndex: 3
+    explanation: "The helper scripts must reach the CloudFormation endpoint to fetch metadata and send the signal. In a private subnet without a NAT gateway, an interface VPC endpoint provides that path. The scripts work without credentials by default, so a role does not fix a network problem. A longer timeout only delays the same failure. A WaitCondition's presigned URL is also unreachable from a subnet with no internet path unless you add an S3 gateway endpoint, and AWS recommends CreationPolicy for EC2 anyway."
+    relatedCards: [aws-037-c10]
+  - id: aws-037-q05
+    kind: free
+    prompt: "Explain, step by step, what happens between CloudFormation launching an EC2 instance that has a CreationPolicy and the stack either continuing or rolling back. Include where cfn-init gets its instructions and what makes the stack roll back."
+    modelAnswer: "CloudFormation launches the instance but keeps the resource in CREATE_IN_PROGRESS because of the CreationPolicy. At first boot, the user data calls cfn-init, which fetches the AWS::CloudFormation::Init metadata for that resource from CloudFormation and applies it: packages, files, services and so on, in a fixed order. User data then runs cfn-signal with cfn-init's exit code, so a zero exit sends SUCCESS and anything else sends FAILURE. If CloudFormation receives Count success signals before the Timeout (default 5 minutes, maximum 12 hours), the resource becomes CREATE_COMPLETE and the stack continues. A failure signal, or no signal before the timeout, fails the resource and rolls the stack back."
+    rubric:
+      - "States that the CreationPolicy holds the resource in CREATE_IN_PROGRESS until it receives signals"
+      - "States that user data runs cfn-init, which reads the AWS::CloudFormation::Init metadata from CloudFormation and applies it"
+      - "States that cfn-signal sends SUCCESS or FAILURE based on the exit code"
+      - "States that a failure signal or a timeout fails the resource and rolls back the stack, while Count successes within Timeout complete it"
+    relatedCards: [aws-037-c01, aws-037-c04, aws-037-c05]

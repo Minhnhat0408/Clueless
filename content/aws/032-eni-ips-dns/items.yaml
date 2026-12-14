@@ -1,0 +1,91 @@
+cards:
+  - id: aws-032-c01
+    kind: qa
+    front: "In EC2, why can't you move an instance to a different subnet by swapping its network interface?"
+    back: "The **primary network interface (device index 0) can't be detached**, and it fixes the instance's primary subnet for life."
+    extra: "To change subnets, launch a new instance (e.g. from an AMI) in the target subnet."
+  - id: aws-032-c02
+    kind: qa
+    front: "Can you attach an ENI from us-east-1b to an instance in us-east-1a? What about an ENI from another VPC?"
+    back: "**Not across AZs**: an ENI only attaches to instances in **its own AZ**. A **different VPC you own** is allowed, as long as the AZ matches (multi-homed instance)."
+  - id: aws-032-c03
+    kind: qa
+    front: "A licensed application is bound to a MAC address. How do you keep the licence valid when you replace the EC2 instance?"
+    back: "Put the licence on a **secondary ENI**: the **MAC address belongs to the ENI**, so detaching it and attaching it to the replacement (same AZ) keeps the MAC, IPs and security groups."
+  - id: aws-032-c04
+    kind: qa
+    front: "Can attaching a second ENI to an EC2 instance double its network bandwidth?"
+    back: "**No.** AWS doesn't support NIC teaming for more bandwidth: choose a **larger or network-optimised instance type** instead."
+    extra: "Nuance as of 2026: on instance types with multiple network cards, ENIs attached to different network cards can raise total bandwidth; on the exam the answer is still no. Two ENIs in the same subnet can also cause asymmetric routing; AWS suggests a secondary private IP on the primary ENI instead."
+  - id: aws-032-c05
+    kind: qa
+    front: "What happens to an EC2 instance's auto-assigned public IPv4 address when you stop and start it?"
+    back: "It is **released to Amazon's pool and a new one is assigned** on start; the old address can never be recovered. The **private IPv4 is kept**."
+    extra: "The auto public IP is also released when you associate an Elastic IP. Only terminate releases the private IP."
+  - id: aws-032-c06
+    kind: qa
+    front: "You terminate an EC2 instance that has an Elastic IP. What happens to the EIP, and to your bill?"
+    back: "The EIP is **disassociated but stays allocated to your account**, and it **keeps being billed** until you **release** it."
+  - id: aws-032-c07
+    kind: qa
+    front: "A running EC2 instance has an auto-assigned public IPv4 address. You associate an Elastic IP with it. What happens to the old address, and does the swap lower the public IPv4 bill?"
+    back: "The auto-assigned address is **released** to Amazon's pool and the EIP takes its place, so the instance still holds **one billed public IPv4**: the swap saves nothing."
+    extra: "An EIP buys a stable, remappable address, not a discount. To cut the IPv4 bill, remove public addresses: load balancer in front of private instances, NAT for outbound, EC2 Instance Connect Endpoint for admin, or IPv6."
+  - id: aws-032-c08
+    kind: qa
+    front: "Inside a VPC, what does an instance's public DNS hostname (ec2-x-x-x-x...amazonaws.com) resolve to?"
+    back: "The **private IPv4 address** (split-horizon DNS). From outside the VPC it resolves to the public IP or Elastic IP."
+    extra: "So instances that call each other by public DNS name stay on private addresses."
+  - id: aws-032-c09
+    kind: cloze
+    front: "EC2 instances with a public IPv4 get public DNS hostnames only if the VPC has both {{c1::enableDnsHostnames}} and enableDnsSupport turned on."
+    back: "**enableDnsHostnames** (with enableDnsSupport). Private DNS hostnames are always assigned; the default VPC has both attributes on, a new custom VPC has enableDnsHostnames off."
+  - id: aws-032-c10
+    kind: qa
+    front: "When would you choose an Elastic Fabric Adapter over plain ENA enhanced networking?"
+    back: "For **tightly coupled HPC (MPI) or distributed ML training (NCCL)**: EFA adds **OS-bypass**, so those libraries skip the kernel TCP/IP stack for lower, steadier latency."
+    extra: "EFA traffic can't cross AZs or VPCs and isn't routable; pair it with a cluster placement group. ENA (up to 100 Gbps) is standard on all Nitro instances."
+questions:
+  - id: aws-032-q01
+    kind: mcq
+    prompt: "A legacy application on a single EC2 instance is accessed by internal clients at a hard-coded private IP address. Its licence is tied to the network card's MAC address. The team wants to fail over to a pre-built standby instance in the same Availability Zone with no client changes. What should a solutions architect do?"
+    choices:
+      - "Run the application on a secondary ENI and move that ENI to the standby instance on failure"
+      - "Assign an Elastic IP to the instance and remap it to the standby instance on failure"
+      - "Create a Route 53 private hosted zone record for the application and update it to point at the standby's IP on failure"
+      - "Detach the primary network interface and attach it to the standby instance on failure"
+    answerIndex: 0
+    explanation: "A secondary ENI carries its private IP and MAC address, so moving it to the standby in the same AZ keeps both the hard-coded IP and the licence. An Elastic IP is a public address and doesn't preserve the private IP or the MAC. A DNS record doesn't help clients that use a hard-coded IP, and it changes the MAC. The primary network interface can't be detached."
+    relatedCards: [aws-032-c03, aws-032-c01]
+  - id: aws-032-q02
+    kind: mcq
+    prompt: "A company runs 40 web servers in public subnets, each with an auto-assigned public IPv4 address, behind no load balancer. The finance team notices a growing charge for public IPv4 addresses. The site must stay reachable on the internet. Which change is MOST cost-effective while keeping the servers manageable?"
+    choices:
+      - "Replace each auto-assigned address with an Elastic IP, because Elastic IPs attached to running instances are not charged"
+      - "Move the servers into private subnets behind an ALB and administer them through EC2 Instance Connect Endpoint"
+      - "Disable the auto-assign public IPv4 setting but keep the servers in public subnets with no load balancer"
+      - "Enable enhanced networking on the servers to reduce the per-address charge"
+    answerIndex: 1
+    explanation: "Putting the servers behind an ALB in private subnets removes 40 public addresses (only the load balancer's remain), and EC2 Instance Connect Endpoint gives admin access without public IPs. Since February 2024 every public IPv4 address is charged, including attached Elastic IPs, so swapping to EIPs saves nothing. Removing public IPs without a load balancer makes the site unreachable. Enhanced networking affects performance, not IP charges."
+    relatedCards: [aws-032-c07]
+  - id: aws-032-q03
+    kind: mcq
+    prompt: "A research group runs a tightly coupled computational fluid dynamics simulation using MPI across 64 instances. The instances already run in a cluster placement group in one AZ, with ENA enhanced networking. Profiling shows MPI message latency is still the bottleneck. Which change will MOST reduce inter-node latency?"
+    choices:
+      - "Attach a second ENA network interface to each instance in the same subnet"
+      - "Add an Elastic Fabric Adapter to each instance for the MPI traffic"
+      - "Move the instances into a spread placement group so each one sits on a distinct rack"
+      - "Enable jumbo frames with an MTU of 9001 on every ENA interface"
+    answerIndex: 1
+    explanation: "**EFA** adds an **OS-bypass** path: MPI reaches the network hardware through Libfabric instead of the kernel TCP/IP stack, which is what cuts per-message latency once placement is already optimal. A second ENI doesn't add bandwidth (no NIC teaming) and does nothing for latency. A spread placement group puts instances on separate racks, which adds distance and latency. Jumbo frames help bulk throughput per packet, but MPI messages still pay the kernel networking cost."
+    relatedCards: [aws-032-c10, aws-032-c04]
+  - id: aws-032-q04
+    kind: free
+    prompt: "An engineer says: \"Our app server's IP keeps changing, so we'll give every instance an Elastic IP.\" Explain which IP actually changes and when, what an Elastic IP is really for, and what you would recommend instead for a fleet of web servers."
+    modelAnswer: "The private IPv4 of an instance stays with its network interface across stop/start and is released only on terminate; what changes is the auto-assigned public IPv4, which is borrowed from Amazon's pool and released on every stop or hibernate, with a new one assigned on start. An Elastic IP is a static public IPv4 owned by the account in one Region; its intended use is remapping to a healthy instance to mask a failure, and AWS recommends DNS names for most other needs. Every public IPv4, including attached Elastic IPs, is billed since February 2024, so giving every instance an EIP adds cost and still ties clients to individual servers. For a fleet, put the servers in private subnets behind a load balancer and point a DNS name at it, so instances can come and go without any client seeing an address change."
+    rubric:
+      - "Distinguishes the auto-assigned public IP (changes on stop/start) from the private IP (kept until terminate)"
+      - "Describes an Elastic IP as a static, account-owned, Regional public IPv4 meant mainly for remapping on failure"
+      - "Notes that all public IPv4 addresses, including attached EIPs, are charged"
+      - "Recommends a load balancer and/or DNS name in front of the fleet (with private instances) instead of per-instance EIPs"
+    relatedCards: [aws-032-c05, aws-032-c06, aws-032-c07]

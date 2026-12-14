@@ -1,0 +1,142 @@
+cards:
+  - id: aws-026-c01
+    kind: qa
+    front: "In AWS Nitro, what work moves off the hypervisor onto dedicated Nitro cards, and what is the hypervisor left doing?"
+    back: "**Networking, EBS access, local NVMe storage, monitoring and security** move to Nitro cards. The lightweight **Nitro hypervisor only allocates CPU and memory**."
+    extra: "AWS says this gives performance indistinguishable from bare metal for most workloads. A Nitro security chip sits on the motherboard."
+  - id: aws-026-c02
+    kind: qa
+    front: "Once CPUs had hardware virtualization support, what was still slow in a virtualized EC2 host, and which technique addressed it before Nitro?"
+    back: "**Disk and network I/O**, which still passed through the hypervisor. **SR-IOV** fixed it: one physical card presents many virtual cards, and each guest talks to its own directly."
+    extra: "Nitro takes the idea further by moving networking, EBS, local NVMe, monitoring and security onto dedicated Nitro cards."
+  - id: aws-026-c03
+    kind: qa
+    front: "In EC2, what is the difference in host placement between a reboot and a stop/start?"
+    back: "A **reboot keeps the same host**. A **stop/start usually moves the instance to a new host**, always in the **same AZ**."
+    extra: "AWS docs: 'though in some cases, it remains on the current host'."
+  - id: aws-026-c04
+    kind: qa
+    front: "Decode the EC2 instance type r7gd.2xlarge."
+    back: "**r** memory optimized, **7** seventh generation, **g** Graviton processor, **d** local instance store volumes, size **2xlarge**."
+  - id: aws-026-c05
+    kind: qa
+    front: "Which EC2 instance family fits an in-memory cache or in-memory database, and which fits batch processing or media transcoding?"
+    back: "In-memory workloads → **memory optimized (R, X)**. Batch processing and transcoding → **compute optimized (C)**."
+    extra: "Storage optimized (I, D) is for heavy local I/O. P is for GPU training. M and T are general purpose."
+  - id: aws-026-c06
+    kind: cloze
+    front: "For EC2 burstable instances, 1 CPU credit equals one vCPU running at {{c1::100% for one minute}}."
+    back: "100% for one minute. A t3.nano earns 6 credits per hour and can accrue at most 144 (24 hours' worth)."
+  - id: aws-026-c07
+    kind: qa
+    front: "A T instance in standard mode runs out of CPU credits. What happens to its CPU?"
+    back: "It is brought back down to the **baseline** and cannot burst again until it earns more credits."
+    extra: "In unlimited mode it keeps bursting on surplus credits and is billed extra if its 24-hour average CPU exceeds the baseline."
+  - id: aws-026-c08
+    kind: qa
+    front: "What is the default credit mode for T3/T3a/T4g instances, and for T2?"
+    back: "**T3, T3a, T4g (and T8i, T9g): unlimited.** **T2: standard.**"
+    extra: "Accrued credits persist 7 days after a stop on T3 and later. On T2 they are lost when the instance stops."
+  - id: aws-026-c09
+    kind: qa
+    front: "When would you choose an EC2 bare metal (.metal) size?"
+    back: "When software needs **low-level hardware features** or a licence requires a **non-virtualized environment**. You get the whole host with no hypervisor."
+  - id: aws-026-c10
+    kind: qa
+    front: "On an EC2 host, which resources are dedicated to your instance and which are shared with other instances?"
+    back: "**Dedicated: CPU, memory and instance store.** **Shared: the network and the disk subsystem**, split equally under contention."
+    extra: "Larger instance types get a bigger guaranteed share of the shared resources, which also reduces I/O variance."
+questions:
+  - id: aws-026-q01
+    kind: mcq
+    prompt: >-
+      A packet-processing service is CPU-bound and compiled only for Arm64. It needs the highest network bandwidth
+      available for its size, and it keeps no data on local disk. The team wants to avoid paying for capabilities
+      the service doesn't use. Which instance type is the BEST fit?
+    choices:
+      - "c7gd.4xlarge"
+      - "c7i.4xlarge"
+      - "r7g.4xlarge"
+      - "c7gn.4xlarge"
+    answerIndex: 3
+    explanation: >-
+      Decode the names: c = compute optimized, 7 = generation, g = Graviton (Arm), n = network and EBS optimized,
+      so c7gn fits a CPU-bound Arm workload that needs high bandwidth. c7gd adds local instance store (d), which the
+      service doesn't use, and gives no network boost. c7i uses Intel x86 processors (i), so an Arm64-only build won't
+      run. r7g is memory optimized, so it pays for RAM the service doesn't need and has no network option.
+    relatedCards: [aws-026-c04, aws-026-c05]
+  - id: aws-026-q02
+    kind: mcq
+    prompt: >-
+      A reporting service runs on a t2.medium instance in standard credit mode. It performs well for the first few
+      hours of each business day, then response times rise sharply while CPU utilization stays flat at a low level.
+      Load is steady and high from 9 AM to 6 PM every weekday. Which change is the MOST cost-effective way to keep
+      performance consistent?
+    choices:
+      - "Switch the instance to unlimited mode and keep running it on the same t2.medium instance type."
+      - "Move to a fixed-performance general purpose (M) instance sized for the daytime load."
+      - "Stop and start the instance at noon each day so it receives new launch credits."
+      - "Add a second t2.medium in standard mode behind an Application Load Balancer to split the load."
+    answerIndex: 1
+    explanation: >-
+      The flat line is the CPU baseline: the instance exhausted its credits. Because load is high for nine hours
+      every day, a fixed-performance M instance sized for that load is cheaper and steadier. Unlimited mode would
+      bill a surplus charge for most of every day because the 24-hour average stays above the baseline. Restarting
+      for launch credits is a hack: T2 loses accrued credits when it stops, and launch credits are limited. A second
+      T2 in standard mode halves the load but still drains credits under steady high load, so the slowdown
+      returns.
+    relatedCards: [aws-026-c07, aws-026-c08]
+  - id: aws-026-q03
+    kind: mcq
+    prompt: >-
+      A team is choosing an instance family for a self-managed in-memory key-value cache that holds a 400 GiB
+      working set. The cache is single-threaded per shard and uses little CPU. Which family is the MOST appropriate?
+    choices:
+      - "Compute optimized (C family)"
+      - "Storage optimized (I family)"
+      - "Memory optimized (R family)"
+      - "Burstable (T family)"
+    answerIndex: 2
+    explanation: >-
+      Memory optimized instances are designed for large data sets processed in memory, such as caches and in-memory
+      databases, so they offer the most RAM per vCPU. Compute optimized instances give more CPU per GiB of memory,
+      which this workload doesn't need. Storage optimized instances target heavy local disk I/O, not RAM. T instances
+      are small, low-baseline machines and can't hold a 400 GiB working set.
+    relatedCards: [aws-026-c05, aws-026-c04]
+  - id: aws-026-q04
+    kind: mcq
+    prompt: >-
+      A vendor's database licence forbids running the software on a hypervisor. The company still wants to run it on
+      EC2 with the least change to its operations. Which option meets the licensing requirement?
+    choices:
+      - "Launch the database on a bare metal (.metal) instance size of a suitable family."
+      - "Launch the database on a Nitro-based instance, because the Nitro hypervisor is so thin it is not counted."
+      - "Launch the database on a previous-generation Xen-based instance."
+      - "Launch the database on a dedicated instance type with the d option for local storage."
+    answerIndex: 0
+    explanation: >-
+      A bare metal size gives the application the whole host with no hypervisor, which AWS lists for licensing that
+      requires a non-virtualized environment. A Nitro instance still runs a hypervisor, however lightweight. Xen
+      is also a hypervisor. The d option only adds local instance store and says nothing about virtualization.
+    relatedCards: [aws-026-c09, aws-026-c01]
+  - id: aws-026-q05
+    kind: free
+    prompt: >-
+      A colleague says: "EC2 is a managed service, so if the hardware under my instance dies, AWS just moves it
+      somewhere else and I don't have to design for failure." Explain what EC2 actually guarantees, where the
+      instance and its resources live, what does and doesn't move it to new hardware, and what you must build
+      for real availability.
+    modelAnswer: >-
+      An EC2 instance runs on one physical host inside one Availability Zone, and its subnet, network interface and
+      EBS volumes are all pinned to that same AZ. EC2 is AZ-resilient only: if the AZ fails, the instance is down
+      and EC2 will not move it to another AZ. A reboot keeps the instance on the same host, while a stop/start
+      usually places it on a new host, but always in the same AZ, which is why stop/start can fix a host hardware
+      problem. Automatic recovery can also move it to a new host, again in the same AZ. For real availability you
+      run several instances across at least two AZs behind a load balancer, with an Auto Scaling group replacing
+      failed ones.
+    rubric:
+      - "States that an instance runs on one host in one AZ, and that EC2 never moves it to another AZ (AZ-resilient only)."
+      - "Notes that the subnet, network interface and EBS volumes are tied to the same AZ."
+      - "Distinguishes reboot (same host) from stop/start or recovery (usually a new host, same AZ)."
+      - "Prescribes multiple instances across AZs with a load balancer and Auto Scaling for high availability."
+    relatedCards: [aws-026-c03]

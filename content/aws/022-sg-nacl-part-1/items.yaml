@@ -1,0 +1,84 @@
+cards:
+  - id: aws-022-c01
+    kind: qa
+    front: "A web server's security group allows inbound TCP 443 but has no outbound rules. Can it still answer HTTPS requests?"
+    back: "**Yes.** Security groups are **stateful**: responses to allowed inbound traffic leave regardless of outbound rules, because the flow is in the connection tracking table."
+    extra: "What it can't do is start new outbound connections (patch downloads, API calls)."
+  - id: aws-022-c02
+    kind: qa
+    front: "Why does a stateless firewall such as a NACL need rules for ephemeral ports, while a security group doesn't?"
+    back: "A response goes back to the client's **randomly chosen ephemeral port**; a stateless firewall judges that packet on its own, so it needs a rule for the whole range, while a **stateful** SG lets it through as part of a tracked connection."
+  - id: aws-022-c03
+    kind: qa
+    front: "You need to block one malicious IP address from reaching your instances. Can a security group do it?"
+    back: "**No.** Security groups have **allow rules only**; blocking a specific address needs a **network ACL deny rule** (or AWS WAF in front of a load balancer)."
+  - id: aws-022-c04
+    kind: qa
+    front: "An ENI has two security groups: one allows port 22 from 10.0.0.0/16, the other allows port 443 from anywhere. What is allowed in?"
+    back: "**Both**: the rules of all attached SGs are **merged into one set**, and since there are no deny rules no group can override another."
+  - id: aws-022-c05
+    kind: qa
+    front: "Why is `source = sg-web` usually better than `source = 10.0.1.0/24` in a database security group?"
+    back: "It allows **any interface carrying sg-web**, so new Auto Scaling instances are allowed automatically and nothing else in that CIDR is; it also counts as **one rule** however many members it has."
+  - id: aws-022-c06
+    kind: qa
+    front: "sg-db allows sg-web on 3306, and sg-web allows sg-alb on 8080. Can the ALB connect to the database?"
+    back: "**No.** Security group references are **not transitive**, and referencing a group never copies its rules."
+  - id: aws-022-c07
+    kind: qa
+    front: "What are the default inbound and outbound rules of a VPC's default security group?"
+    back: "Inbound: **all traffic, only from members of the same SG**. Outbound: **all traffic** to anywhere."
+    extra: "It can't be deleted (Client.CannotDelete) but its rules can be changed. Instances launched without a chosen SG get it."
+  - id: aws-022-c08
+    kind: qa
+    front: "You remove the security group rule that allowed an SSH session from one specific /32. Does the open session drop immediately?"
+    back: "**No.** The flow is **tracked**, so it continues until it times out. To cut it immediately, add a **network ACL deny**, which breaks existing connections."
+    extra: "Exception: an untracked flow is cut immediately when its rule is removed. A flow is untracked when the rule allows it from 0.0.0.0/0 and the rule in the other direction allows all response traffic to 0.0.0.0/0 on all ports."
+  - id: aws-022-c09
+    kind: cloze
+    front: "By default an AWS security group can have {{c1::60}} inbound rules and the same number of outbound rules."
+    back: "**60 per direction** (counted separately for IPv4 and IPv6), adjustable. Security groups per network interface: 5, up to 16; rules × groups ≤ 1,000."
+questions:
+  - id: aws-022-q01
+    kind: mcq
+    prompt: "A three-tier application runs web servers in an Auto Scaling group behind an Application Load Balancer, with an Amazon RDS for MySQL database. Instances are replaced frequently and get new private IPs. Only the web servers may connect to the database. Which configuration meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Allow 3306 in the database security group from the CIDR blocks of the web subnets"
+      - "Allow 3306 in the database security group with the web servers' security group as the source"
+      - "Add a network ACL to the database subnets that allows 3306 from the web subnets and denies everything else"
+      - "Use a Lambda function to update the database security group with each new instance's IP"
+    answerIndex: 1
+    explanation: "**Referencing the web SG** allows exactly the instances that carry it, and new Auto Scaling instances are allowed automatically. Subnet CIDRs also admit anything else launched in those subnets. A NACL works on CIDRs only, is stateless (needs ephemeral return rules) and has the same over-broad problem. A Lambda updater is custom code to maintain for something SG referencing does natively."
+    relatedCards: [aws-022-c05, aws-022-c06]
+  - id: aws-022-q02
+    kind: mcq
+    prompt: "A security engineer discovers that a partner's IP address, allowed for SSH by a single /32 security group rule, has been compromised and has an active SSH session to an EC2 instance. The engineer has already deleted that rule. The session is still open. What should the engineer do to terminate the traffic immediately?"
+    choices:
+      - "Remove all outbound rules from the instance's security group"
+      - "Attach a second security group with a rule that denies the attacker's IP"
+      - "Add a deny rule for the attacker's IP to the subnet's network ACL"
+      - "Detach the default security group from the instance"
+    answerIndex: 2
+    explanation: "The session is a **tracked** connection, so SG rule changes don't interrupt it; a **NACL deny** blocks traffic in either direction and breaks existing connections. Removing outbound rules doesn't affect replies to tracked inbound flows. Security groups have no deny rules. The default SG isn't what allowed the session, and removing it doesn't stop a tracked flow."
+    relatedCards: [aws-022-c08, aws-022-c03]
+  - id: aws-022-q03
+    kind: mcq
+    prompt: "A company wants to restrict outbound traffic from application servers so they can only reach an internal API on port 443, while still answering inbound requests from the load balancer on port 8080. Which security group change achieves this with the LEAST privilege?"
+    choices:
+      - "Replace the allow-all outbound rule with an outbound rule for 443 to the API's security group"
+      - "Add outbound rules for 443 to the API and for the ephemeral ports 1024-65535 to the load balancer"
+      - "Remove all outbound rules and add an inbound deny rule for every other port"
+      - "Keep the allow-all outbound rule and add a network ACL denying outbound traffic except 443"
+    answerIndex: 0
+    explanation: "Security groups are stateful, so replies to the ALB's inbound requests need **no outbound rule**; replacing allow-all with **443 to the API's SG** is enough. Ephemeral-port return rules are only needed for stateless NACLs. SGs have no deny rules. A NACL that denies everything outbound except 443 would also block the stateless replies to the ALB, which go to ephemeral ports."
+    relatedCards: [aws-022-c01, aws-022-c02]
+  - id: aws-022-q04
+    kind: free
+    prompt: "Explain what 'stateful' means for an AWS security group, using the packets of a single HTTPS request as an example, and describe one situation where statefulness surprises people."
+    modelAnswer: "A client opens a connection from a random ephemeral source port, e.g. 203.0.113.9:51922 to 10.0.1.50:443, and the response goes back to port 51922. A security group keeps a connection tracking table: when the inbound rule allows the SYN to 443, the flow is recorded, and packets that belong to it (the SYN-ACK to 51922 and the rest of the response) are allowed out regardless of outbound rules, so no ephemeral-port rules are needed. A stateless NACL, by contrast, evaluates each packet separately and needs an explicit rule for the ephemeral range. The surprise: removing the SG rule that allowed a connection does not cut an already-tracked session, it continues until it times out; to cut it immediately you add a NACL deny."
+    rubric:
+      - "Describes the ephemeral source port and that responses return to it"
+      - "Explains connection tracking: replies to an allowed flow pass regardless of the other direction's rules"
+      - "Contrasts with a stateless NACL needing explicit return rules"
+      - "Gives a surprising consequence, such as an open session surviving rule removal or replies still working with no outbound rules"
+    relatedCards: [aws-022-c01, aws-022-c02, aws-022-c08]

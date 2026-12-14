@@ -1,0 +1,91 @@
+cards:
+  - id: aws-033-c01
+    kind: qa
+    front: "An EBS-backed AMI is mostly metadata. What does it actually consist of?"
+    back: "**EBS snapshots** (one per volume), a **block device mapping** saying which volumes to create from them at launch, and **launch permissions** saying who may launch it."
+  - id: aws-033-c02
+    kind: qa
+    front: "You copy an AMI from ap-northeast-1 to us-east-1. Can your us-east-1 launch template reuse the original AMI ID?"
+    back: "**No.** AMIs are **Regional**, and a copy is a **distinct AMI with its own new ID**; reference the new ID in us-east-1."
+    extra: "The copy is independent: deregistering the source doesn't affect it. Region-specific config baked into the image is copied as-is."
+  - id: aws-033-c03
+    kind: qa
+    front: "Why does EC2 reboot the instance by default when you create an AMI from it?"
+    back: "To snapshot the volumes **at rest**, so the image's **file system is consistent**. With no-reboot, AWS can't guarantee file-system integrity."
+  - id: aws-033-c04
+    kind: qa
+    front: "You create an AMI from an instance that has instance store volumes and user data. Which of those are captured?"
+    back: "**Neither.** Instance store volumes in the mapping come up **new and empty**, and **user data isn't included** in the AMI. Only the EBS volumes are snapshotted."
+  - id: aws-033-c05
+    kind: qa
+    front: "How do you encrypt an existing unencrypted AMI, and can you go the other way?"
+    back: "**Copy it with encryption enabled** (choosing a KMS key). **Encrypted → unencrypted is never allowed.**"
+    extra: "Encrypting or changing the key during copy produces full (non-incremental) snapshot copies."
+  - id: aws-033-c06
+    kind: qa
+    front: "Why can't you share an AMI with another account when its snapshots are encrypted with the default AWS managed key?"
+    back: "The recipient must be allowed to use the **KMS key**, and the AWS managed key's policy can't be changed to admit other accounts. **Re-encrypt a copy with a customer managed key**, share it, and grant the key."
+  - id: aws-033-c07
+    kind: qa
+    front: "Another account shared an AMI with you. What extra permission do you need to copy it, compared with just launching it?"
+    back: "**Read access to its backing EBS snapshots** (and the KMS key if encrypted). Launching needs only the AMI's launch permission."
+    extra: "After copying you own the new AMI and pay for its snapshot storage."
+  - id: aws-033-c08
+    kind: qa
+    front: "You deregister an AMI. What happens to instances launched from it, and to its snapshots by default?"
+    back: "**Running instances are unaffected**, and by default the **snapshots remain and keep being billed**."
+    extra: "Since June 2025 you can pass --delete-associated-snapshots to delete them in the same call (snapshots used by other AMIs are kept)."
+  - id: aws-033-c09
+    kind: qa
+    front: "What's the difference between a deprecated and a disabled AMI?"
+    back: "**Deprecated** = hidden from listings but **still launchable by ID**. **Disabled** = **can't be launched** until re-enabled."
+    extra: "Public AMIs get an automatic deprecation date 2 years after creation. Neither action affects running instances."
+  - id: aws-033-c10
+    kind: qa
+    front: "As of 2026, how can an organization ensure its accounts can only see and launch AMIs from approved publishers?"
+    back: "**Allowed AMIs**, a per-Region account setting (with an **audit mode**), applied across accounts with an **AWS Organizations declarative policy**."
+    extra: "Related guard rails: deregistration protection (optional 24-hour cooldown) and block public access for AMIs."
+questions:
+  - id: aws-033-q01
+    kind: mcq
+    prompt: "A company runs its web tier from a custom AMI in eu-west-1. For disaster recovery, it must be able to launch identical instances in eu-central-1 within minutes. Which approach meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Share the AMI with eu-central-1 by adding the Region to its launch permissions"
+      - "Copy the AMI to eu-central-1 and reference the new AMI ID in that Region's launch template"
+      - "Reference the eu-west-1 AMI ID directly in a launch template in eu-central-1"
+      - "Recreate the instances in eu-central-1 with user data scripts that install the full stack at boot"
+    answerIndex: 1
+    explanation: "AMIs are Regional, so copying is how an image reaches another Region; the copy has its own ID, which the DR launch template must use. Launch permissions grant accounts, organizations or OUs, not Regions. An AMI ID from eu-west-1 doesn't exist in eu-central-1. User data reinstalls everything on every launch, which is slower and more to maintain than a baked image."
+    relatedCards: [aws-033-c02]
+  - id: aws-033-q02
+    kind: mcq
+    prompt: "A software vendor must give a customer's AWS account access to an AMI. The AMI's snapshots are encrypted with the AWS managed key aws/ebs. The customer reports that launches fail. What should the vendor do?"
+    choices:
+      - "Make the AMI public so that the customer's account no longer needs any permissions on the KMS key that encrypts the snapshots"
+      - "Share the underlying snapshots with the customer's account in addition to the AMI"
+      - "Copy the AMI, re-encrypting it with a customer managed KMS key, share the copy, and allow the customer's account to use that key"
+      - "Add the customer's account to the key policy of the aws/ebs key"
+    answerIndex: 2
+    explanation: "An AMI can be shared only if its encrypted snapshots use a customer managed key that the recipient may use, so the vendor must re-encrypt a copy under such a key and grant it. Encrypted AMIs can't be made public. Sharing snapshots doesn't solve the key problem, and launching doesn't need snapshot permissions anyway. The AWS managed key's policy can't be edited."
+    relatedCards: [aws-033-c06]
+  - id: aws-033-q03
+    kind: mcq
+    prompt: "A platform team deregisters dozens of outdated AMIs each quarter. Months later, the storage bill has not fallen and instances launched from the old AMIs are still running. Which statement explains the bill and gives the MOST cost-effective fix?"
+    choices:
+      - "Deregistering kept the EBS snapshots; delete the orphaned snapshots, or deregister with the option to delete associated snapshots"
+      - "Deregistering moved the AMIs into the S3 Glacier Flexible Retrieval storage class; add an S3 lifecycle rule to expire them after 90 days"
+      - "Running instances keep their source AMIs billed until they stop; terminate or replace every instance launched from the old AMIs"
+      - "The AMIs were only deprecated; disable them to stop the storage charges"
+    answerIndex: 0
+    explanation: "By default deregistration leaves the backing snapshots, which keep incurring storage charges; delete them, or use the newer option to delete associated snapshots when deregistering. AMIs aren't stored in Glacier. Running instances don't bill the AMI and are unaffected by deregistration. Deprecating or disabling an AMI doesn't remove any storage."
+    relatedCards: [aws-033-c08, aws-033-c09]
+  - id: aws-033-q04
+    kind: free
+    prompt: "Your Auto Scaling group takes 10 minutes to bring a new instance into service because user data installs the runtime and application. Explain how an AMI-based approach changes this, what an AMI actually contains, and one pitfall to watch for when you also use that AMI in a second Region."
+    modelAnswer: "An EBS-backed AMI consists of EBS snapshots of the root and data volumes, a block device mapping that tells EC2 which volumes to create from them, and launch permissions. If you bake the runtime and application into the AMI, a new instance boots from volumes that already contain the software, so it only needs a short user-data step for environment-specific settings and comes into service much faster. The AMI should be created with the default reboot so the snapshots are file-system consistent, and user data and instance store contents are not captured. AMIs are Regional, so for a second Region you copy the AMI, which creates a new AMI ID that the second Region's launch template must reference; any Region-specific configuration baked into the image, such as endpoints or bucket names, must be updated or injected at boot."
+    rubric:
+      - "Explains baking: software pre-installed in the AMI so boot only runs short configuration"
+      - "Describes AMI contents: snapshots, block device mapping and launch permissions"
+      - "States that AMIs are Regional and a copy gets a new AMI ID to reference in the other Region"
+      - "Names a pitfall such as Region-specific config baked into the image, or user data/instance store not being captured"
+    relatedCards: [aws-033-c01, aws-033-c02, aws-033-c04]

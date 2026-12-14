@@ -1,0 +1,149 @@
+cards:
+  - id: aws-025-c01
+    kind: qa
+    front: "In a VPC, all private subnets in AZ-A and AZ-B route 0.0.0.0/0 to one zonal NAT gateway in AZ-A. What happens to AZ-B's instances if AZ-A fails?"
+    back: "They **lose internet access**. A zonal NAT gateway is redundant only **inside its own AZ**, and AZ-B's route still points at it."
+    extra: "AWS's fix: a NAT gateway in each AZ, with routing so resources use the NAT gateway in their own AZ."
+  - id: aws-025-c02
+    kind: qa
+    front: "For a highly available NAT setup with zonal NAT gateways, why does each AZ need its own private route table?"
+    back: "Each AZ's route table must send 0.0.0.0/0 to the **NAT gateway in the same AZ**. One shared route table can only name one NAT gateway, which brings back the single point of failure."
+    extra: "Same-AZ routing also avoids cross-AZ data transfer charges on top of NAT processing."
+  - id: aws-025-c03
+    kind: qa
+    front: "Besides resilience, what cost reason does AWS give for placing a NAT gateway in each AZ that has resources?"
+    back: "It avoids **cross-AZ data transfer** charges for traffic from one AZ to a NAT gateway in another AZ."
+  - id: aws-025-c04
+    kind: qa
+    front: "Why must you disable the source/destination check on an EC2 NAT instance?"
+    back: "By default an instance **drops traffic it is not the source or destination of**. A NAT instance forwards other instances' packets, so with the check on it silently drops them."
+    extra: "A NAT gateway has no such setting because it is not an EC2 instance. The NAT instance also needs IP forwarding and an iptables masquerade rule in the OS."
+  - id: aws-025-c05
+    kind: qa
+    front: "You need a security group attached directly to the NAT device itself. NAT gateway or NAT instance?"
+    back: "A **NAT instance**. You can't associate a security group with a NAT gateway, only with the resources behind it."
+    extra: "A NAT instance can also do port forwarding and act as a bastion host, which a NAT gateway can't. It also reassembles fragmented TCP and ICMP packets. A NAT gateway forwards only UDP fragments."
+  - id: aws-025-c06
+    kind: qa
+    front: "In a VPC with IPv6, which component gives instances outbound-only internet access over IPv6?"
+    back: "An **egress-only internet gateway**. It is **stateful**, so responses come back in, but the internet cannot start connections to the instances."
+    extra: "Route ::/0 to eigw-…. It has no charge of its own, takes no security group (use the subnet NACL), and you attach one per VPC."
+  - id: aws-025-c07
+    kind: qa
+    front: "Why does IPv6 in a VPC use an egress-only internet gateway instead of NAT?"
+    back: "IPv6 addresses are **globally unique and public by default**, so there is no address sharing for NAT to do. Only the **block on inbound-initiated connections** is needed."
+  - id: aws-025-c08
+    kind: qa
+    front: "An AWS NAT gateway carried no traffic at all this month. Does it still cost money?"
+    back: "**Yes.** A NAT gateway is billed for **every hour it is available**, plus **per GB it processes**, so an idle gateway still pays the hourly charge."
+    extra: "Data transfer charges (for example cross-AZ traffic to the gateway) come on top. Each extra zonal NAT gateway for HA adds another hourly charge, which is the cost side of the one-per-AZ design."
+  - id: aws-025-c09
+    kind: qa
+    front: "As of 2026, what does a regional NAT gateway change compared with zonal NAT gateways?"
+    back: "One **NAT gateway ID for the whole VPC**. It **expands automatically to AZs** where your workloads run and **needs no public subnet**."
+    extra: "Launched 19 Nov 2025. Expansion can take up to 60 minutes. It supports up to 32 IPs per AZ versus 8 for zonal. It does not support private NAT."
+  - id: aws-025-c10
+    kind: qa
+    front: "When must you still use a zonal NAT gateway rather than a regional one (as of 2026)?"
+    back: "For **private NAT**, a NAT gateway with no internet access used to reach other VPCs or on-premises networks. Regional NAT gateways do not support private connectivity."
+questions:
+  - id: aws-025-q01
+    kind: mcq
+    prompt: >-
+      A company runs an application in private subnets across three Availability Zones. The instances download
+      operating system patches from the internet. Today, every private subnet uses one route table that sends
+      0.0.0.0/0 to a single NAT gateway in the first AZ. The company must keep internet access working for the
+      surviving AZs if any one AZ fails. Which solution meets this requirement?
+    choices:
+      - "Create a second NAT gateway in another AZ and add it as a second 0.0.0.0/0 target in the shared route table."
+      - "Create a NAT gateway in each AZ's public subnet and give each AZ's private subnets a route table pointing to the local one."
+      - "Replace the NAT gateway with a NAT instance in an Auto Scaling group with a minimum and maximum of one instance."
+      - "Add two secondary private IPv4 addresses to the existing NAT gateway so it can fail over between them."
+    answerIndex: 1
+    explanation: >-
+      A zonal NAT gateway is redundant only inside its own AZ, so the fix is one NAT gateway per AZ with per-AZ
+      route tables that point to the local one. A route table can hold only one route per destination, so the shared
+      table can't list two 0.0.0.0/0 targets, and it would still send every AZ to the same gateway. A NAT instance in a one-instance Auto Scaling group still
+      lives in one AZ at a time, and it needs scripted route updates after replacement, so it is less available and
+      needs more operations. Secondary IP addresses raise the connection limit to one destination, but they all
+      belong to the same zonal gateway, so they do nothing about AZ failure.
+    relatedCards: [aws-025-c01, aws-025-c02]
+  - id: aws-025-q02
+    kind: mcq
+    prompt: >-
+      A development VPC has private subnets in three Availability Zones, and each AZ routes 0.0.0.0/0 to its own
+      zonal NAT gateway. The instances use IPv4 only and send a few gigabytes per day to third-party APIs on the
+      internet. The team accepts losing outbound access during a rare AZ outage, but it wants a fully managed NAT
+      service with no patching. Which solution is the MOST cost-effective?
+    choices:
+      - "Replace the three NAT gateways with one NAT instance on a small burstable instance type."
+      - "Replace the NAT gateways with an egress-only internet gateway for all outbound traffic."
+      - "Add S3 and DynamoDB gateway endpoints and keep all three NAT gateways in place."
+      - "Keep one NAT gateway and point all three AZs' private route tables at it."
+    answerIndex: 3
+    explanation: >-
+      Each NAT gateway is billed for every hour it exists, so with light traffic most of the bill is the three hourly
+      charges. Keeping one gateway removes two of them; the cost is cross-AZ data transfer for two AZs, which is
+      small at a few gigabytes a day, plus the single point of failure the team accepted. A NAT instance can be
+      cheaper, but it must be patched and managed, which breaks the requirement. An egress-only internet gateway
+      handles IPv6 only, and these instances use IPv4. Gateway endpoints help only for S3 and DynamoDB traffic,
+      which this workload doesn't send, and the three hourly charges remain.
+    relatedCards: [aws-025-c08, aws-025-c03, aws-025-c02]
+  - id: aws-025-q03
+    kind: mcq
+    prompt: >-
+      A VPC has IPv6 enabled on its subnets. Instances in one subnet must download updates from IPv6 hosts on the
+      internet. Hosts on the internet must not be able to start IPv6 connections to these instances. Which
+      component should the subnet's route table use for ::/0?
+    choices:
+      - "A NAT gateway in a public subnet, using NAT64"
+      - "The VPC's internet gateway, with a network ACL rule that denies all inbound IPv6 traffic"
+      - "An egress-only internet gateway attached to the VPC"
+      - "A NAT instance with the source/destination check disabled"
+    answerIndex: 2
+    explanation: >-
+      An egress-only internet gateway is the IPv6 outbound-only component. It is stateful, so it lets responses in
+      but blocks connections started from the internet. NAT64 on a NAT gateway translates IPv6 traffic to IPv4
+      destinations, which is a different problem. A network ACL is stateless, so a rule that denies all inbound
+      IPv6 traffic also drops the responses to the instances' own requests, and the downloads fail. A NAT instance is an IPv4 NAT device and does not provide IPv6 egress-only routing.
+    relatedCards: [aws-025-c06, aws-025-c07]
+  - id: aws-025-q04
+    kind: mcq
+    prompt: >-
+      A team runs a NAT instance for a development VPC. They want to control which ports the private instances
+      can use to reach the internet with stateful rules attached directly to the NAT device. They also want to SSH
+      through the same device into the private instances. They accept doing the maintenance themselves. Which
+      option meets these requirements?
+    choices:
+      - "Keep the NAT instance and attach a security group with the required port rules to it."
+      - "Replace it with a NAT gateway and attach a security group to the NAT gateway."
+      - "Replace it with a NAT gateway and use network ACLs on the private subnets for SSH access."
+      - "Replace it with a regional NAT gateway so it can also act as a bastion."
+    answerIndex: 0
+    explanation: >-
+      Only a NAT instance can have a security group of its own and double as a bastion host. You cannot attach a
+      security group to a NAT gateway. A NAT gateway with network ACLs can filter traffic, but it cannot act as an
+      SSH jump host. A regional NAT gateway is still a NAT gateway: it supports neither bastion use nor port
+      forwarding.
+    relatedCards: [aws-025-c05, aws-025-c04]
+  - id: aws-025-q05
+    kind: free
+    prompt: >-
+      Your production VPC uses three zonal NAT gateways, one per AZ, each with its own private route table. A
+      colleague proposes replacing them with one regional NAT gateway (available since late 2025). Explain what
+      the change gains, what it gives up or risks, and one requirement that would make you keep zonal NAT gateways.
+    modelAnswer: >-
+      A regional NAT gateway gives one NAT gateway ID for the whole VPC. Every private subnet can share the same
+      route entry, no public subnet is needed to host it, and it expands automatically into any AZ where a network
+      interface appears, so HA no longer depends on remembering to add a NAT gateway and route table per AZ. It
+      also supports up to 32 IPs per AZ versus 8, raising the per-destination connection ceiling. The risks:
+      expansion into a new AZ can take up to 60 minutes, during which traffic crosses AZs, and converting from
+      zonal resets existing connections, so it needs a maintenance window. It does not support private NAT, so any
+      requirement for a private NAT gateway to reach other VPCs or on-premises networks means keeping zonal mode
+      for that traffic.
+    rubric:
+      - "States the main gain: one NAT gateway ID and route entry for all AZs, with automatic expansion into AZs that have workloads (no per-AZ gateways or route tables to maintain)."
+      - "Mentions that no public subnet is needed, or the higher limit of 32 IPs per AZ versus 8."
+      - "Names a risk or cost of the change: up to 60 minutes to expand into a new AZ (cross-AZ traffic meanwhile), or the migration resetting existing connections."
+      - "Identifies private NAT as the requirement that forces zonal NAT gateways."
+    relatedCards: [aws-025-c09, aws-025-c10, aws-025-c02]

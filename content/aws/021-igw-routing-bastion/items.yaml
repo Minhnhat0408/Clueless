@@ -1,0 +1,88 @@
+cards:
+  - id: aws-021-c01
+    kind: qa
+    front: "In a VPC, an engineer adds `0.0.0.0/0 → igw` to the **main** route table instead of a custom one. Which subnets just became public?"
+    back: "**Every subnet with no explicit route table association**, because those subnets use the main route table **implicitly**, including any subnet created later."
+    extra: "Subnets explicitly associated with a custom route table are unaffected. Instances still need a public IPv4/Elastic IP (or IPv6) to be reachable."
+  - id: aws-021-c02
+    kind: qa
+    front: "A VPC route table has two routes with the identical destination `172.31.0.0/24`: a static route to a peering connection and a route propagated from a virtual private gateway (VPN). Which one carries the traffic?"
+    back: "The **static route**. When destinations are identical, **static routes beat propagated routes**."
+    extra: "Longest prefix match is applied first: a more specific propagated route still wins over a less specific static one. Static targets include IGW, NAT gateway, ENI, peering, transit gateway and gateway endpoints."
+  - id: aws-021-c03
+    kind: qa
+    front: "In a VPC route table, a packet to `10.0.5.20` matches `0.0.0.0/0 → igw`, `10.0.0.0/16 → local` and `10.0.5.0/24 → nat`. Which route is used?"
+    back: "`10.0.5.0/24 → nat`: AWS uses the **longest prefix match**, the most specific route."
+  - id: aws-021-c04
+    kind: qa
+    front: "A new subnet was never explicitly associated with a route table. Which routes does it use?"
+    back: "The **main route table's**, through an **implicit association**."
+    extra: "AWS suggests leaving the main table with only the local route and associating every subnet explicitly, so a forgotten subnet stays isolated rather than becoming public."
+  - id: aws-021-c05
+    kind: qa
+    front: "Why is 'add a second internet gateway for high availability' a wrong answer in AWS?"
+    back: "An IGW is already **horizontally scaled, redundant and highly available** with no bandwidth constraint, and a VPC can have **only one IGW attached** at a time."
+    extra: "Contrast: a NAT gateway is zonal, so it is duplicated per AZ."
+  - id: aws-021-c06
+    kind: qa
+    front: "An EC2 instance's public IPv4 address changes every time it is stopped and started. What fixes that?"
+    back: "Associate an **Elastic IP**: a static public IPv4 allocated to your account until you release it. Auto-assigned public IPs are **released on stop, hibernate or terminate**."
+    extra: "Default quota: 5 Elastic IPs per Region (adjustable). As of 2026 all public IPv4 addresses are charged, attached or idle."
+  - id: aws-021-c07
+    kind: qa
+    front: "Admins need shell access to private EC2 instances with no inbound ports open, no bastion and no SSH keys. Which AWS service?"
+    back: "**Systems Manager Session Manager**: access is granted through **IAM**, the SSM Agent connects outbound, and sessions can be logged."
+    extra: "The instance needs outbound HTTPS to the Systems Manager endpoints, through a NAT gateway or Systems Manager VPC interface endpoints."
+  - id: aws-021-c08
+    kind: qa
+    front: "In a classic bastion host design, what do the two security groups allow?"
+    back: "Bastion SG: SSH **only from the corporate IP range**. Private instances' SG: SSH **only from the bastion's security group**."
+    extra: "The bastion must be in a public subnet with a public IP; in a private subnet nobody could reach it."
+  - id: aws-021-c09
+    kind: qa
+    front: "A VPC route table has `0.0.0.0/0 → igw` but no other default route. Can a dual-stack instance reach the internet over IPv6?"
+    back: "**No.** IPv4 and IPv6 routes are **independent**; IPv6 needs its own `::/0` route."
+questions:
+  - id: aws-021-q01
+    kind: mcq
+    prompt: "A security team requires that operators can open a shell on EC2 instances in private subnets. No inbound ports may be opened on any instance, every session must be auditable, and the team does not want to manage SSH keys. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Launch a hardened bastion host in a public subnet that allows SSH only from the corporate IP range"
+      - "Use AWS Systems Manager Session Manager with an IAM instance profile on each instance"
+      - "Assign Elastic IP addresses to the instances and restrict SSH in their security groups"
+      - "Set up a Site-to-Site VPN and allow SSH from the corporate network"
+    answerIndex: 1
+    explanation: "**Session Manager** needs no inbound ports, bastions or SSH keys; IAM controls access and sessions can be logged. A bastion still opens port 22 inbound, needs keys and must be patched. Elastic IPs expose the instances directly and still require SSH keys and an inbound rule. A VPN still requires SSH open inbound from the corporate range and keys, plus VPN infrastructure."
+    relatedCards: [aws-021-c07, aws-021-c08]
+  - id: aws-021-q02
+    kind: mcq
+    prompt: "A developer launches an EC2 instance with a public IPv4 address into a new subnet of a custom VPC. An internet gateway is attached to the VPC and the security group allows HTTPS from 0.0.0.0/0, but the website times out. The subnet has no explicit route table association. What is the MOST likely cause?"
+    choices:
+      - "The internet gateway needs to be placed in the same Availability Zone as the subnet"
+      - "The instance's operating system has not been configured with its public IP address"
+      - "The main route table has no route to the internet gateway"
+      - "The VPC needs a NAT gateway in addition to the internet gateway"
+    answerIndex: 2
+    explanation: "An unassociated subnet uses the **main route table**, which in a custom VPC holds only the local route, so there is **no 0.0.0.0/0 → IGW route**. IGWs are not placed in AZs. The OS never has the public IP configured; the IGW translates. A NAT gateway is for outbound-only access from private subnets and doesn't help inbound web traffic."
+    relatedCards: [aws-021-c04, aws-021-c01]
+  - id: aws-021-q03
+    kind: mcq
+    prompt: "A legacy licence server must always be reachable at the same public IPv4 address, which partners have allow-listed. The instance is occasionally stopped for maintenance, and if it fails the team must move the address to a replacement instance within minutes. What should a solutions architect use?"
+    choices:
+      - "An Elastic IP address associated with the instance"
+      - "The auto-assigned public IPv4 address, with termination protection enabled"
+      - "A second internet gateway reserved for the licence server's subnet"
+      - "A public NAT gateway in front of the licence server"
+    answerIndex: 0
+    explanation: "An **Elastic IP** stays allocated to the account across stop/start and can be remapped to a replacement instance. An auto-assigned public IP is released on every stop, and termination protection doesn't change that. A VPC can only have one IGW, and IGWs don't own addresses. A NAT gateway only allows outbound connections, so partners couldn't reach the server through it."
+    relatedCards: [aws-021-c06]
+  - id: aws-021-q04
+    kind: free
+    prompt: "Walk through, step by step, what must be true for an EC2 instance in a VPC to receive an inbound HTTPS request from the internet over IPv4, and explain what the internet gateway does to the packet in each direction."
+    modelAnswer: "First, an internet gateway must be attached to the VPC, and the instance's subnet must be associated with a route table that has a route to it (0.0.0.0/0 → igw); that route is what makes the subnet public. Second, the instance needs a public IPv4 or Elastic IP, because its OS only has a private address. Third, the security group (and network ACL) must allow inbound 443. On the inbound packet, the IGW performs one-to-one NAT, rewriting the destination from the public IP to the instance's private IP; on the response, it rewrites the source from the private IP back to the public IP. The instance itself never sees or configures its public address."
+    rubric:
+      - "Mentions both attaching the IGW and adding a route to it in the subnet's route table"
+      - "States that the instance needs a public IPv4 or Elastic IP"
+      - "Mentions that security groups and NACLs must allow the traffic"
+      - "Explains the IGW's one-to-one NAT in both directions, with the OS only knowing the private IP"
+    relatedCards: [aws-021-c01, aws-021-c06]

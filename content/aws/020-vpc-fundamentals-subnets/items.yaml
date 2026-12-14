@@ -1,0 +1,87 @@
+cards:
+  - id: aws-020-c01
+    kind: qa
+    front: "In AWS, what is the scope of a VPC versus the scope of a subnet?"
+    back: "A **VPC spans every Availability Zone in one Region**; a **subnet lives entirely in one AZ** and cannot span zones."
+    extra: "So high availability inside one VPC means subnets in several AZs, not several VPCs."
+  - id: aws-020-c02
+    kind: cloze
+    front: "In an AWS VPC, a subnet with CIDR `/28` has 16 addresses but only {{c1::11}} usable ones."
+    back: "**11**: AWS reserves the first four addresses and the last one in every subnet (network, VPC router, DNS, future use, broadcast)."
+  - id: aws-020-c03
+    kind: qa
+    front: "In a VPC subnet `10.0.1.0/24`, what are `10.0.1.1` and `10.0.1.2` reserved for?"
+    back: "`.1` is the **VPC router**; `.2` is reserved for **DNS** (the Amazon-provided resolver lives at the VPC's primary CIDR base + 2, and base + 2 is reserved in every subnet)."
+    extra: "The other reserved ones: `.0` network address, `.3` future use, `.255` broadcast (VPCs don't support broadcast)."
+  - id: aws-020-c04
+    kind: cloze
+    front: "An AWS VPC's IPv4 CIDR block must be between a {{c1::/16}} and a /28 netmask."
+    back: "**/16** (65,536 addresses) is the largest; /28 (16 addresses) is the smallest. Subnets use the same range."
+  - id: aws-020-c05
+    kind: qa
+    front: "Your existing VPC is running out of IPv4 addresses. What is the least disruptive fix?"
+    back: "**Associate a secondary IPv4 CIDR block** with the VPC and create new subnets in it; nothing already running changes."
+    extra: "Default quota 5 IPv4 CIDR blocks per VPC (primary included), adjustable up to 50. The primary block can never be disassociated."
+  - id: aws-020-c06
+    kind: qa
+    front: "What does the default VPC in each AWS Region look like?"
+    back: "CIDR **172.31.0.0/16**, a **/20 default subnet in every AZ**, an attached internet gateway with a `0.0.0.0/0` route, and public IPv4 auto-assigned, so **every default subnet is public**."
+  - id: aws-020-c07
+    kind: qa
+    front: "A Route 53 private hosted zone doesn't resolve from instances in a newly created custom VPC. Which VPC setting is the usual cause?"
+    back: "**`enableDnsHostnames` is false** by default in a custom VPC; private hosted zones (and PrivateLink private DNS) need **both** `enableDnsHostnames` and `enableDnsSupport` set to true."
+    extra: "`enableDnsSupport` defaults to true. In the default VPC both are true."
+  - id: aws-020-c08
+    kind: qa
+    front: "Why should you avoid picking a VPC CIDR that overlaps with another VPC or your on-premises network?"
+    back: "AWS **cannot peer VPCs with matching or overlapping CIDR blocks**, and overlapping ranges make routing to on-premises ambiguous; the only fix is re-addressing."
+    extra: "That is why `172.31.0.0/16` (every default VPC) and very common ranges like `10.0.0.0/16` are poor choices for real workloads."
+  - id: aws-020-c09
+    kind: qa
+    front: "Which four resources does every new VPC come with automatically?"
+    back: "A **main route table**, a **default network ACL**, a **default security group** and a **default DHCP option set**."
+    extra: "A custom (non-default) VPC does NOT come with an internet gateway."
+questions:
+  - id: aws-020-q01
+    kind: mcq
+    prompt: "A company runs a web application on EC2 instances in a single subnet of a custom VPC in us-east-1. Management wants the application to keep running if one Availability Zone fails. Which design meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Create a second VPC in another Availability Zone and connect the two VPCs with a peering connection"
+      - "Create subnets in at least two Availability Zones of the same VPC and spread the instances across them"
+      - "Resize the existing subnet's CIDR so that it spans two Availability Zones"
+      - "Deploy a copy of the application in a second Region and fail over with Route 53"
+    answerIndex: 1
+    explanation: "A VPC already spans all AZs of its Region, so adding **subnets in other AZs of the same VPC** gives AZ resilience with no extra networking. A second VPC is unnecessary: VPCs aren't per-AZ, and peering adds routing work. A subnet can never span AZs, so resizing does nothing for resilience. A second Region protects against Region failure, far more cost and effort than an AZ requirement needs."
+    relatedCards: [aws-020-c01]
+  - id: aws-020-q02
+    kind: mcq
+    prompt: "A team must place 14 container tasks, each needing its own private IP address, into a new subnet. They want the smallest subnet that will fit. Which CIDR should they choose?"
+    choices:
+      - "/28"
+      - "/29"
+      - "/27"
+      - "/26"
+    answerIndex: 2
+    explanation: "A **/27** has 32 addresses, 27 usable after AWS reserves 5, so 14 fit. A /28 has 16 addresses but only 11 usable, which is too few. A /29 is smaller than the minimum subnet size AWS allows (/28). A /26 works but is larger than needed."
+    relatedCards: [aws-020-c02, aws-020-c04]
+  - id: aws-020-q03
+    kind: mcq
+    prompt: "An application VPC created two years ago with 10.20.0.0/24 has run out of addresses. Dozens of instances and an RDS database are running in it. The company needs more address space quickly while keeping downtime to a minimum. What should a solutions architect do?"
+    choices:
+      - "Create a new /16 VPC, migrate every resource and delete the old VPC"
+      - "Modify the VPC's existing primary CIDR block in place, expanding it from /24 to /16"
+      - "Associate a secondary IPv4 CIDR block with the VPC and add subnets from it"
+      - "Peer the VPC with a new VPC and launch new instances there"
+    answerIndex: 2
+    explanation: "A **secondary CIDR block** adds address space to the same VPC with no change to running resources. Migrating to a new VPC works but costs downtime and effort. A VPC's primary CIDR cannot be modified or disassociated. Peering creates a second network to manage, with separate security groups and routing, so it is not the simple fix."
+    relatedCards: [aws-020-c05]
+  - id: aws-020-q04
+    kind: free
+    prompt: "A colleague proposes using the default VPC for a new production 3-tier application (web, app, database) to save setup time. Explain what the default VPC gives you, why it is a poor fit for this workload, and how you would lay out a custom VPC instead."
+    modelAnswer: "The default VPC is 172.31.0.0/16 with a /20 subnet in every AZ, an attached internet gateway and a 0.0.0.0/0 route in the main route table, and it auto-assigns public IPv4 addresses, so every subnet is public. A database and app tier should not live in public subnets with public IPs, and the 172.31.0.0/16 range is the same in every account, so it will collide with any other default VPC you try to peer with. Every public IPv4 also costs money. Instead I would create a custom VPC with a unique RFC 1918 range (for example 10.16.0.0/16) and one subnet per tier per AZ (tiers × AZs, e.g. 9 /20 subnets), keep only the web or load-balancer tier public and the app and database tiers private, and leave spare ranges for growth."
+    rubric:
+      - "States that every default VPC subnet is public (IGW route plus auto-assigned public IPs), so there is no private tier"
+      - "Mentions the 172.31.0.0/16 overlap risk for peering or hybrid connectivity"
+      - "Proposes a custom VPC with a unique, non-overlapping CIDR"
+      - "Lays out one subnet per tier per AZ, with app and database tiers private"
+    relatedCards: [aws-020-c06, aws-020-c08, aws-020-c01]

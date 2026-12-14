@@ -1,0 +1,137 @@
+cards:
+  - id: aws-029-c01
+    kind: qa
+    front: "An EBS-backed EC2 instance is stopped and started. What happens to data on its instance store volumes, and why?"
+    back: "It is **lost**. The instance usually moves to a new host with empty local disks, and AWS **cryptographically erases** the old instance store blocks on stop."
+    extra: "The EBS root and data volumes survive. Instance store data is also lost on hibernate, terminate, instance type change and automatic recovery."
+  - id: aws-029-c02
+    kind: qa
+    front: "Does EC2 instance store data survive a reboot?"
+    back: "**Yes.** A reboot keeps the instance on the **same host**, so the local disks and their data stay."
+    extra: "AWS-scheduled instance reboots and system reboots also keep the data, and so does a power failure (the data persists on reboot)."
+  - id: aws-029-c03
+    kind: qa
+    front: "Can you add an instance store volume to a running EC2 instance, or move one to another instance?"
+    back: "**No to both.** Instance store volumes are attached **only at launch** and can't be detached and reattached elsewhere."
+  - id: aws-029-c04
+    kind: qa
+    front: "How is EC2 instance store priced compared with EBS?"
+    back: "Instance store is **included in the instance price**, with no per-GB charge. EBS is billed **per GB-month** (plus provisioned IOPS or throughput where applicable) for as long as the volume exists."
+  - id: aws-029-c05
+    kind: qa
+    front: "Why can a storage-optimized instance's instance store beat any single EBS volume on IOPS?"
+    back: "The NVMe disks sit **on the host itself**, with no network hop. An i4i.32xlarge lists about **3.2 million** random-read IOPS, versus **256,000** for the largest io2 volume."
+    extra: "The i4i figure is AWS's aggregate across 8 NVMe drives, measured with 4 KiB blocks at queue-depth saturation."
+  - id: aws-029-c06
+    kind: qa
+    front: "Which workloads does AWS recommend for EC2 instance store?"
+    back: "**Temporary data that changes often**: buffers, caches and scratch data, or **data replicated across a fleet** of instances, so losing one copy is harmless."
+  - id: aws-029-c07
+    kind: qa
+    front: "How do you back up an EC2 instance store volume?"
+    back: "**There are no snapshots** for instance store. You must **copy the data yourself** to EBS, S3 or EFS."
+    extra: "An EBS-backed AMI created from the instance does not include instance store data either."
+  - id: aws-029-c08
+    kind: qa
+    front: "Can an EC2 instance's root volume be on instance store?"
+    back: "Only for **legacy Linux** instances on old types (C1, C3, M1… launched from S3-backed AMIs), which **can't be stopped**. **Windows root volumes must be EBS.** In practice, use EBS for the root and instance store for data."
+  - id: aws-029-c09
+    kind: qa
+    front: "Can you disable the encryption on NVMe instance store or supply your own key?"
+    back: "**No.** NVMe instance store is always encrypted with **XTS-AES-256** in hardware, with per-device keys that are destroyed when the instance stops or terminates."
+questions:
+  - id: aws-029-q01
+    kind: mcq
+    prompt: >-
+      A video-processing service writes intermediate frames to a local scratch directory on a c6id instance. After
+      a weekend maintenance window in which the instance was stopped and started, the scratch directory is empty,
+      while the OS and application on the root volume are intact. What explains this?
+    choices:
+      - "The root volume's DeleteOnTermination flag was set to true."
+      - "The scratch directory was on an instance store volume, which is erased when the instance stops."
+      - "The maintenance window replaced the instance's EBS data volume with a snapshot from the previous week."
+      - "The instance was hibernated, and hibernation clears directories outside the root volume."
+    answerIndex: 1
+    explanation: >-
+      The d option means local instance store. Its data survives a reboot but is erased on stop, hibernate or
+      terminate. DeleteOnTermination only matters when the instance is terminated, and the root volume survived.
+      Stopping and starting never swaps an EBS volume for an older snapshot. Hibernation does erase instance
+      store, but the cause is the move off the host, not a rule about directories, and the scenario describes a
+      normal stop.
+    relatedCards: [aws-029-c01, aws-029-c02]
+  - id: aws-029-q02
+    kind: mcq
+    prompt: >-
+      A company runs a NoSQL database cluster that keeps three replicas of every record on different nodes. Each
+      node needs more than one million random-read IOPS with the lowest possible latency. Losing one node's data is
+      acceptable because the cluster re-replicates automatically. Which storage design is the MOST cost-effective?
+    choices:
+      - "Storage-optimized instances using local NVMe instance store"
+      - "Several io2 volumes per node striped in RAID 0 on Nitro instances"
+      - "gp3 volumes provisioned to their maximum IOPS on each node"
+      - "An Amazon EFS file system shared by all nodes in Max I/O mode"
+    answerIndex: 0
+    explanation: >-
+      Local NVMe instance store on storage-optimized instances delivers millions of random IOPS at no extra storage
+      charge, and the database's own replication covers the loss of a node. Striping io2 volumes could approach
+      the IOPS, but it needs several expensive provisioned-IOPS volumes per node and still adds network latency.
+      gp3 falls far short of a million IOPS per volume. EFS is a network file system shared by all nodes and is not
+      built for per-node, low-latency block I/O at this scale.
+    relatedCards: [aws-029-c05, aws-029-c06]
+  - id: aws-029-q03
+    kind: mcq
+    prompt: >-
+      An application on an m6id instance keeps a 400 GB cache on instance store. The team now needs that cache to
+      survive host failures and planned stop/start events without a long rebuild, and to be backed up nightly.
+      Which change meets these requirements with the LEAST operational overhead?
+    choices:
+      - "Keep the cache on instance store and copy it to S3 with a cron job every night."
+      - "Back up the instance store volume nightly with an AWS Backup plan."
+      - "Move the cache to a gp3 EBS volume with nightly scheduled snapshots."
+      - "Change the instance type to a larger one with more instance store capacity."
+    answerIndex: 2
+    explanation: >-
+      An EBS volume persists through stop/start and host moves, and its snapshots can be scheduled nightly with
+      Amazon Data Lifecycle Manager (or AWS Backup) with little operational effort. A nightly copy to S3 is a backup, but every stop or host failure still empties the cache and forces a
+      restore. Instance store volumes can't be snapshotted, so neither AWS Backup nor Data Lifecycle Manager can back
+      them up. A larger type with more instance store has the
+      same lifetime problem, and changing the type itself erases the instance store.
+    relatedCards: [aws-029-c07, aws-029-c01]
+  - id: aws-029-q04
+    kind: mcq
+    prompt: >-
+      An engineer wants to add 2 TB of very fast local scratch space to a running r7g instance that was launched
+      without instance store. The data can be thrown away. What is the correct approach?
+    choices:
+      - "Attach an instance store volume to the running instance from the EC2 console."
+      - "Stop the instance, attach a new instance store volume, and start it again."
+      - "Detach an instance store volume from another idle instance and attach it here."
+      - "Move the workload to an r7gd size whose local instance store provides 2 TB."
+    answerIndex: 3
+    explanation: >-
+      Instance store comes only with the instance type and is attached at launch, so you need a type with the d
+      option that provides enough local storage. You can't attach an individual instance store volume to an
+      instance, running or stopped: the volumes come only with the instance type. Instance store volumes also
+      can't be detached and moved between instances.
+    relatedCards: [aws-029-c03, aws-029-c04]
+  - id: aws-029-q05
+    kind: free
+    prompt: >-
+      A teammate says: "Instance store is just a faster, free EBS volume, so we should put our PostgreSQL primary
+      database on it." Explain how instance store differs from EBS in where the data lives and when it is lost,
+      why that makes this plan risky, and describe a workload where instance store IS the right choice.
+    modelAnswer: >-
+      Instance store is made of disks physically attached to the host the instance runs on, while EBS lives on
+      separate network storage in the AZ and persists independently of the instance. Instance store data survives
+      a reboot but is erased on stop, hibernate, terminate, instance type change, host failure or automatic
+      recovery, and it can't be snapshotted or moved to another instance. A single PostgreSQL primary with no other
+      copy would lose committed data on any of those routine events, so it belongs on EBS, typically gp3 or io2,
+      with snapshots. Instance store is the right choice for data you can regenerate, such as caches, buffers and
+      scratch space, or for databases that replicate every record across several nodes and need very high local
+      IOPS, because there the loss of one node's disk is expected and handled.
+    rubric:
+      - "States that instance store is local to the host while EBS is network storage that persists independently of the instance."
+      - "Lists when instance store data is lost: survives reboot, lost on stop, terminate, hibernate, type change or host failure."
+      - "Explains the risk for an unreplicated primary database (data loss, no snapshots) and recommends EBS."
+      - "Gives a valid instance store use case: cache, scratch or buffer data, or a self-replicating distributed database needing high IOPS."
+    relatedCards: [aws-029-c01, aws-029-c06, aws-029-c07]

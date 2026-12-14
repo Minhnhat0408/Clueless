@@ -1,0 +1,142 @@
+cards:
+  - id: aws-028-c01
+    kind: qa
+    front: "Within what scope is a standard Amazon EBS volume replicated, and what does that mean for attaching it?"
+    back: "It is replicated **within its Availability Zone**, and it can attach **only to instances in that same AZ**. To move it to another AZ, snapshot it and create a new volume."
+    extra: "As of Nov 2026, gp3 and io2 volumes can be created as opt-in multi-AZ volumes, with synchronous replication to a standby AZ. The exam treats EBS as AZ-scoped."
+  - id: aws-028-c02
+    kind: qa
+    front: "What baseline performance does every EBS gp3 volume include, regardless of size?"
+    back: "**3,000 IOPS and 125 MiB/s**, sustained indefinitely, with no burst credits."
+    extra: "More can be provisioned: up to 500 IOPS per GiB and 0.25 MiB/s per IOPS. gp3 is cheaper per GiB than gp2 (about 20% in AWS's pricing examples; Region-dependent)."
+  - id: aws-028-c03
+    kind: qa
+    front: "Why does a small EBS gp2 volume slow down after a long period of heavy I/O, and which metric shows it?"
+    back: "Its baseline is only **3 IOPS per GiB**. It bursts to 3,000 IOPS on **I/O credits**, and when the bucket empties it falls back to the baseline. Watch **BurstBalance**."
+    extra: "The bucket holds 5.4 million credits, which starts full and lasts at least 30 minutes at 3,000 IOPS. Volumes of 1 TiB and above have a baseline of at least 3,000, so burst no longer matters."
+  - id: aws-028-c04
+    kind: qa
+    front: "When is EBS io2 the right volume type instead of gp3?"
+    back: "For **mission-critical databases** that need **sub-millisecond latency**, **five-nines durability (99.999%)**, or **more IOPS or throughput than gp3 offers** (up to 256,000 IOPS)."
+    extra: "On the exam, gp3 tops out at 16,000 IOPS. As of Sept 2025 it reaches 80,000 IOPS and 2,000 MiB/s."
+  - id: aws-028-c05
+    kind: qa
+    front: "An io2 volume is provisioned with 64,000 IOPS but the instance only ever gets 32,000. What is the likely cause?"
+    back: "The instance is **not Nitro-based**. Only **Nitro instances** support io2 volumes above 32,000 IOPS, up to 256,000."
+  - id: aws-028-c06
+    kind: qa
+    front: "Can an EBS st1 or sc1 volume be an instance's boot (root) volume?"
+    back: "**No.** HDD volumes (st1, sc1) **can't be boot volumes**, and a root volume can't be changed to st1 or sc1 even when detached."
+  - id: aws-028-c07
+    kind: qa
+    front: "Which EBS HDD type fits frequently read big data or log processing, and which fits rarely read data where the lowest cost matters?"
+    back: "**st1** (Throughput Optimized) for frequent sequential reads. **sc1** (Cold) for infrequently accessed data at the lowest cost."
+    extra: "Max throughput per volume: st1 500 MiB/s, sc1 250 MiB/s. Both are 125 GiB–16 TiB and poor at small random I/O."
+  - id: aws-028-c08
+    kind: qa
+    front: "Several instances share one EBS volume with Multi-Attach. Why can't they just mount it with ordinary XFS or ext4?"
+    back: "Those file systems assume **one writer**. Concurrent writers need a **clustered file system** or an application that coordinates writes, or the data gets corrupted."
+    extra: "Multi-Attach: io1/io2 (and io2a as of 2026) only, up to 16 Nitro instances in the same AZ, not a boot volume. For a simple shared file system, use EFS."
+  - id: aws-028-c09
+    kind: qa
+    front: "With EBS Elastic Volumes, can you shrink a volume?"
+    back: "**No.** Elastic Volumes only grows a volume. To shrink, create a smaller volume and copy the data across."
+    extra: "After growing a volume, extend the partition and file system inside the OS. As of Jan 2026: up to four modifications per volume in a rolling 24-hour window, each after the previous one completes."
+  - id: aws-028-c10
+    kind: qa
+    front: "Why can an EBS volume hit its throughput limit before its IOPS limit?"
+    back: "Because **throughput ≈ IOPS × I/O size**. With large I/Os, a modest number of operations per second moves enough MiB/s to reach the throughput cap first."
+    extra: "EBS counts SSD I/O in chunks of up to 256 KiB and HDD I/O in chunks of up to 1,024 KiB."
+questions:
+  - id: aws-028-q01
+    kind: mcq
+    prompt: >-
+      A company runs 200 small application servers, each with a 50 GiB gp2 root volume. During nightly batch jobs
+      that last several hours, disk latency rises sharply and the BurstBalance metric reaches zero. The jobs need
+      about 3,000 IOPS each. Which change is the MOST cost-effective?
+    choices:
+      - "Increase each gp2 volume to 1 TiB so its baseline reaches 3,000 IOPS."
+      - "Change each volume to gp3 in place with Elastic Volumes."
+      - "Change each volume to io2 provisioned with 3,000 IOPS."
+      - "Change each volume to st1, because the batch jobs read data sequentially."
+    answerIndex: 1
+    explanation: >-
+      gp3 includes 3,000 IOPS at any size with no burst bucket, costs less per GiB than gp2, and can be changed in
+      place. Growing gp2 to 1 TiB buys 20 times more storage just to raise IOPS. io2 works but costs much more for a
+      need that gp3 covers at no extra performance charge. st1 cannot be a root volume and is poor at random I/O.
+    relatedCards: [aws-028-c02, aws-028-c03]
+  - id: aws-028-q02
+    kind: mcq
+    prompt: >-
+      A financial firm is moving a core transaction database to EC2. It needs about 200,000 IOPS with consistent
+      sub-millisecond latency, and each volume must be designed for 99.999% durability. Which storage meets these
+      requirements?
+    choices:
+      - "gp3 volumes striped in RAID 0 on a Xen-based instance"
+      - "io2 volumes attached to a Nitro-based EC2 instance"
+      - "io1 volumes with Multi-Attach across two instances"
+      - "st1 volumes striped in RAID 0 for higher aggregate throughput"
+    answerIndex: 1
+    explanation: >-
+      io2 provides up to 256,000 IOPS, an average latency under 500 microseconds and 99.999% durability, but only
+      Nitro-based instances can use more than 32,000 IOPS. Striped gp3 can add up IOPS, but it has 99.8–99.9%
+      durability, and a Xen-based instance limits EBS performance. io1 tops out at 64,000 IOPS per volume with lower
+      durability, and Multi-Attach is about sharing a volume, not speed. st1 is an HDD type designed for sequential
+      throughput, not random IOPS.
+    relatedCards: [aws-028-c04, aws-028-c05]
+  - id: aws-028-q03
+    kind: mcq
+    prompt: >-
+      A data team runs nightly jobs that read 6 TB of log files sequentially from a block volume attached to one
+      instance. The data is read every night and is not latency-sensitive. Which EBS volume type is the MOST
+      cost-effective?
+    choices:
+      - "gp3 with throughput provisioned to the maximum"
+      - "io2 with IOPS provisioned to the maximum"
+      - "sc1 Cold HDD because it is the cheapest EBS volume type"
+      - "st1 Throughput Optimized HDD sized for the data"
+    answerIndex: 3
+    explanation: >-
+      st1 is designed for frequently accessed, large sequential workloads such as log processing, at a much lower
+      price per GiB than SSD. gp3 with maximum throughput works but costs more per GiB for performance the job
+      doesn't need. io2 is for random-IOPS, latency-critical databases. sc1 is cheaper per GiB, but it is meant for
+      infrequently accessed data and has lower throughput, so a nightly 6 TB scan would be slow.
+    relatedCards: [aws-028-c07, aws-028-c10]
+  - id: aws-028-q04
+    kind: mcq
+    prompt: >-
+      A clustered application runs on four Nitro-based Linux instances in one Availability Zone. The cluster
+      software coordinates writes and needs all four nodes to read and write the same block device at the same
+      time. Which solution meets the requirement with the LEAST operational overhead?
+    choices:
+      - "Create an io2 volume with Multi-Attach enabled and attach it to all four instances."
+      - "Create a gp3 volume and attach it to each instance in turn using a scheduled script."
+      - "Create an Amazon EFS file system and mount it on all four instances as a block device."
+      - "Create four gp3 volumes and replicate them with a cron job running rsync."
+    answerIndex: 0
+    explanation: >-
+      Multi-Attach lets one io1 or io2 volume attach to up to 16 Nitro instances in the same AZ, and the cluster
+      software already handles concurrent writes. gp3 doesn't support Multi-Attach, and attaching a volume to one
+      instance at a time doesn't give simultaneous access. EFS is a shared file system over NFS, not a block device.
+      rsync between separate volumes is asynchronous, adds operations and doesn't give one shared device.
+    relatedCards: [aws-028-c08, aws-028-c01]
+  - id: aws-028-q05
+    kind: free
+    prompt: >-
+      Your team still provisions every new EBS volume as gp2 "because that's what the old templates say". Explain
+      how gp2 and gp3 performance actually work, what goes wrong with a small gp2 volume under sustained load, and
+      when you would still pick io2 instead of gp3.
+    modelAnswer: >-
+      gp2 ties performance to size: 3 IOPS per GiB, with a minimum of 100, and volumes under 1 TiB can burst to 3,000
+      IOPS by spending I/O credits from a 5.4 million-credit bucket. A small gp2 volume under sustained load empties
+      its bucket, shown by BurstBalance falling to zero, and drops back to a low baseline such as 300 IOPS for
+      100 GiB, so latency jumps. gp3 includes 3,000 IOPS and 125 MiB/s at any size, never bursts, lets you
+      provision more IOPS and throughput independently of size, and costs less per GiB (about 20% in AWS's pricing examples), so it should
+      be the default and gp2 volumes can be changed in place with Elastic Volumes. You would pick io2 when you need
+      sub-millisecond latency, 99.999% durability, Multi-Attach, or IOPS beyond gp3's maximum, on a Nitro instance.
+    rubric:
+      - "Explains gp2: performance scales at 3 IOPS per GiB, and small volumes burst to 3,000 IOPS on I/O credits."
+      - "Describes the failure: the credit bucket drains under sustained load (BurstBalance), dropping the volume to its low baseline."
+      - "Explains gp3: 3,000 IOPS and 125 MiB/s baseline at any size, provisioned independently, no burst, cheaper per GiB."
+      - "Gives a valid io2 trigger: sub-ms latency, 99.999% durability, Multi-Attach, or IOPS beyond gp3's limit (with Nitro)."
+    relatedCards: [aws-028-c02, aws-028-c03, aws-028-c04]

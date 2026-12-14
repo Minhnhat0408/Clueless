@@ -1,0 +1,101 @@
+cards:
+  - id: aws-038-c01
+    kind: qa
+    front: "Why doesn't CloudWatch show memory utilisation for an EC2 instance by default?"
+    back: "Default EC2 metrics come from the **hypervisor**, outside the guest OS. Only the OS knows how memory is used, so you need the **CloudWatch agent** inside the instance."
+    extra: "The agent publishes it as `mem_used_percent` in the `CWAgent` namespace, billed as a custom metric."
+  - id: aws-038-c02
+    kind: qa
+    front: "In EC2, what does enabling detailed monitoring change, and what does it not?"
+    back: "It publishes the **same default metrics every 1 minute** instead of every 5 minutes. It adds **no memory or disk-space metrics**."
+    extra: "Basic monitoring is free and already sends status checks every minute. Detailed monitoring is charged per metric. As of 2026, optional metric categories can add 10-second CPU and GPU metrics to detailed-monitored instances, but still no OS memory or disk space."
+  - id: aws-038-c03
+    kind: qa
+    front: "An engineer alarms on the default EC2 metric `EBSWriteBytes` to catch a filling root volume. Why won't that work?"
+    back: "`EBSWriteBytes` measures **I/O activity**, not how full the filesystem is. Disk space needs the agent metric **`disk_used_percent`**."
+    extra: "Likewise, `DiskReadBytes` and `DiskWriteOps` cover instance store I/O only. `disk_used_percent` has a Partition dimension, so each partition is a separate custom metric."
+  - id: aws-038-c04
+    kind: qa
+    front: "Which managed IAM policy does the CloudWatch agent on an EC2 instance need, and how is it attached?"
+    back: "**`CloudWatchAgentServerPolicy`**, attached to the **instance role** (instance profile)."
+    extra: "On-premises servers cannot use an instance role, so they use an IAM user's access keys."
+  - id: aws-038-c05
+    kind: qa
+    front: "The CloudWatch agent's instance role has `CloudWatchAgentServerPolicy`, but fetching its config from Parameter Store fails with AccessDenied on `GetParameter`. What is the likely cause?"
+    back: "The parameter name does not start with **`AmazonCloudWatch-`**. The managed policy grants `ssm:GetParameter` only on names with that prefix."
+  - id: aws-038-c06
+    kind: qa
+    front: "How do you install and configure the CloudWatch agent on hundreds of EC2 instances without logging in to any of them?"
+    back: "Use **Systems Manager Run Command**: `AWS-ConfigureAWSPackage` to install `AmazonCloudWatchAgent`, then `AmazonCloudWatch-ManageAgent` to configure it from a **config stored in Parameter Store**."
+  - id: aws-038-c07
+    kind: qa
+    front: "In CloudWatch Logs, what is the difference between a log stream and a log group?"
+    back: "A **log stream** is the sequence of events from one source, such as one file on one instance. A **log group** holds streams that share **retention, monitoring and access-control** settings."
+  - id: aws-038-c08
+    kind: cloze
+    front: "In CloudWatch Logs, a new log group keeps its log data {{c1::indefinitely (never expire)}} unless you set a retention period."
+    back: "**Indefinitely.** Set retention per log group to control storage cost."
+  - id: aws-038-c09
+    kind: qa
+    front: "How do you raise a CloudWatch alarm when an application's log on EC2 contains `ERROR` more than 10 times in 5 minutes?"
+    back: "Ship the log with the CloudWatch agent, then create a **metric filter** on the log group that counts `ERROR` lines, and put a **CloudWatch alarm** on that metric."
+  - id: aws-038-c10
+    kind: qa
+    front: "An exam answer suggests installing the CloudWatch Logs agent on IMDSv2-only instances to ship logs. Why is it wrong?"
+    back: "The CloudWatch Logs agent is **deprecated**, and AWS says IMDSv2 instances **must use the unified CloudWatch agent**."
+
+questions:
+  - id: aws-038-q01
+    kind: mcq
+    prompt: "An application on EC2 instances in an Auto Scaling group runs out of memory while CPU usage stays below 30%. The operations team wants the group to scale out on memory usage. Which solution meets this requirement?"
+    choices:
+      - "Enable detailed monitoring and create a target tracking policy on the MemoryUtilization metric in the AWS/EC2 namespace"
+      - "Install the CloudWatch agent to publish mem_used_percent, then scale on that metric"
+      - "Create a target tracking policy on CPUUtilization with a lower target of 20%"
+      - "Enable the memory status check in EC2 and scale when it fails"
+    answerIndex: 1
+    explanation: "Memory is only visible inside the OS, so the CloudWatch agent must publish it (mem_used_percent in CWAgent), and a scaling policy can use that custom metric. Detailed monitoring only makes the default metrics more frequent, and there is no MemoryUtilization metric in AWS/EC2. Scaling on CPU at a lower target would add instances at the wrong time and still miss memory pressure. Status checks report hardware and reachability problems, and there is no memory status check."
+    relatedCards: [aws-038-c01, aws-038-c02]
+  - id: aws-038-q02
+    kind: mcq
+    prompt: "A company must collect the application logs and /var/log/secure from 300 Linux EC2 instances into CloudWatch Logs. It wants one configuration for all instances and the LEAST operational overhead to roll it out. Which solution meets these requirements?"
+    choices:
+      - "Add a cron job on each instance that copies the log files to an S3 bucket every five minutes"
+      - "Install the CloudWatch Logs agent on each instance and edit its config file by hand"
+      - "Enable detailed monitoring and VPC Flow Logs on the instances' subnets"
+      - "Store one agent config in Parameter Store and deploy the agent with Run Command"
+    answerIndex: 3
+    explanation: "One config in Parameter Store plus SSM Run Command (AWS-ConfigureAWSPackage, then AmazonCloudWatch-ManageAgent) installs and configures the CloudWatch agent across the fleet without logging in. Copying files to S3 by cron is not CloudWatch Logs and leaves 300 scripts to maintain. The CloudWatch Logs agent is deprecated, and hand-editing 300 configs is the opposite of low overhead. Detailed monitoring adds no logs, and Flow Logs record network traffic metadata, not OS or application log files."
+    relatedCards: [aws-038-c06, aws-038-c10]
+  - id: aws-038-q03
+    kind: mcq
+    prompt: "A security team wants an email whenever more than 5 failed SSH logins occur within 5 minutes on any web server. The CloudWatch agent already ships /var/log/secure from every server to one log group. What should the team add?"
+    choices:
+      - "A metric filter counting Failed password events, plus an alarm that notifies SNS"
+      - "A subscription filter that streams the log group to Amazon S3 for a daily security review"
+      - "An AWS Config rule that flags any instance security group allowing port 22 from anywhere"
+      - "A CloudWatch alarm on the NetworkIn metric of each web server"
+    answerIndex: 0
+    explanation: "A metric filter turns matching log events into a metric, and a CloudWatch alarm on that metric can notify SNS within minutes. Exporting to S3 for daily review is not real-time and sends no alert. An AWS Config rule checks resource configuration, not login attempts. NetworkIn measures bytes, which cannot tell a failed login from normal traffic."
+    relatedCards: [aws-038-c09, aws-038-c07]
+  - id: aws-038-q04
+    kind: mcq
+    prompt: "The CloudWatch agent was installed on instances in a private subnet that has no NAT gateway. The instance role has CloudWatchAgentServerPolicy, and the config is in Parameter Store as AmazonCloudWatch-linux. No metrics or logs arrive. What is the MOST likely fix?"
+    choices:
+      - "Rename the parameter to begin with /aws/reference/ so that the agent can read it"
+      - "Enable detailed monitoring so that the agent's metrics are accepted"
+      - "Create interface VPC endpoints for CloudWatch, CloudWatch Logs, EC2 and SSM"
+      - "Replace the instance role with an IAM user's access keys in the agent config"
+    answerIndex: 2
+    explanation: "The permissions and the AmazonCloudWatch- prefix are already correct, so the problem is the network path: the agent must reach the CloudWatch, CloudWatch Logs, EC2 and SSM endpoints over HTTPS, and a private subnet without NAT needs interface endpoints. The /aws/reference/ prefix is for reading Secrets Manager secrets through Parameter Store and would break the CloudWatchAgentServerPolicy match. Detailed monitoring has nothing to do with agent metrics. IAM user keys are for on-premises servers and would not fix the missing route."
+    relatedCards: [aws-038-c05, aws-038-c04]
+  - id: aws-038-q05
+    kind: free
+    prompt: "A colleague says: \"We turned on detailed monitoring, so we have full visibility of our EC2 instances.\" Explain what default and detailed monitoring do and do not provide, and what is needed for memory, disk-space and log monitoring, including the permissions involved."
+    modelAnswer: "Default EC2 metrics come from the hypervisor and the EC2 control plane: CPU, network, disk and EBS I/O, and status checks. Basic monitoring publishes them every 5 minutes (status checks every minute) and detailed monitoring publishes the same metrics every minute, so it adds frequency, not new metrics. Memory, filesystem space and log files exist only inside the guest OS, so the CloudWatch agent must run on the instance. It publishes metrics such as mem_used_percent and disk_used_percent to the CWAgent namespace as custom metrics, and ships log files to CloudWatch Logs. The instance needs a role with CloudWatchAgentServerPolicy, and a network path to the CloudWatch endpoints."
+    rubric:
+      - "States that default metrics come from outside the OS and cover CPU, network, I/O and status checks"
+      - "States that detailed monitoring only increases frequency (1 minute instead of 5) and adds no memory or disk-space metrics"
+      - "States that memory, disk space and log files need the CloudWatch agent inside the instance, sending custom metrics and logs to CloudWatch Logs"
+      - "Mentions the instance role with CloudWatchAgentServerPolicy (or IAM user keys for on-premises)"
+    relatedCards: [aws-038-c01, aws-038-c02, aws-038-c04]

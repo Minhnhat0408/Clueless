@@ -1,0 +1,102 @@
+cards:
+  - id: aws-034-c01
+    kind: qa
+    front: "You buy a 1-year No Upfront EC2 Reserved Instance and shut the workload down after 3 months. What happens to your bill?"
+    back: "You **keep paying the discounted hourly rate for every remaining hour of the term**: an RI is a **billing commitment**, it can't be cancelled, and No Upfront is billed whether used or not."
+    extra: "A Standard RI could be sold in the RI Marketplace; a Convertible RI can't."
+  - id: aws-034-c02
+    kind: qa
+    front: "Which EC2 commitment keeps its discount if you move workloads from EC2 to Fargate or Lambda, or to another Region?"
+    back: "A **Compute Savings Plan**: it applies regardless of instance family, size, Region, OS and tenancy, and also covers **Fargate and Lambda** (up to 66% off)."
+  - id: aws-034-c03
+    kind: qa
+    front: "What does an EC2 Instance Savings Plan lock you into, and what can still change?"
+    back: "It is locked to **one instance family in one Region** (e.g. m5 in us-east-1). **Size, OS and tenancy** within that family can change freely (up to 72% off)."
+  - id: aws-034-c04
+    kind: qa
+    front: "In a given hour, how does AWS decide which usage gets the Savings Plan rate?"
+    back: "**RIs are applied first**; the Savings Plan then covers the remaining eligible usage, **highest savings percentage first**, until the hour's commitment is used up. The rest is On-Demand."
+    extra: "Savings Plans don't apply to Spot. Unused commitment in an hour is simply lost."
+  - id: aws-034-c05
+    kind: qa
+    front: "You buy a regional EC2 Reserved Instance for m5.xlarge in us-east-1, and your instance later moves from us-east-1a to us-east-1b. Does the discount follow it?"
+    back: "**Yes.** A regional RI discounts matching usage in **any AZ** of its Region automatically. A **zonal RI** discounts only usage in its own AZ, so the move would lose the discount."
+    extra: "The trade: a zonal RI also reserves capacity in that AZ, a regional RI does not."
+  - id: aws-034-c06
+    kind: qa
+    front: "A regional m5.2xlarge Linux/Unix default-tenancy RI is running out of matching instances. How can it still apply?"
+    back: "Through **instance size flexibility**: by normalization factor (large 4, xlarge 8, 2xlarge 16) it can cover **two m5.xlarge or four m5.large**, or part of a bigger m5."
+    extra: "Size flexibility applies only to regional Linux/Unix RIs with default tenancy, within the same family."
+  - id: aws-034-c07
+    kind: qa
+    front: "When would you pick a Convertible RI over a Standard RI?"
+    back: "When you may need to change **instance family, OS or tenancy** mid-term: Convertible RIs can be **exchanged** (for equal or higher value), at a smaller discount (up to 66% vs 72%)."
+    extra: "Standard RIs can only be modified (AZ, scope, size within family) and can be sold in the RI Marketplace; Convertible RIs can't be sold."
+  - id: aws-034-c08
+    kind: cloze
+    front: "On-Demand EC2 instances are billed per second while running, with a {{c1::60-second}} minimum each time they start."
+    back: "**60 seconds** minimum, then per second, with no commitment."
+  - id: aws-034-c09
+    kind: qa
+    front: "What happens when an EC2 Reserved Instance's term ends?"
+    back: "It **doesn't renew automatically**; matching instances keep running without interruption but are billed at **On-Demand rates**."
+  - id: aws-034-c10
+    kind: qa
+    front: "Which does AWS's current EC2 documentation recommend for compute discounts: Savings Plans or Reserved Instances?"
+    back: "**Savings Plans**: the same maximum discounts (66% / 72%) with more flexibility. RIs still matter for **zonal capacity reservation** and **resale** of Standard RIs."
+    extra: "Newer than the exam: Database Savings Plans (Dec 2025, up to 35%, 1-year term) for AWS database services."
+questions:
+  - id: aws-034-q01
+    kind: mcq
+    prompt: "A company runs a steady fleet of EC2 instances 24/7. Over the next three years it plans to move some services to newer instance families, shift part of the workload to another Region, and migrate several services to AWS Fargate. Total compute spend is expected to stay roughly constant. Which purchasing option is MOST cost-effective?"
+    choices:
+      - "3-year Standard Reserved Instances for the current instance types"
+      - "3-year EC2 Instance Savings Plan for the current instance family"
+      - "3-year Compute Savings Plan sized to the steady hourly spend"
+      - "On-Demand Instances with an On-Demand Capacity Reservation"
+    answerIndex: 2
+    explanation: "A Compute Savings Plan applies across instance families, Regions, OS and tenancy and also covers Fargate, so the discount survives every planned change. Standard RIs are tied to one configuration and can't be exchanged. An EC2 Instance Savings Plan is tied to one family in one Region and doesn't cover Fargate. On-Demand with a Capacity Reservation reserves capacity but gives no discount."
+    relatedCards: [aws-034-c02, aws-034-c03]
+  - id: aws-034-q02
+    kind: mcq
+    prompt: "A regulated workload must run on 4 m6i.xlarge instances in a specific Availability Zone for the next 3 years. The company wants the lowest cost and must be certain that capacity is available in that AZ during a regional capacity shortage. Which option meets these requirements?"
+    choices:
+      - "A 3-year Compute Savings Plan covering the four instances"
+      - "Four 3-year regional Standard Reserved Instances in the Region"
+      - "A 3-year EC2 Instance Savings Plan for the m6i family in the Region"
+      - "Four 3-year zonal Standard Reserved Instances in that AZ"
+    answerIndex: 3
+    explanation: "A zonal RI both discounts the usage and reserves capacity in its AZ, and a 3-year Standard RI (paid All Upfront) gives the largest discount. Savings Plans of either type never reserve capacity. A regional RI gives AZ and size flexibility but doesn't reserve capacity."
+    relatedCards: [aws-034-c05]
+  - id: aws-034-q03
+    kind: mcq
+    prompt: "A company bought 3-year Standard Reserved Instances for c5 instances. One year later, a benchmark shows the workload runs better on r6i instances, and the company will migrate. What should it do with the c5 reservations to recover the MOST value?"
+    choices:
+      - "Sell the Standard Reserved Instances in the Reserved Instance Marketplace"
+      - "Exchange the Standard Reserved Instances for r6i Reserved Instances"
+      - "Cancel the reservations through AWS Support and receive a prorated refund for the remaining two years"
+      - "Modify the reservations to the r6i instance family"
+    answerIndex: 0
+    explanation: "Standard RIs can be sold to other customers in the RI Marketplace, which is the way to recover value from reservations you no longer need. Only Convertible RIs can be exchanged for another family. RIs can't be cancelled. Modifying a Standard RI can change its AZ, scope or size within the same family, but not the family."
+    relatedCards: [aws-034-c07, aws-034-c01]
+  - id: aws-034-q04
+    kind: mcq
+    prompt: "A company runs 20 instances around the clock and another 30 instances only during an 8-hour daily batch window. It wants to buy a 1-year Savings Plan and minimise total cost. How should it size the hourly commitment?"
+    choices:
+      - "Commit to the hourly spend of all 50 instances, so that every hour of the batch window is fully discounted"
+      - "Commit to the average hourly spend across the whole day"
+      - "Commit to the spend of the 20 always-on instances, and run the batch fleet On-Demand or on Spot"
+      - "Skip Savings Plans and buy zonal Reserved Instances for all 50 instances"
+    answerIndex: 2
+    explanation: "A Savings Plan commitment is charged every hour whether used or not, so committing to the always-on floor captures the discount with no waste; the 8-hour batch runs On-Demand, or on Spot if it tolerates interruption. Committing to all 50 wastes the extra commitment for 16 hours a day. The average still leaves unused commitment outside the batch window. Zonal RIs for all 50 are billed for every hour of the term, so 30 of them would sit unused two-thirds of the day."
+    relatedCards: [aws-034-c04, aws-034-c01]
+  - id: aws-034-q05
+    kind: free
+    prompt: "Your manager asks: \"Savings Plans or Reserved Instances: which should we buy for our EC2 fleet, and is there any case where an RI is still the better choice?\" Answer with the mechanism behind each product."
+    modelAnswer: "A Savings Plan is a commitment to spend a fixed $/hour for 1 or 3 years; each hour, eligible usage is billed at discounted rates up to that amount and the rest is On-Demand, so it is a commitment to money, not to a configuration. A Reserved Instance is a billing discount for a specific instance configuration (type, OS, tenancy, scope) for 1 or 3 years, applied automatically to matching running instances. EC2 Instance Savings Plans match Standard RIs at up to 72% while allowing changes of size, OS and tenancy, and Compute Savings Plans match Convertible RIs at up to 66% while also covering other Regions, Fargate and Lambda, which is why AWS now recommends Savings Plans. RIs remain the better choice when you need reserved capacity in a specific AZ (a zonal RI; Savings Plans never reserve capacity) or when the ability to resell unused Standard RIs in the Marketplace matters. Either way, neither can be cancelled, so commit only to the steady baseline."
+    rubric:
+      - "Explains a Savings Plan as a $/hour spend commitment billed hourly, with overflow at On-Demand"
+      - "Explains an RI as a billing discount tied to a specific instance configuration"
+      - "Compares flexibility/discounts (EC2 Instance SP ≈ Standard RI 72%, Compute SP ≈ Convertible RI 66%) and recommends Savings Plans by default"
+      - "Names a case where an RI wins: zonal RI capacity reservation or resale of Standard RIs"
+    relatedCards: [aws-034-c10, aws-034-c05, aws-034-c04]

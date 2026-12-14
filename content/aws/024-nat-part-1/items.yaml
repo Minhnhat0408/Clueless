@@ -1,0 +1,89 @@
+cards:
+  - id: aws-024-c01
+    kind: qa
+    front: "A public NAT gateway forwards traffic to an on-premises network through a transit gateway. Which source IP does the on-premises firewall see: the NAT gateway's Elastic IP or its private IP?"
+    back: "Its **private IPv4 address**. Only traffic that leaves through the **internet gateway** is translated to the Elastic IP; the IGW does that second translation, not the NAT gateway."
+    extra: "So an on-premises allow-list must name the NAT gateway's private IP. The same applies to traffic sent through a virtual private gateway."
+  - id: aws-024-c02
+    kind: qa
+    front: "Traffic from a private instance leaves through a public NAT gateway. Which two address translations happen, and where?"
+    back: "The **NAT gateway** rewrites the instance's private IP to **its own private IP**; then the **internet gateway** rewrites that to the NAT gateway's **Elastic IP**."
+  - id: aws-024-c03
+    kind: qa
+    front: "Hundreds of private instances share one NAT gateway address. How does the gateway route each reply back to the right instance?"
+    back: "It gives each flow its **own source port** and keeps a **translation table** mapping public IP:port to private IP:port (**port address translation**)."
+    extra: "The same table explains why unsolicited inbound traffic goes nowhere: there's no entry to forward it to."
+  - id: aws-024-c04
+    kind: cloze
+    front: "Each IPv4 address on an AWS NAT gateway supports up to {{c1::55,000}} simultaneous connections to each unique destination (IP + port + protocol)."
+    back: "**55,000**. Raise it by adding IPs (up to 8 per NAT gateway; 2 Elastic IPs by default for a public one) or by splitting clients across more NAT gateways."
+  - id: aws-024-c05
+    kind: cloze
+    front: "An AWS NAT gateway supports 5 Gbps of bandwidth and scales automatically up to {{c1::100 Gbps}}."
+    back: "**100 Gbps**. Packet rate: 1 million pps scaling to 10 million; beyond that packets are dropped."
+  - id: aws-024-c06
+    kind: qa
+    front: "How do you restrict traffic passing through an AWS NAT gateway, given that it has no security group?"
+    back: "With the **security groups of the instances** behind it and the **network ACL of the NAT gateway's subnet**, which must allow the gateway's ports **1024–65535**."
+  - id: aws-024-c07
+    kind: qa
+    front: "When would you choose a private NAT gateway, and what happens if you route its traffic to an internet gateway?"
+    back: "For traffic to **other VPCs or on-premises** through a transit gateway or virtual private gateway, e.g. to hide overlapping ranges; it has **no Elastic IP**, and an IGW **drops** its traffic."
+  - id: aws-024-c08
+    kind: qa
+    front: "Can instances in VPC B use a NAT gateway in VPC A through a VPC peering connection?"
+    back: "**No.** AWS doesn't support routing traffic **to** a NAT gateway through peering (Client → Peering → NAT → Internet); each VPC needs its own NAT path."
+    extra: "Also unsupported: reaching a NAT gateway from VPN or Direct Connect via a virtual private gateway. A transit gateway works."
+  - id: aws-024-c09
+    kind: qa
+    front: "A long-lived idle TCP connection through a NAT gateway breaks after a few minutes. Why, and what fixes it?"
+    back: "Connections idle for **350 seconds** time out, and the NAT gateway then answers with **RST**. Enable **TCP keepalive** below 350 s."
+  - id: aws-024-c10
+    kind: qa
+    front: "An AWS NAT gateway supports an MTU of up to 8,500 bytes. Why should instances that reach the internet through a public NAT gateway still use an MTU of 1,500?"
+    back: "The **internet path is 1,500 bytes**, so larger packets risk being lost beyond the gateway. AWS advises an instance MTU of **at most 1,500** for internet traffic through a public NAT gateway."
+    extra: "Packets over 8,500 bytes that reach the NAT gateway are dropped (or fragmented, where applicable). The gateway supports Path MTU Discovery and clamps the TCP MSS."
+questions:
+  - id: aws-024-q01
+    kind: mcq
+    prompt: "Private instances download packages through a NAT gateway in a public subnet. After a security review, the public subnet gets a custom network ACL that allows inbound TCP 80 and 443 from the private subnet's CIDR and allows all outbound traffic. Since then, every download from the private instances times out. The private subnet keeps the default network ACL, and the instances' security groups allow all outbound traffic. Which change fixes the problem while keeping the network ACL as restrictive as possible?"
+    choices:
+      - "Allow inbound TCP 443 from 0.0.0.0/0 in the public subnet's network ACL"
+      - "Attach a security group to the NAT gateway that allows the return traffic"
+      - "Allow inbound TCP 1024-65535 from 0.0.0.0/0 in the private subnet's network ACL"
+      - "Allow inbound TCP 1024-65535 from 0.0.0.0/0 in the public subnet's network ACL"
+    answerIndex: 3
+    explanation: "The NAT gateway sends to the internet from its **ports 1024–65535**, so replies arrive at the gateway's subnet on those ports. A network ACL is **stateless**, so the **public subnet's NACL** must allow them inbound. Allowing inbound 443 doesn't match: replies come from port 443 but go to the gateway's high ports. A NAT gateway can't have a security group. The private subnet still has the default NACL, which allows everything; the replies are dropped earlier, at the NAT gateway's subnet."
+    relatedCards: [aws-024-c06, aws-024-c02]
+  - id: aws-024-q02
+    kind: mcq
+    prompt: "Thousands of containers in private subnets call the same third-party API endpoint through a single NAT gateway. During peaks, new connections fail even though bandwidth is far below 5 Gbps. Which change BEST resolves the problem?"
+    choices:
+      - "Associate additional secondary IPv4 addresses with the NAT gateway"
+      - "Attach a larger security group rule set to the NAT gateway"
+      - "Replace the NAT gateway with an internet gateway in the private subnets"
+      - "Increase the MTU of the containers to 8500 bytes"
+    answerIndex: 0
+    explanation: "Each NAT gateway IP supports **55,000 simultaneous connections per unique destination**; one popular destination exhausts the ports, and **more IP addresses** raise the ceiling. NAT gateways can't have security groups. An IGW route would make the subnets public and require public IPs on every container. A larger MTU does nothing for port exhaustion and risks drops over the internet, where 1500 bytes is the safe size."
+    relatedCards: [aws-024-c04, aws-024-c03]
+  - id: aws-024-q03
+    kind: mcq
+    prompt: "A company runs workloads in two VPCs, A and B, connected by VPC peering. VPC A already has a NAT gateway. To save cost, the team wants instances in VPC B's private subnets to reach the internet through VPC A's NAT gateway. What should a solutions architect advise?"
+    choices:
+      - "Add a route in VPC B sending 0.0.0.0/0 to the peering connection"
+      - "Add a route in VPC B sending 0.0.0.0/0 to VPC A's NAT gateway ID"
+      - "Enable DNS resolution over the peering connection so VPC B can resolve the gateway"
+      - "Create a NAT gateway in a public subnet of VPC B and route VPC B's 0.0.0.0/0 to it"
+    answerIndex: 3
+    explanation: "AWS doesn't support **Client → Peering → NAT → Internet**, so VPC B needs its **own NAT path** (or a transit-gateway-based shared egress design). Routing 0.0.0.0/0 to the peering connection doesn't make VPC A forward the traffic to its NAT gateway. A route table can't target a NAT gateway in another VPC. DNS resolution over peering only affects name lookups, not routing."
+    relatedCards: [aws-024-c08]
+  - id: aws-024-q04
+    kind: free
+    prompt: "Explain how a single public NAT gateway lets many private instances reach the internet while preventing any inbound connections. Cover the path a packet takes, the translations involved, and why unsolicited inbound traffic fails."
+    modelAnswer: "The private subnet's route table sends 0.0.0.0/0 to the NAT gateway, which sits in a public subnet whose route table sends 0.0.0.0/0 to the internet gateway. The NAT gateway rewrites the instance's private source IP to its own private IP and assigns a unique source port, recording the mapping in a translation table; the internet gateway then rewrites the NAT gateway's private IP to its Elastic IP. Replies come back to the Elastic IP and port, the IGW translates back to the NAT gateway's private IP, and the NAT gateway looks up the port in its table to forward to the right instance. Because many instances share one address, the port is what distinguishes them. An unsolicited inbound packet has no matching table entry, and the instances have no public IPs of their own, so there is nothing to forward it to."
+    rubric:
+      - "Describes the routing: private subnet → NAT gateway in a public subnet → internet gateway"
+      - "Explains both translations: the NAT gateway to its private IP, then the IGW to the Elastic IP"
+      - "Explains port-based mapping (PAT) as how replies reach the right instance"
+      - "Explains that inbound connections fail because no translation entry exists and instances have no public IPs"
+    relatedCards: [aws-024-c02, aws-024-c03, aws-024-c06]

@@ -1,0 +1,148 @@
+cards:
+  - id: aws-027-c01
+    kind: qa
+    front: "An EC2 On-Demand instance is started, runs for 20 seconds and is stopped, five times in one hour. How much running time is billed, and would five reboots instead have cost the same?"
+    back: "**Five minutes**: billing is **per second with a one-minute minimum every time the instance starts**. A **reboot doesn't start a new billing period**, so reboots add no extra minimums."
+    extra: "From the EC2 instance lifecycle docs: each stopped → running transition starts a new billing period."
+  - id: aws-027-c02
+    kind: qa
+    front: "Is an EC2 instance billed for usage while it is in the stopping state?"
+    back: "**No**, except when it is **hibernating**: then the stopping state is billed, because the instance is still writing its RAM to the EBS root volume."
+    extra: "pending, stopped, shutting-down and terminated are not billed for instance usage. EBS volumes and Elastic IPs bill in every state."
+  - id: aws-027-c03
+    kind: qa
+    front: "Why is an EC2 instance's root EBS volume deleted on termination by default, and how do you keep it?"
+    back: "Its **DeleteOnTermination** flag defaults to **true** (extra volumes default to false). Set it to **false** to keep the root volume."
+  - id: aws-027-c04
+    kind: qa
+    front: "An EC2 instance is in the stopped state. What are you still billed for?"
+    back: "Not instance usage, but **EBS volume storage** and any **Elastic IP addresses** keep billing."
+    extra: "Reserved Instances also bill until the end of their term, even after the instance is terminated."
+  - id: aws-027-c05
+    kind: qa
+    front: "What does EC2 hibernation do, and where does the RAM go?"
+    back: "The OS suspends to disk: it writes **RAM to the encrypted EBS root volume**, then stops. On start, RAM is reloaded and processes resume."
+    extra: "Enable at launch only. Root must be EBS gp2/gp3/io1/io2 and encrypted. RAM under 150 GiB on Linux (at most 16 GiB on Windows). At most 60 days. Not for Auto Scaling groups, ECS or bare metal. Billed during stopping."
+  - id: aws-027-c06
+    kind: qa
+    front: "An EC2 instance fails its system status check. Why won't a reboot fix it, and what will?"
+    back: "The fault is in the **AWS host**, and a reboot keeps the same host. **Stop and start** the instance (usually moves it to a new host), or let **automatic recovery** move it."
+  - id: aws-027-c07
+    kind: qa
+    front: "An EC2 instance fails its instance status check but passes the system check. Who fixes it, and does automatic recovery help?"
+    back: "**You** do: it is your OS or config (bad network config, exhausted memory, corrupted file system, wrong kernel). **Automatic recovery does not run** when only the instance check fails."
+  - id: aws-027-c08
+    kind: qa
+    front: "What does an EC2 instance keep after automatic recovery that it would lose in a manual stop/start?"
+    back: "Its **public IPv4 address**. Recovery keeps the instance ID, private, public and Elastic IPs, metadata, placement group, EBS volumes and AZ."
+    extra: "RAM is lost. Instance store data is also lost with CloudWatch alarm-based recovery. Recovery never moves the instance to another AZ."
+  - id: aws-027-c09
+    kind: qa
+    front: "Does EC2 termination protection stop an Auto Scaling group from terminating the instance during scale-in?"
+    back: "**No.** Use **instance scale-in protection** in the Auto Scaling group (or suspend ReplaceUnhealthy for unhealthy instances)."
+    extra: "Termination and stop protection also don't block OS-initiated shutdowns or AWS scheduled events."
+  - id: aws-027-c10
+    kind: qa
+    front: "On an EBS-backed EC2 instance, what happens by default when you run shutdown inside the OS, and which attribute controls it?"
+    back: "The instance **stops**. The **InstanceInitiatedShutdownBehavior** attribute can change it to **terminate**."
+    extra: "Termination protection does not block an OS shutdown when this attribute is set to terminate. Instance-store-root instances always terminate on OS shutdown."
+questions:
+  - id: aws-027-q01
+    kind: mcq
+    prompt: >-
+      A team replaces build servers by terminating them. For forensic reviews, the root volume of every terminated
+      server must remain available to attach to another instance. Last week a server was terminated and its root
+      volume disappeared, while a secondary data volume on the same server survived. Which change meets the
+      requirement with the LEAST operational overhead?
+    choices:
+      - "Enable termination protection on the build servers in the launch template."
+      - "Enable stop protection so the root volume is kept when the server is terminated."
+      - "Schedule hourly EBS snapshots of the root volume with Data Lifecycle Manager."
+      - "Set DeleteOnTermination to false for the root volume in the launch template."
+    answerIndex: 3
+    explanation: >-
+      The root volume's DeleteOnTermination flag defaults to true, while extra volumes default to false, which is
+      why only the data volume survived. Setting it to false in the block device mapping keeps every root volume
+      after termination. Termination protection blocks the terminate call itself, but the team needs to terminate.
+      Stop protection only blocks stop (and terminate) calls and says nothing about volumes. Hourly snapshots add
+      cost and operations and still lose up to an hour of changes before termination.
+    relatedCards: [aws-027-c03, aws-027-c09]
+  - id: aws-027-q02
+    kind: mcq
+    prompt: >-
+      A CloudWatch alarm reports that an EBS-backed instance is failing its system status check, while the
+      instance status check shows insufficient data. The application is unreachable. What should the operations
+      team do FIRST to restore service quickly?
+    choices:
+      - "Reboot the instance from the console so it restarts on healthy hardware."
+      - "Stop and start the instance so that EC2 places it on a new underlying host."
+      - "Change the instance type to one from a newer generation while it keeps running."
+      - "Detach the root volume, repair the file system from another instance, and reattach it to the impaired instance."
+    answerIndex: 1
+    explanation: >-
+      A system check failure is a host problem. A stop/start of an EBS-backed instance usually moves it to a new
+      host, which fixes it. A reboot keeps the instance on the same faulty host. The instance type can only be
+      changed while the instance is stopped, and a newer type doesn't address the fault. Repairing the file system
+      is the fix for an instance status check failure, not a host failure, and it is slow.
+    relatedCards: [aws-027-c06, aws-027-c07]
+  - id: aws-027-q03
+    kind: mcq
+    prompt: >-
+      A Java service takes 15 minutes to load reference data into memory after every boot. It runs on one Linux
+      instance with 32 GiB of RAM that is used only during business hours. The company wants to stop paying for
+      compute overnight and have the service ready seconds after it is started each morning. Which solution
+      meets these requirements?
+    choices:
+      - "Stop the instance each night and start it each morning with a user data script that preloads the data."
+      - "Keep the instance running overnight on a smaller burstable instance type."
+      - "Launch a replacement instance with hibernation enabled and hibernate it nightly."
+      - "Move the reference data to the instance store so it loads faster after each start."
+    answerIndex: 2
+    explanation: >-
+      Hibernation saves RAM to the encrypted EBS root volume and restores it on start, so the warm-up is skipped and
+      compute is not billed while the instance is stopped. It must be enabled at launch, so a replacement instance is
+      needed, with an encrypted EBS root volume large enough to hold the RAM; 32 GiB is well under the 150 GiB Linux
+      limit. A user data preload still takes the full 15 minutes.
+      Resizing to a smaller type means a stop, which loses the in-memory data, and you would pay for compute all
+      night anyway. Instance store is erased on every stop, so the data would have to be reloaded each morning.
+    relatedCards: [aws-027-c05, aws-027-c02, aws-027-c04]
+  - id: aws-027-q04
+    kind: mcq
+    prompt: >-
+      Instances in an Auto Scaling group run long batch jobs. During scale-in, the group sometimes terminates an
+      instance in the middle of a job. An engineer enabled EC2 termination protection on all the instances, but the
+      problem continues. What should the engineer do instead?
+    choices:
+      - "Enable stop protection as well as termination protection on each instance."
+      - "Set InstanceInitiatedShutdownBehavior to stop on each instance."
+      - "Turn on instance scale-in protection for instances while they run a job."
+      - "Detach the instances from the group and rely on termination protection alone."
+    answerIndex: 2
+    explanation: >-
+      EC2 termination and stop protection do not stop Auto Scaling from terminating an instance during scale-in or
+      when it is unhealthy. Auto Scaling's own instance scale-in protection does. Stop protection has the same gap as
+      termination protection. The shutdown-behaviour attribute only affects shutdowns started inside the OS.
+      Detaching the instances removes them from the group, which loses automatic scaling and replacement.
+    relatedCards: [aws-027-c09, aws-027-c10]
+  - id: aws-027-q05
+    kind: free
+    prompt: >-
+      Explain the difference between an EC2 system status check failure and an instance status check failure:
+      what each one tests, who is responsible for fixing it, and how automatic recovery behaves for each. Then say
+      what automatic recovery does NOT protect you from.
+    modelAnswer: >-
+      The system status check tests the AWS infrastructure under the instance, such as host power, network and
+      hardware, so a failure needs AWS involvement. You can wait for AWS, or stop and start an EBS-backed
+      instance so it moves to a new host. The instance status check tests your own OS and network configuration,
+      using an ARP request to the network interface. Failures come from things like bad network config, exhausted
+      memory or a corrupted file system, and you fix them yourself, for example by rebooting or correcting the
+      config. Automatic recovery runs only for system check failures. It moves the instance to new hardware while
+      keeping its instance ID, IP addresses including the public IPv4, EBS volumes and AZ. It does nothing for an
+      instance check failure, and it never leaves the AZ, so it does not protect against an AZ outage. That needs
+      instances in multiple AZs.
+    rubric:
+      - "System check = AWS host or infrastructure problem, fixed by AWS or by a stop/start to move hosts."
+      - "Instance check = the customer's OS or config problem (network config, memory, file system), fixed by the customer, for example by reboot or config fix."
+      - "Automatic recovery responds only to system check failures and keeps the instance ID and IPs, including the public IPv4."
+      - "Recovery stays in the same AZ, so it doesn't protect against an AZ failure (that needs multi-AZ instances)."
+    relatedCards: [aws-027-c06, aws-027-c07, aws-027-c08]
