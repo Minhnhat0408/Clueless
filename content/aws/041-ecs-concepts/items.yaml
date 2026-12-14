@@ -44,6 +44,19 @@ cards:
     front: "On the exam, ECS blue/green deployments use AWS CodeDeploy. What changed in 2025?"
     back: "ECS gained **built-in blue/green** (July 2025) and **linear and canary** strategies (October 2025) in its own deployment controller. **CodeDeploy** still works, so it stays a valid exam answer."
 
+  - id: aws-041-c11
+    kind: qa
+    front: "In Amazon ECS, what does Service Auto Scaling change, and which scaling policy type is the easiest to use?"
+    back: "It changes the service's **desired task count** (through Application Auto Scaling). **Target tracking** is the easiest: you set a target such as average CPU, and ECS manages the alarms."
+    extra: "Also step, scheduled and predictive scaling. Minimum capacity 0 allows scale to zero. Scale-in is turned off during a deployment, scale-out is not. On EC2 capacity, instance count needs cluster auto scaling."
+  - id: aws-041-c12
+    kind: qa
+    front: "An ECS service behind an ALB runs an app that needs 90 seconds to start, and its new tasks keep getting stopped and replaced. Which service setting helps, and what is its default?"
+    back: "**`healthCheckGracePeriodSeconds`**: the scheduler ignores unhealthy load balancer and container health checks for that long after a task starts. The default is **0**."
+  - id: aws-041-c13
+    kind: qa
+    front: "In Amazon ECS on EC2 capacity with `awsvpc` mode, can a task be given a public IP so it can pull images through an internet gateway?"
+    back: "**No.** The task ENI never gets a public IP. The task needs a **private subnet with a NAT gateway**. A Fargate task in a public subnet can be given a public IP."
 questions:
   - id: aws-041-q01
     kind: mcq
@@ -99,3 +112,14 @@ questions:
       - "Explains that the execution role is used by the agent before/around the container, and the task role by the application code"
       - "Gives the reason for two roles: least privilege, and execution-role credentials are not exposed to containers"
     relatedCards: [aws-041-c01, aws-041-c02, aws-041-c03]
+  - id: aws-041-q06
+    kind: mcq
+    prompt: "A Java API runs as an ECS service on Fargate behind an Application Load Balancer. The application needs about 90 seconds to warm up, but the target group's health check marks a task unhealthy after 30 seconds. During every deployment ECS stops the new tasks and starts replacements, so the deployment never completes. Which change fixes this with the LEAST effort?"
+    choices:
+      - "Raise maximumPercent so that more new tasks can start at the same moment"
+      - "Shorten the health check interval so that tasks are probed sooner after start"
+      - "Move the tasks to a larger Fargate size so that the application starts faster"
+      - "Set a health check grace period longer than the application start-up time"
+    answerIndex: 3
+    explanation: "A health check grace period makes the scheduler ignore unhealthy load balancer checks for a set time after a task starts, so the warm-up can finish before the task is judged. A higher maximumPercent only starts more tasks that fail the same way. Probing more often makes the tasks fail the health check sooner. A larger task may shorten the start-up a little but gives no guarantee, and it costs more for every task."
+    relatedCards: [aws-041-c12]

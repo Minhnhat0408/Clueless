@@ -53,6 +53,9 @@ A **headless secondary** is a secondary cluster with **no DB instances**, only t
 
 **Exam era vs 2026.** On the exam and in older AWS pages, a global database has up to **5** secondary Regions. As of May 2025, it supports up to **10**. Use 5 only if a question depends on that limit.
 
+![Primary Aurora cluster replicating its storage to a read-only secondary cluster in another Region](https://docs.aws.amazon.com/images/AmazonRDS/latest/AuroraUserGuide/images/aurora-global-databases-conceptual-illo.png)
+*Figure: Aurora Global Database: the primary cluster's storage replicates to a read-only secondary Region. Source: [Amazon Aurora User Guide: Using Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html)*
+
 ### Writing from another Region: write forwarding
 
 Secondaries are read-only, so an app in Europe would normally need a second connection to the primary for writes. With **write forwarding** enabled, the secondary accepts the write SQL and **forwards it to the primary**. The primary executes it, and the change then replicates back to every secondary. The primary stays the single source of truth, and the European app keeps one local endpoint, but every forwarded write still pays the cross-Region round trip. That answers the second pre-question: the row is written **in the primary Region first**.

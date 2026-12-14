@@ -17,6 +17,10 @@ sources:
   - https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatchLogsConcepts.html
   - https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html
   - https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AgentReference.html
+  - https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/publishingMetrics.html
+  - https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_PutMetricData.html
+  - https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Agent-custom-metrics-statsd.html
+  - https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Agent-custom-metrics-collectd.html
 preQuestions:
   - "You enable detailed monitoring on an EC2 instance. Does CloudWatch now show its memory utilisation?"
   - "You want an alarm when an instance's root volume is 90% full. Which default EC2 metric do you alarm on?"
@@ -74,6 +78,15 @@ flowchart LR
 
 **The older agent.** Old material mentions the **CloudWatch Logs agent**, which is logs-only. It is **deprecated**, and AWS says that if you use **IMDSv2** you *must* use the newer unified agent. In questions, always choose the CloudWatch agent.
 
+### Custom application metrics
+
+Memory and disk come from the OS, but sometimes you want a number only your **application** knows, such as queue depth, orders per minute or cache hit rate. There are two routes into CloudWatch (alarms, namespaces and statistics are in [[aws-106-cloudwatch-core|CloudWatch core]]):
+
+- **Call `PutMetricData` yourself.** The application, or a script using the AWS CLI or an SDK, publishes a data point to a namespace of your choice, and CloudWatch creates the metric if it doesn't exist. The caller needs the `cloudwatch:PutMetricData` permission, so on EC2 the **instance role** supplies it. You can mark a metric **high resolution** (1-second granularity), and every call is billed. Timestamps may be up to **two weeks** in the past and **two hours** in the future.
+- **Send StatsD or collectd data to the agent.** The agent can listen for **StatsD** (a UDP listener on port **8125** by default, enabled with a `"statsd": {}` entry under `metrics_collected` in the agent config) on Linux and Windows. It can also act as a server for **collectd**, on **Linux only**. Your code uses an ordinary StatsD client, and the agent aggregates the readings (every **60 seconds** by default) and publishes them. The app needs no AWS SDK and no credentials, because the agent holds them.
+
+**As of 2026**, the CloudWatch docs say that for **new** implementations OpenTelemetry is recommended for publishing custom metrics. `PutMetricData`, StatsD and collectd are still what the exam describes.
+
 ## CloudWatch Logs structure
 
 - **Log event**: one record, a timestamp and a message.
@@ -124,4 +137,5 @@ sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
 - **Agent installed but no data**: check the instance role (`CloudWatchAgentServerPolicy`), the `AmazonCloudWatch-` parameter prefix and the network path (NAT or VPC endpoints).
 - **Alert on words in logs**: use a **metric filter** on the log group, then an alarm.
 - **Numbers**: basic monitoring every 5 minutes (status checks every 1 minute), detailed every 1 minute. Log retention defaults to **never expire**.
+- **"Application-level metric such as queue depth or active sessions"** → **`PutMetricData`** (SDK or CLI, with an instance role) or **StatsD / collectd through the CloudWatch agent**. Neither the default EC2 metrics nor the logs-only agent produce it.
 - The old **CloudWatch Logs agent** is deprecated, and IMDSv2 instances must use the unified agent. Agent metrics are **custom metrics** and cost money.

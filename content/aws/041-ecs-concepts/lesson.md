@@ -14,6 +14,10 @@ sources:
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-ecs.html
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-type-blue-green.html
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-placement-strategies.html
+  - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-auto-scaling.html
+  - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/service-autoscaling-targettracking.html
+  - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html
+  - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-networking-awsvpc.html
   - https://aws.amazon.com/ecs/pricing/
   - https://aws.amazon.com/about-aws/whats-new/2025/07/amazon-ecs-built-in-blue-green-deployments/
   - https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-ecs-built-in-linear-canary-deployments/
@@ -78,7 +82,7 @@ So the rule for troubleshooting:
 - **The task never starts** (`CannotPullContainerError`, no logs appear, "unable to retrieve secret") → look at the **execution role**, or at the network path to ECR.
 - **The task runs but the app gets AccessDenied** from S3 or DynamoDB → look at the **task role**.
 
-There is one isolation caveat. AWS warns that on EC2, Managed Instances and ECS Anywhere hosts there is *no task isolation*: a container may reach other tasks' credentials, or the instance role through IMDS ([[aws-031-connecting-to-ec2-imds|IMDS]]). AWS's fix is to block IMDS from containers (for `awsvpc` tasks, set `ECS_AWSVPC_BLOCK_IMDS=true`), or to use Fargate for strict isolation.
+One caveat: on EC2, Managed Instances and ECS Anywhere hosts there is *no task isolation*, so a container may reach other tasks' credentials or the instance role through IMDS ([[aws-031-connecting-to-ec2-imds|IMDS]]). Block IMDS from containers (for `awsvpc` tasks, `ECS_AWSVPC_BLOCK_IMDS=true`) or use Fargate.
 
 ## Network modes
 
@@ -92,6 +96,8 @@ The task definition's `networkMode` decides how containers get network access. A
 | `none` | No external networking | Isolated batch work |
 
 Why `ip` targets: with `awsvpc`, a task's address belongs to its own ENI, not to the EC2 instance, so the target group must register IPs. Fargate is always `awsvpc`, so a Fargate service behind an ALB always uses `ip` targets.
+
+**Public IPs.** A Fargate task in a **public subnet** can be given a public IP (the *assign public IP* setting) and, with an internet gateway route, pull images directly. On **EC2 capacity in `awsvpc` mode** the task ENI is **never given a public IP**, so those tasks need a **private subnet with a NAT gateway**.
 
 ## Services: scheduling, placement and deployments
 
@@ -109,7 +115,19 @@ Why `ip` targets: with `awsvpc`, a task's address belongs to its own ENI, not to
 
 **Failure detection.** The **deployment circuit breaker** stops a deployment whose tasks cannot start, and **CloudWatch alarms** can stop one based on application metrics. Both can roll back to the previous revision automatically.
 
+**Health check grace period.** A slow-starting task can fail its first load balancer checks and be replaced in a loop. **`healthCheckGracePeriodSeconds`** tells the scheduler to **ignore unhealthy load balancer, VPC Lattice and container health checks for that many seconds after a task starts**. The default is **0**. It is the ECS counterpart of the Auto Scaling group grace period in [[aws-066-asg-policies-hooks-health|ASG policies and health]].
+
 **Blue/green.** On the exam, ECS blue/green means the **`CODE_DEPLOY` deployment controller (AWS CodeDeploy)**. As of 2026, ECS also has **built-in blue/green** (launched July 2025) and **linear and canary** strategies (October 2025). They shift traffic through an ALB, NLB or Service Connect, keep the old revision for a bake time for instant rollback, and run lifecycle hooks. Both revisions run side by side, so blue/green can double resource use during the deployment. If an exam answer says "CodeDeploy blue/green for ECS", it is still valid.
+
+## Service Auto Scaling: changing the desired count
+
+A service keeps its desired count until something changes it. **Service Auto Scaling** is ECS's integration with **Application Auto Scaling**: within a minimum and maximum task count you set, it raises or lowers the service's **desired count**. ECS publishes the service's average CPU and memory utilization to CloudWatch every minute.
+
+- **Target tracking** is the easiest: pick a metric and a target, for example 60% average CPU, average memory, or **ALB request count per target** (not with blue/green). ECS creates and manages the CloudWatch alarms, scales out proportionally and as fast as it can, and scales in more gradually.
+- **Step scaling**: you define the alarms and how many tasks to add or remove for each size of breach. It reacts faster to large spikes.
+- **Scheduled** scaling changes limits at set times, **predictive** scaling learns daily or weekly patterns, and an SQS backlog-per-task metric suits queue workers.
+
+A **minimum capacity of 0** lets a service scale to zero when idle. **Scale-in is turned off while an ECS deployment is running**, although scale-out continues. On EC2 capacity this changes only the *number of tasks*. Adding instances is the separate cluster scaling in [[aws-042-ecs-capacity-options|ECS capacity options]].
 
 ## Worked scenario: deploying with no spare capacity
 
@@ -129,9 +147,11 @@ You trade half your capacity during the deployment for needing no extra hosts. T
 
 - **"App in the container must read S3 / write DynamoDB"** → **task role**. **"Task can't pull the image, can't send logs, or can't read the secret in its task definition"** → **task execution role** (or the network path to ECR).
 - **Classic wrong answer:** adding S3 permissions to the execution role, or ECR pull permissions to the task role. Execution role = agent, task role = app.
-- **"Security group per task"** → **`awsvpc`**. **"Many copies of one container on one EC2 instance behind an ALB"** → **`bridge` + dynamic host port mapping**.
+- **"Security group per task"** → **`awsvpc`** (EC2 `awsvpc` tasks never get a public IP, so they need a private subnet with NAT). **"Many copies of one container on one EC2 instance behind an ALB"** → **`bridge` + dynamic host port mapping**.
 - **Fargate behind an ALB** → target type **`ip`**, never `instance`.
 - **"Run an agent on every container instance"** → **DAEMON** service, which needs **EC2 capacity**, not Fargate.
 - **"Fewest instances"** → `binpack`. **"Highest availability"** → `spread` across AZs.
 - **"Automatically roll back a deployment whose tasks keep failing"** → **deployment circuit breaker** with rollback.
+- **"Scale the number of ECS tasks with load"** → **Service Auto Scaling**, usually **target tracking**. It is not the same as scaling EC2 instances.
+- **"Tasks behind an ALB keep being replaced during start-up"** → raise **`healthCheckGracePeriodSeconds`** (default 0).
 - Numbers: REPLICA defaults **min 100% (round up)**, **max 200% (round down)**.

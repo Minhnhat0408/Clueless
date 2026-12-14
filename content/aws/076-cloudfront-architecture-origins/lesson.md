@@ -48,6 +48,9 @@ flowchart LR
     pop --> v
 ```
 
+![Viewers reach CloudFront edge locations, which connect through regional edge caches to the origin server](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/images/regional-edge-caches.png)
+*Figure: edge locations and regional edge caches between viewers and the origin. Source: [CloudFront guide: How CloudFront delivers content](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/HowCloudFrontWorks.html)*
+
 What happens on a request:
 
 1. **DNS** sends the viewer to the POP that can serve it best, usually the lowest-latency one.
@@ -101,6 +104,9 @@ An **origin group** has a **primary** and a **secondary** origin, and a behaviou
 1. CloudFront sends the request to the primary.
 2. If the primary returns a status code you picked as a failover criterion (any of **400, 403, 404, 416, 429, 500, 502, 503, 504**), or the connection fails (with 503 selected) or times out (with 504 selected), CloudFront **retries the same request on the secondary**.
 3. The next request goes to the **primary again**. Failover is decided request by request, and the origin group doesn't stay on the secondary.
+
+![Origin failover on a cache miss: CloudFront tries primary Origin A, gets an error status, then retries the request on Origin B](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/images/origingroups-overview.png)
+*Figure: CloudFront origin group failing over from the primary to the secondary origin. Source: [CloudFront guide: Optimize high availability with origin failover](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/high_availability_origin_failover.html)*
 
 Two limits:
 

@@ -13,6 +13,9 @@ sources:
   - https://docs.aws.amazon.com/ec2/latest/instancetypes/co.html
   - https://docs.aws.amazon.com/ec2/latest/instancetypes/mo.html
   - https://docs.aws.amazon.com/ec2/latest/instancetypes/so.html
+  - https://aws.amazon.com/ec2/instance-types/
+  - https://aws.amazon.com/ec2/instance-types/i4i/
+  - https://aws.amazon.com/ec2/instance-types/d3/
   - https://docs.aws.amazon.com/ec2/latest/instancetypes/ac.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html
   - https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes.html
@@ -91,6 +94,9 @@ So a single instance is never "highly available". For HA you run **several insta
 
 ## Mechanism 3: reading an instance type name
 
+![Instance type name c7gn.2xlarge split into series, generation, options, family and size](https://docs.aws.amazon.com/images/ec2/latest/instancetypes/images/instance-type-naming-convention.png)
+*Figure: Anatomy of an instance type name. Source: [EC2 instance types guide: Instance type names](https://docs.aws.amazon.com/ec2/latest/instancetypes/instance-type-names.html)*
+
 AWS names each type as **series + generation + options + size**. Take `c7gn.xlarge`:
 
 | Part | Value | Meaning |
@@ -119,13 +125,16 @@ So `r7gd.2xlarge` is a **memory-optimized** (`r`), 7th-generation, **Graviton** 
 | **General purpose** | M, T, Mac | Balanced resources: web servers, code repositories |
 | **Compute optimized** | C | Batch processing, media transcoding, high-performance web servers, HPC, gaming servers, ML inference |
 | **Memory optimized** | R, X, U, z | Large data sets processed in memory: in-memory databases and caches |
-| **Storage optimized** | I, D, H, Im, Is | High sequential and random I/O to large local data sets |
+| **Storage optimized** | I, D, H, Im, Is | High sequential and random I/O to large local data sets. AWS's product pages name **NoSQL databases** (I4i page), **data warehousing** (D3 page), **data streaming** and distributed file systems |
 | **Accelerated computing** | P, G, Inf, Trn, F, VT, DL | GPU, FPGA or ML accelerators: training, inference, graphics |
 | **HPC** | Hpc | Large simulations at scale |
 
 ### Burstable T instances and CPU credits
 
 Most web servers and dev boxes sit at low CPU and spike now and then. **T instances** (T2, T3, T3a, T4g, T8i, T9g) charge for a **baseline** CPU level and let you **burst** above it with **CPU credits**. AWS says they can cost up to 15% less than comparable M instances.
+
+![Credit bucket filling at a constant earn rate and draining as CPU credits are used](https://docs.aws.amazon.com/images/AWSEC2/latest/UserGuide/images/t2-t3-bucket.png)
+*Figure: The CPU credit balance as a bucket. Source: [EC2 User Guide: Key concepts and definitions for burstable performance instances](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-credits-baseline-concepts.html)*
 
 - **1 CPU credit = one vCPU at 100% for one minute.**
 - The instance **earns** credits continuously while running, and spends them as it uses CPU. Below baseline, the surplus **accrues**. A `t3.nano` (2 vCPUs, 5% baseline) earns **6 credits per hour**.

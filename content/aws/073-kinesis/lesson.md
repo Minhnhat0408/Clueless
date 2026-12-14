@@ -68,6 +68,9 @@ flowchart LR
   S1 & S2 & S3 --> F["Firehose to S3"]
 ```
 
+![Kinesis data stream with shards: producers write on the left and consumers read and deliver to S3, DynamoDB, Redshift, EMR and Firehose](https://docs.aws.amazon.com/streams/latest/dev/images/architecture.png)
+*Figure: Kinesis Data Streams producers, shards and consumers (the figure still uses the old name Amazon Kinesis Firehose). Source: [Kinesis Data Streams guide: Key concepts](https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html)*
+
 ### Retention and replay
 
 Records **stay in the stream after being read**. They expire only when the **retention period** ends: **24 hours** by default, extendable to **8,760 hours (365 days)** at extra cost. Each consumer tracks its own position, a checkpoint by sequence number, so one consumer can rewind and **replay** without affecting the others. That answers the first pre-question: KDS, not SQS.

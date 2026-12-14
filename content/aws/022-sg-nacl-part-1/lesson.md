@@ -63,6 +63,9 @@ A security group is a set of rules attached to an **elastic network interface (E
 - **Changes apply immediately** to every resource using the group.
 - No charge.
 
+![A security group drawn as a boundary around an instance in a public subnet](https://docs.aws.amazon.com/images/vpc/latest/userguide/images/security-group-overview.png)
+*Figure: a security group wraps the instance's network interface, not the subnet. Source: [Amazon VPC User Guide: Security groups](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html)*
+
 Each rule has a protocol (TCP 6, UDP 17, ICMP 1, or any number), a port range, and a **source** (inbound) or **destination** (outbound). That can be a CIDR (`203.0.113.1/32` for a single address), a **prefix list**, or **another security group's ID**.
 
 ### Security group referencing

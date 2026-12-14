@@ -98,6 +98,9 @@ Standard RDS never gives you the operating system. Some packaged and legacy appl
 - monitoring and lifecycle management;
 - host recovery, by rebooting or replacing the EC2 host. The only visible change is a new IP address.
 
+![RDS Custom instance in a customer VPC, showing the OS, EBS volume and file system](https://docs.aws.amazon.com/images/AmazonRDS/latest/UserGuide/images/RDS_Custom_gen_architecture.png)
+*Figure: RDS Custom architecture: the instance runs in your VPC and you can reach the OS. Source: [Amazon RDS User Guide: RDS Custom architecture](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/custom-concept.html)*
+
 The price is **shared responsibility**:
 
 - **Oracle:** you bring your own media and licenses (a **custom engine version**, CEV), and you decide which patches to apply and when.

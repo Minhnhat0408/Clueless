@@ -50,7 +50,7 @@ An Auto Scaling group ([[aws-065-launch-templates-asg|launch templates and ASGs]
 
 You pick a metric and a value, such as "average CPU at 50%" or "1,000 requests per target". The predefined metrics are `ASGAverageCPUUtilization`, `ASGAverageNetworkIn`, `ASGAverageNetworkOut` and `ALBRequestCountPerTarget`. The ASG **creates and manages the CloudWatch alarms** itself, and AWS says not to edit or delete them.
 
-The metric must **move in proportion to the number of instances**: add instances and the average falls. CPU across a load-balanced fleet works. Raw queue length doesn't, because doubling the workers doesn't halve the number of messages waiting at that moment.
+The metric must **move in proportion to the number of instances**: add instances and the average falls. CPU across a load-balanced fleet works. Raw queue length doesn't, because doubling the workers doesn't halve the number of messages waiting at that moment. AWS's list of metrics that **do not work** also names the load balancer's total **`RequestCount`** (the traffic arriving doesn't depend on how many instances you have, so adding instances never lowers it) and **`Latency`**, which doesn't change proportionally. The per-instance form, **`ALBRequestCountPerTarget`**, does work. AWS also recommends metrics published at **one-minute or finer** intervals. EC2 metrics such as CPU are five-minute by default, so turn on **detailed monitoring** for faster reactions.
 
 When several target tracking policies share a group, Auto Scaling favours availability. It **scales out if any policy wants to**, and **scales in only if all of them agree**. That answers the second pre-question: the group scales out.
 
@@ -70,9 +70,15 @@ Instead of a cooldown, target tracking and step scaling use **instance warmup**:
 
 For workers that poll Amazon SQS ([[aws-072-sqs-mq|SQS]]), scale on **backlog per instance**: messages waiting ÷ in-service instances. Set the target to the backlog each instance can clear within your latency budget: **acceptable latency ÷ average processing time per message**. The AWS example: 10 s ÷ 0.1 s = a target of **100**. With 1,500 messages and 10 instances, the backlog is 150 per instance, so the group grows by 5 to 15. You can compute this metric with CloudWatch metric math instead of publishing it yourself.
 
+![SQS backlog per instance becomes a custom CloudWatch metric driving a target tracking policy](https://docs.aws.amazon.com/images/autoscaling/ec2/userguide/images/sqs-as-custom-metric-diagram.png)
+*Figure: Scaling on backlog per instance: SQS queue length and group size feed a custom metric for target tracking. Source: [Amazon EC2 Auto Scaling User Guide: Scaling policy based on Amazon SQS](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html)*
+
 ## Lifecycle hooks: pausing an instance mid-transition
 
 A **lifecycle hook** holds an instance in a wait state so that your code can run first.
+
+![Lifecycle states: Pending, Pending:Wait, InService, Terminating, Terminating:Wait, with a hook at launch and at termination](https://docs.aws.amazon.com/images/autoscaling/ec2/userguide/images/how-lifecycle-hooks-work.png)
+*Figure: Where launch and termination lifecycle hooks pause an instance. Source: [Amazon EC2 Auto Scaling User Guide: How lifecycle hooks work](https://docs.aws.amazon.com/autoscaling/ec2/userguide/lifecycle-hooks-overview.html)*
 
 ```mermaid
 flowchart LR
@@ -146,6 +152,7 @@ An EventBridge rule matches the `EC2 Instance-terminate Lifecycle Action` event 
 
 ## Exam tips & traps
 
+- **Trap:** total ALB `RequestCount`, `Latency` or raw SQS queue length as a target tracking metric. They don't move in proportion to instance count. Use `ALBRequestCountPerTarget` or backlog per instance.
 - **"Keep CPU at 50%" or "keep requests per instance at N"** → **target tracking**. **"Bigger breach, bigger step"** → step. **"Every weekday at 9 a.m."** → scheduled. **"Recurring pattern, slow boot, scale before the load"** → **predictive**.
 - **"App returns errors but the ASG doesn't replace the instance"** → enable **ELB health checks** on the ASG. EC2 status checks can't see the app.
 - **"New instances keep being terminated before they finish booting"** → raise the **health check grace period**.

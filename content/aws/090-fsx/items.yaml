@@ -48,6 +48,16 @@ cards:
     back: "**FSx for NetApp ONTAP.** It serves **NFS, SMB, iSCSI and NVMe** from one file system."
     extra: "FSx for OpenZFS serves NFS only, FSx for Windows serves SMB only, and Lustre uses its own POSIX client."
 
+  - id: aws-090-c11
+    kind: qa
+    front: "Office PCs in a company's data center need to open shares on an FSx for Windows File Server file system. How do they reach it?"
+    back: "Over **AWS Direct Connect** or **Site-to-Site VPN** to the VPC, using SMB. Other VPCs, accounts and Regions use **VPC peering** or a **transit gateway**."
+    extra: "WorkSpaces and AppStream 2.0 (now WorkSpaces Applications) can also mount the shares. No gateway appliance is needed."
+  - id: aws-090-c12
+    kind: qa
+    front: "In FSx for Windows File Server, when do you pick SSD storage rather than HDD?"
+    back: "**SSD** for the most latency-sensitive workloads (databases such as SQL Server, media processing, analytics). **HDD** suits home directories, departmental shares and content management."
+    extra: "Storage capacity, SSD IOPS and throughput are provisioned independently."
 questions:
   - id: aws-090-q01
     kind: mcq

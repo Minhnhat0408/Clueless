@@ -25,6 +25,18 @@ sources:
   - https://docs.aws.amazon.com/waf/latest/developerguide/ddos-srt-support.html
   - https://docs.aws.amazon.com/waf/latest/developerguide/ddos-request-service-credit.html
   - https://aws.amazon.com/shield/pricing/
+  - https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-atp.html
+  - https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-acfp.html
+  - https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-ip-rep.html
+  - https://docs.aws.amazon.com/waf/latest/developerguide/logging-destinations.html
+  - https://docs.aws.amazon.com/waf/latest/developerguide/fms-chapter.html
+  - https://docs.aws.amazon.com/waf/latest/developerguide/working-with-policies.html
+  - https://docs.aws.amazon.com/waf/latest/developerguide/fms-prereq.html
+  - https://aws.amazon.com/firewall-manager/pricing/
+  - https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html
+  - https://docs.aws.amazon.com/network-firewall/latest/developerguide/how-it-works.html
+  - https://docs.aws.amazon.com/network-firewall/latest/developerguide/stateful-rule-groups-domain-names.html
+  - https://docs.aws.amazon.com/network-firewall/latest/developerguide/architectures.html
 preQuestions:
   - "A botnet hits your site twice: once with a flood of TCP SYN packets, once with millions of valid-looking HTTP GETs on your search page. Which of the two does the free AWS Shield Standard handle, and what handles the other?"
   - "A WAF rate-based rule on your ALB allows each IP 1,000 requests per 5 minutes. The ALB sits behind CloudFront. Whose IP addresses does WAF count by default?"
@@ -71,7 +83,7 @@ flowchart TD
 - **CAPTCHA** and **Challenge** check that the client is a real browser. A valid token lets the request continue, as with Count. A missing or expired token ends evaluation: WAF returns a puzzle or silent challenge instead of forwarding the request.
 - If no terminating action applies, the **default action** decides. "Allow most, block bad" means a default of Allow with Block rules. An allow-list means a default of Block with Allow rules.
 
-**What statements can match:** IP sets; **geo match**, by country from the source IP; strings and regexes in the URI, headers, query string or body; **SQL injection** and **XSS** detection; size constraints; labels; and **managed rule groups**. AWS Managed Rules include a core rule set, known bad inputs, an Amazon IP reputation list and Bot Control. AWS Marketplace sellers offer more.
+**What statements can match:** IP sets; **geo match**, by country from the source IP; strings and regexes in the URI, headers, query string or body; **SQL injection** and **XSS** detection; size constraints; labels; and **managed rule groups**. AWS Managed Rules include a core rule set, known bad inputs, an Amazon IP reputation list, an **Anonymous IP list** (VPNs, proxies, Tor) and **Bot Control**. Two **Fraud Control** groups guard login and sign-up pages: **account takeover prevention (ATP)** checks logins against stolen credentials ("stop credential stuffing"), and **account creation fraud prevention (ACFP)** catches bulk fake sign-ups. AWS Marketplace sellers offer more. WAF logs go to **CloudWatch Logs, S3 or Firehose**.
 
 Each rule costs **web ACL capacity units (WCUs)**, a processing budget. A regex costs more than a size check, and a web ACL has a WCU quota.
 
@@ -117,6 +129,24 @@ flowchart LR
   alb --> asg["Auto Scaling group in private subnets"]
 ```
 
+## The firewall family: where WAF and Shield sit
+
+**AWS Network Firewall** is a managed, **stateful** firewall and IDS/IPS service for a VPC. A **firewall endpoint** in a dedicated **firewall subnet** in each AZ inspects traffic once you edit the **route tables** to send it there. Rules use the open-source **Suricata** format, and a **domain list** rule group allows or denies destinations by the domain in the TLS SNI or Host header.
+
+![Network Firewall: firewall subnet between the internet gateway and the customer subnet, filtering both directions](https://docs.aws.amazon.com/images/network-firewall/latest/developerguide/images/arch-igw-simple.png)
+*Figure: a firewall endpoint in a firewall subnet. Source: [AWS Network Firewall guide: How it works](https://docs.aws.amazon.com/network-firewall/latest/developerguide/how-it-works.html)*
+
+| | Security group | Network ACL | AWS WAF | Network Firewall | Shield |
+|---|---|---|---|---|---|
+| Layer | 3/4 | 3/4 | **7** (HTTP) | 3 to 7, IPS, domain filtering | DDoS: 3/4, plus 7 with Advanced |
+| Attached to | ENI | subnet | CloudFront, ALB, API Gateway and others | VPC, through firewall endpoints | protected resources |
+| State | **stateful** | **stateless** | per request | **stateful** | n/a |
+| Deny rules | no, allow only | **yes** | yes (Block) | yes | n/a |
+
+**On the exam**, Network Firewall is the AWS-managed choice and [[aws-063-alb-nlb-gwlb|Gateway Load Balancer]] fronts third-party appliances. **As of 2026** the docs add Next Generation policies and a NAT/Proxy mode.
+
+**AWS Firewall Manager** applies these protections to many accounts at once. Its administrator account creates a **policy** (WAF web ACL, Shield Advanced, security group, network ACL, Network Firewall or DNS Firewall) scoped by account, resource type or tag, and applies it in every in-scope account, **including accounts and resources added later**. It needs **AWS Organizations** and **[[aws-094-aws-config|AWS Config]]** recording in each member account. Firewall Manager bills a **monthly fee per policy per Region** (none for Shield Advanced policies), plus the Config rules and the protected services. Unlike an [[aws-008-organizations-scps-rcps|SCP]], which only limits permissions, it deploys the firewall resources.
+
 ## Trade-offs: when to use which
 
 - **Always on**: Shield Standard. You can't turn it off, and it costs nothing.
@@ -161,4 +191,6 @@ On CloudFront, `IP` is the real viewer address. The scope-down statement counts 
 - **Trap**: Shield Standard is L3/L4 only. An HTTP flood needs WAF, or Shield Advanced's automatic WAF mitigation.
 - **Trap**: the SRT needs **Business or Enterprise Support** on top of Shield Advanced, which has a **1-year** commitment.
 - **Trap**: Count does not block. It is for testing rules and adding labels.
+- **Stem keywords, firewalls**: "VPC-wide IPS" or "allow outbound only to listed domains" points to **Network Firewall**. "Same WAF policy in every account" points to **Firewall Manager**.
+- **Trap**: a security group cannot deny, and a network ACL cannot read HTTP content. Network Firewall cannot inspect VPC peering traffic. WAF cannot attach to an NLB: use CloudFront or an ALB in front, or Network Firewall for VPC-level filtering.
 - **Numbers**: rate windows **60/120/300/600 s** (default 300), minimum limit **10**. Shield Advanced protects **1,000 resources per type** per account by default.

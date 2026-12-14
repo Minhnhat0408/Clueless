@@ -76,6 +76,9 @@ One physical connection carries several **virtual interfaces (VIFs)**. Each VIF 
 - **Public VIF**: reaches **all AWS public services in all Regions** (S3, DynamoDB, public service endpoints) using public IPs. It does **not** give you general internet access. Only AWS prefixes are advertised to you.
 - **Transit VIF**: reaches **transit gateways** through a Direct Connect gateway ([[aws-084-transit-gateway|Transit Gateway]]).
 
+![One Direct Connect connection carrying public, private and transit virtual interfaces on separate VLANs](https://docs.aws.amazon.com/images/directconnect/latest/UserGuide/images/dx-vifs.png)
+*Figure: public, private and transit VIFs on one connection. Source: [Direct Connect guide: What is Direct Connect](https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html)*
+
 ### Direct Connect gateway
 
 A **Direct Connect gateway (DXGW)** is a **global** object. You attach a private VIF to it and associate it with **virtual private gateways in any Region and any account** (except China). Its rules:
@@ -101,6 +104,9 @@ A **Direct Connect gateway (DXGW)** is a **global** object. You attach a private
 | Maximum resiliency | separate connections on separate devices in **more than one location** | device, fibre and whole-location failure | **99.99%** |
 | High resiliency | one connection in each of **two locations** | fibre cut, device or location failure | **99.9%** |
 | Development and test | separate connections on separate devices in **one location** | device failure only | none |
+
+![Maximum resiliency model: two connections in each of two Direct Connect locations](https://docs.aws.amazon.com/images/directconnect/latest/UserGuide/images/dc-max-resiliency.png)
+*Figure: maximum resiliency across two locations. Source: [Direct Connect guide: Resiliency toolkit](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html)*
 
 A cheaper option is **DX plus a Site-to-Site VPN backup** to the same gateway. For identical prefixes AWS prefers the DX-learned route, so the VPN carries traffic only when DX is down.
 

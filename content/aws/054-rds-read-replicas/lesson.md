@@ -28,6 +28,9 @@ What you want is **more copies that can answer reads**, possibly closer to users
 
 ## The mechanism
 
+![Source DB instance replicating asynchronously to a read replica in another AZ that serves reads](https://docs.aws.amazon.com/images/AmazonRDS/latest/UserGuide/images/read-replica.png)
+*Figure: A read replica receives asynchronous replication from the source and serves read-only traffic. Source: [Amazon RDS User Guide: Working with DB instance read replicas](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html)*
+
 ```mermaid
 flowchart LR
     app["App writes and fresh reads"] --> p["Primary<br/>us-east-1a"]
@@ -55,6 +58,9 @@ flowchart LR
 - **Accounts.** You can't create a replica directly in another AWS account.
 - **Encryption.** An encrypted replica needs an **encrypted source**. A cross-Region encrypted replica uses a KMS key in the **destination** Region.
 - **Cost.** A replica is billed like any DB instance of its class. Replication traffic **within a Region is free**. **Cross-Region** replication traffic is charged as data transfer out of the source Region.
+
+![Source DB instance in one Region replicating asynchronously to a read replica in another Region](https://docs.aws.amazon.com/images/AmazonRDS/latest/UserGuide/images/read-replica-cross-region.png)
+*Figure: A cross-Region read replica. Source: [Amazon RDS User Guide: Creating a read replica in a different AWS Region](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.XRgn.html)*
 
 **Engine differences that matter:**
 

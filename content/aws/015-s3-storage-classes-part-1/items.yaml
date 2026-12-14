@@ -44,6 +44,11 @@ cards:
     kind: qa
     front: "Why should short-lived S3 objects, deleted within a week, stay in S3 Standard?"
     back: "Standard has **no minimum storage duration**. IA classes would bill the full **30 days** for each object, which wipes out any per-GB saving."
+  - id: aws-015-c11
+    kind: qa
+    front: "In S3, which feature observes your access patterns for 30+ days and tells you when Standard data should move to Standard-IA?"
+    back: "**S3 Storage Class Analysis**. It can filter by prefix or tag and export daily results. Its recommendations cover **only Standard to Standard-IA**."
+    extra: "It looks at Standard objects larger than 128 KB. You then write the lifecycle rule yourself. Intelligent-Tiering is the option where S3 moves objects automatically."
 questions:
   - id: aws-015-q01
     kind: mcq

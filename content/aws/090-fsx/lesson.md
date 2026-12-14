@@ -10,6 +10,8 @@ sources:
   - https://docs.aws.amazon.com/fsx/latest/WindowsGuide/aws-ad-integration-fsxW.html
   - https://docs.aws.amazon.com/fsx/latest/WindowsGuide/shadow-copies-fsxW.html
   - https://docs.aws.amazon.com/fsx/latest/WindowsGuide/limits.html
+  - https://docs.aws.amazon.com/fsx/latest/WindowsGuide/using-dfs-namespaces.html
+  - https://docs.aws.amazon.com/fsx/latest/WindowsGuide/managing-data-dedup.html
   - https://docs.aws.amazon.com/fsx/latest/LustreGuide/what-is.html
   - https://docs.aws.amazon.com/fsx/latest/LustreGuide/using-fsx-lustre.html
   - https://docs.aws.amazon.com/fsx/latest/LustreGuide/overview-dra-data-repo.html
@@ -46,6 +48,13 @@ A file system is made up of one or more **Windows file servers** plus storage vo
 **Identity comes from Active Directory, not IAM.** You join the file system to a domain when you create it. The domain can be **AWS Managed Microsoft AD** or your **self-managed Microsoft AD**, on-premises or on EC2. **AD Connector and Simple AD are not supported.** Users sign in with their existing domain accounts, and NTFS ACLs decide what each user can open. Some AD settings are frozen after creation: the domain name, the organizational unit and the administrators group. To change them, you restore a backup into a new file system with the new settings. IAM controls only the FSx **API**, and security groups control the network path.
 
 **Encryption is always on.** Data at rest is encrypted with a KMS key, and data in transit is encrypted with SMB Kerberos session keys.
+
+**Who can mount it.** Clients use **SMB** over the file system's DNS name or a DNS alias. They can be EC2 instances (Windows, or Linux over SMB), **WorkSpaces**, **AppStream 2.0** (now called WorkSpaces Applications) and **VMware Cloud on AWS**. On-premises machines connect over **Direct Connect** or **Site-to-Site VPN**, and other VPCs, accounts or Regions connect over **VPC peering** or a **transit gateway** ([[aws-089-datasync-transfer-family|DataSync]] can copy the data in first).
+
+**Storage type and native features.** Pick **SSD** for the most latency-sensitive work such as SQL Server, media processing and analytics, and **HDD** for home directories, departmental shares and content management. Because this is a real Windows file system, Windows features work: **data deduplication** can be turned on per share, and **DFS Namespaces** can put the shares of several file systems under one folder path. That also scales a namespace beyond the **64 TiB** limit of one file system, up to hundreds of petabytes.
+
+![DFS Namespaces: one common namespace path spanning shares on several FSx for Windows file systems](https://docs.aws.amazon.com/images/fsx/latest/WindowsGuide/images/FSx-common-namespace.png)
+*Figure: a single namespace over multiple file systems. Source: [FSx for Windows guide: Using DFS Namespaces](https://docs.aws.amazon.com/fsx/latest/WindowsGuide/using-dfs-namespaces.html)*
 
 **Two deployment types:**
 
@@ -141,6 +150,7 @@ Persistent would add replication that this job does not need. EFS has no S3 link
 ## Exam tips & traps
 
 - **Stem keywords**: "SMB", "Active Directory", "NTFS permissions", "Windows file share" point to **FSx for Windows File Server**. "HPC", "ML training", "parallel", "sub-millisecond", "process S3 data" point to **FSx for Lustre**. "NetApp", "iSCSI plus NFS plus SMB" point to **ONTAP**. "ZFS" points to **OpenZFS**.
+- **"On-premises Windows users"** of an FSx share connect over **Direct Connect or VPN**. FSx for Windows needs no gateway for that. **"Home directories, shared folders"** suit HDD, while **"SQL Server, latency-sensitive"** suits SSD.
 - **"Survive an AZ failure"** with Windows shares needs **Multi-AZ**. Single-AZ repairs components only inside one AZ.
 - **Classic wrong answer**: Lustre scratch for data that must survive a server failure. Scratch has no replication and does not replace failed servers.
 - **Trap**: Simple AD and AD Connector cannot be used with FSx for Windows. You need AWS Managed Microsoft AD or self-managed AD.

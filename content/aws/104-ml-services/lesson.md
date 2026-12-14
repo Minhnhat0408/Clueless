@@ -13,6 +13,9 @@ sources:
   - https://docs.aws.amazon.com/textract/latest/dg/invoices-receipts.html
   - https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html
   - https://docs.aws.amazon.com/comprehend/latest/dg/comprehend-availability-change.html
+  - https://docs.aws.amazon.com/comprehend/latest/dg/pii.html
+  - https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html
+  - https://docs.aws.amazon.com/rekognition/latest/customlabels-dg/what-is.html
   - https://docs.aws.amazon.com/translate/latest/dg/how-custom-terminology.html
   - https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html
   - https://docs.aws.amazon.com/transcribe/latest/dg/pii-redaction.html
@@ -61,6 +64,7 @@ A few details the exam leans on:
   - It detects objects, scenes, faces, celebrities and text in images.
   - Its **moderation** APIs flag inappropriate or offensive content.
   - It can **compare faces**, for example a selfie against an ID photo.
+  - **Rekognition Custom Labels** trains a model on **your own images** (a few hundred labelled examples, no ML expertise, AutoML does the training) to find your logos, products or machine parts. Use it when the stem says "objects specific to our business" and the built-in labels don't know them.
 - **Textract** goes beyond optical character recognition (OCR). It keeps the document's **structure**: which value belongs to which label, and which cell belongs to which row. That answers the second pre-question: Rekognition's text detection returns words found in an image, not the pairing between "Policy number" and its value, so the answer is **Textract**.
 - **Comprehend**'s core APIs (sentiment, entities, key phrases, PII) take **text**: it can't hear audio. Its **custom classification** and **custom entity recognition** let you train it on your own labels without leaving the managed service.
 - **Lex** combines speech recognition and language understanding.
@@ -94,8 +98,8 @@ That answers the first pre-question: **Transcribe first** (audio → text), **th
 
 - **Least operational overhead** usually means a pre-trained service. Training a sentiment model in SageMaker AI, when Comprehend already returns sentiment, is the classic wrong answer.
 - **Choose SageMaker AI** when the prediction is specific to your business, such as churn, pricing or defect detection on your own sensor data, and no AI service produces it. It is also the answer when the stem says "data scientists build and train".
-- **Data protection** is built into several services: Transcribe can redact PII from transcripts, and Comprehend can detect PII in text. Redaction in Transcribe can produce only a redacted transcript, in which case the original audio is the only full copy.
-- **Customization is shallow but cheap.** Translate custom terminology, Comprehend custom classification and Rekognition custom moderation adapters adjust the managed model without running training infrastructure.
+- **Data protection** is built into several services: Transcribe can redact PII from transcripts, and Comprehend can detect PII in text. Don't confuse that with **Amazon Macie** ([[aws-095-inspector-macie|Inspector & Macie]]): Comprehend analyses **text you send it** (English or Spanish, in real time or as batch jobs, and redaction needs a batch job), while Macie **scans S3 buckets** across your accounts for sensitive data and bucket-security problems and raises findings. "Find PII already sitting in S3 objects" is Macie. "Extract or redact PII from text in an application or pipeline" is Comprehend, and from audio it is Transcribe redaction. Redaction in Transcribe can produce only a redacted transcript, in which case the original audio is the only full copy.
+- **Customization is shallow but cheap.** Translate custom terminology, Comprehend custom classification, Rekognition custom moderation adapters and Rekognition Custom Labels adjust or extend the managed model without running training infrastructure.
 
 ## Exam era vs 2026
 
@@ -127,7 +131,8 @@ No model is trained, and every step is a managed API call. The command is illust
 
 ## Exam tips & traps
 
-- **"Detect inappropriate or unsafe images or video"**, **"compare faces"** → **Rekognition**.
+- **"Detect inappropriate or unsafe images or video"**, **"compare faces"** → **Rekognition**. **"Recognise our own logos or products, no ML expertise"** → **Rekognition Custom Labels**, not SageMaker AI.
+- **"Discover PII in S3 buckets"** → **Macie**. **"PII in text or documents passed to an API"** → **Comprehend**.
 - **"Extract key-value pairs / tables from scanned forms, invoices, IDs"** → **Textract**. Trap: Rekognition text detection returns words, not form structure.
 - **"Sentiment / entities / PII in text"** → **Comprehend**. From **audio**, chain **Transcribe → Comprehend**.
 - **"Text to lifelike speech"** → **Polly**. **"Speech to text, subtitles, redact PII in calls"** → **Transcribe**. Mnemonic: Transcribe is the ears, Polly the mouth.

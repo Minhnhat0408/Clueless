@@ -44,6 +44,17 @@ cards:
     front: "Older practice questions offer Amazon Kendra for intelligent search over company documents. What is its status in 2026?"
     back: "Kendra is **not on the current SAA-C03 in-scope list** and is **no longer open to new customers**. AWS points to Amazon Bedrock Knowledge Bases instead."
     extra: "Similar changes: SageMaker Ground Truth is closed to new customers, and Rekognition Streaming Video stopped accepting new customers on April 30, 2026."
+  - id: aws-104-c11
+    kind: qa
+    front: "A compliance team must find which S3 buckets contain unencrypted personal data. Is the answer Amazon Comprehend or Amazon Macie, and what does each one actually scan?"
+    back: "**Macie** scans **S3 buckets** for sensitive data and bucket-security issues. **Comprehend** analyses **text you send to its API** (or batch jobs), so it isn't an S3 discovery service."
+    extra: "Comprehend PII detection supports English and Spanish text, and redaction needs an asynchronous batch job. For PII in audio, Transcribe can redact it from the transcript."
+  - id: aws-104-c12
+    kind: qa
+    front: "An inspection team wants to detect their own machine parts in photos. Rekognition's built-in labels don't know them and nobody has ML expertise. What do they use?"
+    back: "**Rekognition Custom Labels**: upload a small set of labelled images (typically a few hundred or fewer) and it trains a custom model with AutoML."
+    extra: "SageMaker AI also works, but needs ML expertise and more operations. The exam prefers the managed, pre-trained-plus-custom-labels option."
+
 questions:
   - id: aws-104-q01
     kind: mcq

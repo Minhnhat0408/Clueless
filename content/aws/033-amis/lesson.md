@@ -98,6 +98,9 @@ Because an AMI is Regional, you reach another Region by **copying** it.
 
 A Region-specific setting baked inside the image travels with the copy. An endpoint URL or an S3 bucket name, for example, will still point back to the old Region.
 
+![An AMI copied from one Region to two others, each copy launching its own EC2 instance](https://docs.aws.amazon.com/images/AWSEC2/latest/UserGuide/images/ami_copy.png)
+*Figure: Copying an AMI between Regions creates a new AMI in each. Source: [EC2 User Guide: How AMI copy works](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/how-ami-copy-works.html)*
+
 ## Sharing
 
 - **Only the owner** can share an AMI. Recipients can **launch** it, but they can't modify, share or delete it. They can, however, build their own AMI from an instance they launched.

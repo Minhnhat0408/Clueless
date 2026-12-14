@@ -43,6 +43,12 @@ cards:
     front: "Why does AWS recommend trusted key groups over CloudFront key pairs for signing URLs and cookies?"
     back: "CloudFront key pairs require the **AWS account root user** (at most 2 active per account) and console-only management. **Key groups** are managed through IAM and the API, so key rotation can be automated."
     extra: "Quotas page: 5 public keys per key group and 4 key groups per cache behaviour. Keys are RSA 2048 or ECDSA 256."
+  - id: aws-079-c11
+    kind: qa
+    front: "A static site moves from an S3 website endpoint to the REST endpoint with OAC behind CloudFront. `/` works, but `/docs/` now fails. Why, and what is the fix?"
+    back: "CloudFront's **default root object** applies only to the root URL, and the REST endpoint has no index-document handling, so `/docs/` asks S3 for an object named `docs/`. Add a **CloudFront Function** (viewer request) that appends `index.html`."
+    extra: "The S3 website endpoint returned the index document for every folder. Setting the default root object to a path such as docs/index.html fixes only that one folder."
+
 questions:
   - id: aws-079-q01
     kind: mcq

@@ -47,7 +47,26 @@ cards:
     front: "A DDoS attack on an ALB protected by AWS Shield Advanced drives up the ALB's usage charges. What can the company claim for the extra cost?"
     back: "**Shield Advanced service credits** under its **cost protection**, for charges caused by the attack's extra usage of protected resources, such as ALB load balancer capacity units and data transfer out."
     extra: "Credits apply only to Shield Advanced usage. Eligible charges also include instance costs for protected EC2 instances created by an auto-scaling policy in response to the attack. To be eligible, protection must be added before the attack, and CloudFront and ALB resources need a web ACL with a rate-based rule in Block mode."
-
+  - id: aws-092-c11
+    kind: qa
+    front: "A VPC must allow outbound traffic only to an approved list of domains. How does AWS Network Firewall do that, and what must change in the VPC for it to see the traffic?"
+    back: "Add a **domain list rule group** (allow list) to the firewall policy. Then edit the **route tables** so traffic passes through the **firewall endpoint** in a dedicated firewall subnet."
+    extra: "Domains are matched on the TLS SNI or HTTP Host header. A firewall endpoint cannot filter traffic in its own subnet, and the docs list VPC peering traffic as unsupported."
+  - id: aws-092-c12
+    kind: qa
+    front: "A company wants one AWS WAF web ACL enforced in all 40 accounts of its AWS Organization, including accounts created later. Which service does it, and what must be enabled first?"
+    back: "**AWS Firewall Manager**, using a policy from its administrator account. It needs **AWS Organizations** and **AWS Config** (continuous recording) enabled."
+    extra: "Firewall Manager also deploys Shield Advanced, security group, network ACL, Network Firewall and DNS Firewall policies. It bills a monthly fee per policy per Region (none for Shield Advanced policies), plus Config rules and the protected services (https://aws.amazon.com/firewall-manager/pricing/). An SCP can't do this, because it limits permissions and deploys nothing."
+  - id: aws-092-c13
+    kind: qa
+    front: "In an AWS Network Firewall deployment, why must you not place your application instances in the firewall subnet?"
+    back: "A **firewall endpoint cannot filter traffic into or out of its own subnet**, so workloads there are never inspected. Keep the firewall subnet for the endpoint and use separate customer subnets."
+    extra: "Route tables send traffic between the internet gateway and the customer subnets through the endpoint. The docs also list VPC peering traffic as unsupported."
+  - id: aws-092-c14
+    kind: qa
+    front: "Attackers replay leaked username and password pairs against a login page behind CloudFront (credential stuffing). Which AWS WAF feature targets this?"
+    back: "The **account takeover prevention (ATP)** managed rule group. It checks login attempts against a stolen-credential database and tracks login failures."
+    extra: "Its sign-up counterpart is **account creation fraud prevention (ACFP)**. Both need you to configure the login or registration path, and both carry extra WAF fees."
 questions:
   - id: aws-092-q01
     kind: mcq
@@ -92,3 +111,25 @@ questions:
       - "Uses WAF for layer 7: managed SQLi/XSS rules and rate-based rules for HTTP floods or brute force"
       - "Justifies Shield Advanced with at least two of: SRT (with Business/Enterprise Support), cost protection, automatic L7 mitigation, 1-year commitment trade-off"
     relatedCards: [aws-092-c07, aws-092-c09, aws-092-c10]
+  - id: aws-092-q05
+    kind: mcq
+    prompt: "Workloads in private subnets reach SaaS APIs over HTTPS through a NAT gateway. Security now requires that outbound traffic may go only to five approved domain names, with the rule enforced centrally for the whole VPC and the LEAST custom code. Which solution meets these requirements?"
+    choices:
+      - "AWS Network Firewall with a domain list allow rule group in the outbound path"
+      - "Network ACL outbound rules for the SaaS providers' domain names on the private subnets"
+      - "Security group outbound rules that list the approved domain names on every instance"
+      - "An AWS WAF web ACL attached to the NAT gateway with a Host header match for each domain"
+    answerIndex: 0
+    explanation: "Network Firewall's domain list rule groups match the TLS SNI or HTTP Host header, and route tables send the VPC's outbound traffic through the firewall endpoint. Network ACLs and security groups match IP addresses, ports and protocols, so they cannot take domain names. WAF cannot attach to a NAT gateway, because it protects CloudFront, ALB, API Gateway and similar front ends, and it filters inbound requests rather than outbound connections."
+    relatedCards: [aws-092-c11, aws-092-c13]
+  - id: aws-092-q06
+    kind: mcq
+    prompt: "A company has 40 accounts in AWS Organizations. Every ALB and CloudFront distribution must be protected by an AWS WAF web ACL with the same baseline rules, and resources created later in any account must be covered automatically. Which solution has the LEAST operational overhead?"
+    choices:
+      - "An SCP that denies creating an ALB or CloudFront distribution without a web ACL attached"
+      - "AWS Firewall Manager with a WAF policy that covers the organization"
+      - "CloudFormation StackSets that deploy a web ACL and its associations into each account"
+      - "An AWS Config rule in each account that flags unprotected ALBs for manual review"
+    answerIndex: 1
+    explanation: "Firewall Manager deploys the web ACL from one administrator account, keeps it compliant and applies it to in-scope resources and accounts added later, once Config is enabled. An SCP can only allow or deny API actions: it cannot attach a web ACL, and an ALB is created before WAF is associated. StackSets only cover resources that the template creates, so new load balancers and distributions still need their own associations. A Config rule only reports non-compliance, so people still have to fix each finding."
+    relatedCards: [aws-092-c12]

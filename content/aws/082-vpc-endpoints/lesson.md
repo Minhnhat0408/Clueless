@@ -41,6 +41,9 @@ A **gateway endpoint** exists only for **Amazon S3 and DynamoDB**, and it has **
 2. AWS adds a route to each one: destination = the service's **AWS-managed prefix list** (`pl-…`, the service's IP ranges in this Region), target = the endpoint (`vpce-…`). You can't edit or delete that route.
 3. Instances still resolve and call the **public** S3 name. Their packets match the prefix-list route and go to the endpoint instead of the IGW or NAT.
 
+![Private subnet instances reach Amazon S3 and DynamoDB through gateway endpoints](https://docs.aws.amazon.com/images/vpc/latest/privatelink/images/gateway-endpoints.png)
+*Figure: gateway endpoints for S3 and DynamoDB. Source: [AWS PrivateLink Guide: Gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html)*
+
 Consequences of "it's only a route":
 
 - **Free.** There is no hourly or per-GB endpoint charge.
@@ -63,6 +66,9 @@ An **interface endpoint** is built on **AWS PrivateLink**. You pick **one subnet
 - **Capacity:** 10 Gbps per AZ by default, scaling automatically to 100 Gbps per AZ. MTU is 8,500 bytes. Quota: **50 interface + GWLB endpoints per VPC** (adjustable).
 
 **One-way.** Only the consumer opens connections, and the AWS service can't initiate anything back through the endpoint.
+
+![Interface endpoint network interfaces in two AZs serving instances that reach CloudWatch](https://docs.aws.amazon.com/images/vpc/latest/privatelink/images/interface-endpoint-multi-az.png)
+*Figure: an interface endpoint with an endpoint network interface in each of two AZs. Source: [AWS PrivateLink Guide: Access AWS services through PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)*
 
 ```mermaid
 flowchart LR
@@ -100,6 +106,8 @@ PrivateLink also works for **your** services. A provider puts the application be
 
 Both kinds take an **endpoint policy**: a resource policy (max 20,480 characters, must name a `Principal`) that limits what can be done *through* this endpoint. It never grants anything by itself. The default allows full access. An endpoint policy listing only your company's buckets is the classic **data-exfiltration** control: an insider can't copy data to their own bucket through it.
 
+There is a catch. That allow-list also blocks every bucket you do not own. Some AWS services and agents on your instances download logs, drivers or agents from **AWS-owned S3 buckets**, and those requests travel through your S3 gateway endpoint too. AWS's S3 endpoint guide says to make sure the endpoint policy allows `s3:GetObject` on the buckets those services need. A policy that names only your own buckets can therefore break a package, agent or driver download that worked before.
+
 ## When to use which
 
 - **S3 or DynamoDB from inside the VPC** → **gateway endpoint**. It is free and cuts NAT data-processing charges ([[aws-025-nat-part-2|NAT cost]]).
@@ -134,5 +142,6 @@ Result: only on-premises bytes pay interface-endpoint processing. If you had ena
 - **Classic wrong answer:** "interface endpoints are free". They bill per AZ-hour and per GB.
 - **Expose one service to hundreds of VPCs, overlapping CIDRs** → **PrivateLink** (NLB + endpoint service), not peering or a transit gateway.
 - **Endpoint times out** → check the **endpoint's security group** (inbound 443) and that private DNS is on.
+- **Endpoint policy limited to our buckets, and a service download broke** → the policy also blocks the **AWS-owned buckets** that services use for logs, drivers or agents. Allow `s3:GetObject` on those buckets too.
 - **`aws:SourceIp` broke after adding an endpoint** → use `aws:VpcSourceIp` or `aws:SourceVpce`.
 - **Numbers:** 20 gateway endpoints per Region (adjustable). 50 interface endpoints per VPC. 10 → 100 Gbps per AZ. Endpoint policy max 20,480 characters.

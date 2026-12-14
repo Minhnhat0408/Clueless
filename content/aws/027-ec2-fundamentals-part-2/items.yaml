@@ -46,6 +46,11 @@ cards:
     front: "On an EBS-backed EC2 instance, what happens by default when you run shutdown inside the OS, and which attribute controls it?"
     back: "The instance **stops**. The **InstanceInitiatedShutdownBehavior** attribute can change it to **terminate**."
     extra: "Termination protection does not block an OS shutdown when this attribute is set to terminate. Instance-store-root instances always terminate on OS shutdown."
+  - id: aws-027-c11
+    kind: qa
+    front: "On EC2, a system status check fails on a metal instance and you want automatic recovery with an SNS notification. Which recovery mechanism do you set up, and why not the default one?"
+    back: "A **CloudWatch alarm with the recover action** on `StatusCheckFailed_System`. **Simplified automatic recovery** (the default) excludes metal sizes and only sends basic Health Dashboard notifications."
+    extra: "The alarm route attempts recovery faster and can notify through SNS, but might incur CloudWatch charges. Neither mechanism works for instances in an Auto Scaling group, using EFA, or on a Dedicated Host."
 questions:
   - id: aws-027-q01
     kind: mcq

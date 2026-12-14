@@ -60,6 +60,9 @@ flowchart TB
 
 Who can mount: Linux EC2 instances, ECS and EKS (including Fargate), Lambda functions, and on-premises **Linux** servers over Direct Connect or Site-to-Site VPN. EFS supports **NFSv4.0 and 4.1**. **Windows is not supported**. Windows/SMB workloads use [[aws-090-fsx|Amazon FSx]].
 
+![EFS with one mount target per AZ, each in a VPC subnet, serving EC2 instances](https://docs.aws.amazon.com/images/efs/latest/ug/images/efs-ec2-how-it-works-Regional_china-world.png)
+*Figure: EFS mount targets: one per AZ, all in front of the same file system. Source: [Amazon EFS User Guide: How Amazon EFS works](https://docs.aws.amazon.com/efs/latest/ug/how-it-works.html)*
+
 ### Consistency and locking
 
 EFS gives NFS **close-to-open** consistency. On a Regional file system, a write is durably stored across AZs when the application closes the file or does a synchronous write (`fsync`, `O_DIRECT`). File locking is NFSv4 **advisory** locking: reads and writes do not check for locks, so the application has to cooperate. Up to **25,000 connections** per file system are allowed, and a single file can be up to **47.9 TiB**.

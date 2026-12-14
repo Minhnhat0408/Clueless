@@ -6,6 +6,8 @@ order: 32
 section: "Elastic Compute Cloud (EC2)"
 sources:
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-eni.html
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/requester-managed-eni.html
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-optimized.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/network-interface-attachments.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-instance-addressing.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/elastic-ip-addresses-eip.html
@@ -64,6 +66,8 @@ flowchart LR
     E -->|"detach and attach"| B
 ```
 
+Not every ENI is yours to move. A **requester-managed network interface** is created by an AWS service in your VPC on your behalf. The AWS docs give a NAT gateway, an RDS DB instance and an interface VPC endpoint as examples. You can see them, and add or remove tags, but you **can't attach, detach or modify them**, nor move their IPs. To get rid of one, **delete the resource that owns it**, and the service removes the interface.
+
 Three classic uses of a secondary ENI:
 
 - **Failover**: move the ENI, and with it the IP, to a standby instance.
@@ -117,6 +121,10 @@ Instances with a public IPv4 also get a **public DNS hostname** such as `ec2-52-
 
 **Elastic Fabric Adapter (EFA)** is an ENA with an extra **OS-bypass** path. HPC software using **MPI** and ML training using **NCCL** reach the network hardware through Libfabric, skipping the kernel's TCP/IP stack. EFA traffic **can't cross AZs or VPCs** and **isn't routable**, but normal IP traffic through the same interface is. Pair it with a cluster placement group (see [[aws-036-placement-groups|placement groups]]).
 
+### EBS-optimized instances
+
+An instance reaches its EBS volumes **over the network**. If that storage traffic shared the same path as your application traffic, a download could slow a database's disk I/O. **EBS-optimized** instances get an optimised configuration stack and **dedicated bandwidth for EBS I/O**, which minimises that contention. Many current instance types are **EBS-optimized by default**, so there is nothing to enable (and disabling it has no effect). A few older types support it as an **opt-in with an additional hourly fee**, and some don't support it at all. Either way, an instance's EBS performance is capped by the **smaller** of the instance type's EBS limit and the combined performance of its attached volumes.
+
 ## Worked scenario: a licence server that must survive failure
 
 A vendor licence is bound to a MAC address. Clients connect to `10.0.1.50`.
@@ -150,6 +158,8 @@ The IP, MAC and security group all follow the ENI, so the licence check passes a
   - an auto-assigned public IP changes on **stop/start**;
   - a private IP changes only on **terminate**;
   - an EIP stays allocated after **terminate** until you release it.
+- **"Storage I/O competes with network traffic"** or "dedicated throughput to EBS" → **EBS-optimized** instance types. They are on by default for current types.
+- **An ENI you can't detach, with a description such as a NAT gateway or an endpoint** → a **requester-managed** interface. Delete the owning resource instead.
 - **Tightly coupled HPC or MPI with the lowest inter-node latency** → **EFA**, together with a cluster placement group.
 - **Numbers to memorise:**
   - **5** EIPs per Region (default);

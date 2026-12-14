@@ -18,6 +18,10 @@ sources:
   - https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-archive-considerations.html
   - https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshot-lock.html
   - https://docs.aws.amazon.com/ebs/latest/userguide/snapshot-lock-concepts.html
+  - https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html
+  - https://docs.aws.amazon.com/ebs/latest/userguide/ebs-create-snapshots.html
+  - https://docs.aws.amazon.com/ebs/latest/userguide/block-public-access-snapshots.html
+  - https://docs.aws.amazon.com/aws-backup/latest/devguide/multi-volume-crash-consistent.html
   - https://aws.amazon.com/about-aws/whats-new/2025/05/ebs-provisioned-rate-volume-initialization/
 preQuestions:
   - "You snapshot a 500 GiB volume every night. Only about 2 GiB of blocks change per day. Roughly how much snapshot storage does a week of nightly snapshots bill you for: 3.5 TiB, or something much smaller?"
@@ -55,6 +59,8 @@ flowchart LR
 **Billing follows the data.** You pay for the blocks stored, not the volume's provisioned size. When you delete a snapshot, EBS removes only the blocks that **no other snapshot references**. Deleting an old snapshot never breaks a newer one, but it may also free very little.
 
 **Consistency.** A snapshot of an attached, busy volume is **crash-consistent**: it matches what a power cut would leave on disk. For a clean database copy, flush and freeze writes or stop the instance first.
+
+**Several volumes, one instance.** A database often has a data volume, a log volume and a root volume, and snapshotting them one by one captures them at slightly different moments. A **multi-volume snapshot** (`aws ec2 create-snapshots --instance-specification InstanceId=...`) snapshots **all, or a chosen subset, of an instance's attached volumes with one call**. AWS Backup describes the result as **crash-consistent across every volume**: all the snapshots are taken at the same moment, so you don't stop the instance or coordinate the volumes yourself. Each snapshot in the set is an ordinary snapshot afterwards. If **any one** fails, the others in the set enter the `error` state. The limit is **128 volumes** per instance (root plus 127 data volumes), and you can exclude the root volume or specific data volumes.
 
 ## Restoring: lazy loading and how to avoid it
 
@@ -120,6 +126,17 @@ aws ec2 create-volume --snapshot-id snap-0enc --availability-zone us-east-1a --v
 
 **Encryption by default** is a **per-Region account setting**. Once it is on, every new volume and snapshot copy in that Region is encrypted, and you can't opt individual volumes out. It has **no effect on existing** unencrypted volumes or snapshots.
 
+### Sharing snapshots, and Block Public Access
+
+An **unencrypted** snapshot has three possible audiences. Only you (the default), **specific accounts** you name (private sharing, through the snapshot's `createVolumePermission`), or **everyone**. A public snapshot lets any AWS account create a volume from it and read **all** the data on it. AWS says to share only with people you trust with the whole snapshot.
+
+To stop an accidental public share, turn on **block public access for snapshots**. It is a **per-Region** setting for the whole account, and it applies to administrators too. It has two modes:
+
+- **Block new sharing**: nobody can make a snapshot public from now on, but snapshots that are already public stay public.
+- **Block all sharing**: new public sharing is refused, and snapshots that are already public are **treated as private**. Their attribute still says "public", so switching the mode back makes them reachable again.
+
+Either mode leaves **private sharing with named accounts** working. It does **not** cover public **AMIs**, which have their own block public access setting (see [[aws-033-amis|AMIs]]).
+
 ### Sharing encrypted snapshots
 
 - You can't make an encrypted snapshot **public**. You can share it with **specific accounts**.
@@ -160,6 +177,8 @@ aws ec2 create-volume --snapshot-id snap-0enc --availability-zone us-east-1a --v
   - "all new volumes must be encrypted" → **EBS encryption by default**, set per Region.
 - **Classic wrong answer:** "enable encryption on the existing volume." It can't be done. Go snapshot → encrypted copy or encrypted volume → swap the volume.
 - **Classic wrong answer:** "share the snapshot encrypted with `aws/ebs`." On the exam, re-encrypt a copy with a **customer managed key** and grant the other account in the key policy. Encrypted snapshots can **never** be public.
+- **"Prevent anyone from making our EBS snapshots public"** → **block public access for snapshots**, enabled in each Region. The unencrypted snapshots can be public, the encrypted ones never can.
+- **"App with several data volumes needs a consistent backup"** → a **multi-volume snapshot** (or AWS Backup's EBS backup), not separate calls per volume.
 - **Snapshots are Regional.** They are stored across all AZs in a Region, but you need **copy-snapshot** to reach another Region.
 - **Deleting an older snapshot** never breaks newer ones, because referenced blocks are kept.
 - **Numbers to memorise:**

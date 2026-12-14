@@ -11,6 +11,9 @@ sources:
   - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_PIOPS.Autoscaling.html
   - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithParamGroups.html
   - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithOptionGroups.html
+  - https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithReservedDBInstances.html
+  - https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html
+  - https://aws.amazon.com/savingsplans/database-pricing/
 preQuestions:
   - "You turn on \"Public access\" for an RDS instance. An EC2 instance in the same VPC connects using the RDS endpoint name. Does its traffic go out to the internet and back, or stay inside the VPC?"
   - "Your RDS instance is at 95% of its 500 GiB storage. You enable storage autoscaling with a maximum of 1,000 GiB, then later delete half the data. Does the allocated storage shrink back?"
@@ -63,6 +66,9 @@ flowchart TB
 3. A **security group** on that interface controls who can connect. Best practice is to allow the database port from the **app tier's security group**, not from IP ranges.
 4. Clients connect to an **endpoint**: a DNS name such as `mydb.abc123.us-east-1.rds.amazonaws.com` plus a port. Always use the name, never the IP. The IP behind the name changes when RDS replaces or fails over the instance.
 
+![Private RDS instance in a DB subnet group, reached from an EC2 web server](https://docs.aws.amazon.com/images/AmazonRDS/latest/UserGuide/images/con-VPC-sec-grp.png)
+*Figure: An RDS instance in a DB subnet group, protected by a security group, with a web tier in a public subnet. Source: [Amazon RDS User Guide: What is Amazon RDS?](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Welcome.html)*
+
 **Public access.** By default, an instance has only a private IP. If you set **Public access = Yes**, it also gets a public IP:
 - **Inside the VPC**, the endpoint name resolves to the **private** IP, so traffic stays in the VPC.
 - **Outside the VPC**, the same name resolves to the **public** IP.
@@ -107,6 +113,19 @@ Two limits:
 
 - **It never scales down.** You can't reduce allocated storage at all. To shrink, use a **blue/green deployment** with a smaller green database, or migrate to a new, smaller instance.
 - **It can't save you from every large data load.** After one modification, the next one waits for storage optimisation to finish, and you get only 4 modifications per 24 hours.
+
+### Paying less: Reserved DB instances
+
+On-demand RDS bills by the hour. For a database that runs 24/7 for years, you can buy a **Reserved DB instance (RI)** for a **1-year or 3-year term**. It is not a physical instance. It is a **billing discount** that AWS applies automatically to any running DB instance that matches it, whether that instance existed before the purchase or starts afterwards.
+
+- **What must match:** the **Region**, the **engine** (the engine version doesn't matter) and the **instance class family**. SQL Server, Db2 and Oracle also match on edition and license type (license-included or bring-your-own-license).
+- **Size flexibility:** for MySQL, MariaDB, PostgreSQL, Db2 and Oracle BYOL, the discount follows normalized units across sizes **within the same class type**. A `db.r6i.large` RI covers half of a `db.r6i.xlarge`. It does **not** apply to `db.r6id.large` or `db.r7g.large`, which are different class types. **RDS for SQL Server and Oracle License Included get no size flexibility.**
+- **Multi-AZ and Single-AZ both qualify.** A Multi-AZ instance simply consumes twice the normalized units of a Single-AZ one.
+- **Payment options:** **No Upfront** (1-year term only), **Partial Upfront** or **All Upfront**. Not every instance class offers every option.
+- **What it covers:** only the **instance hours**. Storage, backup storage and I/O are billed as usual.
+- **Commitment:** you **can't cancel** an RI, and you pay for it whether or not a matching instance runs. You can delete the DB instance and later start a compatible one to keep the discount.
+
+**On the exam**, "steady-state production database, lowest cost" means RDS Reserved Instances, and Savings Plans were not an option for RDS. **As of 2026**, AWS also sells **Database Savings Plans**: a 1-year, no-upfront commitment of up to 35% off (a ceiling that varies by service and usage), applied across RDS, Aurora, DynamoDB and other database services, regardless of engine or Region. It covers only **Generation 7 and newer** instance classes (and serverless usage), so older classes such as `db.r6g` stay RI-only. Compute Savings Plans still cover only EC2, Fargate and Lambda. For the same workload you can't combine a Database Savings Plan with an RDS RI. Prices are illustrative and vary by Region, so compare relative discounts only.
 
 ## Consequences and trade-offs
 
@@ -158,5 +177,6 @@ aws rds create-db-instance \
 - **"Reduce allocated storage"** → impossible in place. Use **blue/green** or migrate to a new instance.
 - **"Provisioned 64,000 IOPS but only getting 40,000"** → the **instance class** EBS limit is the bottleneck. Scale the class.
 - **"Change max_connections"** → **parameter group**. **"Enable an engine feature such as Oracle TDE"** → **option group**.
+- **"Production database runs 24/7 for years, MOST cost-effective"** → **RDS Reserved DB instances** (1 or 3 years). They discount instance hours only, can't be cancelled, and EC2 Reserved Instances or Compute Savings Plans don't apply to RDS. As of 2026 a Database Savings Plan is the flexible alternative, for Generation 7+ classes only.
 - **Trap: "Public access = Yes, so it's reachable."** It also needs public subnets with an IGW, DNS attributes and a security group rule.
 - **Numbers:** subnet group ≥ **2 AZs** · gp3 **3,000 IOPS / 125 MiB/s** baseline · autoscale at **≤10% free for 5 min, < 4 changes per 24 h**.

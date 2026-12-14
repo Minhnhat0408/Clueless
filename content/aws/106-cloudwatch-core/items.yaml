@@ -1,0 +1,106 @@
+cards:
+  - id: aws-106-c01
+    kind: qa
+    front: "You publish a custom CloudWatch metric Latency with dimensions Server=Prod and Domain=Rio. Can you graph Latency for Server=Prod across every domain with one plain query?"
+    back: "**No.** Each unique **dimension combination is a separate metric**, and CloudWatch does **not aggregate across dimensions for custom metrics**. You can only query combinations you published."
+    extra: "For AWS service metrics such as AWS/EC2, CloudWatch can aggregate when you omit dimensions. The metric math SEARCH function can pull several custom metrics together."
+  - id: aws-106-c02
+    kind: cloze
+    front: "In CloudWatch, 1-minute metric data points stay available at 1-minute resolution for {{c1::15 days}}, after which they are only available rolled up to 5 minutes."
+    back: "**15 days.** Retention tiers: under 60 s for 3 hours, 60 s for 15 days, 300 s for 63 days, 3,600 s for 455 days."
+    extra: "Data is aggregated, not lost, so a one-minute spike from two months ago is only visible smoothed into an hourly value."
+  - id: aws-106-c03
+    kind: qa
+    front: "A CloudWatch alarm on a basic-monitoring EC2 metric uses a 60-second period. What is the mistake, and what is the fix?"
+    back: "Basic monitoring publishes a data point every **5 minutes**, so the alarm period should be **at least 300 seconds**: pick a period **greater than or equal to the metric's resolution**."
+    extra: "Sub-minute alarm periods (10 or 30 s) only work on high-resolution custom metrics and cost more."
+  - id: aws-106-c04
+    kind: qa
+    front: "A CloudWatch alarm with an SNS action stays in ALARM for three hours. How many times does the SNS action fire, and which action type is the exception?"
+    back: "**Once**, at the transition into ALARM. Actions fire on **state changes**, not while a state persists. **Auto Scaling actions** are the exception and repeat **every minute** while in ALARM."
+  - id: aws-106-c05
+    kind: qa
+    front: "A CloudWatch alarm has a 1-minute period, Evaluation Periods 5 and Datapoints to Alarm 3. When does it go to ALARM?"
+    back: "When **3 of the last 5** data points breach the threshold. They **need not be consecutive**."
+    extra: "This is an \"M out of N\" alarm. Its evaluation interval is 5 periods times 1 minute."
+  - id: aws-106-c06
+    kind: qa
+    front: "In CloudWatch alarms, which missing-data setting is the default, and which one suits a metric that only reports when an error occurs?"
+    back: "The default is **missing** (the alarm goes to INSUFFICIENT_DATA if every point is missing). A metric that reports only on errors needs **notBreaching**."
+    extra: "The other options are breaching (for heartbeat metrics) and ignore (keep the current state)."
+  - id: aws-106-c07
+    kind: qa
+    front: "Can a CloudWatch composite alarm stop an EC2 instance or trigger Auto Scaling? What actions can it take?"
+    back: "**No.** A composite alarm can notify **SNS**, invoke **Lambda**, and create Systems Manager **OpsItems** or **Incident Manager** incidents."
+    extra: "Its rule uses ALARM(), OK(), INSUFFICIENT_DATA() with AND, OR, NOT and AT_LEAST. It can watch up to 100 alarms in the same account and Region (a monitoring account in cross-account observability is the documented exception)."
+  - id: aws-106-c08
+    kind: qa
+    front: "You create a CloudWatch Logs metric filter for ERROR today. Last week's log group already has 500 ERROR lines. What does the metric show for last week?"
+    back: "**Nothing.** Metric filters are **not retroactive**: only events that arrive **after** the filter exists produce data points. Use **Logs Insights** to analyse existing logs."
+    extra: "Set a default value of 0 so periods with logs but no match report a zero."
+  - id: aws-106-c09
+    kind: qa
+    front: "In CloudWatch Logs, you need every ERROR event delivered continuously to Kinesis within minutes. Which mechanism fits: metric filter, subscription filter or S3 export?"
+    back: "A **subscription filter**: a real-time feed to **Kinesis Data Streams, Data Firehose or Lambda**. Export tasks are **batch**, and AWS advises against exporting for continuous archiving."
+    extra: "Up to 5 subscription filters per log group, Standard log class only."
+  - id: aws-106-c10
+    kind: qa
+    front: "How does a central monitoring account in CloudWatch view metrics and logs of 40 other accounts, and what is its scope limit?"
+    back: "It creates a **sink**, and each **source account links** to it (Observability Access Manager). It works **per Region**, and **Organizations** can onboard accounts automatically."
+    extra: "Sharing metrics and logs has no extra cost. A source account can link to up to 5 monitoring accounts."
+
+questions:
+  - id: aws-106-q01
+    kind: mcq
+    prompt: "A company's applications write logs to a CloudWatch Logs log group. A security team needs every log event containing ERROR delivered to its own analysis pipeline in near real time, with the LEAST operational overhead. Which solution meets these requirements?"
+    choices:
+      - "A metric filter on the log group, with an alarm that invokes a Lambda function to forward events"
+      - "A subscription filter that delivers matching events to Amazon Data Firehose"
+      - "A scheduled export task that copies the log group to an S3 bucket every five minutes"
+      - "A Logs Insights query that the team runs repeatedly from the console to collect new events"
+    answerIndex: 1
+    explanation: "A subscription filter streams matching log events in near real time, usually within minutes, to Firehose, Kinesis Data Streams or Lambda, with no scheduler or polling. A metric filter only produces a number, so the events themselves would be lost. Export tasks are batch jobs, AWS advises against using them for continuous delivery, and scheduling them is extra work. Logs Insights is for interactive queries billed by data scanned and delivers nothing to a pipeline."
+    relatedCards: [aws-106-c09, aws-106-c08]
+  - id: aws-106-q02
+    kind: mcq
+    prompt: "An operations team in a central account must view metrics and query logs from 40 application accounts in one console. Accounts are created every week and must join automatically. Which solution has the LEAST operational overhead?"
+    choices:
+      - "IAM roles in every account that operators switch into, one account at a time"
+      - "Cross-account observability, with the organization linked to a monitoring account"
+      - "A Lambda function in each account that copies its metrics into the central account"
+      - "An organization CloudTrail trail that delivers every account's events to the central account"
+    answerIndex: 1
+    explanation: "Cross-account observability links source accounts to a monitoring account through a sink and links, can onboard an organization or OU so new accounts join automatically, and shows metrics and logs in one place at no extra cost for metrics and logs. Switching roles works but never gives a single combined view. Per-account Lambda copiers are custom code to maintain and cover metrics only. CloudTrail records API activity, not performance metrics or application logs."
+    relatedCards: [aws-106-c10]
+  - id: aws-106-q03
+    kind: mcq
+    prompt: "A background worker publishes a custom metric called Heartbeat every minute. The team wants an alarm to fire if the worker stops, which would produce no data points. Which alarm configuration meets this requirement?"
+    choices:
+      - "Treat missing data as notBreaching and alarm when the Sum is below 1"
+      - "Treat missing data as ignore so that the alarm keeps its previous state"
+      - "Treat missing data as breaching, and alarm when the Sum of Heartbeat is below 1 for the period"
+      - "Keep the default missing behavior and attach the SNS action to the ALARM state only"
+    answerIndex: 2
+    explanation: "When the worker dies, every data point is missing. Treating missing data as breaching makes those periods count as bad, so the alarm reaches ALARM and its action fires. With notBreaching, silence counts as healthy and the alarm stays OK. With ignore, the state never changes. The default (missing) moves the alarm to INSUFFICIENT_DATA instead of ALARM, so an action attached only to ALARM never runs."
+    relatedCards: [aws-106-c06, aws-106-c04]
+  - id: aws-106-q04
+    kind: mcq
+    prompt: "A web tier has 12 per-instance CPU alarms. During traffic spikes the on-call engineer gets a separate page from each one. The team wants one page only when at least 3 of the 12 alarms are in ALARM, with no code. Which solution meets this requirement?"
+    choices:
+      - "Add a composite alarm with an AT_LEAST rule and move the SNS action to it"
+      - "Raise the evaluation periods on all 12 alarms so that each one reacts more slowly"
+      - "Subscribe a Lambda function to the SNS topic and count the notifications that it receives"
+      - "Replace the 12 alarms with one alarm on the Auto Scaling group's average CPU utilization"
+    answerIndex: 0
+    explanation: "A composite alarm can combine existing alarms with AT_LEAST(3, ALARM, (...)) and send a single SNS notification, while the underlying alarms keep no actions. Slowing the alarms only delays the same 12 pages. A Lambda counter is custom code and reintroduces the noise. The classic form ALARM(a) AND ALARM(b) works the same way. A single group-average alarm is a different signal: it can miss three hot instances, and it removes the per-instance alarms the team wants to keep."
+    relatedCards: [aws-106-c07, aws-106-c05]
+  - id: aws-106-q05
+    kind: free
+    prompt: "A teammate says: \"I will add a CloudWatch metric filter for ERROR to find last week's failures, and an alarm so we are paged every few minutes until it is fixed.\" Explain what is wrong with each part of this plan, and what you would use instead to analyse past logs and to stream logs to another system."
+    modelAnswer: "A metric filter is not retroactive: it only creates data points for log events that arrive after the filter exists, so last week's errors are never counted. For historical analysis you would use CloudWatch Logs Insights, which queries the existing events and is billed by the data scanned. An alarm's actions fire on state transitions, so one notification is sent when it enters ALARM and none follow while it stays there. Auto Scaling actions are the exception, so repeated pages need another mechanism such as an escalation tool. To stream logs to another system you would use a subscription filter to Kinesis, Firehose or Lambda, because an S3 export is a batch task that AWS does not recommend for continuous delivery."
+    rubric:
+      - "States that metric filters are not retroactive and only count events arriving after creation"
+      - "Names CloudWatch Logs Insights (queries over existing logs) for past analysis"
+      - "States that alarm actions fire on state transitions, so there is no repeated paging (Auto Scaling actions excepted)"
+      - "Names a subscription filter (to Kinesis, Firehose or Lambda) for streaming, noting that export tasks are batch"
+    relatedCards: [aws-106-c08, aws-106-c04, aws-106-c09]

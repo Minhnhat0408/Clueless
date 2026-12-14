@@ -16,6 +16,8 @@ sources:
   - https://docs.aws.amazon.com/secretsmanager/latest/userguide/vpc-endpoint-overview.html
   - https://docs.aws.amazon.com/secretsmanager/latest/userguide/replicate-secrets.html
   - https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_examples_cross.html
+  - https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_iam-policies.html
+  - https://docs.aws.amazon.com/secretsmanager/latest/userguide/security-encryption.html
   - https://docs.aws.amazon.com/secretsmanager/latest/userguide/manage_delete-secret.html
   - https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_DeleteSecret.html
   - https://aws.amazon.com/secrets-manager/pricing/
@@ -46,6 +48,20 @@ Earlier lessons covered the cheaper store without rotation ([[aws-039-ssm-parame
   - **`AWSPREVIOUS`**: the last known good value, kept after a rotation.
 
 An application normally asks only for the secret's name or ARN, so it always gets whatever `AWSCURRENT` points at. Rotation works by building a new version and then moving that label.
+
+**Reading a secret needs two permissions when you bring your own key.** The caller needs `secretsmanager:GetSecretValue` on the secret and, if the secret is encrypted with a **customer managed KMS key**, also `kms:Decrypt` on that key, granted in the IAM policy or the key policy. Secrets Manager uses envelope encryption, so it asks KMS to decrypt the secret's data key on the caller's behalf. With the default AWS managed key `aws/secretsmanager`, the key's own policy already lets users in the account use it through Secrets Manager, so no extra KMS statement is needed. A same-account `AccessDeniedException` on a secret that uses a customer managed key is therefore usually a missing `kms:Decrypt`.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:us-east-1:111122223333:secret:prod/app/db-AbCdEf" },
+    { "Effect": "Allow", "Action": "kms:Decrypt",
+      "Resource": "arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab" }
+  ]
+}
+```
 
 ## The mechanism: rotation
 
@@ -96,6 +112,9 @@ These are the two strategies for Lambda rotation of database credentials.
 - **Single user.** The function changes the password of one database user in place. It is the simplest strategy and AWS recommends it for most cases. Open connections are not dropped. There is a short gap between "password changed in the database" (step 2) and "`AWSCURRENT` moved" (step 4). During that gap, a client that reads the secret still gets the old password, which the database now rejects. Use retries with backoff.
 - **Alternating users.** The secret alternates between two users, `user` and `user_clone`. Each rotation changes the password of the user that is *not* current. Whatever `AWSCURRENT` returns during the rotation keeps working, so the risk of a denied login is near zero and it suits applications that need high availability. Because most users cannot create a clone of themselves, the function needs a **superuser's credentials in a separate secret**.
 
+![Alternating users after one rotation: MyUser_clone with passwordB is AWSCURRENT, MyUser with passwordA is AWSPREVIOUS](https://docs.aws.amazon.com/images/secretsmanager/latest/userguide/images/AlternatingUsers2.png)
+*Figure: the secret's two versions after the first rotation. Source: [Secrets Manager guide: Rotation strategies](https://docs.aws.amazon.com/secretsmanager/latest/userguide/rotation-strategy.html)*
+
 That answers the second pre-question: **yes, with single-user rotation**, for a brief moment. **No** with alternating users.
 
 ## Replication, sharing and deletion
@@ -140,6 +159,7 @@ Any forgotten consumer that calls the secret in the next week fails, and the sec
 
 - **Stem keywords**: "rotate automatically", "every 30 days", "remove hard-coded credentials", "third-party API key rotation" point to **Secrets Manager**. "RDS master password, least overhead" points to **managed rotation**.
 - **Classic wrong answer**: a rotation Lambda in private subnets "just works". It needs a Secrets Manager **interface endpoint** or a NAT gateway.
+- **Trap**: "AccessDenied" reading a secret in the same account when its policy already allows `GetSecretValue`. Check `kms:Decrypt` on the **customer managed key**.
 - **Trap**: sharing a secret encrypted with `aws/secretsmanager` with another account. You must switch to a **customer managed key**.
 - **Trap**: "every application must always get a working credential during rotation". That is **alternating users**, not single user.
 - **DR**: credentials needed in a second Region means **replicate the secret**. Rotation propagates from the primary.

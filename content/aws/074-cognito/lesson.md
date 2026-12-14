@@ -84,6 +84,9 @@ flowchart LR
   CR -->|"SDK call"| S3["S3 prefix of this user"]
 ```
 
+![Identity pool flow: the app presents a token from an identity provider and receives temporary role credentials via STS](https://docs.aws.amazon.com/cognito/latest/developerguide/images/identity-pools-overview.png)
+*Figure: an identity pool exchanges a provider token for temporary AWS credentials. Source: [Amazon Cognito guide: What is Amazon Cognito](https://docs.aws.amazon.com/cognito/latest/developerguide/what-is-amazon-cognito.html)*
+
 ### One policy, every user: policy variables
 
 The authenticated role is shared by all users, yet each user can be confined to their own data. The IAM policy uses the variable **`${cognito-identity.amazonaws.com:sub}`**, which IAM replaces with the caller's **identity ID** at evaluation time:

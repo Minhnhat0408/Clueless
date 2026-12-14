@@ -48,6 +48,16 @@ cards:
     front: "When does moving EBS snapshots to the Snapshots Archive tier save money, and when does it backfire?"
     back: "It saves (up to **75%**) on rarely used snapshots kept **90+ days**, such as monthly or yearly ones. It backfires on **daily** snapshots, because each archived snapshot becomes a **full** copy and early deletion is billed to 90 days."
     extra: "Restoring to the standard tier takes up to 72 hours; an archived snapshot can't create a volume, be shared or be copied until restored."
+  - id: aws-030-c11
+    kind: qa
+    front: "An EC2 instance has a root volume plus two data volumes holding one database. How do you snapshot all three at the same moment with one call?"
+    back: "A **multi-volume snapshot** (`create-snapshots` on the instance, or an AWS Backup EBS backup). It snapshots all or chosen attached volumes together, **crash-consistent across the volumes**."
+    extra: "Up to 128 volumes per instance. If one snapshot in the set fails, the others in the set go to the error state. You can exclude the root volume or specific data volumes."
+  - id: aws-030-c12
+    kind: qa
+    front: "In EBS, how do you stop anyone in an account from sharing snapshots publicly, and what does that setting leave working?"
+    back: "Turn on **block public access for snapshots** in each Region. It is **per Region**, covers administrators too, and still allows **private sharing with named accounts**."
+    extra: "Block new sharing leaves existing public snapshots public. Block all sharing also hides the already-public ones. Public AMIs are not covered: they have a separate block public access setting. Only unencrypted snapshots can ever be public."
 questions:
   - id: aws-030-q01
     kind: mcq
@@ -92,3 +102,14 @@ questions:
       - "Explains that deleting a snapshot keeps blocks referenced by other snapshots, so newer snapshots still work and savings may be small"
       - "Names a sensible retention mechanism (DLM/AWS Backup) or correctly limits archive tier to long-kept, rarely used snapshots"
     relatedCards: [aws-030-c01, aws-030-c02, aws-030-c10]
+  - id: aws-030-q05
+    kind: mcq
+    prompt: "A security team found that a developer once made an unencrypted EBS snapshot public by mistake. Policy now says that, in this account and in every Region the company uses, nobody may publish snapshots to all AWS accounts. Sharing a snapshot with a named partner account must keep working. Which solution meets these requirements?"
+    choices:
+      - "Enable block public access for EBS snapshots in every Region in use"
+      - "Attach a service control policy that denies ec2:ModifySnapshotAttribute, with no condition, in all accounts"
+      - "Turn on S3 Block Public Access for the account, because snapshots are stored in S3"
+      - "Enable EBS encryption by default so that all new snapshots use the aws/ebs key"
+    answerIndex: 0
+    explanation: "Block public access for snapshots refuses new public sharing in the Region (and, in block-all mode, hides snapshots that are already public) while private sharing with named accounts still works. Denying ec2:ModifySnapshotAttribute outright, with no condition, also blocks the legitimate partner share, because that share uses the same action. (A deny conditioned on ec2:Add/group could separate the two cases, but choice B has no condition.) S3 Block Public Access does not apply, since snapshots live in S3 buckets that you cannot see or manage. Encryption by default affects only new snapshots and would break the partner share too: a snapshot encrypted with the aws/ebs key cannot be shared with another account at all."
+    relatedCards: [aws-030-c12, aws-030-c09]

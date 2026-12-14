@@ -76,6 +76,9 @@ Step by step:
 
 Code on an EC2 instance cannot call `AssumeRole` "as the instance" by itself. AWS delivers the role through an **instance profile**, a container object that holds the role.
 
+![Admin creates a role for an S3 bucket, a developer launches an EC2 instance with it, and the application retrieves role credentials to read the bucket](https://docs.aws.amazon.com/IAM/latest/UserGuide/images/roles-usingrole-ec2roleinstance.png)
+*Figure: an EC2 instance profile delivers role credentials to the application. Source: [IAM User Guide: Use an IAM role to grant permissions to applications on EC2 instances](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_switch-role-ec2.html)*
+
 - The console creates the instance profile automatically when you pick a role, so it is invisible there. With the CLI or API you create it, add the role, and launch the instance with the *instance profile* name. This is a classic "why did my script fail" cause.
 - **An instance profile holds exactly one role.** This limit cannot be increased. So **one role per instance**, shared by every process on it. That answers the second pre-question: no. For per-application separation, use **ECS task roles**, where each task gets its own role, or split the applications onto separate instances.
 - The application reads credentials from the instance metadata service at `iam/security-credentials/<role-name>`. They rotate automatically before expiry. The SDKs handle this. Code that caches credentials itself should refresh them every hour, or at least 15 minutes before expiry.
@@ -92,6 +95,9 @@ Why it exists: suppose Alice can launch instances but has no S3 rights. If she c
 A SaaS vendor that monitors your account needs a role in your account that trusts the vendor's AWS account. Role ARNs are not secret. Another customer of the vendor could submit *your* role ARN, and the vendor would use its trusted position against you. This is the **confused deputy** problem: a more privileged party is tricked into acting for a less privileged one.
 
 The fix is an **external ID**. The vendor gives you a unique ID, and your trust policy requires it with an `sts:ExternalId` condition. The vendor always sends the ID belonging to the customer who made the request. Another customer cannot make the vendor send yours.
+
+![Another AWS account is blocked because the vendor always sends the external ID of the customer who made the request](https://docs.aws.amazon.com/IAM/latest/UserGuide/images/confuseddeputymitigation2.png)
+*Figure: an external ID stops another customer from using the vendor to reach your account. Source: [IAM User Guide: The confused deputy problem](https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html)*
 
 Also, a trust policy **cannot contain a wildcard `*` as part of an ARN** in its `Principal` element.
 

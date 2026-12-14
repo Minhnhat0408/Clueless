@@ -66,6 +66,9 @@ flowchart LR
 
 You create a **file share** linked to an S3 bucket, or to a prefix in one. Clients mount it over **NFS v3/4.1** or **SMB 2/3**. Each file becomes **exactly one S3 object**, and its path becomes the key. Because these are native objects, everything else in AWS can use them directly: Athena, Lambda triggers, lifecycle rules, replication, versioning ([[aws-017-s3-lifecycle-replication|S3 lifecycle and replication]]).
 
+![S3 File Gateway: an on-premises server reaches S3 buckets over SMB or NFS](https://docs.aws.amazon.com/images/filegateway/latest/files3/images/file-gateway-concepts-diagram.png)
+*Figure: S3 File Gateway between an application server and S3 (storage class names are older). Source: [S3 File Gateway guide: Concepts](https://docs.aws.amazon.com/filegateway/latest/files3/file-gateway-concepts.html)*
+
 Two consequences of mapping files onto immutable objects:
 
 - **Some file operations rewrite objects.** Renaming a file or folder, changing permissions or ownership, and appending to a file each **delete the S3 object and create a new one**. Renaming a top-level folder rewrites every object below it. In S3 Standard-IA or Glacier classes this can trigger **early-deletion and retrieval fees**. With versioning enabled, it also leaves old versions behind, so add a lifecycle rule that expires noncurrent versions.
@@ -84,6 +87,9 @@ Servers mount **iSCSI volumes**, and the gateway backs them with S3. There are t
 | Use it to | stop buying local capacity | keep full local speed and get off-site backup |
 
 In both modes you take **incremental point-in-time snapshots**, which are stored as **EBS snapshots**. A snapshot of up to 16 TiB can become a **new EBS volume** attached to an EC2 instance. This is a ready-made disaster recovery and migration path into AWS ([[aws-030-ebs-snapshots-encryption|EBS snapshots]]).
+
+![Cached volume gateway: iSCSI target with cache and upload buffer, volumes and snapshots in S3](https://docs.aws.amazon.com/images/storagegateway/latest/vgw/images/aws-storage-gateway-cached-diagram.png)
+*Figure: cached volumes mode of Volume Gateway. Source: [Volume Gateway guide: Concepts](https://docs.aws.amazon.com/storagegateway/latest/vgw/StorageGatewayConcepts.html)*
 
 Cached-volume data is stored in S3 with server-side encryption, but **you can't read it through the S3 API or console**. It is block data that only the gateway understands. That is the opposite of S3 File Gateway.
 

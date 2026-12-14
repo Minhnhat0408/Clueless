@@ -1,0 +1,104 @@
+cards:
+  - id: aws-107-c01
+    kind: qa
+    front: "In AWS Budgets, an alert fires at 100% of a monthly cost budget. Why can actual spend already be above the limit when you read it?"
+    back: "Budgets data is refreshed only **up to three times a day** (8 to 12 hours apart), and billing itself lags usage, so the **alert always trails real spend**."
+    extra: "Forecasted alerts (\"forecast to exceed 100%\") are the way to be warned before the limit is crossed."
+  - id: aws-107-c02
+    kind: qa
+    front: "In AWS Budgets, what can a budget action do when a threshold is crossed, and which action can only a management account use?"
+    back: "It can **apply an IAM policy**, **attach an SCP**, or **target specific EC2 or RDS instances**, automatically or after manual approval. Only the **management account** can apply an **SCP**."
+    extra: "From the management account you can apply an SCP to another account, but you cannot target EC2 or RDS instances in another account."
+  - id: aws-107-c03
+    kind: qa
+    front: "In AWS Budgets, a Savings Plans utilization budget alerts at 80% and a Savings Plans coverage budget alerts at 80%. What does each one warn you about?"
+    back: "**Utilization** below 80% means you are **not using** part of a commitment you already bought. **Coverage** below 80% means too much eligible usage is **still On-Demand**."
+    extra: "Same split for RIs: an RI utilization budget finds idle reservations, an RI coverage budget finds usage that no reservation covers."
+  - id: aws-107-c04
+    kind: cloze
+    front: "AWS Cost Explorer shows up to {{c1::13 months}} of history and forecasts up to 18 months ahead."
+    back: "**13 months** of history (the forecast reaches **18 months** forward). The forecast has an **80% prediction interval** and is missing for accounts with less than one full billing cycle."
+  - id: aws-107-c05
+    kind: qa
+    front: "In AWS Cost Explorer, how are reservation (RI) purchase recommendations computed, and what do they NOT take into account?"
+    back: "From your **On-Demand usage over the last 7, 30 or 60 days**, excluding usage already covered by RIs, Savings Plans or Spot. They **don't use a forecast**: the past is assumed to repeat."
+  - id: aws-107-c06
+    kind: qa
+    front: "You applied a `Project` tag to resources in March and activated it as a cost allocation tag on 1 June. How can you see March costs grouped by `Project`?"
+    back: "Request a **tag backfill** (management account, **up to 12 months**, once per 24 hours). It works only because the tag was **already on the resources** in March."
+    extra: "Without a backfill, activated tags apply from activation onward. Tags are not applied to resources created before the tag existed."
+  - id: aws-107-c07
+    kind: qa
+    front: "A member account's admin tagged every resource with `team`, but the organization's Cost Explorer can't group by `team`. What is missing?"
+    back: "The tag must be **activated as a cost allocation tag** in the Billing console by the **management account**. Activation is a separate step from tagging, and takes up to **24 hours**."
+    extra: "Activating the AWS-generated `aws:createdBy` tag also only labels resources created after activation."
+  - id: aws-107-c08
+    kind: qa
+    front: "Which AWS cost tool delivers hourly, line-item cost data to your own S3 bucket so you can query it with Athena?"
+    back: "The **Cost and Usage Report (CUR)**, which is the most comprehensive cost dataset. It can also be loaded into Redshift or visualized in QuickSight."
+    extra: "Cost Explorer is for graphs and forecasts. Budgets is for thresholds."
+  - id: aws-107-c09
+    kind: qa
+    front: "As of 2026, how does AWS recommend you create a new detailed cost and usage export, and what changes compared with legacy CUR?"
+    back: "Create a **CUR 2.0 export in AWS Data Exports**. It has a **fixed schema** (legacy CUR columns vary monthly) and supports **SQL column selection and row filters**."
+    extra: "On the exam it is still called the Cost and Usage Report. The destination is still S3, queried with Athena."
+  - id: aws-107-c10
+    kind: cloze
+    front: "AWS Compute Optimizer must be opted in, then it analyzes CloudWatch metrics from the last {{c1::14 days}} by default, or up to 93 days with enhanced infrastructure metrics."
+    back: "**14 days** by default. **Enhanced infrastructure metrics** (a paid preference) extends the lookback to **93 days**."
+    extra: "EC2 memory is not a default metric, so memory-aware recommendations need CloudWatch agent data or a supported partner tool."
+questions:
+  - id: aws-107-q01
+    kind: mcq
+    prompt: "A company wants its development account to stay near $500 per month. The team should be emailed when spend passes 80%, and the account must automatically be prevented from launching new EC2 instances once spend is forecast to exceed the limit. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "A Budgets cost budget with an 80% alert and a forecast alert that runs a deny-launch IAM policy action"
+      - "A Cost Explorer saved report emailed daily, with a Lambda function that parses it and attaches a policy"
+      - "An AWS Cost Anomaly Detection monitor on the account with an SNS subscription for the team"
+      - "A weekly review of Compute Optimizer recommendations by the team lead, who resizes the instances"
+    answerIndex: 0
+    explanation: "A cost budget supports actual and forecasted alerts, and a budget action can apply an IAM policy or SCP automatically or after approval, with no code. Cost Explorer reports can't enforce anything, so the Lambda approach adds a pipeline to build and run. Cost Anomaly Detection finds unusual spikes by machine learning, it has no limit threshold and no action. Compute Optimizer recommends resource sizes, it does not watch spend."
+    relatedCards: [aws-107-c01, aws-107-c02]
+  - id: aws-107-q02
+    kind: mcq
+    prompt: "A finance team needs resource-level, hourly cost data for all accounts, stored in Amazon S3 so analysts can query it with standard SQL. Which option should the solutions architect set up?"
+    choices:
+      - "Export the Cost Explorer graph to CSV each month and upload the file to Amazon S3"
+      - "A Cost and Usage Report delivered to S3, queried with Athena"
+      - "Create an AWS Budgets cost budget and download its report each month"
+      - "Enable Compute Optimizer and export its recommendations to S3 regularly"
+    answerIndex: 1
+    explanation: "The Cost and Usage Report (or a CUR 2.0 export in Data Exports) delivers the most granular data, hourly if chosen, to your S3 bucket, ready for Athena. A Cost Explorer CSV is aggregated and manual. A budget report only shows budget status. Compute Optimizer exports contain sizing recommendations, not billing lines."
+    relatedCards: [aws-107-c08, aws-107-c09]
+  - id: aws-107-q03
+    kind: mcq
+    prompt: "A company runs 30 member accounts in AWS Organizations. Each team applied a user-defined tag `Team` to its resources months ago, but the finance group cannot filter or group Cost Explorer data by `Team`. What should the solutions architect do?"
+    choices:
+      - "Re-apply the Team tag to every resource using Tag Editor in each member account"
+      - "Turn on Cost Explorer separately in each member account so the tag appears there"
+      - "Activate the Team tag as a cost allocation tag in the management account"
+      - "Create a Cost and Usage Report first, because tags only appear in CUR files"
+    answerIndex: 2
+    explanation: "A tag becomes usable for cost reporting only after it is activated as a cost allocation tag, and only the management account (or a standalone account) can do that. A backfill, requested afterwards, covers up to 12 months of already-tagged usage. Re-tagging does not activate anything. Enabling Cost Explorer per account is unnecessary. Activated tags appear in Cost Explorer and Budgets as well as CUR."
+    relatedCards: [aws-107-c06, aws-107-c07]
+  - id: aws-107-q04
+    kind: mcq
+    prompt: "An operations team believes many of its EC2 instances and Lambda functions are over-provisioned. It wants right-sizing suggestions based on actual utilization, without writing code or deploying anything. Which service should it use?"
+    choices:
+      - "AWS Cost Explorer reservation recommendations"
+      - "An AWS Budgets Savings Plans utilization budget"
+      - "AWS Cost Anomaly Detection"
+      - "AWS Compute Optimizer"
+    answerIndex: 3
+    explanation: "Compute Optimizer analyzes configuration and CloudWatch utilization for EC2, Lambda, EBS and more, and recommends a better size or flags idle resources, after you opt in. Cost Explorer recommendations suggest commitments to buy, not smaller resources. A Savings Plans utilization budget watches how much of an existing commitment is used. Cost Anomaly Detection alerts on unusual spend spikes, not on over-sizing."
+    relatedCards: [aws-107-c10, aws-107-c05]
+  - id: aws-107-q05
+    kind: free
+    prompt: "A manager says: \"We set a budget alert at 100% of our monthly limit, so we can never overspend.\" Explain why this is wrong, and how you would design the budget setup so that overspend is actually limited, naming the mechanisms involved."
+    modelAnswer: "A budget alert only notifies, and it lags: Budgets data refreshes up to three times a day and billing trails usage, so spend can already be past 100% when the notification arrives and keeps rising afterwards. To get ahead of it, add a forecasted alert and an earlier actual alert such as 80%. To limit spend, attach a budget action to the alert: apply an IAM policy that denies launching new resources, or an SCP from the management account, or target specific EC2 or RDS instances, optionally with manual approval. These actions block new spend but do not remove what already runs, so existing resources still need to be reviewed."
+    rubric:
+      - "Says the alert only notifies and lags real usage because Budgets refreshes up to three times a day and billing trails usage"
+      - "Proposes a forecasted alert or an earlier threshold so the warning comes before the limit"
+      - "Names a budget action: an IAM policy, an SCP (management account only), or targeting EC2/RDS instances"
+      - "Notes that actions stop new spend but existing resources keep running and costing money"
+    relatedCards: [aws-107-c01, aws-107-c02]

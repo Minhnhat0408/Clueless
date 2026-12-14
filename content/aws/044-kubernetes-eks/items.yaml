@@ -43,6 +43,11 @@ cards:
     front: "In Kubernetes, two containers run in the same pod. Do they get different IP addresses?"
     back: "**No.** Containers in a pod **share one network namespace and one IP**, and can reach each other on localhost."
 
+  - id: aws-044-c11
+    kind: qa
+    front: "On premises, what is the key difference between Amazon EKS Hybrid Nodes and Amazon EKS Anywhere?"
+    back: "**Who hosts the control plane.** Hybrid Nodes uses an **AWS-hosted** EKS control plane with your servers as nodes. EKS Anywhere runs the **whole cluster, control plane included, on premises** and you manage it."
+    extra: "Hybrid Nodes needs a reliable VPN or Direct Connect link, so it does not suit disconnected sites. EKS Anywhere can run air-gapped."
 questions:
   - id: aws-044-q01
     kind: mcq
@@ -98,3 +103,14 @@ questions:
       - "Identifies portability / the Kubernetes ecosystem as the main benefit of EKS"
       - "Names a condition that flips the choice: existing Kubernetes, multi-cloud or lock-in concerns, or required K8s tooling"
     relatedCards: [aws-044-c01, aws-044-c02, aws-044-c03]
+  - id: aws-044-q06
+    kind: mcq
+    prompt: "A company runs Kubernetes on VMware servers in its data center, connected to AWS with Direct Connect. The team wants to stop operating the Kubernetes control plane (API servers and etcd) but must keep the workloads running on the existing servers. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Amazon EKS Anywhere on the existing VMware servers, with an on-premises control plane"
+      - "Amazon ECS Anywhere with the existing servers registered as external instances"
+      - "Amazon EKS with Hybrid Nodes, using the existing servers as the nodes"
+      - "Self-managed Kubernetes on Amazon EC2 instances in the Region, migrating the workloads"
+    answerIndex: 2
+    explanation: "Hybrid Nodes attach the existing on-premises servers to an EKS cluster whose control plane AWS hosts and operates, and the Direct Connect link provides the reliable connection it needs. EKS Anywhere keeps the control plane on premises and customer-managed, so the team would still run etcd and the API servers. ECS Anywhere is not Kubernetes, so the manifests and tooling would have to be rewritten. Self-managed Kubernetes on EC2 moves the workloads off the servers and leaves the team operating the control plane."
+    relatedCards: [aws-044-c11]

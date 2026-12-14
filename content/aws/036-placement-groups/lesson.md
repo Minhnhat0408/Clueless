@@ -90,6 +90,9 @@ A **partition placement group** divides the group into **partitions**. Each part
 - You can see **which partition each instance is in**, and you can launch into a specific partition. **Topology-aware** software such as HDFS, HBase, Cassandra or Kafka can use this to put replicas in different partitions, so one rack failure never takes out every copy.
 - With Dedicated Instances, the limit is 2 partitions.
 
+![Partition placement group in one Availability Zone with three partitions, each holding its own group of instances](https://docs.aws.amazon.com/images/AWSEC2/latest/UserGuide/images/placement-group-partition.png)
+*Figure: Partitions in a partition placement group. Source: [EC2 User Guide: Placement strategies](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/placement-strategies.html)*
+
 The difference from spread is the unit of failure. In spread it is **one instance**. In partition it is **one partition**.
 
 ### A newer fourth strategy

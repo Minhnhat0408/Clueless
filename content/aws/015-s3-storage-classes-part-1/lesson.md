@@ -11,6 +11,7 @@ sources:
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-express-one-zone.html
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/directory-buckets-overview.html
   - https://aws.amazon.com/s3/storage-classes/
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/analytics-storage-class.html
 preQuestions:
   - "S3 Standard keeps data in at least 3 AZs, and S3 One Zone-IA in exactly 1. Which one has the higher designed durability?"
   - "You move 10 million thumbnails of about 20 KB each from S3 Standard to S3 Standard-IA to save money. Does the storage bill go down, stay flat, or go up?"
@@ -98,6 +99,15 @@ stateDiagram-v2
 - The two **optional archive tiers** behave like Glacier Flexible Retrieval and Deep Archive: a read needs a restore first, taking hours. Turn them on only for data that can wait.
 - **Objects smaller than 128 KB** are never monitored or moved. They stay in Frequent Access, and AWS's product page says they are **not charged the monitoring fee**.
 
+### How do you find out which data is "infrequent"?
+
+Guessing costs money, so S3 can measure it. **S3 Storage Class Analysis** (an S3 analytics feature) watches the access patterns of a bucket, or of a filtered set of objects by prefix, tag or both, and helps you decide **when to move Standard data to Standard-IA**. It needs **30 days or more** of observation before it gives a result, the console graphs update daily, and you can export the daily data to a bucket (CSV) for BI tools. Two limits matter on the exam:
+
+- its recommendations cover **only Standard to Standard-IA**, not One Zone-IA, Intelligent-Tiering or Glacier;
+- it looks only at Standard objects **larger than 128 KB**, and it is a paid feature.
+
+Its output feeds the lifecycle rule you write ([[aws-017-s3-lifecycle-replication|Lifecycle]]). For a bucket-wide view of usage and activity, see S3 Storage Lens in [[aws-019-s3-advanced-features|Advanced Features]].
+
 ## When to use which
 
 ```mermaid
@@ -134,6 +144,7 @@ You have 10 million thumbnails of **20 KB** each, which is 200 GB of real data.
 - **"Glacier or One Zone is less durable"** → false. **Durability is 11 nines for every class**. What differs is availability and the number of AZs.
 - **"Single-digit-millisecond latency, co-located with compute, one AZ is acceptable"** → **S3 Express One Zone** in a directory bucket.
 - **"Short-lived data or tiny objects"** → stay in **Standard**. IA classes bill at least 30 days and 128 KB.
+- **"Find which data to tier" / "analyze access patterns to decide when to move Standard objects to Standard-IA"** → **S3 Storage Class Analysis**. It only advises on Standard to Standard-IA, and needs 30+ days of data. Intelligent-Tiering is the answer when you want S3 to act automatically instead.
 - **"Read many times a month"** → Standard. IA retrieval fees exceed the savings.
 - Numbers: availability is 99.99% for Standard, 99.9% for Standard-IA and Intelligent-Tiering, 99.5% for One Zone-IA and 99.95% for Express One Zone. Intelligent-Tiering moves objects at 30 and 90 days.
 - **Exam era vs 2026:** S3 Express One Zone and directory buckets are newer than much of the SAA-C03 question pool, so older questions may not mention them. As of 2026 they are the answer for "lowest-latency S3, single AZ".

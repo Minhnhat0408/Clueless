@@ -54,6 +54,9 @@ S3 evaluates rules in the background. A rule's date is the object's creation tim
 
 ### The waterfall: transitions only go downhill
 
+![S3 storage class waterfall: lifecycle transition arrows from each class toward colder classes, ending at Deep Archive](https://docs.aws.amazon.com/AmazonS3/latest/userguide/images/lifecycle-transitions-v4.png)
+*Figure: the supported lifecycle transitions, all downhill. Source: [Amazon S3 User Guide: Transitioning objects using S3 Lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html)*
+
 ```mermaid
 flowchart LR
     STD["Standard"] --> SIA["Standard-IA"]
@@ -120,7 +123,7 @@ flowchart LR
 
 - a different **storage class** at the destination, for example writing replicas straight into Glacier;
 - **owner override**, which makes the destination account own the replicas;
-- **Replication Time Control (RTC).** It is designed to replicate 99.99% of objects within **15 minutes**, and an **SLA** commits to 99.9% within 15 minutes. It also turns on replication metrics and missed-threshold events. The SLA does not apply while replication traffic exceeds the default 1 Gbps quota.
+- **Replication Time Control (RTC).** It is designed to replicate 99.99% of objects within **15 minutes**, and an **SLA** commits to 99.9% within 15 minutes. It also turns on replication metrics and missed-threshold events. The SLA does not apply while replication traffic exceeds the default 1 Gbps quota. **RTC applies only to live replication.** It does not apply to **Batch Replication**, which is an on-demand job tracked with S3 Batch Operations completion reports.
 
 ### What does and doesn't replicate
 
@@ -186,7 +189,7 @@ The Glacier step is at day 120, which leaves Standard-IA its 30-day minimum and 
 - "Cut cost as data ages" → **lifecycle transitions**. "Unfinished multipart uploads on the bill" → **AbortIncompleteMultipartUpload**. "Access pattern unknown" → transition to **Intelligent-Tiering** instead of hand-tuning days.
 - "Copy to another Region for **DR / compliance / latency**" → **CRR**. "**Aggregate logs** from many accounts in one Region" → **SRR**.
 - "Replicate the objects **already** in the bucket" → **S3 Batch Replication**. Enabling RTC or re-creating the rule does nothing for old objects.
-- "Replication must finish within a **predictable, SLA-backed** time" → **RTC, 15 minutes**.
+- "Replication must finish within a **predictable, SLA-backed** time" → **RTC, 15 minutes**. RTC covers **live** replication only, never Batch Replication.
 - **Classic wrong answer:** "Enable versioning on the source only." **Both** buckets need it.
 - **Classic wrong answer:** a bucket policy that blocks lifecycle deletions. Lifecycle ignores bucket policies. Use **Object Lock**.
 - **Numbers:**

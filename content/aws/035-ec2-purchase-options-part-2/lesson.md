@@ -14,6 +14,10 @@ sources:
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/rebalance-recommendations.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/billing-for-interrupted-spot-instances.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-requests.html
+  - https://docs.aws.amazon.com/license-manager/latest/userguide/license-manager.html
+  - https://docs.aws.amazon.com/license-manager/latest/userguide/host-resource-group-launch.html
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances-request.html
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/how-spot-instances-work.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservation-overview.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-capacity-reservations.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-hosts-overview.html
@@ -45,6 +49,7 @@ Terms you need:
 - **Spot capacity pool**: unused instances of one instance type in one AZ, for example `m5.large` in `us-east-1a`. Each pool has its own supply.
 - **Spot price**: set by EC2 per pool, "adjusted gradually based on the long-term supply of and demand". **There is no bidding.** You may set an optional maximum price, but AWS warns that this makes interruptions *more* frequent. Without one, you never pay more than the On-Demand price.
 - **Interruption behaviour**: **terminate** (the default), **stop** or **hibernate**. Stop requires a *persistent* request, and EC2 restarts the instance when capacity returns. While it is stopped, you pay only for the EBS volumes.
+- **Request type**: a Spot request is either **one-time** or **persistent**, and one-time is the default. A **one-time** request is done once its instances launch, and if the instance is interrupted the request is **not resubmitted**, so the only valid interruption behaviour is terminate. A **persistent** request is **resubmitted to replenish** an interrupted instance, which is what makes **stop** and **hibernate** possible. It stays active until you cancel it or its optional expiry date passes. Because it is persistent, **terminating** the instance by hand just moves the request back to `open` and EC2 launches a **new** Spot Instance. To stop the workload for good, **cancel the request first**. Cancelling an active request does **not** terminate its running instance, so terminate that yourself afterwards.
 
 What happens when EC2 reclaims capacity:
 
@@ -119,6 +124,8 @@ Both run your instances on physical servers that no other customer uses. AWS sta
 
 Dedicated Hosts can be discounted by up to 70% with a **Dedicated Host Reservation**. They cannot go in placement groups, and Amazon RDS does not run on them.
 
+For **BYOL** on Dedicated Hosts, **AWS License Manager** is the tool that tracks license counts and can enforce hard or soft limits across accounts and Regions (see [[aws-109-other-in-scope-services|other in-scope services]]). An Auto Scaling group reaches Dedicated Hosts through a launch template that names a **host resource group**.
+
 ## When to use which
 
 - **Spot**: work that can be retried or checkpointed and can use many instance types.
@@ -147,6 +154,9 @@ The Savings Plan still discounts matching usage inside the reservation, because 
 ## Exam tips & traps
 
 - **Stem keywords**: "fault-tolerant", "can be interrupted", "flexible start time", "lowest cost" point to **Spot**. "Guarantee capacity in a specific AZ", "no long-term commitment" point to an **ODCR**. "Per-socket or per-core licence", "visibility of the host" point to a **Dedicated Host**.
+- **"Stop instead of terminate on interruption"** → a **persistent** Spot request with the stop or hibernate behaviour. A **one-time** request can only terminate.
+- **Stopping a persistent Spot workload for good** → **cancel the request, then terminate the instance**. Terminating alone triggers a replacement, and cancelling alone leaves the instance running.
+- **"Track and limit BYOL licenses on Dedicated Hosts"** → **AWS License Manager**.
 - **Two-minute** interruption notice. The default behaviour is **terminate**. Spot saves **up to 90%**.
 - **Classic wrong answer**: "a Capacity Reservation lowers cost". It bills at the On-Demand rate. Pair it with a **Savings Plan or regional RI** for a discount.
 - **Regional RIs reserve no capacity.** Only zonal RIs and ODCRs do.

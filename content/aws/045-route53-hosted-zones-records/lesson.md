@@ -19,6 +19,7 @@ sources:
   - https://aws.amazon.com/route53/pricing/
   - https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-public-dns-fallback/
   - https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-affinity-routing/
+  - https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-dns-service.html
 preQuestions:
   - "You delete a Route 53 public hosted zone by mistake, then recreate it with exactly the same records. Does your domain start resolving again on its own? Why or why not?"
   - "A VPC is associated with a private hosted zone named example.com that holds only db.example.com. An instance in that VPC looks up www.example.com, which exists in public DNS. What answer does it get?"
@@ -45,6 +46,9 @@ When you create a public hosted zone, Route 53 does two things automatically.
 The four name servers belong to *that zone*, not to your domain. Two zones with the same name get different name servers, and Route 53 never answers from a zone the registrar doesn't point to. So if you delete a zone and recreate it, the new zone gets **new name servers**, and the domain stays broken until you update the NS records at the registrar. If you manage many domains and want one fixed set of name servers for all of them, create a **reusable delegation set**. It is available through the API only, not the console.
 
 **Subdomain delegation** works the same way, one level down. Create a separate hosted zone `dev.example.com`, often in another team's account. Then add an NS record named `dev` in the `example.com` zone, listing the child zone's four name servers.
+
+![Resolver queries root, .com and Route 53 name servers, then reaches the web server](https://docs.aws.amazon.com/images/Route53/latest/DeveloperGuide/images/how-route-53-routes-traffic.png)
+*Figure: How a resolver reaches a Route 53 name server, which is why the registrar's NS records must point at the zone. Source: [Route 53 Developer Guide: What is Amazon Route 53?](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/welcome-dns-service.html)*
 
 ## Mechanism 2: a private hosted zone
 

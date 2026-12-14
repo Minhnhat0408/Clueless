@@ -92,6 +92,9 @@ That creates a conflict at max capacity: launching first would exceed max. AWS a
 
 Attach an ALB, NLB or GWLB **target group** (or a Classic Load Balancer) to the ASG, and every instance it launches is **registered automatically**, and every instance it terminates is **deregistered**. Clients see one stable endpoint while the fleet churns underneath ([[aws-062-elb-architecture|ELB architecture]]).
 
+![Load balancers in front of web and app tier Auto Scaling groups across three AZs](https://docs.aws.amazon.com/images/autoscaling/ec2/userguide/images/sample-3-tier-architecture-with-azs-diagram.png)
+*Figure: Typical three-tier layout: a load balancer in front of an Auto Scaling group in each tier, spread across AZs. Source: [Amazon EC2 Auto Scaling User Guide: Benefits of Auto Scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/auto-scaling-benefits.html)*
+
 ### Which instance dies on scale-in
 
 The **default termination policy**:
@@ -101,6 +104,9 @@ The **default termination policy**:
 3. then prefers the instance closest to its next billing hour, and finally picks at random.
 
 So normal scale-in quietly phases out old configurations.
+
+![Default termination policy flowchart: most-instances AZ, outdated launch template, billing hour, random](https://docs.aws.amazon.com/images/autoscaling/ec2/userguide/images/termination-policy-default-flowchart-diagram.png)
+*Figure: Default termination policy decision flow for a simple, non-mixed group. Source: [Amazon EC2 Auto Scaling User Guide: Control which Auto Scaling instances terminate during scale in](https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-termination-policies.html)*
 
 ## Fleet features that need a template
 

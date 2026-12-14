@@ -80,6 +80,9 @@ A provisioned cluster has a **leader node** and **compute nodes**.
 - The leader aggregates the partial results.
 - A table's **distribution key** decides which slice each row lives on. A good key keeps joined rows together, so less data moves between nodes.
 
+![Redshift architecture: leader node, compute nodes, managed storage, S3 and client connections](https://docs.aws.amazon.com/images/redshift/latest/dg/images/architecture.png)
+*Figure: Redshift provisioned or Serverless architecture. Source: [Redshift guide: System architecture](https://docs.aws.amazon.com/redshift/latest/dg/c_high_level_system_architecture.html)*
+
 Storage is **columnar** and heavily compressed. On **RA3** and **RG** nodes it is **Redshift Managed Storage**: hot data sits on local SSD and the rest in S3, so compute and storage scale and bill separately. As of 2026, AWS recommends RG (Graviton) or RA3 nodes.
 
 ### Getting data in

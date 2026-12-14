@@ -50,6 +50,9 @@ flowchart LR
     NOUT --> IGW
 ```
 
+![Two subnets, each guarded by its own network ACL, connected to the VPC router](https://docs.aws.amazon.com/images/vpc/latest/userguide/images/network-acl.png)
+*Figure: a network ACL sits at the subnet boundary, between the subnet and the VPC router. Source: [Amazon VPC User Guide: Network ACLs](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html)*
+
 ### Rule numbers: first match wins
 
 Each rule has a **number from 1 to 32766**, plus a protocol, a port range, a CIDR and **ALLOW or DENY**. AWS evaluates rules **from the lowest number up** and **stops at the first match**. Later rules that contradict it are never read. It works like an `if / else if` chain.

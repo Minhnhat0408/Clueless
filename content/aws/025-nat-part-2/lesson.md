@@ -72,6 +72,9 @@ AWS now suggests regional mode for every use case except private connectivity. *
 
 Before NAT gateways existed, you ran NAT on an ordinary EC2 instance. AWS's NAT AMI is built on Amazon Linux AMI 2018.03, which reached **end of maintenance support on 31 December 2023**. AWS recommends migrating to a NAT gateway. If you really need a NAT instance, you build your own AMI on current Amazon Linux. The exam still asks about NAT instances because they show how routing works.
 
+![Private instance routes through a NAT instance in a public subnet to the internet gateway](https://docs.aws.amazon.com/images/vpc/latest/userguide/images/nat-instance_updated.png)
+*Figure: a NAT instance sits in a public subnet, like a public NAT gateway. Source: [Amazon VPC User Guide: NAT instances](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_NAT_Instance.html)*
+
 What you must do, and why:
 
 - **Disable the source/destination check.** By default, every EC2 network interface drops traffic unless the instance itself is the source or the destination. A NAT instance forwards packets whose source is *another* instance, so with the check on it silently drops them. This is the answer to the second pre-question. A NAT gateway has no such setting, because it is not an EC2 instance.

@@ -47,6 +47,11 @@ cards:
     kind: cloze
     front: "An IAM password policy can set password expiry anywhere from 1 to {{c1::1,095}} days."
     back: "1,095 days (about 3 years). Minimum length can be 6–128 (default 8), and reuse prevention covers the last 1–24 passwords."
+  - id: aws-011-c11
+    kind: qa
+    front: "In IAM, how can one group policy give each user access to only their own folder `acme-home/<their-name>/` in S3?"
+    back: "Put the policy variable **`${aws:username}`** in the `Resource` ARN: `arn:aws:s3:::acme-home/${aws:username}/*`. IAM substitutes the caller's user name at request time."
+    extra: "Needs `Version` 2012-10-17 or later (else it is a literal string). `aws:username` is absent for roles, federated users and root, so use `${aws:PrincipalTag/...}` there."
 questions:
   - id: aws-011-q01
     kind: mcq

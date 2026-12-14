@@ -46,6 +46,9 @@ flowchart LR
   RI --> TGT["Target: Aurora PostgreSQL"]
 ```
 
+![Source database to source endpoint, replication task inside a replication instance, target endpoint, target database](https://docs.aws.amazon.com/images/dms/latest/userguide/images/datarep-Welcome.png)
+*Figure: DMS path: source endpoint, replication task on a replication instance, target endpoint. Source: [AWS DMS User Guide: What is AWS Database Migration Service?](https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html)*
+
 ### The three migration types
 
 | Type | What it does | Use when |

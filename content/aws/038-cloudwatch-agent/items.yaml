@@ -43,7 +43,11 @@ cards:
     kind: qa
     front: "An exam answer suggests installing the CloudWatch Logs agent on IMDSv2-only instances to ship logs. Why is it wrong?"
     back: "The CloudWatch Logs agent is **deprecated**, and AWS says IMDSv2 instances **must use the unified CloudWatch agent**."
-
+  - id: aws-038-c11
+    kind: qa
+    front: "An EC2 application must report its own metric, such as queue depth, to CloudWatch. What are the two ways to do it?"
+    back: "Call **`PutMetricData`** from the app (the instance role needs `cloudwatch:PutMetricData`), or send **StatsD or collectd** data to the **CloudWatch agent**, which publishes it."
+    extra: "The agent's StatsD listener is UDP port 8125 by default. collectd works on Linux only. Custom metrics are billed, and a metric can be high resolution (1-second)."
 questions:
   - id: aws-038-q01
     kind: mcq

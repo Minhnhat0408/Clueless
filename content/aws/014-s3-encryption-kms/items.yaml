@@ -22,7 +22,7 @@ cards:
     kind: qa
     front: "A busy bucket using SSE-KMS has high KMS costs and KMS throttling. What S3 feature fixes this, and how?"
     back: "**S3 Bucket Keys**: S3 gets a short-lived bucket-level key from KMS and derives each object's data key locally, cutting KMS requests by up to **99%**."
-    extra: "They work with SSE-KMS only (not DSSE-KMS). They apply to new objects; existing ones need CopyObject."
+    extra: "They work with SSE-KMS only (not DSSE-KMS). They apply to new objects; existing ones need CopyObject. Requests that use the cached bucket-level key skip the per-request KMS key-policy check."
   - id: aws-014-c06
     kind: qa
     front: "What breaks if you enable S3 Bucket Keys on a bucket whose KMS key policy conditions on the encryption context?"

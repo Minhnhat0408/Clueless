@@ -42,6 +42,11 @@ cards:
     back: "**30 days.** The secret is inaccessible at once but can be restored until the deletion date. ForceDeleteWithoutRecovery skips the window."
     extra: "Secrets marked for deletion are not charged."
 
+  - id: aws-091-c10
+    kind: qa
+    front: "An application role's policy allows secretsmanager:GetSecretValue on a secret in the same account, yet reading it fails with AccessDenied. The secret uses a customer managed KMS key. What is most likely missing?"
+    back: "`kms:Decrypt` on that **customer managed key**, in the role's IAM policy or in the key policy. `GetSecretValue` alone is not enough."
+    extra: "With the default AWS managed key `aws/secretsmanager`, the key policy already lets users in the account use it through Secrets Manager."
 questions:
   - id: aws-091-q01
     kind: mcq

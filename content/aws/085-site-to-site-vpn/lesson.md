@@ -45,6 +45,9 @@ IPsec negotiates keys with **IKE** (Internet Key Exchange) in two phases. **Phas
 
 By default **your device must start the negotiation** by sending traffic. You can configure AWS to initiate instead.
 
+![The two tunnels of one VPN connection between a virtual private gateway and a customer gateway](https://docs.aws.amazon.com/images/vpn/latest/s2svpn/images/Multiple_VPN_Tunnels_diagram.png)
+*Figure: one VPN connection has two tunnels. Source: [Site-to-Site VPN guide: VPN tunnel options](https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html)*
+
 ```mermaid
 flowchart LR
     subgraph office["Office 192.168.0.0/16"]

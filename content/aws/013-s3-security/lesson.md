@@ -15,6 +15,8 @@ sources:
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html
   - https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html
   - https://aws.amazon.com/blogs/aws/heads-up-amazon-s3-security-changes-are-coming-in-april-of-2023/
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/logging-with-S3.html
 preQuestions:
   - "A bucket policy says `\"Principal\": \"*\", \"Action\": \"s3:GetObject\"`, yet anonymous users get 403 Access Denied. Name the most likely cause."
   - "Account A's bucket policy allows account B's role to read objects. Account B's role has no S3 permissions in its own IAM policies. Can the role read the objects?"
@@ -67,6 +69,9 @@ Bucket-level actions such as `s3:ListBucket` target `arn:aws:s3:::my-bucket`. Ob
 
 Historically, an object uploaded by account B into account A's bucket was **owned by B**, and A could not even read it without an ACL grant. **Object Ownership** is a bucket setting that fixes this:
 
+![Bucket owner enforced: ACLs disabled, bucket owner owns all objects, policies grant access, PUTs with other ACLs are denied](https://docs.aws.amazon.com/AmazonS3/latest/userguide/images/bucket-owner-enforced.png)
+*Figure: what the Bucket owner enforced setting does. Source: [Amazon S3 User Guide: Controlling ownership of objects and disabling ACLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/about-object-ownership.html)*
+
 | Setting | Effect |
 |---|---|
 | **Bucket owner enforced** (default) | ACLs **disabled**. The bucket owner owns every object. Requests that set an ACL fail, although reading ACLs still works. |
@@ -85,6 +90,10 @@ Historically, an object uploaded by account B into account A's bucket was **owne
 BPA applies at the access point, bucket, account and **organization** level, and S3 enforces the **most restrictive** combination. A bucket owner cannot undo an account-level or org-level block. BPA rewrites nothing: switch it off and a public policy is live again immediately.
 
 **What counts as "public"?** S3 starts by assuming a policy is public and then tries to prove it is not. A policy is non-public only if every grant is pinned to **fixed values**: a specific principal, `aws:SourceVpce`, `aws:SourceVpc`, `aws:PrincipalOrgID`, `aws:SourceAccount`, or an `aws:SourceIp` range no broader than `/8`. A wildcard such as `"aws:SourceVpc": "vpc-*"` makes it public. One public statement makes the **whole policy** public, so with `RestrictPublicBuckets` on, even a correctly named partner account loses access.
+
+## Auditing: who actually read the object?
+
+[[aws-105-cloudtrail|CloudTrail]] records S3 activity in two different streams. **Management events** are control-plane calls on the bucket itself, such as `CreateBucket`, `PutBucketPolicy` or `PutBucketLifecycle`, and CloudTrail records them by default. **Data events** are object-level calls such as `GetObject`, `PutObject` and `DeleteObject`. They are **off by default**, they are **billed** (they are high-volume), and the CloudTrail Event history never shows them. So "CloudTrail is enabled" does not mean "we can see who downloaded the file": you must turn on S3 data events for that bucket (or its access points), and you read them from a trail's log files, not from Event history. The alternative is **S3 server access logs**: no extra charge beyond storing the logs, delivered within a few hours, and they also record lifecycle actions and authentication failures. CloudTrail data events arrive in about 5 minutes, can be limited to a prefix, and add log-file integrity validation. AWS recommends CloudTrail for bucket- and object-level logging.
 
 ## Exam era vs 2026
 
@@ -147,4 +156,5 @@ To *require* a VPC endpoint instead, deny when `aws:SourceVpce` is not your endp
   - ACL grantees can't be IAM users;
   - `s3:ListBucket` needs the bare bucket ARN;
   - ACLs are disabled by default since April 2023.
+- **"Who downloaded or deleted objects in this bucket?"** → CloudTrail **data events**, which are **off by default** and billed. Management events alone only show bucket-level calls such as `PutBucketPolicy`.
 - **"Which buckets are exposed?"** → IAM Access Analyzer for S3. **"Is there PII inside them?"** → Amazon Macie.

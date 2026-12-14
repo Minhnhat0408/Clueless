@@ -44,6 +44,16 @@ cards:
     front: "Why would you turn on tag immutability in an ECR repository?"
     back: "So a tag always means **one image**. A push to an existing tag fails with **ImageTagAlreadyExistsException**, so `v1.4.2` can never be overwritten."
 
+  - id: aws-043-c11
+    kind: qa
+    front: "An Amazon ECS task must pull a private image from Docker Hub. How do you give ECS the registry credentials, and which role reads them?"
+    back: "Store them in **AWS Secrets Manager** and reference the secret in the container definition's **`repositoryCredentials`**. The **task execution role** needs `secretsmanager:GetSecretValue`."
+    extra: "Works on Fargate and EC2 capacity. Add kms:Decrypt if a customer managed key encrypts the secret. The secret can be in another Region or account (use the full ARN)."
+  - id: aws-043-c12
+    kind: qa
+    front: "A cluster restarts hundreds of tasks from Docker Hub images and hits pull rate limits. How does an ECR pull through cache rule help?"
+    back: "Only the **first pull and pulls after the 24-hour recheck** go to Docker Hub. Later task starts pull the **cached copy from your private ECR registry**, in the same Region."
+    extra: "Docker Hub needs credentials in a Secrets Manager secret named with the ecr-pullthroughcache/ prefix, in the same account and Region as the rule."
 questions:
   - id: aws-043-q01
     kind: mcq

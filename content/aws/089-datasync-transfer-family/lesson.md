@@ -19,6 +19,11 @@ sources:
   - https://docs.aws.amazon.com/transfer/latest/userguide/create-server-ftp.html
   - https://docs.aws.amazon.com/transfer/latest/userguide/create-server-in-vpc.html
   - https://docs.aws.amazon.com/transfer/latest/userguide/transfer-workflows.html
+  - https://docs.aws.amazon.com/datasync/latest/userguide/working-with-locations.html
+  - https://docs.aws.amazon.com/datasync/latest/userguide/do-i-need-datasync-agent.html
+  - https://docs.aws.amazon.com/datasync/latest/userguide/transferring-other-cloud-storage.html
+  - https://docs.aws.amazon.com/transfer/latest/userguide/creating-connectors.html
+  - https://docs.aws.amazon.com/transfer/latest/userguide/configure-as2-connector.html
   - https://aws.amazon.com/aws-transfer-family/pricing/
 preQuestions:
   - "A nightly DataSync task copies a 50 TB NFS share to S3. On night two only 200 GB of files have changed. Roughly how much data crosses the network on night two?"
@@ -39,7 +44,7 @@ Two very different "get files into AWS" problems keep appearing in exam question
 
 ### Locations, tasks, executions
 
-- A **location** is an endpoint DataSync reads or writes. On the source side that can be NFS, SMB, HDFS, self-managed object storage, or another cloud's storage. On the AWS side it is **S3, EFS or any FSx file system**.
+- A **location** is an endpoint DataSync reads or writes. On the source side that can be NFS, SMB, HDFS, self-managed object storage, or another cloud's storage: **Azure Blob Storage**, **Azure Files**, **Google Cloud Storage**, and S3-compatible stores such as Wasabi, DigitalOcean Spaces, Oracle Cloud Infrastructure Object Storage, Cloudflare R2 and Backblaze B2. On the AWS side it is **S3, EFS or any FSx file system**.
 - A **task** pairs a source location with a destination location, plus options: filters, metadata handling, deletion behaviour, schedule and bandwidth limit.
 - A **task execution** is one run of the task, in three phases:
   - **prepare**: scan both sides and compare contents and metadata to find the differences;
@@ -58,9 +63,12 @@ To read storage that you or another cloud manage, DataSync needs an **agent**: a
 | EFS or FSx ↔ another cloud | yes |
 | AWS ↔ AWS, same account (same or different Region) | **no**, it stays on the AWS network |
 | S3 ↔ another AWS storage service across accounts | no |
-| S3 ↔ another cloud's object storage | no |
+| S3 ↔ another cloud's object storage | **no in Enhanced mode**, yes in Basic mode |
 
 The agent reaches DataSync through a **service endpoint**: **public**, **FIPS**, or a **VPC endpoint** (PrivateLink, [[aws-082-vpc-endpoints|VPC endpoints]]). With a VPC endpoint plus Direct Connect or VPN, the data **never crosses the public internet** ([[aws-086-direct-connect|Direct Connect]]).
+
+![DataSync agent beside on-premises storage sends data over TLS to the service and AWS storage](https://docs.aws.amazon.com/images/datasync/latest/userguide/images/DataSync-chart-on-prem.png)
+*Figure: an on-premises transfer with an agent. Source: [DataSync guide: How DataSync transfers work](https://docs.aws.amazon.com/datasync/latest/userguide/how-datasync-transfer-works.html)*
 
 ```mermaid
 flowchart LR
@@ -109,7 +117,7 @@ FTPS has no public endpoint option, so it needs a VPC endpoint. SFTP listens on 
 
 Each user maps to an **IAM role** and a **home directory**, and **logical directories** can lock users inside their own folder.
 
-**Managed workflows** run after each upload. Steps can copy, tag or delete the file, decrypt it (PGP), or call your own **Lambda** function.
+**Connectors** work in the other direction. An **SFTP connector** lets AWS act as the client: it sends files from S3 to a partner-owned SFTP server, retrieves files from it, and can list, move, rename or delete remote files. An **AS2 connector** sends AS2 messages from your Transfer Family server to a partner, using local and partner profiles and certificates. "Push files from S3 to a partner's SFTP server" therefore points to an SFTP connector, not to a Transfer Family server, which only receives. **Managed workflows** run after each upload. Steps can copy, tag or delete the file, decrypt it (PGP), or call your own **Lambda** function.
 
 **Cost:** you pay **per hour for each protocol enabled** on a server, even when it is idle, plus per GB uploaded and downloaded.
 
@@ -154,8 +162,9 @@ The first run copies everything, at a cap of about 4 Gbps (500 MB/s). Each hourl
 
 - **Stem keywords:** "migrate NFS/SMB/HDFS to S3/EFS/FSx", "scheduled", "verify integrity", "preserve permissions", "throttle bandwidth" → **DataSync**. "Partners", "SFTP/FTPS/FTP/AS2", "no servers to manage" → **Transfer Family**.
 - **Classic wrong answer:** Storage Gateway for a one-time migration. It serves data locally, while DataSync moves it. The reverse trap: DataSync when on-premises apps need a mount.
-- **Agent?** Needed for on-premises storage. **Not** needed for AWS-to-AWS transfers in one account, or for S3 ↔ another cloud's object storage.
+- **Agent?** Needed for on-premises storage. **Not** needed for AWS-to-AWS transfers in one account. On the exam, moving data from another cloud always used an agent. **As of 2026**, an Enhanced mode task between S3 and another cloud's object storage (Azure Blob, Google Cloud Storage and others) needs none, but Basic mode does ([where can I transfer my data](https://docs.aws.amazon.com/datasync/latest/userguide/working-with-locations.html)).
 - **Private path:** a DataSync **VPC endpoint** plus DX or VPN.
 - **Fixed IPs or source-IP filtering for SFTP:** a **VPC internet-facing endpoint with Elastic IPs** and security groups. The public endpoint can't use security groups.
+- **Outbound to a partner** (S3 to the partner's SFTP server, or AS2 sending) → a Transfer Family **connector**. A server endpoint is for inbound clients.
 - **FTP** works only on an **internal VPC endpoint**. **FTPS** has no public endpoint.
 - **Numbers:** schedule ≥ 1 hour · 10 Gbps per task with an agent, 5 Gbps without · Basic mode 50M / 25M items per execution · Transfer Family internet-facing endpoint in up to 3 AZs · FTP data ports 8192–8200.

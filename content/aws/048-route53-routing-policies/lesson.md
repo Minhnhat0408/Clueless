@@ -19,6 +19,7 @@ sources:
   - https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/History.html
   - https://aws.amazon.com/route53/pricing/
   - https://aws.amazon.com/about-aws/whats-new/2026/11/route-53-affinity-routing/
+  - https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-complex-configs.html
 preQuestions:
   - "You create two weighted records for the same name, one with weight 0 and one with weight 0. What share of traffic does each get: none, half, or does Route 53 reject the configuration?"
   - "With geolocation routing, you create records for the United States and for Europe only. A user in Japan looks up your name. Which record do they get?"
@@ -89,6 +90,9 @@ AWS advises moving the bias in small steps, because many users sit near the bord
 
   Alias A/AAAA queries to supported AWS resources are free under the standard policies.
 - **Policies nest.** An alias record can target another record group *in the same hosted zone*. A latency record can point at a weighted group, which can point at failover pairs. Set Evaluate Target Health on the aliases, and an unhealthy branch drops out. Traffic Flow builds the same trees visually.
+
+![Latency records as aliases to weighted records, each weighted record with its own health check](https://docs.aws.amazon.com/images/Route53/latest/DeveloperGuide/images/hc-latency-alias-weighted.png)
+*Figure: Nested routing: latency alias records pointing at weighted records, each with a health check. Source: [Route 53 Developer Guide: Creating complex configurations with health checks](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-complex-configs.html)*
 
 ## When to use which, and when not
 

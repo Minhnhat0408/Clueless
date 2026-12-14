@@ -145,7 +145,7 @@ Macie rule pattern (illustrative):
 }
 ```
 
-Target: a Lambda function that copies the object to a locked quarantine bucket, deletes the original and notifies the data owner. Inspector and Macie only *reported*: EventBridge and your code did the work.
+Target: a Lambda function that copies the object to a locked quarantine bucket, deletes the original and notifies the data owner. Inspector and Macie only *reported*: EventBridge and your code did the work. To see these findings next to GuardDuty's, across accounts and Regions, send them to **AWS Security Hub**, which is covered with [[aws-096-guardduty|GuardDuty]].
 
 ## Exam tips & traps
 
@@ -154,5 +154,6 @@ Target: a Lambda function that copies the object to a locked quarantine bucket, 
 - **Trap:** "Inspector patches the instance" or "Macie encrypts the object". Both only report. The fix is EventBridge → SSM or Lambda.
 - **Trap:** "Agent-based Inspector scanning works on any instance". It needs an **SSM managed instance**. Without SSM, the answer is **agentless scanning via EBS snapshots**.
 - **Trap:** Macie on client-side or SSE-C encrypted objects finds nothing inside them. For a customer managed KMS key, **allow Macie's role in the key policy**.
+- **Which service next:** "single place to see Inspector, Macie and GuardDuty findings across accounts" → **Security Hub**.
 - **Exam era:** "create an assessment template and schedule a run" describes Inspector Classic. Current Inspector needs no scheduling.
 - Numbers: network reachability every **12 h**. Agentless (hybrid) every **24 h**. Lambda eligible if invoked or updated in the last **90 days**. Macie free trial **30 days**.

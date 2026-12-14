@@ -43,6 +43,11 @@ cards:
     front: "A GuardDuty finding shows credentials being misused. Which AWS service helps you investigate its root cause and scope?"
     back: "**Amazon Detective.** It builds a behaviour graph from up to a year of event data and links it to GuardDuty findings."
 
+  - id: aws-096-c11
+    kind: qa
+    front: "A security team wants one dashboard and one EventBridge feed for findings from GuardDuty, Inspector and Macie across all accounts and Regions of an organization. Which service?"
+    back: "**AWS Security Hub**, with a **delegated administrator** account for the accounts and **cross-Region aggregation** into a home Region."
+    extra: "As of 2026 the docs split it into Security Hub CSPM (standards-based posture checks, which need AWS Config) and the newer Security Hub (exposure findings in OCSF). It aggregates findings and does not replace GuardDuty."
 questions:
   - id: aws-096-q01
     kind: mcq

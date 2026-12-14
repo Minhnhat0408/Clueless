@@ -60,6 +60,9 @@ flowchart LR
   D -.->|"redrive after fix"| Q
 ```
 
+![Timeline: a received message is hidden during the visibility timeout, so later ReceiveMessage calls do not return it](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/images/sqs-visibility-timeout-diagram.png)
+*Figure: a message stays invisible to other consumers during the visibility timeout. Source: [Amazon SQS guide: Visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)*
+
 This answers the first pre-question. With a 30-second visibility timeout and 90 seconds of processing, the message reappears at second 30 and again at second 60, so up to **three** workers can process it. Set the visibility timeout above the worst-case processing time, or have the worker extend it with `ChangeMessageVisibility`, and make processing **idempotent** anyway. For a Lambda event source, AWS recommends a visibility timeout of **at least six times the function timeout**.
 
 ### Retention, polling and delays
@@ -101,6 +104,9 @@ How Amazon MQ differs from SQS:
   - a **single-instance broker** lives in one AZ, so it is for dev and test.
 - **It's network-attached.** A broker is either **private**, reachable only inside your VPC (on premises over VPN or Direct Connect), or created as **publicly accessible**. Private is the usual choice for migrated apps.
 - **It offers queues and topics in one broker.** A queue is point-to-point and a topic is pub/sub, which in AWS-native terms would be SQS plus SNS.
+
+![Amazon MQ for ActiveMQ active and standby brokers in two Availability Zones sharing one EFS file system with a client](https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/images/amazon-mq-activemq-broker-architecture-active-standby.png)
+*Figure: ActiveMQ active/standby deployment across two Availability Zones. Source: [Amazon MQ guide: Broker architecture](https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/amazon-mq-broker-architecture.html)*
 
 ## Consequences and trade-offs
 

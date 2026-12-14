@@ -52,6 +52,9 @@ A **service control policy (SCP)** defines the **maximum permissions** for IAM u
 
 Effective permission is the **intersection**. This answers the first pre-question: the root SCP allows only S3. EC2 is implicitly denied at the root level, so even AdministratorAccess cannot launch an instance.
 
+![Organization with an Allow SCP attached at the root, the Production OU and Account B, so Account B's action is allowed](https://docs.aws.amazon.com/organizations/latest/userguide/images/scp_allow_1.png)
+*Figure: an action is allowed only when an SCP allows it at every level down to the account. Source: [AWS Organizations User Guide: SCP evaluation](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html)*
+
 Why does anything work by default? When you enable SCPs, Organizations attaches the AWS managed SCP **`FullAWSAccess`** to the root, every OU and every account. Remove it without replacing it with your own Allow statements, and everything in scope stops working.
 
 **Two strategies:**

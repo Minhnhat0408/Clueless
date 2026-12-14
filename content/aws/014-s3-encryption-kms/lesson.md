@@ -94,7 +94,11 @@ With plain SSE-KMS, each object operation calls KMS. Millions of requests mean m
 
 - The encryption context becomes the **bucket ARN**, not the object ARN. Key policies that condition on object ARNs break, so update them first.
 - CloudTrail shows fewer KMS events, logged against the bucket ARN. The key is still fetched at least once per requester, so each requester's access is still recorded.
+- **The key policy is not re-checked on every request.** Requests served from the cached bucket-level key make no KMS call and do not validate access against the KMS key policy. AWS describes the bucket-level key as short-lived but does not state a duration.
 - Bucket Keys work **only with SSE-KMS**. They apply to **new objects**; existing objects need a `CopyObject` to use one.
+
+![AWS KMS key produces an S3 Bucket Key inside Amazon S3, which generates the data keys for objects in the bucket](https://docs.aws.amazon.com/AmazonS3/latest/userguide/images/S3-Bucket-Keys.png)
+*Figure: with an S3 Bucket Key, KMS is called once for the bucket-level key and S3 derives the object data keys itself. Source: [Amazon S3 User Guide: Reducing the cost of SSE-KMS with S3 Bucket Keys](https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html)*
 
 ## Exam era vs 2026
 

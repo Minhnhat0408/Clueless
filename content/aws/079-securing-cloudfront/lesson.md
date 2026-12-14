@@ -17,6 +17,8 @@ sources:
   - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-cookies.html
   - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html
   - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/WhatsNew.html
+  - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DefaultRootObject.html
+  - https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/example-function-add-index.html
 preQuestions:
   - "An S3 bucket policy allows the principal `cloudfront.amazonaws.com` to call `s3:GetObject`, with no Condition block. Is only your own distribution able to read the bucket? Who else could?"
   - "A paid video course streams as HLS: one playlist plus hundreds of segment files per lesson. Would you hand each student signed URLs or signed cookies, and why?"
@@ -67,6 +69,7 @@ Mechanics that catch people out:
 - **HTTPS.** With "Sign requests (recommended)", traffic from CloudFront to S3 always uses HTTPS.
 - **Object Ownership** must be *Bucket owner enforced*, the default, or *Bucket owner preferred*.
 - **Website endpoints are out.** A bucket configured as a website endpoint is a custom origin, so OAC (and OAI) can't be used. To keep it private, switch to the REST endpoint ([[aws-076-cloudfront-architecture-origins|origin types]]).
+- **The catch of switching: no automatic `index.html` in folders.** An S3 website endpoint returns its index document for every folder (`/docs/` serves `docs/index.html`). The REST endpoint plus OAC doesn't. CloudFront's **default root object** (such as `index.html`) applies **only to the root URL** `/`, not to subdirectories such as `/docs/`, so a request for `/docs/` looks for an object literally named `docs/` and fails (403 or 404). The usual fix is a **CloudFront Function** on the viewer-request event that appends `index.html` to URIs ending in `/` or with no file name ([[aws-077-cloudfront-caching-edge-compute|edge compute]]). The default root object is still worth setting, because it makes `/` serve that file. Pointing it at a path such as `docs/index.html` instead only fixes that one folder, and then `/` no longer serves the site's home page.
 
 **Exam era vs now.**
 
@@ -152,6 +155,7 @@ Compare **S3 presigned URLs** ([[aws-019-s3-advanced-features|S3 advanced featur
   - Making the bucket public so CloudFront can read it.
   - Signed URLs on their own, without OAC: users can still go direct to S3.
   - OAC on an S3 website endpoint, which isn't possible.
+  - "Fixing `/docs/` returning 403 after moving to REST + OAC" with a default root object alone: it covers only the root `/`. Use a **CloudFront Function** that appends `index.html`.
 - **Avoid the root user:** use **trusted key groups**, not CloudFront key pairs.
 - **Numbers:**
   - 5 public keys per key group;

@@ -19,6 +19,11 @@ sources:
   - https://docs.aws.amazon.com/guardduty/latest/ug/guardduty-pricing.html
   - https://docs.aws.amazon.com/guardduty/latest/APIReference/API_CreateDetector.html
   - https://docs.aws.amazon.com/detective/latest/userguide/what-is-detective.html
+  - https://docs.aws.amazon.com/securityhub/latest/userguide/what-are-securityhub-services.html
+  - https://aws.amazon.com/about-aws/whats-new/2025/12/security-hub-near-real-time-risk-analytics/
+  - https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub-v2.html
+  - https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html
+  - https://docs.aws.amazon.com/securityhub/latest/userguide/security-hub-region-aggregation.html
 preQuestions:
   - "An account has no CloudTrail trail and no VPC Flow Logs configured. You enable GuardDuty. Can it detect an EC2 instance calling a known crypto-mining domain, and what would stop it from seeing that?"
   - "GuardDuty reports that an instance is communicating with a command-and-control server. Is that traffic blocked?"
@@ -103,6 +108,15 @@ flowchart LR
 
 **On the exam vs 2026.** Exam questions mostly know the three foundational sources, S3 Protection, EKS Protection, and severities Low, Medium and High. As of 2026 the docs also list Runtime Monitoring, Malware Protection for S3 and AWS Backup, RDS and Lambda Protection, Extended Threat Detection, and a **Critical** severity (9.0–10.0) used for attack sequences. The core answer pattern has not changed: GuardDuty detects, EventBridge routes, your automation responds.
 
+## Collecting findings in one place: AWS Security Hub
+
+GuardDuty, Inspector, Macie and Config rules each report in their own console, per account and per Region. **AWS Security Hub** is the aggregation layer. A **delegated administrator** account sees every member account's findings, and **cross-Region aggregation** collects findings from linked Regions into one **home Region**. Because Security Hub receives findings from GuardDuty, Inspector, Macie and IAM Access Analyzer, one dashboard and one EventBridge feed cover them all. It adds its own **posture checks** against standards such as AWS Foundational Security Best Practices, CIS and PCI DSS, and most of those checks need **AWS Config** recording enabled.
+
+![Linked Regions send new and updated findings to the home Region, and updates flow back](https://docs.aws.amazon.com/images/securityhub/latest/userguide/images/security-hub-region-aggregation-diagram.png)
+*Figure: Security Hub cross-Region aggregation. Source: [AWS Security Hub guide: Cross-Region aggregation](https://docs.aws.amazon.com/securityhub/latest/userguide/security-hub-region-aggregation.html)*
+
+**On the exam**, "Security Hub" is that single pane of glass with compliance standards, and the stem says "centralize security findings across accounts". **As of 2026** (the new Security Hub became generally available in December 2025) the docs describe two services. **Security Hub CSPM** keeps the standards-based checks and the older single-pane role. The newer **Security Hub** correlates signals from CSPM, GuardDuty, Inspector and Macie into **exposure findings** in the OCSF format, with an attack path graph. AWS recommends enabling both ([what are Security Hub and Security Hub CSPM](https://docs.aws.amazon.com/securityhub/latest/userguide/what-are-securityhub-services.html)). Security Hub collects and prioritises findings. The detecting stays with GuardDuty, [[aws-095-inspector-macie|Inspector and Macie]].
+
 ## When to use it and when not
 
 Use GuardDuty when the stem says *compromised*, *malicious IP*, *crypto-mining*, *unusual API calls*, *credential exfiltration*, or "detect threats with the least operational effort and no agents". Do not use it for software CVEs (Inspector), PII in S3 (Macie), configuration compliance (Config), or root-cause investigation, which is **Amazon Detective**: it builds a behaviour graph from up to a year of event data and links it to GuardDuty findings.
@@ -147,5 +161,5 @@ A finding such as `CryptoCurrency:EC2/BitcoinTool.B!DNS` arrives, and the workfl
 - **Trap:** "GuardDuty blocks the attacker". It only detects. Response is **EventBridge → Lambda / Step Functions / SNS**, changing SGs, NACLs or WAF.
 - **Trap:** suppression rules stop findings from being generated. They only **auto-archive** them.
 - **Trap:** DNS-based findings with a third-party resolver. GuardDuty only sees DNS through the **AWS resolver**.
-- **Which service next:** "investigate the root cause of a GuardDuty finding" → **Detective**. "Malware in uploaded S3 objects" → **GuardDuty Malware Protection for S3**.
+- **Which service next:** "one dashboard for findings from GuardDuty, Inspector and Macie across accounts and Regions" → **Security Hub**. "investigate the root cause of a GuardDuty finding" → **Detective**. "Malware in uploaded S3 objects" → **GuardDuty Malware Protection for S3**.
 - Numbers: findings kept **90 days**. Repeat-finding updates **6 h** default, or **15 min** or **1 h**. **30-day** free trial per Region. Trusted list beats threat list.

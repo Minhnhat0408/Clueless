@@ -9,6 +9,8 @@ sources:
   - https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html
   - https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-endpoint-types.html
   - https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html
+  - https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-resource-policies.html
+  - https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-resource-policies-examples.html
   - https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html
   - https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html
   - https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-use-lambda-authorizer.html
@@ -47,6 +49,9 @@ flowchart LR
   I --> C
 ```
 
+![API Gateway sits between client types and back ends such as Lambda, EC2 and DynamoDB, with a cache and CloudWatch](https://docs.aws.amazon.com/apigateway/latest/developerguide/images/Product-Page-Diagram_Amazon-API-Gateway-How-Works.png)
+*Figure: API Gateway between clients and back-end integrations. Source: [Amazon API Gateway guide: What is API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/welcome.html)*
+
 1. **Endpoint.** A REST API is one of three endpoint types:
    - **Edge-optimized** (the REST default): clients reach the nearest **CloudFront** point of presence, which forwards to the Region. Good for clients spread around the world.
    - **Regional:** served directly from the Region. Use it for same-Region clients, or put **your own** CloudFront distribution in front for control. With the same custom domain in several Regions plus Route 53 latency routing, it also serves multi-Region APIs.
@@ -56,6 +61,7 @@ flowchart LR
    - **Cognito user pool authorizer:** API Gateway validates the user pool's ID or access token itself, with no code ([[aws-074-cognito|Cognito]]).
    - **Lambda authorizer:** your function receives a bearer token (`TOKEN`) or headers and query parameters (`REQUEST`), and returns an **IAM policy** plus a principal ID. The result can be cached, so the function doesn't run on every call.
    - HTTP APIs also have native **JWT authorizers** for any OIDC issuer.
+   - **Resource policy** (REST APIs, any endpoint type): a JSON policy attached to the API that allows or denies by **source IP or CIDR block**, by **AWS account** or by **VPC or VPC endpoint**. It isn't only for private APIs: "restrict a public API to the corporate IP range" is a resource policy with an `aws:SourceIp` condition on the allowed (or denied) CIDR blocks.
 3. **Throttling** is also applied. It uses a **token bucket**: tokens refill at the steady rate, and the bucket size allows bursts. The default account limit is **10,000 requests per second per Region with a 5,000-request bucket**, shared by all APIs in the account and Region. Some newer Regions default to 2,500 and 1,250. You can set lower stage and method targets, and per-client limits and quotas through **usage plans with API keys**. Over the limit, clients get **429 Too Many Requests**. That answers the second pre-question: the request never reached Lambda, because API Gateway's throttle rejected it. A busy sibling API in the same account and Region can use up the shared limit.
 4. **Cache** (REST only): an optional, per-**stage** cache, billed per hour by size. The TTL defaults to **300 seconds**, the maximum is **3,600**, and 0 disables it. Only `GET` methods are cached by default. A hit never touches the back end.
 5. **Integration.**
@@ -89,7 +95,7 @@ Payloads are capped at **10 MB**, so large uploads go straight to S3 with presig
 
 ## Consequences and trade-offs
 
-- API Gateway adds per-request cost and a few milliseconds. For a single Lambda with no API management needs, Lambda function URLs or an ALB may be cheaper ([[aws-063-alb-nlb-gwlb|ALB]]).
+- API Gateway adds per-request cost and a few milliseconds. For a single Lambda with no API management needs, a **Lambda function URL** ([[aws-068-lambda|Lambda]]) or an ALB may be cheaper ([[aws-063-alb-nlb-gwlb|ALB]]).
 - Throttles are **best-effort targets**, not hard guarantees, and one account limit covers all APIs in a Region.
 - Caching reduces back-end load only for identical, cacheable requests, and it costs per hour even when idle.
 - Errors tell you where to look. **4xx** comes from the gateway or the client: 403 is access denied or WAF-blocked, 429 is throttled. **5xx** points at the integration side or the gateway itself, for example 504 when the integration times out.
@@ -127,6 +133,7 @@ The numbers are illustrative. There is no Lambda on the write path, so there are
 - Stem keywords: **"serverless REST API"** → API Gateway + Lambda. **"cache responses"**, **"WAF"**, **"API keys / per-customer quotas"**, **"private API only from VPC"** → **REST API**, not HTTP API. **"lowest cost simple proxy"** → **HTTP API**.
 - **"Global clients, lower latency"** → **edge-optimized**. **"Same-Region clients"** or **"own CloudFront"** → **Regional**.
 - Classic wrong answer: "Raise the Lambda timeout" for a 504 after about 29 s. The **integration timeout** is the cap, so go asynchronous.
+- **"Allow only the corporate IP range or one other account to call this API"** → a **resource policy** on the API (source IP, account or VPC conditions). It is not WAF, and not an authorizer.
 - Classic wrong answer: a "private API" made by attaching an IAM authorizer. Private is about the **network**: an interface VPC endpoint plus a resource policy.
 - **429** = throttled at the gateway. **504** = integration timeout.
 - Numbers: **10,000 RPS / 5,000 burst** per account per Region, **29 s** REST and **30 s** HTTP timeout, **10 MB** payload, cache TTL **300 s** default and **3,600 s** max.

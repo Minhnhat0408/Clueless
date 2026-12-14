@@ -41,6 +41,11 @@ cards:
     front: "Which four resources does every new VPC come with automatically?"
     back: "A **main route table**, a **default network ACL**, a **default security group** and a **default DHCP option set**."
     extra: "A custom (non-default) VPC does NOT come with an internet gateway."
+  - id: aws-020-c10
+    kind: qa
+    front: "In Amazon VPC, what does creating a VPC with instance tenancy `dedicated` do, and can you change it to `dedicated` later if you created it as `default`?"
+    back: "Every instance launched into it runs as a **Dedicated Instance** on single-account hardware. **No**: you cannot change `default` to `dedicated` after creation, so you must create a new VPC."
+    extra: "dedicated to default is possible, but only with the CLI or API (modify-vpc-tenancy) and it affects only new launches. In a default VPC you can still request dedicated tenancy per instance."
 questions:
   - id: aws-020-q01
     kind: mcq

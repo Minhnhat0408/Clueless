@@ -44,6 +44,16 @@ cards:
     front: "Lambda reads an SQS queue through an event source mapping. How should the queue's visibility timeout relate to the function timeout, and why?"
     back: "At least **six times the function timeout**, so that a batch delayed by throttling can be retried before its messages **reappear** for another consumer."
     extra: "If you set a batching window, add MaximumBatchingWindowInSeconds on top."
+  - id: aws-068-c11
+    kind: qa
+    front: "Five Lambda functions all use the same large third-party libraries. What should you do instead of bundling them into each deployment package?"
+    back: "Put the libraries in a **Lambda layer** and attach it to all five functions. Updates happen in one place and each package stays small."
+    extra: "A function can use up to 5 layers, .zip functions only. Lambda extracts layer contents into /opt. A layer version is immutable, so each function pins an exact version."
+  - id: aws-068-c12
+    kind: qa
+    front: "In Lambda, how do versions and aliases let you release a new function version to 10% of traffic and roll back instantly?"
+    back: "Publish an **immutable version**, then point a **weighted alias** (for example `live`) at the old and new versions, 90/10. Rolling back means repointing the alias."
+    extra: "An alias can reference at most two published versions, not $LATEST. Event sources and provisioned concurrency use the alias or version ARN."
 
 questions:
   - id: aws-068-q01

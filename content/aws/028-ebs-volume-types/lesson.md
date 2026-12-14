@@ -13,6 +13,7 @@ sources:
   - https://docs.aws.amazon.com/ebs/latest/userguide/hdd-vols.html
   - https://docs.aws.amazon.com/ebs/latest/userguide/ebs-io-characteristics.html
   - https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html
+  - https://docs.aws.amazon.com/ebs/latest/userguide/raid-config.html
   - https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html
   - https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html
   - https://aws.amazon.com/about-aws/whats-new/2025/09/amazon-ebs-size-provisioned-performance-gp3-volumes/
@@ -120,6 +121,10 @@ HDD volumes are built for **large sequential** I/O. They earn throughput credits
 
 You **cannot shrink** a volume. Instead, create a smaller one and copy the data. After growing a volume, extend the partition and file system inside the OS.
 
+### Striping volumes: RAID 0
+
+One volume has a hard IOPS and throughput ceiling. EBS lets you build **software RAID** inside the OS, and the exam-relevant mode is **RAID 0**: the OS splits I/O across several volumes, so their **IOPS and throughput add up** (two 500 GiB io1 volumes at 4,000 IOPS each give a 1,000 GiB array with 8,000 IOPS). The trade-offs are in the AWS docs: the stripe is limited by its **slowest volume**, and **losing one volume loses the whole array**, which RAID 0 doesn't protect against (EBS already replicates each volume inside its AZ). AWS does **not recommend RAID 5 or 6**, because parity writes eat 20-30% of the usable IOPS, **or RAID 1**, because it needs more bandwidth between the instance and EBS and brings no write speed-up. Today a single gp3 or io2 volume reaches very high numbers, so reach for RAID 0 only when one volume's limit isn't enough.
+
 ## Changed since the exam pool was written
 
 - **gp3 limits (26 Sep 2025).** On the exam, gp3 tops out at **16,000 IOPS, 1,000 MiB/s and 16 TiB**, so "more than 16,000 IOPS" points to io1/io2. As of 2026, gp3 reaches **80,000 IOPS, 2,000 MiB/s and 64 TiB**.
@@ -129,6 +134,10 @@ You **cannot shrink** a volume. Instead, create a smaller one and copy the data.
   - failover takes **under 10 seconds 99% of the time**;
   - writes are slower because each one waits for the cross-AZ round trip.
   It is opt-in at creation. Ordinary volumes are still single-AZ.
+
+![EBS Multi-AZ volume with an active replica in one AZ synchronously copying every write to a standby replica](https://docs.aws.amazon.com/images/ebs/latest/userguide/images/maz-architecture.png)
+*Figure: A Multi-AZ volume: one volume ID, two synchronised replicas. Source: [EBS User Guide: Amazon EBS Multi-AZ volumes](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-multi-az-volumes.html)*
+
 - **Adaptive volumes, gp3a and io2a (late 2026).** They bill for the data you store rather than the size you provision. Unlike gp3, gp3a has **no included baseline IOPS**. They are not on the exam.
 
 ## Worked scenario: picking types for one application
@@ -153,5 +162,6 @@ aws ec2 modify-volume --volume-id vol-0abc --volume-type gp3 --iops 6000 --throu
 - **Database stems** that stress sub-millisecond latency, five-nines durability or very high IOPS → **io2**, and check the instance is **Nitro**, or the volume is capped at 32,000 IOPS.
 - **Big sequential scans** read often → **st1**. Data read rarely, lowest price → **sc1**. Any answer that boots from st1 or sc1 is invalid.
 - **Shared access**: one block device written by a few cluster nodes in one AZ → io1/io2 **Multi-Attach**, and the software must coordinate writes. Many servers sharing files → **EFS**, not Multi-Attach.
+- **"One volume can't deliver the IOPS or throughput needed"** → **stripe several EBS volumes (RAID 0)**. It adds speed but no redundancy.
 - **Cross-AZ moves** go through a **snapshot**. A volume can't be attached across AZs, and Elastic Volumes can grow a volume but never shrink it.
 - Numbers: gp3 starts at **3,000 IOPS and 125 MiB/s**. gp2 gives **3 IOPS per GiB** and bursts to 3,000. io2 reaches **256,000 IOPS** at **99.999%**. One Multi-Attach volume serves up to **16** instances.

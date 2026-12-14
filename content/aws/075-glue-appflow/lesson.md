@@ -14,6 +14,9 @@ sources:
   - https://docs.aws.amazon.com/glue/latest/dg/crawler-s3-event-notifications.html
   - https://docs.aws.amazon.com/glue/latest/dg/awsglue-ray-jobs-availability-change.html
   - https://aws.amazon.com/glue/pricing/
+  - https://docs.aws.amazon.com/lake-formation/latest/dg/what-is-lake-formation.html
+  - https://docs.aws.amazon.com/lake-formation/latest/dg/how-it-works.html
+  - https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html
   - https://docs.aws.amazon.com/appflow/latest/userguide/what-is-appflow.html
   - https://docs.aws.amazon.com/appflow/latest/userguide/flow-triggers.html
   - https://docs.aws.amazon.com/appflow/latest/userguide/private-flows.html
@@ -86,6 +89,17 @@ flowchart LR
     trig -.-> job
 ```
 
+### Lake Formation: who may read the lake
+
+The Data Catalog says what the data looks like, not who may see it. **AWS Lake Formation** (it is on the SAA-C03 in-scope list) is the **central governance layer over the Data Catalog and the S3 data lake**. It adds a **database-style permission model**: `GRANT SELECT` on a table, down to **columns, rows and cells**, instead of hand-built S3 bucket policies plus IAM policies. A request must pass **both IAM and Lake Formation**.
+
+How a query flows: Athena (or Redshift Spectrum, EMR, Glue) asks the Data Catalog for the table, the catalog checks the user with Lake Formation, and if the S3 location is registered with Lake Formation, it **vends temporary credentials** to the engine, which reads S3 and applies the row and column filters. The user never gets direct S3 access. Other features: **LF-Tags** (tag-based access control for thousands of tables), **cross-account sharing**, and CloudTrail audit of data access.
+
+![Lake Formation permissions flow: user query through Athena to the Data Catalog, Lake Formation and S3](https://docs.aws.amazon.com/lake-formation/latest/dg/images/lf-workflow.png)
+*Figure: Lake Formation permission checks and credential vending. Source: [AWS Lake Formation guide: How it works](https://docs.aws.amazon.com/lake-formation/latest/dg/how-it-works.html)*
+
+Rule of thumb: **Glue builds the catalog, Lake Formation decides who may read it.** Stem keywords: "column-level or row-level access to data in S3", "centrally manage permissions for a data lake across accounts", "analysts must not see PII columns in Athena".
+
 ## Amazon AppFlow: SaaS to AWS with no code
 
 AppFlow moves data between **SaaS applications and AWS services**: Salesforce → Redshift, Zendesk → S3, and back again. You don't write code. You define a **flow**:
@@ -115,6 +129,7 @@ Some details that matter in a design:
 |---|---|---|
 | Schema discovery and a shared catalog for S3 data | Glue crawler + Data Catalog | Athena has no separate schema store; it reads this catalog |
 | Batch ETL (CSV → Parquet, joins, cleansing) with the least operations | Glue job | EMR gives you clusters to size and run |
+| Column-, row- or cell-level access to S3 data lake tables for several engines or accounts | Lake Formation | S3 bucket policies and IAM can't filter inside a file; Glue's IAM and resource policies work at database and table level, with no column, row or cell filtering |
 | Full control over Spark, Hadoop, Hive or Presto clusters | EMR | Glue hides the cluster |
 | Recurring SaaS → S3 or Redshift copies | AppFlow | A Lambda poller means code, retries and token handling you own |
 | Database → database migration or CDC | DMS | AppFlow connects SaaS APIs, not database engines |
@@ -156,6 +171,7 @@ So crawl once a night, not every five minutes.
   - "Discover the schema", "make S3 data queryable by Athena", "central metadata catalog": **Glue crawler + Data Catalog**.
   - "Serverless ETL", "convert CSV/JSON to Parquet", "LEAST operational overhead": a **Glue job**.
   - "Salesforce, Zendesk, ServiceNow, SaaS → S3 or Redshift, no code": **AppFlow**. Add "without traversing the internet" and the answer is AppFlow with **PrivateLink**.
+  - "Fine-grained (column, row, cell) access control for a data lake", "centrally govern and share data across accounts": **Lake Formation**.
 - **Classic wrong answers.**
   - **EMR** for a simple ETL job: it works, but you run clusters.
   - **DMS** to pull from a SaaS app: DMS migrates databases.

@@ -54,6 +54,9 @@ flowchart LR
 
 When the instance moves to a different host, it gets that host's disks, which are empty. When it stops, hibernates or terminates, AWS **cryptographically erases every block** of the old instance store.
 
+![Two EC2 hosts, each with its own instance store volumes assigned to the instances running on that host](https://docs.aws.amazon.com/images/AWSEC2/latest/UserGuide/images/instance_storage.png)
+*Figure: Instance store volumes belong to the physical host. Source: [EC2 User Guide: Amazon EC2 instance store](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html)*
+
 ### When instance store data survives
 
 | Event | Instance store data |

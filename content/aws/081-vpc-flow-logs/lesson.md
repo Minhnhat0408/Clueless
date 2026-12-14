@@ -83,6 +83,9 @@ A **custom format** lets you pick and order fields such as `vpc-id`, `subnet-id`
 
 The `pkt-` fields matter behind a NAT gateway. The ordinary `srcaddr`/`dstaddr` fields show the **ENI's primary private IP**, while `pkt-srcaddr`/`pkt-dstaddr` show the **original packet address**. See [[aws-024-nat-part-1|NAT, Part 1]].
 
+![Private instance reaching the internet through a NAT gateway and internet gateway](https://docs.aws.amazon.com/images/vpc/latest/userguide/images/flow-log-nat-gateway.png)
+*Figure: a flow log on the NAT gateway's network interface records traffic from the instance and to the internet. Source: [Amazon VPC User Guide: Flow log record examples](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html)*
+
 ### Diagnosing SG vs NACL
 
 Security groups are **stateful**: if a request is allowed in, its reply is automatically allowed out. NACLs are **stateless**: the reply must match an outbound rule too ([[aws-023-sg-nacl-part-2|SG vs NACL, Part 2]]). Flow logs expose that difference.

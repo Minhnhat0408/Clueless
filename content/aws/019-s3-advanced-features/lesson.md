@@ -105,6 +105,9 @@ flowchart LR
 
 An MRAP gives you **one global endpoint** in front of buckets in several Regions. Requests travel over the AWS global network (via **AWS Global Accelerator**) to the **closest active** bucket, instead of across the public internet. MRAP **does not replicate data**: you set up [[aws-017-s3-lifecycle-replication|Cross-Region Replication]] between the buckets, usually two-way. In an active-passive setup, **failover controls** shift traffic away from a Region **within minutes**. Requests must be signed with **SigV4A**, which current SDKs handle for you.
 
+![A Multi-Region Access Point in an active-passive setup: failover controls shift traffic between an active and a passive Region bucket kept in sync by two-way replication](https://docs.aws.amazon.com/AmazonS3/latest/userguide/images/MultiRegionAccessPointsFailover.png)
+*Figure: MRAP failover controls with bidirectional Cross-Region Replication. Source: [Amazon S3 User Guide: Multi-Region Access Points](https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiRegionAccessPoints.html)*
+
 ## Static websites, CORS and Requester Pays
 
 ### Static website hosting

@@ -49,6 +49,9 @@ There are no database users. Access is controlled by **IAM**, down to individual
 
 A **partition** is an allocation of SSD storage, replicated across AZs, that DynamoDB manages for you. To store an item, DynamoDB runs the **partition key through an internal hash function**, and the hash decides which partition holds it. The sort key only orders items *inside* that partition.
 
+![Table items distributed across partitions by the hash of the partition key value](https://docs.aws.amazon.com/images/amazondynamodb/latest/developerguide/images/HowItWorksPartitionKey.png)
+*Figure: items placed on partitions by partition key hash. Source: [DynamoDB guide: Partitions and data distribution](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.Partitions.html)*
+
 ```mermaid
 flowchart LR
     w["PutItem CustomerId=c42"] --> h["Hash of partition key"]
@@ -67,6 +70,9 @@ Two built-in cushions soften this:
 
 - **Burst capacity**: DynamoDB retains up to **5 minutes (300 seconds)** of unused read and write capacity and spends it on short spikes.
 - **Adaptive capacity**: DynamoDB automatically gives a busy partition more of the table's throughput, as long as the table's total provisioned capacity and the partition maximum are not exceeded. It can also isolate a hot item on its own partition, or split an item collection by sort key, unless the sort key rises or falls monotonically or the table has an LSI. A single item is still capped at 3,000 read and 1,000 write units.
+
+![Adaptive capacity lets busy partition 4 exceed its provisioned share within the table total](https://docs.aws.amazon.com/images/amazondynamodb/latest/developerguide/images/adaptive-capacity.png)
+*Figure: adaptive capacity on a hot partition. Source: [DynamoDB guide: Burst and adaptive capacity](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/burst-adaptive-capacity.html)*
 
 Neither one fixes a key design where one value genuinely needs more than 1,000 writes per second. The fixes are in [[aws-098-dynamodb-operations-consistency|the next lesson]].
 

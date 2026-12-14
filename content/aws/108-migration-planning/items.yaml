@@ -1,0 +1,104 @@
+cards:
+  - id: aws-108-c01
+    kind: qa
+    front: "In an AWS migration, a company has an on-premises app on VMs that it wants moved to EC2 without changing the application. Which of the 7 Rs is that, and what is its other name?"
+    back: "**Rehost**, also called **lift and shift**: move the application as is, with no changes."
+    extra: "Replatform is \"lift, tinker and shift\": some optimization, such as SQL Server to RDS for SQL Server."
+  - id: aws-108-c02
+    kind: qa
+    front: "A migration team finds an application that has had no inbound connections for 90 days. Which of the 7 Rs fits?"
+    back: "**Retire**: decommission it instead of migrating it. Discovery utilization and connection data is what identifies such unused applications."
+    extra: "AWS guidance calls applications with average CPU and memory below 5% \"zombie\" applications, and 5 to 20% over 90 days \"idle\"."
+  - id: aws-108-c03
+    kind: qa
+    front: "A team wants to move an RDS instance to a different AWS account without changing the application. Which of the 7 Rs is that?"
+    back: "**Relocate**: moving a platform wholesale or moving instances or objects to another VPC, Region or account, with no change to the architecture."
+    extra: "Do not confuse it with Retain, which means leaving the application where it is."
+  - id: aws-108-c04
+    kind: qa
+    front: "AWS Application Discovery Service: you need to know which processes run on each server, including physical ones. Why won't the Agentless Collector give you this?"
+    back: "The collector reads from **VMware vCenter** and cannot look inside a VM, so it sees configuration and **utilization**, not **running processes**, and it covers no physical servers. Install the **Discovery Agent** on the server."
+    extra: "On VMware you can use both together. Older stems call the collector the Discovery Connector, which was shut down on 17 Nov 2025."
+  - id: aws-108-c05
+    kind: qa
+    front: "A server hosts an application and its own database, and both must move to EC2 with the same OS and database engine. MGN or DMS, and when does the answer flip?"
+    back: "**MGN**: it replicates the whole machine unchanged. It never converts the engine, so when the **engine changes** or the target is a managed database such as RDS or Aurora, use **DMS** (with Schema Conversion)."
+    extra: "Files and objects go with DataSync. Offline bulk transfer is Snow: as of 2026 closed to new customers since 7 Nov 2025, support ends 31 Dec 2026."
+  - id: aws-108-c06
+    kind: qa
+    front: "Which two AWS services are the exam answers for discovering on-premises servers and tracking migration progress, and what is their 2026 status?"
+    back: "**Application Discovery Service** (discover) and **Migration Hub** (track). As of 2026 both are **closed to new customers** (from **7 Nov 2025**) and **retire on 31 Mar 2027**, with **AWS Transform** recommended."
+  - id: aws-108-c07
+    kind: qa
+    front: "In AWS Application Migration Service (MGN), what actually runs in your AWS account while source servers are being replicated, and why is that cheap?"
+    back: "A **lightweight replication server** (default **t3.small**) in a **staging area subnet** writes to **staging EBS volumes**. You pay for small instances and disks, not full-size copies of the servers."
+  - id: aws-108-c08
+    kind: cloze
+    front: "The AWS Replication Agent in MGN sends replicated data to the replication server over TCP port {{c1::1500}}."
+    back: "**TCP 1500**, opened inbound by the default MGN security group on the replication server."
+    extra: "You can route this traffic over a VPN or Direct Connect by choosing the private IP option."
+  - id: aws-108-c09
+    kind: qa
+    front: "In MGN, you have run a successful test and launched the cutover instance. What does \"finalize cutover\" do?"
+    back: "It **stops data replication**, discards replicated data, **terminates the replication resources** and **uninstalls the agent**. Until then, replication continues after the cutover launch."
+    extra: "New writes on the source after cutover go to staging, not to the cutover instance."
+  - id: aws-108-c10
+    kind: qa
+    front: "An older exam question lists AWS Application Migration Service, CloudEndure Migration and Server Migration Service. How do they relate as of 2026?"
+    back: "**MGN** (now titled **AWS Transform MGN**) is the **successor** to CloudEndure Migration, whose service is now end of life, and AWS told SMS users to switch to it as well."
+    extra: "AWS Server Migration Service reached end of support on 1 Apr 2023 (General Reference shutdown list). For lift-and-shift, MGN is the answer in both exam era and 2026."
+questions:
+  - id: aws-108-q01
+    kind: mcq
+    prompt: "A company has 150 physical and virtual servers in two data centers. It wants to move them to Amazon EC2 with minimal downtime and no application changes. The source servers must stay online while data is copied, and the company wants a test launch before cutover. Which service should it use?"
+    choices:
+      - "AWS Application Migration Service"
+      - "AWS Database Migration Service with ongoing replication"
+      - "AWS DataSync with a scheduled task per server"
+      - "AWS Snowball Edge with EC2 compatible compute"
+    answerIndex: 0
+    explanation: "MGN installs a replication agent on each server, replicates disks continuously at block level while the source runs, lets you launch test instances, then cut over. DMS migrates databases, not operating systems and applications. DataSync copies files and objects, not bootable servers. Snowball Edge is for offline bulk data and, as of 2026, is closed to new customers."
+    relatedCards: [aws-108-c07, aws-108-c01]
+  - id: aws-108-q02
+    kind: mcq
+    prompt: "A migration team is planning a move of a VMware estate. It needs, for each server, the running processes and the connections to other servers, so it can group servers into applications. Physical servers are also in scope. Which approach meets these requirements?"
+    choices:
+      - "Deploy the Agentless Collector in vCenter and the dependency data will be collected from the hypervisor"
+      - "Import a spreadsheet of server names with the file import option and let Migration Hub infer the dependencies"
+      - "Run AWS DMS Fleet Advisor against every server"
+      - "Install the AWS Application Discovery Agent on each server"
+    answerIndex: 3
+    explanation: "The Discovery Agent runs inside each Windows or Linux server, physical or virtual, and captures network connections and running processes. The Agentless Collector reads vCenter, so it covers only VMs, never physical servers, and cannot see running processes. File import contains only what you supply. DMS Fleet Advisor only assessed database workloads and was retired on 20 May 2026."
+    relatedCards: [aws-108-c04, aws-108-c05]
+  - id: aws-108-q03
+    kind: mcq
+    prompt: "A company reviews its application portfolio. One application is an on-premises HR system that will be replaced by a vendor's cloud-hosted subscription product. Which migration strategy does this represent?"
+    choices:
+      - "Rehost"
+      - "Replatform"
+      - "Repurchase"
+      - "Re-architect"
+    answerIndex: 2
+    explanation: "Repurchase (drop and shop) replaces the application with a different product, typically SaaS. Rehost moves the same application unchanged. Replatform keeps the application but adds some optimization, such as a managed database. Re-architect (refactor) redesigns the application's own architecture to be cloud-native."
+    relatedCards: [aws-108-c01, aws-108-c03]
+  - id: aws-108-q04
+    kind: mcq
+    prompt: "A legacy application and its local MySQL database run together on one on-premises server that is hard to rebuild. The company wants it on EC2 with the same OS, application and database engine, and only minutes of downtime. Which solution meets these requirements?"
+    choices:
+      - "Use SCT to convert the MySQL schema, then run DMS full load and CDC to Aurora"
+      - "Replicate the server with Application Migration Service, test, then cut over"
+      - "Copy the server's data directories with DataSync and reinstall the application on EC2"
+      - "Use the Migration Hub console to move the server and track the cutover for the team"
+    answerIndex: 1
+    explanation: "MGN replicates the whole machine at block level while it keeps running, so the OS, application and engine move unchanged with a short cutover. SCT plus DMS targets a different, managed engine and leaves the application server to be rebuilt separately. DataSync copies files and you would rebuild everything else by hand. Migration Hub only tracks progress, it moves nothing."
+    relatedCards: [aws-108-c05, aws-108-c07]
+  - id: aws-108-q05
+    kind: free
+    prompt: "A company has 300 servers to migrate and has no inventory. Explain how you would plan the migration: how you would discover dependencies, how you would pick a strategy per application, and how MGN would then be used for the applications you rehost."
+    modelAnswer: "I would start with discovery: an Agentless Collector in vCenter for a fast utilization inventory of VMs, and the Discovery Agent on servers where I need processes, network connections or physical servers, so I can map dependencies and group servers into applications. For each application I choose one of the 7 Rs: retire the idle ones, retain the ones with blocking constraints, replatform databases with DMS and rehost the rest. For the rehost group, I install the AWS Replication Agent on each source server so MGN replicates the disks at block level into a staging subnet, then group servers into waves, run test launches well before cutover, and finally launch cutover instances and finalize cutover to stop replication. I would note that ADS and Migration Hub are closed to new customers as of 2026, so a new project plans with AWS Transform."
+    rubric:
+      - "Describes discovery with an agentless collector and/or agent, and that the agent is needed for processes and network connections (dependencies)"
+      - "Assigns strategies from the 7 Rs per application, for example retire, retain, replatform, rehost"
+      - "Explains MGN rehost: replication agent, block-level continuous replication to a staging area, test launch, cutover, finalize"
+      - "Mentions that databases or file data are handled by other tools such as DMS or DataSync, or notes the 2026 status of ADS and Migration Hub"
+    relatedCards: [aws-108-c04, aws-108-c07, aws-108-c09]

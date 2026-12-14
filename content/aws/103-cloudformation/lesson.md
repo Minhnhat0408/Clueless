@@ -65,6 +65,9 @@ flowchart LR
 
 When you change a property, CloudFormation either **updates the resource in place** or **replaces it**: it creates a new physical resource, switches references to it, then deletes the old one. Which one happens depends on the property. For example, changing an RDS instance's identifier means replacement, which is a new, empty database. That answers the second pre-question: yes, it can.
 
+![Four steps of a change set: create, view, optionally create more, then execute to update the stack](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/images/update-stack-changesets-diagram.png)
+*Figure: the change set workflow for updating a stack. Source: [CloudFormation guide: Update CloudFormation stacks using change sets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html)*
+
 - **Change sets** are how you find out first. You submit the new template, and CloudFormation lists every resource it would **add, modify, replace or remove**. Nothing changes until you **execute** the change set.
 - A **stack policy** is a JSON document that **denies update actions** on chosen resources, such as `Update:Replace` on the production database. Once a stack policy is set, every resource is protected by default unless the policy allows it.
 - **Drift detection** compares the live resources with the template and reports `DRIFTED` or `IN_SYNC`. It **only reports**: it fixes nothing.

@@ -59,6 +59,9 @@ sequenceDiagram
     U->>AWS: API calls with the role permissions
 ```
 
+![SAML federation: the client app authenticates at the corporate IdP, receives a SAML assertion, calls AssumeRoleWithSAML at STS, and uses the returned temporary credentials](https://docs.aws.amazon.com/IAM/latest/UserGuide/images/saml-based-federation-diagram.png)
+*Figure: the SAML 2.0 federation flow. Source: [IAM User Guide: SAML 2.0 federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_saml.html)*
+
 Note the STS call is **`AssumeRoleWithSAML`**, not plain `AssumeRole`. AWS never sees the user's password. It trusts the IdP's signature.
 
 ## Mechanism 2: OIDC and web identity federation

@@ -49,6 +49,11 @@ cards:
     front: "As of 2026, can S3 Object Lock be enabled on an existing bucket, and can it be turned off later?"
     back: "It **can be enabled on an existing bucket** (console, CLI, API), but once enabled it can **never be disabled**, and versioning on that bucket can never be suspended."
     extra: "Exam-era material says Object Lock could only be enabled at bucket creation (or via AWS Support)."
+  - id: aws-018-c11
+    kind: qa
+    front: "In a versioned S3 bucket, a lifecycle rule has expired all noncurrent versions of a key, leaving only a delete marker. Which lifecycle action removes that leftover marker?"
+    back: "**`ExpiredObjectDeleteMarker`** in an `Expiration` block. S3 calls a delete marker with no versions under it an *expired object delete marker*."
+    extra: "It can't be combined with `Days` in the same rule and can't use a tag filter. Pair it with `NoncurrentVersionExpiration` to keep a versioned bucket small. S3 also removes a delete marker that is the only version left when an `Expiration` rule runs."
 questions:
   - id: aws-018-q01
     kind: mcq

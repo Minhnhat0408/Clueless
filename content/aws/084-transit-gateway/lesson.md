@@ -88,6 +88,9 @@ One standard VPN tunnel carries up to **1.25 Gbps**. A TGW can spread traffic ac
 
 A TGW normally keeps traffic in the source's AZ when it can. Suppose you route traffic through a **stateful firewall** in an inspection VPC. The request might pass the firewall in AZ-a while the reply comes back through AZ-b, and that firewall drops it as unknown. **Appliance mode** on the inspection VPC's attachment pins both directions of a flow to the **same AZ**.
 
+![Appliance mode: both directions between two VPCs pass one appliance in a shared services VPC](https://docs.aws.amazon.com/images/vpc/latest/tgw/images/transit-gateway-appliance.png)
+*Figure: appliance mode keeps both directions on one appliance. Source: [Transit Gateway guide: How transit gateways work](https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html)*
+
 ## Consequences and trade-offs
 
 - **Cost.** You pay **per attachment-hour** plus **per GB of data processed**, charged to the account that owns the attachment or sends the data. Peering has neither charge, so for two or three VPCs a TGW is the more expensive choice.

@@ -48,6 +48,9 @@ When you enable a stream on a table, every item-level write (insert, update, del
 | `OLD_IMAGE` | the item before the write | audit what was overwritten or deleted |
 | `NEW_AND_OLD_IMAGES` | both | compute a diff, e.g. status moved from PAID to SHIPPED |
 
+![DynamoDB stream made of shards, each holding an ordered sequence of stream records](https://docs.aws.amazon.com/images/amazondynamodb/latest/developerguide/images/streams-terminology.png)
+*Figure: stream, shards and stream records. Source: [DynamoDB guide: Change data capture with Streams](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html)*
+
 - **Readers:** no more than **2 processes per shard** at the same time. More can cause read throttling.
 
 ### Triggers: Lambda reading the stream
@@ -82,6 +85,9 @@ You can enable both on the same table.
 - Until the delete happens, reads can still return the expired item. Filter on the attribute if that matters.
 - The TTL delete **consumes no write throughput**.
 - The delete is removed from LSIs and GSIs and appears in the stream as a **service deletion** (a system user), not a user delete. A Lambda trigger can therefore archive expired items to S3.
+
+![A DynamoDB stream feeds a Lambda function through an event source mapping with an optional event filter](https://docs.aws.amazon.com/images/amazondynamodb/latest/developerguide/images/streams-lambda-ttl.png)
+*Figure: a stream triggering Lambda through an event source mapping with an optional filter, which can match TTL deletions. Source: [DynamoDB guide: TTL and DynamoDB Streams](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/time-to-live-ttl-streams.html)*
 
 ### Global tables: replicas that all accept writes
 

@@ -1,0 +1,107 @@
+cards:
+  - id: aws-105-c01
+    kind: qa
+    front: "In AWS CloudTrail, an account never created a trail. A TerminateInstances call was made yesterday. Can you still see who made it, and what are the limits?"
+    back: "**Yes, in Event history**: it is on by default and keeps the past **90 days** of **management events**, searchable **per Region**, at no charge."
+    extra: "Event history shows no data events, Insights events or network activity events, and it can't be aggregated across an organization. `aws cloudtrail lookup-events` queries it."
+  - id: aws-105-c02
+    kind: qa
+    front: "A CloudTrail trail with default settings has run for months. Will it contain S3 GetObject calls, and why or why not?"
+    back: "**No.** GetObject is a **data event** (data plane), and trails log only **management events** by default. Data events are opt-in per resource and cost extra."
+    extra: "Use advanced event selectors to log only the buckets, functions or event names you need, because data events are high volume. Lambda Invoke and SNS Publish are data events too."
+  - id: aws-105-c03
+    kind: qa
+    front: "In CloudTrail, which event category records an API call that a VPC endpoint policy denied, and is it on by default?"
+    back: "**Network activity events**, with `errorCode` **VpceAccessDenied**. They are **off by default** and charged, and you opt in per event source."
+    extra: "Not part of classic SAA-C03 material. As of 2026 they are a documented option, aimed at VPC endpoint owners."
+  - id: aws-105-c04
+    kind: qa
+    front: "What does CloudTrail Insights analyse, and what does it flag?"
+    back: "It learns a **baseline** from your management (and, on trails, data) events and flags **unusual API call rates or API error rates**."
+    extra: "Off by default and charged per event analyzed. On a trail, the first Insights events can take up to 36 hours and are delivered to a CloudTrail-Insight folder in the bucket."
+  - id: aws-105-c05
+    kind: qa
+    front: "An account has a single-Region CloudTrail trail in us-east-1. An attacker launches instances in a Region you never use. Is that activity in the trail's S3 bucket?"
+    back: "**No.** A single-Region trail records only its own Region. A **multi-Region trail** records every enabled Region into one bucket, and is the recommended setup."
+    extra: "The call still appears in that Region's Event history for 90 days. Trails created in the console are multi-Region by default."
+  - id: aws-105-c06
+    kind: qa
+    front: "In AWS Organizations, what does an organization trail log, and can an admin in a member account stop it?"
+    back: "It logs **every member account** (and the management account) into one bucket. Member accounts can see it but **cannot modify, stop or delete it**."
+    extra: "Only the management account or a delegated administrator can create or change it."
+  - id: aws-105-c07
+    kind: qa
+    front: "How does CloudTrail log file integrity validation let you prove an S3 log file was not altered?"
+    back: "Every **hour** CloudTrail delivers a **digest file** holding the **SHA-256 hashes** of that hour's log files, **signed with RSA**. `validate-logs` re-computes and compares."
+    extra: "It is detective only: it shows modification or deletion but does not prevent it. Digest files are chained, each carrying the previous one's signature."
+  - id: aws-105-c08
+    kind: qa
+    front: "In CloudTrail, where are IAM, STS and CloudFront events recorded, and which trail types capture them?"
+    back: "In **us-east-1** (for most global services). A **multi-Region trail** includes them, but a single-Region trail in another Region **misses them**."
+    extra: "Some global service events are recorded in other Regions, such as us-east-2 or us-west-2. Avoid duplicates by including them in only one single-Region trail."
+  - id: aws-105-c09
+    kind: qa
+    front: "As of 2026, can a new AWS customer start using CloudTrail Lake, and what does that change for trails?"
+    back: "**No**: Lake has been **closed to new customers since May 31, 2026**. Existing customers continue, and **trails, Insights and Event history are unaffected**."
+    extra: "AWS recommends CloudWatch as the alternative. A trail to S3 queried with Athena works in both eras. On the exam, Lake is the SQL-over-events option. Existing account-level event data stores do not ingest newly added organization accounts, which needs an organization event data store."
+  - id: aws-105-c10
+    kind: qa
+    front: "A CloudTrail record for a DeleteBucket call shows `errorCode: AccessDenied`. Was the bucket deleted, and does the call still appear in Event history?"
+    back: "**Not deleted**, but the call **is still recorded**: CloudTrail logs **failed and denied** API calls too, with the caller, IP and error code."
+    extra: "Spikes in AccessDenied or other error codes are what Insights' API error rate type looks for."
+
+questions:
+  - id: aws-105-q01
+    kind: mcq
+    prompt: "A company has never configured CloudTrail or AWS Config. A security engineer discovers that an IAM user was deleted 40 days ago and must find out which principal deleted it, with the LEAST effort. What should the engineer do?"
+    choices:
+      - "Query a CloudTrail Lake event data store for the DeleteUser call"
+      - "Look up the DeleteUser event in the CloudTrail Event history"
+      - "Open the AWS Config configuration timeline for the IAM user"
+      - "Search VPC Flow Logs for the API call that deleted the user"
+    answerIndex: 1
+    explanation: "CloudTrail is enabled by default for Event history, which keeps 90 days of management events such as DeleteUser at no cost, so a 40-day-old call is still there with the caller's identity. A Lake event data store only contains events ingested after someone creates it. Config was never enabled, so it has no timeline, and Config shows state, not the caller anyway. Flow Logs record network traffic metadata, not API calls."
+    relatedCards: [aws-105-c01, aws-105-c02]
+  - id: aws-105-q02
+    kind: mcq
+    prompt: "A company with 40 accounts in AWS Organizations must keep all API activity for 7 years in one place, owned by the security team, with the LEAST operational overhead. New accounts must be covered automatically. Which solution meets these requirements?"
+    choices:
+      - "A multi-Region organization trail delivering to an S3 bucket in the security account"
+      - "A script that downloads each account's Event history every month and uploads it to S3"
+      - "A single-Region trail in each member account, created by a script when the account is added"
+      - "An AWS Config aggregator over all accounts with the retention period set to 7 years"
+    answerIndex: 0
+    explanation: "An organization trail created in the management account logs every current and future member account into one bucket, across all Regions, and member accounts cannot disable it. The S3 lifecycle then handles the 7-year retention. Monthly Event history downloads are manual, cover only 90 days of management events and miss gaps. Single-Region trails in each account leave other Regions uncovered and add per-account maintenance. Config records resource configuration, not API calls."
+    relatedCards: [aws-105-c06, aws-105-c05, aws-105-c01]
+  - id: aws-105-q03
+    kind: mcq
+    prompt: "An auditor requires a complete, tamper-evident record of every GetObject and DeleteObject request on one S3 bucket, including the IAM identity of each caller. Which solution meets this requirement?"
+    choices:
+      - "Enable S3 server access logging and deliver the logs to a second bucket"
+      - "Rely on the default management events of the organization's existing CloudTrail trail"
+      - "Add CloudTrail S3 data events for that bucket to a trail with log file integrity validation"
+      - "Enable VPC Flow Logs on the subnets of the instances that use the bucket"
+    answerIndex: 2
+    explanation: "S3 object operations are data events: they are off by default and must be enabled for the bucket on a trail, which then records the caller identity, and integrity validation adds tamper evidence. Server access logs are delivered on a best-effort basis, so they are not complete. Default management events cover bucket-level control-plane calls such as PutBucketPolicy, not object reads. Flow Logs record IP traffic metadata and cannot see S3 API operations or IAM identities."
+    relatedCards: [aws-105-c02, aws-105-c07]
+  - id: aws-105-q04
+    kind: mcq
+    prompt: "A security team wants to be told automatically when the number of RunInstances calls in an account jumps far above its normal pattern. They want the LEAST operational overhead and no custom code. Which solution meets this requirement?"
+    choices:
+      - "A Lambda function that counts RunInstances events and publishes a custom CloudWatch metric"
+      - "An AWS Config rule that flags the account when it has more than 50 running instances"
+      - "A CloudWatch alarm on the NetworkIn metric of each EC2 instance"
+      - "CloudTrail Insights on the trail, which flags unusual API call rates"
+    answerIndex: 3
+    explanation: "Insights learns the account's normal API call rate from management events and generates an Insights event when the rate deviates, with no code to maintain. The Lambda counter works but is custom code with a static view of normal. A Config rule evaluates resource configuration against a fixed rule, not call-rate anomalies, and instance count is only a proxy. NetworkIn measures traffic of existing instances and says nothing about the API calls that launched new ones."
+    relatedCards: [aws-105-c04]
+  - id: aws-105-q05
+    kind: free
+    prompt: "You are designing audit logging for an organization with 30 accounts. Explain which CloudTrail components you would set up, what each one gives you, and how you would make the logs trustworthy as evidence. Also say what Event history alone would miss."
+    modelAnswer: "I would create a multi-Region organization trail from the management account (or a delegated administrator) so that every current and future account in every enabled Region logs into one S3 bucket in a security account. Event history alone covers only the last 90 days of management events, per Region and per account, so it cannot satisfy retention or cross-account needs. I would add data events only for the few sensitive buckets, because they are off by default and high volume, and send the trail to CloudWatch Logs or EventBridge for alerting. For evidence, I would turn on log file integrity validation so hourly signed digest files let validate-logs detect modification or deletion. Because validation is only detective, I would also protect the bucket (bucket policy, Object Lock or MFA Delete) and deny StopLogging with an SCP."
+    rubric:
+      - "Names a multi-Region organization trail (or equivalent) delivering to a central S3 bucket so that all accounts and Regions are covered"
+      - "States that Event history is limited to 90 days of management events per Region, so it is not enough alone"
+      - "Mentions opting in to data events selectively, since they are off by default"
+      - "Explains integrity validation (signed digest files) and that it is detective, so it must be paired with prevention such as an SCP or bucket protection"
+    relatedCards: [aws-105-c01, aws-105-c06, aws-105-c07]

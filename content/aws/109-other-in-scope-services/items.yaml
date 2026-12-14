@@ -1,0 +1,125 @@
+cards:
+  - id: aws-109-c01
+    kind: qa
+    front: "An exam stem says a team wants to subscribe to a vendor's market dataset and receive regular updates without building ingestion code. Which AWS service does it describe?"
+    back: "**AWS Data Exchange**: it lets you find, subscribe to and use **third-party data**, through AWS Marketplace data products or direct **data grants**."
+    extra: "Data sets can be files, an API, a Redshift data share or an S3 share. Not Glue (ETL) and not Lake Formation (governance of your own lake)."
+  - id: aws-109-c02
+    kind: qa
+    front: "Which AWS service lets you define a pipeline that schedules data movement and transformation tasks, run by Task Runner on EC2 instances it creates?"
+    back: "**AWS Data Pipeline**: a pipeline definition describes data-driven workflows, and tasks depend on the success of earlier ones."
+    extra: "As of 2026 it is in maintenance mode and closed to new customers (no new features or Regions). AWS suggests Glue, Step Functions or Amazon MWAA."
+  - id: aws-109-c03
+    kind: qa
+    front: "A team built a Lambda-based application with a SAM template and wants other accounts in its organization to find and deploy it from the console. Which service?"
+    back: "The **AWS Serverless Application Repository**: you publish the code plus SAM template, share it **privately or publicly**, and consumers deploy it from the Lambda console."
+  - id: aws-109-c04
+    kind: qa
+    front: "A platform team wants to publish versioned infrastructure-as-code templates with CI/CD that developers deploy in self-service. Which AWS service is that exam answer?"
+    back: "**AWS Proton**: administrators create versioned service templates, developers select one and Proton provisions the stack and pipeline."
+    extra: "As of 2026 AWS ended support on 7 October 2026. The console and resources are gone, but deployed CloudFormation stacks stay intact. Alternatives: CloudFormation Git sync, CodePipeline/CodeBuild."
+  - id: aws-109-c05
+    kind: qa
+    front: "Which AWS service lets you test an Android or iOS app on real physical phones and tablets, and in which Region is it available?"
+    back: "**AWS Device Farm**: remote browser sessions or automated tests (such as **Appium**) on real devices. Docs say it is available only in **us-west-2 (Oregon)**."
+  - id: aws-109-c06
+    kind: qa
+    front: "AWS plans maintenance that affects one of your EC2 instances. Which service reports that, and how can you get it into an automated workflow?"
+    back: "**AWS Health** reports it as an **account-specific event** in the AWS Health Dashboard. Route it through **Amazon EventBridge**, which is free for all customers."
+    extra: "Public events cover service issues in a Region whether or not you use the service. Older material says Personal Health Dashboard (account) and Service Health Dashboard (public)."
+  - id: aws-109-c07
+    kind: qa
+    front: "A team runs Kubernetes on EKS, scrapes Prometheus metrics and wants dashboards, with no monitoring servers to manage. Which two managed services fit?"
+    back: "**Amazon Managed Service for Prometheus** (metric storage and **PromQL**, serverless) plus **Amazon Managed Grafana** (Grafana workspaces for dashboards)."
+    extra: "Managed Prometheus keeps metrics 150 days by default, up to 1,095. Managed Grafana is priced per active user."
+  - id: aws-109-c08
+    kind: qa
+    front: "An app needs EC2 compute inside a telecom carrier's 5G network for very low latency to mobile devices. Which AWS offering, and which VPC component routes the traffic?"
+    back: "**AWS Wavelength**: you extend a VPC to a **Wavelength Zone** and route traffic from the carrier network through a **carrier gateway**."
+    extra: "Not Local Zones, which extend a Region into a metro area, without a carrier network."
+  - id: aws-109-c09
+    kind: qa
+    front: "What is the difference between EKS Distro and EKS Anywhere?"
+    back: "**EKS Distro** is just the **Kubernetes distribution** that Amazon EKS uses, which you install and manage yourself. **EKS Anywhere** adds **cluster lifecycle tooling** on top of it for your own infrastructure."
+    extra: "EKS Anywhere is the supported way to install EKS Distro. Both are user-managed. Hybrid Nodes versus EKS Anywhere is covered in the EKS lesson."
+  - id: aws-109-c10
+    kind: qa
+    front: "In AWS License Manager, what is the difference between a hard limit and a soft limit on a self-managed license?"
+    back: "At a **hard limit** License Manager **blocks further instance launches**. At a **soft limit** it only **notifies** you."
+    extra: "Limits only apply to launches that are tracked: from an AMI associated with the license, or a launch template or CloudFormation template that names it."
+  - id: aws-109-c11
+    kind: qa
+    front: "A licensed AMI with License Manager rules is copied to another Region and launched there. What happens?"
+    back: "License Manager **blocks all instance launches** from the copied AMI, because it **does not support cross-Region instance tracking**."
+    extra: "Copying within the same Region keeps the license associations on the new AMI."
+  - id: aws-109-c12
+    kind: qa
+    front: "A team wants to review a workload against AWS best practices, get high and medium risk findings, and track improvement with saved snapshots. Which service?"
+    back: "The **AWS Well-Architected Tool**: you answer lens questions, it flags **high and medium risk issues**, and a **milestone** saves the review at a point in time."
+    extra: "The Framework lens applies by default. Up to 5 lenses at a time, 20 per workload."
+questions:
+  - id: aws-109-q01
+    kind: mcq
+    prompt: "A research firm wants to use a vendor's licensed commodity-price dataset in its analytics. The vendor updates it regularly, and the firm does not want to build or operate ingestion pipelines. Which AWS service should it use?"
+    choices:
+      - "AWS Glue crawlers pointed at the vendor's file server"
+      - "Amazon AppFlow with a custom connector"
+      - "AWS Data Exchange"
+      - "AWS Lake Formation data sharing"
+    answerIndex: 2
+    explanation: "Data Exchange is built to subscribe to third-party data products and receive revisions. Glue crawlers need access to a source you control and you still build the ETL. AppFlow moves data from SaaS apps you already have access to, not a vendor subscription. Lake Formation governs access to data in your own lake, it does not provide third-party data."
+    relatedCards: [aws-109-c01]
+  - id: aws-109-q02
+    kind: mcq
+    prompt: "A mobile app team has no device lab. Before each release it must run the same automated Appium tests on many real Android and iOS device models. Which service meets this need?"
+    choices:
+      - "Amazon CloudWatch Synthetics canaries"
+      - "AWS Device Farm automated test runs"
+      - "EC2 instances running Android emulators"
+      - "Amazon Inspector scans on each build"
+    answerIndex: 1
+    explanation: "Device Farm runs tests on real physical phones and tablets in a managed environment, including Appium. Synthetics canaries monitor endpoints and web flows, they do not run on real devices. Emulators on EC2 are not real devices and you would operate them. Inspector scans for vulnerabilities."
+    relatedCards: [aws-109-c05]
+  - id: aws-109-q03
+    kind: mcq
+    prompt: "A company bought licences for 200 vCPUs of a commercial Windows Server product. Administrators in several accounts launch EC2 instances from a shared AMI that contains it. The company must make sure no launch can push usage above the 200 licensed vCPUs. Which solution does this?"
+    choices:
+      - "Associate a self-managed License Manager license with a 200-vCPU hard limit to the AMI"
+      - "Create an AWS Config rule that marks instances non-compliant above 200 vCPUs and remediates them"
+      - "Create an AWS Budgets usage budget for EC2 hours with an alert at 200 vCPUs"
+      - "Lower the EC2 Service Quota for vCPUs in each account"
+    answerIndex: 0
+    explanation: "A License Manager self-managed license counts vCPUs, and at a hard limit it blocks further launches from the associated AMI, across accounts if associated across all accounts. A Config rule detects after the instance exists and can only flag or remediate. A Budgets usage alert notifies and does not count licensed vCPUs of one product. Service quotas limit vCPUs per account and Region, not the licences of one product."
+    relatedCards: [aws-109-c10, aws-109-c11]
+  - id: aws-109-q04
+    kind: mcq
+    prompt: "A team runs microservices on Amazon EKS. It wants to store its Prometheus-format metrics and query them with PromQL, and to build dashboards on top, without operating any monitoring servers. Which combination meets these requirements?"
+    choices:
+      - "CloudWatch Logs Insights queries visualized in Amazon QuickSight"
+      - "Prometheus on EC2 Auto Scaling instances with Grafana on Amazon ECS"
+      - "AWS X-Ray traces with CloudWatch dashboards"
+      - "Amazon Managed Service for Prometheus with Amazon Managed Grafana"
+    answerIndex: 3
+    explanation: "Managed Service for Prometheus is a serverless, Prometheus-compatible store queried with PromQL, and Managed Grafana runs the dashboards as managed workspaces, so nothing is operated. Logs Insights queries log data with its own query language, not PromQL. Running Prometheus on EC2 and Grafana on ECS works but is exactly the servers the team wants to avoid. X-Ray records request traces, not Prometheus metrics."
+    relatedCards: [aws-109-c07]
+  - id: aws-109-q05
+    kind: mcq
+    prompt: "Operations wants an automatic notification, in its existing ChatOps workflow, whenever AWS schedules maintenance or retires hardware that affects the company's own EC2 instances. Which solution provides this?"
+    choices:
+      - "An AWS CloudTrail trail with a CloudWatch Logs metric filter and alarm"
+      - "AWS Health events routed by an EventBridge rule to a chat target"
+      - "An AWS Config rule evaluating the state of EC2 instances"
+      - "A CloudWatch alarm on the StatusCheckFailed metric of each instance"
+    answerIndex: 1
+    explanation: "AWS Health publishes account-specific events about scheduled changes affecting your resources, and EventBridge can route them to chat or automation at no extra cost. CloudTrail records API calls made in the account, not AWS-initiated events. Config records resource configuration, it does not know about planned AWS maintenance. A StatusCheckFailed alarm reacts after a failure, not to a notice in advance."
+    relatedCards: [aws-109-c06]
+  - id: aws-109-q06
+    kind: free
+    prompt: "Explain how AWS License Manager enforces a per-core licence limit across several accounts, which launches it can and cannot control, and one situation where it would block launches unexpectedly."
+    modelAnswer: "You create a self-managed license that counts cores, with the number owned, optional rules such as Dedicated Host tenancy, and a hard limit. You associate it with AMIs, or reference it in launch templates or CloudFormation templates, and with an AMI associated across all accounts License Manager tracks launches in every account and blocks further launches once the hard limit is reached. A soft limit only notifies. It can control only tracked launches, so instances launched from an unassociated AMI are invisible to it, and AWS takes no part in vendor audits so the rules must match the contract. An unexpected block happens when a licensed AMI is copied to another Region, because License Manager does not support cross-Region tracking and blocks all launches from the copy."
+    rubric:
+      - "Describes a self-managed license with a counting type (cores) and a number of licences, attached through AMI association, launch template or CloudFormation"
+      - "Distinguishes hard limit (blocks launches) from soft limit (notifies)"
+      - "States that only tracked launches are controlled, so untracked AMIs or launches are not covered"
+      - "Gives the cross-Region AMI copy case, or the stopped-instances rule, as a surprising behaviour"
+    relatedCards: [aws-109-c10, aws-109-c11]

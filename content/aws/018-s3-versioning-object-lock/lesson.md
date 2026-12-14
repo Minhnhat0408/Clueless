@@ -13,6 +13,8 @@ sources:
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-configure.html
   - https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html
   - https://aws.amazon.com/s3/faqs/
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-configuration-examples.html
+  - https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html
 preQuestions:
   - "In a bucket with versioning enabled, you run a plain `aws s3 rm s3://bucket/report.pdf`. Is the data gone, and are you still paying for it?"
   - "An object version is locked in Compliance mode for 7 years. On day 10 the account's root user tries to permanently delete that version. What happens?"
@@ -51,11 +53,16 @@ With versioning **enabled**, an object is no longer "key → bytes". It is "key 
 - **`DELETE` with a version ID** permanently destroys that one version. This is the only real delete.
 - **Undelete** = permanently delete the delete marker. The version below becomes current again.
 
+![A key photo.gif with a delete marker on top of two older versions: GetObject returns 404 Not Found](https://docs.aws.amazon.com/AmazonS3/latest/userguide/images/versioning_DELETE_NoObjectFound.png)
+*Figure: a delete marker is the current version, so a plain GET returns 404, but the versions underneath remain. Source: [Amazon S3 User Guide: Working with delete markers](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeleteMarker.html)*
+
 Objects that existed before versioning was enabled have version ID **`null`**. When versioning is **suspended**, existing versions are kept, but new writes get version ID `null` and overwrite any existing `null` version. Suspending stops the stack from growing. It does not shrink it.
 
 ### The cost consequence
 
 **Each version is a full copy, not a diff.** Three versions of a 1 GB object bill as 3 GB. A versioned bucket that is written often grows without limit unless you add lifecycle rules for **noncurrent versions**: transition them to cheaper classes, then expire them after N days or keep only the newest N. If the bucket already had an expiration rule before you enabled versioning, that rule now only adds delete markers. You must add a `NoncurrentVersionExpiration` rule to really free space (see [[aws-017-s3-lifecycle-replication|Lifecycle & Replication]]).
+
+**Leftover delete markers cost something too.** Once a lifecycle rule has expired every noncurrent version of a key, the delete marker on top is the only thing left: AWS calls it an **expired object delete marker**. It holds no data and plain listings (`ListObjectsV2`) do not show it, only `ListObjectVersions` does, but it still accrues a **minimal storage charge** (the size of its key name, billed as S3 Standard) and clutters version listings. When the delete marker is the only version left, S3's `Expiration` processing removes it on its own. The explicit **`ExpiredObjectDeleteMarker`** action in an `Expiration` block is for the case where the current versions were deleted by hand, which leaves markers behind once a `NoncurrentVersionExpiration` rule clears what was under them. The complete "keep a versioned bucket small" recipe is therefore two actions together: `NoncurrentVersionExpiration` (delete old versions) plus `ExpiredObjectDeleteMarker` (remove the orphaned markers). Two rules from the AWS docs: the action **cannot be combined with `Days` in the same rule** (an expiration rule with `Days` already cleans up old-enough markers on its own), and a rule that uses it **cannot have a tag-based filter**.
 
 Versioning is also a prerequisite for **replication** and for **Object Lock**.
 
@@ -163,6 +170,7 @@ aws s3api delete-object --bucket invoices --key inv-001.pdf --version-id B
   - "duration unknown, litigation" → **legal hold**.
 - **Classic wrong answer:** "suspend or disable versioning to delete old versions." Versioning can't be disabled, and suspending keeps every existing version. Use **lifecycle noncurrent-version expiration**.
 - **Classic wrong answer:** MFA Delete or a bucket policy as a regulatory WORM control. **Object Lock** is the feature assessed for SEC 17a-4, CFTC and FINRA.
+- **"Versioned bucket keeps growing, remove old versions AND the leftover delete markers"** → lifecycle **`NoncurrentVersionExpiration`** plus **`ExpiredObjectDeleteMarker`**. Expiring only current versions just piles up more delete markers, unless noncurrent versions are also expired (a `Days` rule then cleans up old-enough markers once nothing sits beneath them).
 - **Delete markers:**
   - a delete marker is **not** a deletion;
   - Object Lock **doesn't block** a simple `DELETE`;

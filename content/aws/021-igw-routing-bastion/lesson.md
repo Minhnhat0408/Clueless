@@ -58,6 +58,9 @@ Making a subnet reach the internet takes three things:
 
 Attaching alone does nothing, which answers the first pre-question: with no route to the IGW, the subnet is private and the SSH attempt times out.
 
+![Public subnet routed to the internet gateway, private subnet with no route to it](https://docs.aws.amazon.com/images/vpc/latest/userguide/images/internet-gateway-basics.png)
+*Figure: only the public subnet has a route to the internet gateway. Source: [Amazon VPC User Guide: Internet gateways](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html)*
+
 The IGW also does **one-to-one NAT** for IPv4. The instance's OS is only configured with its **private** IP. On the way out, the IGW rewrites the source address to the instance's public IP; on the way in, it rewrites the destination back to the private IP. So `ip addr` never shows 54.1.2.3 (second pre-question); to learn it from inside, you query instance metadata.
 
 ```mermaid

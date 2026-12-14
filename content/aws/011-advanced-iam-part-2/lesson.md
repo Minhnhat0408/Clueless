@@ -11,6 +11,7 @@ sources:
   - https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html
   - https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_attribute-based-access-control.html
   - https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html
+  - https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html
   - https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html
   - https://docs.aws.amazon.com/ram/latest/userguide/what-is.html
   - https://docs.aws.amazon.com/ram/latest/userguide/getting-started-sharing.html
@@ -65,7 +66,25 @@ If both say `heart`, the request is allowed. A new project, `lightning`, needs o
 - `aws:RequestTag/<key>` checks the tags being *set* in the request, so you can force every new instance to carry the creator's project tag;
 - `aws:TagKeys` limits which tag keys a request may use.
 
+**Policy variables also solve the simpler "one policy, one folder per user" case.** `${aws:username}` is a **policy variable**: IAM replaces it with the caller's IAM user name when the request is evaluated. One policy attached to a *group* can therefore give each member only their own S3 prefix:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:GetObject", "s3:PutObject"],
+    "Resource": "arn:aws:s3:::acme-home/${aws:username}/*"
+  }]
+}
+```
+
+Alice gets `acme-home/alice/*` and Bob gets `acme-home/bob/*`, with no per-user policy. Three catches. The `Version` must be `2012-10-17` or later, or `${aws:username}` is treated as a literal string. A variable works in the `Resource` element (after the fifth colon of the ARN) and in string or ARN condition operators. And `aws:username` exists only for **IAM users**: for assumed roles, federated users and the root user it is *not present*, so use `${aws:PrincipalTag/...}` or `${aws:userid}` for those.
+
 **The trade-off.** ABAC is only as safe as your tags. If a developer can retag a resource, or tag their own role, they can grant themselves access. Real ABAC setups therefore deny `iam:TagRole`, `ec2:CreateTags` and similar actions except where a tag must be set at creation. With a SAML or OIDC identity provider, the tags can come from the corporate directory (department, cost centre) as session tags, so HR attributes drive AWS permissions.
+
+![ABAC: principal tags and resource tags are matched to grant permissions, so one policy covers many projects](https://docs.aws.amazon.com/IAM/latest/UserGuide/images/tutorial-abac-concept-23.png)
+*Figure: ABAC compares the tag on the caller with the tag on the resource. Source: [IAM User Guide: What is ABAC for AWS?](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html)*
 
 ## Mechanism 2: IAM Access Analyzer, finding access you didn't mean to give
 
@@ -129,6 +148,9 @@ All of them require the organization to have **all features** enabled.
 
 To put a login in front of a web app *without changing the app*, add an `authenticate-cognito` or `authenticate-oidc` action to an **Application Load Balancer** listener rule. A Cognito user pool can federate Google, SAML or OIDC identity providers. The ALB keeps a session cookie and passes the user's claims to the targets in `x-amzn-oidc-*` headers. These actions work **only on HTTPS listeners**. Cognito itself is covered in [[aws-074-cognito]].
 
+![Numbered flow of an ALB authenticating users against an identity provider's auth, token and user-info endpoints](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/images/alb-user-auth-flow.png)
+*Figure: ALB user authentication with an OIDC identity provider. Source: [Elastic Load Balancing guide: Authenticate users using an Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/listener-authenticate-users.html)*
+
 ## Worked scenario
 
 An auditor wants three answers by Friday.
@@ -140,6 +162,7 @@ An auditor wants three answers by Friday.
 ## Exam tips & traps
 
 - **"New resources are created daily, avoid editing policies" or "permissions based on department or project"** → **ABAC** with `aws:PrincipalTag` and `aws:ResourceTag`. One policy per job function is the RBAC wrong answer.
+- **"One policy, each user reaches only their own S3 folder"** → a group policy with the variable `${aws:username}` in the `Resource` ARN. It works only for IAM users and needs `Version` 2012-10-17.
 - **"Find resources shared with external accounts" or "public buckets across the org"** → **IAM Access Analyzer**. The trap is assuming one analyzer covers all Regions: external access analysis is **per Region**.
 - **"Central networking account shares subnets or a Transit Gateway"** → **AWS RAM**. A resource-based policy on a subnet does not exist.
 - **"Standardize tag values across accounts"** → **tag policy**. An SCP can block untagged creation but does not standardize values. Remember that declarative policies **do** apply to the management account; SCPs and RCPs don't.

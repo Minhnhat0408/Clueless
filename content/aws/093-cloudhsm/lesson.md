@@ -44,6 +44,9 @@ You create a **cluster** and choose a VPC and subnets for it. AWS recommends one
 2. The **HSM itself** lives in a separate **VPC owned by AWS CloudHSM**, in the same AZ as its ENI.
 3. Your applications run the **CloudHSM client software**, usually on EC2 "client instances" in the same VPC. Any compatible host that can reach the ENIs works. The client keeps an end-to-end encrypted channel to every HSM in the cluster.
 
+![Three HSMs in separate AZs, each reached through an ENI in the customer VPC](https://docs.aws.amazon.com/images/cloudhsm/latest/userguide/images/cluster-architecture.png)
+*Figure: a three-HSM cluster and the customer VPC ENIs. Source: [CloudHSM guide: Cluster architecture](https://docs.aws.amazon.com/cloudhsm/latest/userguide/cluster-architecture.html)*
+
 ```mermaid
 flowchart LR
   subgraph cust["Your VPC"]

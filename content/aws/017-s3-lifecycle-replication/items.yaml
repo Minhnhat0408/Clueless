@@ -41,7 +41,7 @@ cards:
     kind: cloze
     front: "S3 Replication Time Control is designed to replicate 99.99% of new objects within {{c1::15 minutes}}, backed by an SLA."
     back: "15 minutes. RTC also enables replication metrics and events for objects that miss the threshold."
-    extra: "The SLA commitment itself is 99.9% per Region pair per month, and it does not apply while replication exceeds the default 1 Gbps quota."
+    extra: "The SLA commitment itself is 99.9% per Region pair per month, and it does not apply while replication exceeds the default 1 Gbps quota. RTC covers live replication only: it does not apply to S3 Batch Replication."
   - id: aws-017-c10
     kind: qa
     front: "A lifecycle rule on an S3 replication source bucket expires objects after 90 days. Are the destination's copies expired too?"

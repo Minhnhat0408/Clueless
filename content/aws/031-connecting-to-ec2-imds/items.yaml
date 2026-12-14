@@ -46,6 +46,11 @@ cards:
     front: "As of 2026, how can an account make sure no new instance in a Region can launch with IMDSv1 allowed?"
     back: "Set the account-level default to **HttpTokens=required** with **IMDSv2 enforcement (HttpTokensEnforced=enabled)**: any launch that would allow IMDSv1 then **fails**."
     extra: "Exam-era alternative that still works: an IAM/SCP condition on ec2:MetadataHttpTokens that denies RunInstances unless it is 'required'. Precedence: launch parameters > account default > AMI setting."
+  - id: aws-031-c11
+    kind: qa
+    front: "You lost the .pem private key of a running EBS-backed Linux instance and still need SSH access. What can you do?"
+    back: "**Replace the public key** on the instance: stop it, move its **root volume** to a helper instance in the same AZ, add a new public key to `authorized_keys`, move it back and start. AWS can't recover the old private key."
+    extra: "If you still have another way in, such as Session Manager, edit authorized_keys directly. The volume swap does not work for instance-store root instances."
 questions:
   - id: aws-031-q01
     kind: mcq

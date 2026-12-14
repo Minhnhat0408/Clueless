@@ -53,6 +53,9 @@ flowchart LR
   T -.->|"undeliverable"| D["Subscription DLQ: SQS"]
 ```
 
+![One SNS topic replicates a published message to two SQS queues, each feeding its own consumer](https://docs.aws.amazon.com/sns/latest/dg/images/sns-fanout.png)
+*Figure: SNS fanout from one topic to multiple SQS queues. Source: [Amazon SNS guide: What is Amazon SNS](https://docs.aws.amazon.com/sns/latest/dg/welcome.html)*
+
 ### Filter policies
 
 By default every subscription gets every message. A **subscription filter policy** is a JSON document on the *subscription* (not on the topic) that matches on **message attributes** or, if you set the scope, on the **message body**. SNS evaluates each subscription's policy at publish time and simply doesn't deliver non-matching messages to it. One topic with filtered subscriptions replaces a pile of per-type topics. Quota: **200 filter policies per topic**.

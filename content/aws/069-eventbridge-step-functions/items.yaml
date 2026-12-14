@@ -41,6 +41,11 @@ cards:
     kind: qa
     front: "A Step Functions state needs to pass a 5 MB document to the next state. What goes wrong, and what is the usual fix?"
     back: "State input and output are limited to **256 KiB**, so the execution fails. Store the document in **S3** and pass its key."
+  - id: aws-069-c11
+    kind: qa
+    front: "In Step Functions, what does a Distributed Map state do that an Inline Map state can't?"
+    back: "It reads a **large dataset directly from S3** (JSON, CSV or a list of objects) and runs each item as its own **child workflow execution**, up to **10,000 in parallel**. Inline Map takes only a JSON array and runs at most 40 iterations at once."
+    extra: "Distributed Map requires a Standard parent workflow (child executions can be Standard or Express). Each child execution has its own history, so the parent's 25,000-event history limit doesn't cap the dataset size."
 
 questions:
   - id: aws-069-q01

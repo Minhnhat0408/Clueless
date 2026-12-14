@@ -57,6 +57,9 @@ An LSI keeps the **same partition key** as the table and swaps in a **different 
 - You can request **non-projected attributes**. DynamoDB fetches them from the base table automatically, but each **fetch** is an extra read.
 - **The 10 GB rule.** On a table with any LSI, an **item collection** (all table items plus all LSI entries sharing one partition key value) cannot exceed **10 GB**. Past that, writes that grow the collection fail with `ItemCollectionSizeLimitExceededException`. An unbounded collection, such as all events of one tenant forever, makes LSIs dangerous.
 
+![Base table items and LSI items share the partition key S3, sorted by different keys](https://docs.aws.amazon.com/images/amazondynamodb/latest/developerguide/images/LSI_04.png)
+*Figure: a base table and its LSI share one partition key value. Source: [DynamoDB guide: Local secondary indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/LSI.html)*
+
 ## Global secondary index (GSI)
 
 A GSI can have **any partition key** and an **optional sort key**, using any scalar attribute (string, number or binary). "Global" means a Query on it spans **all partitions of the table**. As of 2026, a GSI key can also be built from up to **4 attributes** for the partition key and up to **4** for the sort key (multi-attribute keys), so you no longer have to concatenate them into synthetic strings. The exam still assumes one attribute per key.

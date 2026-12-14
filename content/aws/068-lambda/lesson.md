@@ -23,6 +23,15 @@ sources:
   - https://aws.amazon.com/lambda/pricing/
   - https://aws.amazon.com/about-aws/whats-new/2026/11/aws-lambda-30-minute-ondemand-event-functions/
   - https://aws.amazon.com/about-aws/whats-new/2025/10/aws-lambda-payload-size-256-kb-1-mb-invocations/
+  - https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html
+  - https://docs.aws.amazon.com/lambda/latest/dg/configuration-versions.html
+  - https://docs.aws.amazon.com/lambda/latest/dg/configuration-aliases.html
+  - https://docs.aws.amazon.com/lambda/latest/dg/configuring-alias-routing.html
+  - https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html
+  - https://docs.aws.amazon.com/lambda/latest/dg/furls-http-invoke-decision.html
+  - https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem.html
+  - https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem-efs.html
+  - https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem-s3files.html
 preQuestions:
   - "A Lambda function attached to a VPC must call a public third-party API. You attach it to a public subnet whose route table points 0.0.0.0/0 at an internet gateway. Does the call work?"
   - "A Lambda-backed API receives 200 requests per second, and each request takes 0.5 seconds. Roughly how many execution environments are busy at any moment, and what does a caller see once the account's concurrency is used up?"
@@ -52,6 +61,20 @@ An environment handles **one request at a time**. A request that finds no free w
 - **`/tmp`**: 512 MB to 10,240 MB.
 - **Package**: a .zip is **50 MB** zipped through the API (larger through S3) and **250 MB** unzipped including layers. Container images can be **10 GB**.
 - **Other**: **5 layers**, **4 KB** of environment variables, and a **6 MB** synchronous payload. The asynchronous payload limit is **256 KB on the exam** and **1 MB since Oct 2025**.
+
+### Layers, versions and aliases
+
+- **Layer**: a .zip of libraries, a custom runtime or config files that Lambda extracts into `/opt` in every environment that uses it. A function can attach up to **5** (.zip functions only, not container images). The decision rule: **many functions need the same dependencies** means **put them in a layer**, so you update them in one place and keep each function's package small. A layer version is an immutable snapshot, and a function pins an exact layer version.
+- **Version**: publishing copies the mutable `$LATEST` into a numbered, **immutable** version (code, runtime, memory and layers are locked), each with its own ARN.
+- **Alias**: a named pointer, such as `live`, to a version. You repoint it on each deployment, so event sources and permissions that use the alias ARN never change. An alias can point at **two published versions with weights** (for example 90/10), which gives a **canary** release and an instant rollback. Provisioned concurrency can't be set on `$LATEST`, which is why the worked scenario below attaches it to the `live` alias.
+
+![Two functions that bundle their own dependencies compared with two functions that share one layer](https://docs.aws.amazon.com/lambda/latest/dg/images/lambda-layers-diagram.png)
+*Figure: functions with and without a shared layer. Source: [AWS Lambda guide: Managing dependencies with layers](https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html)*
+
+### HTTP endpoints and shared storage
+
+- **Function URL**: a built-in HTTPS endpoint (`https://<url-id>.lambda-url.<region>.on.aws`) with no API Gateway in front. Its auth type is **`AWS_IAM`** (callers sign requests with SigV4) or **`NONE`** (public, though the resource policy must still allow it). It attaches to an alias or `$LATEST`, supports CORS and is reachable over the **public internet only**. It suits prototypes and simple webhooks. Choose [[aws-071-api-gateway|API Gateway]] when you need caching, throttling plans, request validation, custom authorizers or Cognito.
+- **EFS mount**: `/tmp` is private to one environment and disappears with it. To share **persistent files across functions and invocations**, mount an **Amazon EFS** access point at a local path such as `/mnt/data`. The function must be **VPC-attached**, and NFS port **2049** must be open between the function and the mount targets. As of 2026 the docs also list **Amazon S3 Files** as a second mount option (a function uses one type, not both). On the exam, "shared file system for Lambda" means EFS.
 
 ### Three ways to invoke
 
@@ -88,6 +111,9 @@ flowchart LR
 | **Reserved concurrency** | **Guarantees and caps** a function at N. Lambda always keeps **100** unreserved for the other functions. **0 stops the function.** | No charge |
 | **Provisioned concurrency** | Keeps N environments **already initialised**, so those requests have no cold start | **Extra charge** |
 | **SnapStart** | Resumes from a snapshot of an initialised environment. Java 11+, Python 3.12+, .NET 8+. **Can't be combined with provisioned concurrency.** | Low or none |
+
+![Timeline comparing reserved concurrency, which initialises on demand, with provisioned concurrency, which initialises in advance](https://docs.aws.amazon.com/lambda/latest/dg/images/concurrency-7-reserved-vs-provisioned.png)
+*Figure: reserved concurrency still pays Init on demand, provisioned concurrency has Init done in advance. Source: [AWS Lambda guide: Understanding Lambda concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html)*
 
 ### Permissions and networking
 
@@ -136,6 +162,8 @@ Illustrative result: reporting is capped at 300 and its excess async events wait
 - **"Lambda must reach RDS in a private subnet and the internet"** → attach it to **private subnets** with a **NAT gateway**.
 - **"Capture failed async events with details"** → **on-failure destination**. The DLQ is the older option.
 - **"Needs more CPU"** → raise **memory**.
+- **"Several functions share the same libraries"** → a **layer**. **"Gradual rollout or instant rollback"** → **versions plus a weighted alias**.
+- **"Expose a function over HTTPS, no API Gateway"** → **function URL**. **"Shared persistent file storage across invocations"** → **EFS** (VPC-attached function).
 - Trap: the **execution role** is what the function can do, and the **resource policy** is who can call it.
 - Trap: reserved concurrency is free but doesn't pre-warm. Provisioned pre-warms and costs extra.
 - Numbers: **128 MB–10 GB** memory, **15 min** on the exam and **30 min** since Nov 2026, **1,000** concurrency, **2** async retries, **6 MB** sync payload.

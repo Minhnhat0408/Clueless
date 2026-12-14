@@ -17,6 +17,7 @@ sources:
   - https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/gateway-load-balancers.html
   - https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html
   - https://aws.amazon.com/elasticloadbalancing/features/
+  - https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/getting-started.html
 preQuestions:
   - "A partner's firewall only allows outbound traffic to a fixed list of IP addresses, and your API sits behind an Application Load Balancer. Can you give the partner the ALB's IPs? If not, what do you put in front?"
   - "You must route /api/* to one service and /images/* to another behind a single load balancer. Will a Network Load Balancer do it?"
@@ -80,6 +81,9 @@ flowchart LR
     gw --> gwe
     gwe --> app["App subnets"]
 ```
+
+![Internet traffic passes via a GWLB endpoint to security appliances, then to the app](https://docs.aws.amazon.com/images/elasticloadbalancing/latest/gateway/images/vpc-endpoint-service-gwlbe-new.png)
+*Figure: GWLB endpoint in the app VPC sends traffic to a Gateway Load Balancer fronting security appliances in a provider VPC. Source: [Elastic Load Balancing User Guide: Getting started with Gateway Load Balancers](https://docs.aws.amazon.com/elasticloadbalancing/latest/gateway/getting-started.html)*
 
 AWS-managed firewalling with no appliances to run is a different service, **AWS Network Firewall**. GWLB is the answer when the stem says "third-party appliance" or "vendor firewall".
 

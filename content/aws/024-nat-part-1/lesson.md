@@ -65,6 +65,9 @@ flowchart LR
 
 So a NAT gateway **can't reach the internet on its own**: it only rewrites addresses. Without the IGW and the public subnet's route to it, nothing gets out.
 
+![Private instance routes through a NAT gateway in a public subnet to the internet gateway](https://docs.aws.amazon.com/images/vpc/latest/userguide/images/public-nat-gateway-diagram.png)
+*Figure: the private instance sends traffic to the NAT gateway in a public subnet, which forwards it to the internet gateway. Source: [Amazon VPC User Guide: NAT gateway use cases](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html)*
+
 ### Ports are what make many-to-one work
 
 If 200 instances all call `api.example.com:443` and the gateway only rewrote the IP, every reply would arrive at the same address and port, with no way to tell them apart. So the gateway also gives each flow its **own source port** and records the mapping in a translation table (this is **port address translation, PAT**):

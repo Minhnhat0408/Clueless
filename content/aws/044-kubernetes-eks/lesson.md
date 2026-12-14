@@ -16,6 +16,8 @@ sources:
   - https://docs.aws.amazon.com/eks/latest/userguide/network-load-balancing.html
   - https://docs.aws.amazon.com/eks/latest/userguide/alb-ingress.html
   - https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html
+  - https://docs.aws.amazon.com/eks/latest/userguide/eks-deployment-options.html
+  - https://aws.amazon.com/about-aws/whats-new/2024/12/amazon-eks-hybrid-nodes/
   - https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html
   - https://aws.amazon.com/eks/pricing/
   - https://aws.amazon.com/about-aws/whats-new/2024/12/amazon-eks-auto-mode/
@@ -76,6 +78,9 @@ flowchart LR
 
 The control plane runs **in an EKS-managed VPC**, not as instances in your account. AWS's best-practices guide says EKS runs *a minimum of two API server nodes in distinct Availability Zones* (plus three etcd nodes across three AZs), replaces unhealthy control-plane nodes automatically, and fronts them with an NLB. The cluster endpoint can be public, private (reachable only from your VPC) or both.
 
+![EKS API servers and etcd in two AZs reach worker nodes through EKS-owned ENIs](https://docs.aws.amazon.com/images/eks/latest/best-practices/images/reliability/eks-data-plane-connectivity.jpeg)
+*Figure (simplified): the AWS-run control plane reaches your worker nodes through ENIs that EKS places in your subnets, and AWS runs three etcd nodes across three AZs. Source: [Amazon EKS Best Practices Guide: Control plane](https://docs.aws.amazon.com/eks/latest/best-practices/control-plane.html)*
+
 You pay for this per cluster: **$0.10 per cluster-hour** under standard support. Each Kubernetes minor version gets **14 months** of standard support on EKS, then **12 months** of extended support at **$0.60 per cluster-hour**. Upgrading on time is therefore a cost decision as well as a security one. Prices are illustrative and can change.
 
 You still own the **data plane**, the nodes, unless you hand them to AWS too:
@@ -87,6 +92,19 @@ You still own the **data plane**, the nodes, unless you hand them to AWS too:
 | **Fargate** | AWS, one pod per isolated VM | Serverless pods. Limits below |
 | **EKS Auto Mode** | AWS manages nodes too: instance choice, scaling, patching, load balancer and storage integration | Launched December 2024. No SSH, 21-day maximum node lifetime, a management fee on top of EC2 |
 | **Hybrid Nodes** | You, on premises | AWS runs the control plane. Billed per vCPU-hour of attached nodes |
+
+![Standard EKS cluster compared with an EKS Auto Mode cluster, showing which parts AWS manages](https://docs.aws.amazon.com/images/eks/latest/userguide/images/whatis.png)
+*Figure: in a standard cluster you run the nodes and add-ons, and in Auto Mode AWS also manages the nodes and core capabilities. Source: [Amazon EKS User Guide: What is Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/what-is-eks.html)*
+
+### Kubernetes on premises: Hybrid Nodes, EKS Anywhere, EKS Distro
+
+The deciding question is **who hosts the control plane**.
+
+- **EKS Hybrid Nodes**: the control plane is a normal **AWS-hosted EKS control plane in a Region**, and your on-premises or edge servers join it as nodes. You need a **reliable connection** (Site-to-Site VPN or Direct Connect), so it is not a fit for disconnected or intermittently connected sites.
+- **EKS Anywhere**: a **customer-managed** product. The **whole cluster, control plane included, runs in your data center or edge site** (VMware vSphere, bare metal, Nutanix, Apache CloudStack or AWS Snow), and you own cluster lifecycle and upgrades. It can run **air-gapped**. AWS support comes from an optional paid subscription.
+- **EKS Distro** is the AWS build of the Kubernetes components that every EKS offering uses. You can self-manage clusters with it, and those deployments are not covered by AWS Support plans.
+
+Older exam material answers "run Kubernetes on premises with AWS tooling" with **EKS Anywhere**. **As of 2026**, Hybrid Nodes (generally available December 2024) is the option when AWS should run the control plane, and EKS Anywhere remains the answer for air-gapped or disconnected sites. Do not confuse either with **ECS Anywhere**, which registers on-premises servers to ECS ([[aws-042-ecs-capacity-options|ECS capacity options]]).
 
 ## EKS on Fargate: the limits that get tested
 
@@ -141,6 +159,7 @@ A company runs 40 microservices on a self-managed Kubernetes cluster on premises
 - **Classic wrong answer:** "the EKS control plane is free like ECS". It costs **$0.10 per cluster-hour** (**$0.60** on extended support).
 - **"Is the control plane highly available?"** → yes, AWS runs **2+ API server nodes in distinct AZs**. Your nodes must still span AZs.
 - **EKS Fargate:** no DaemonSets, no GPUs, no privileged containers, no EBS, no Fargate Spot, private subnets only.
+- **"On-premises servers as nodes, AWS runs the control plane"** → **EKS Hybrid Nodes**. **"Whole Kubernetes cluster on premises, even air-gapped"** → **EKS Anywhere**. **"Containers on on-premises servers, but with ECS"** → ECS Anywhere.
 - **"Pods need their own IAM permissions"** → **IRSA** or **Pod Identity**. On **Fargate**, only **IRSA** works.
 - **"Shared storage across pods in several AZs"** → **EFS** CSI driver. EBS is single-AZ and cannot mount on Fargate.
 - **"HTTP path-based routing into EKS services"** → **Ingress + AWS Load Balancer Controller → ALB**.

@@ -42,6 +42,16 @@ cards:
     kind: cloze
     front: "Each subnet you enable for an Application Load Balancer should be at least a {{c1::/27}} with at least 8 free IP addresses."
     back: "**/27**, so the ALB's nodes have room to scale. An ALB also needs subnets in **at least two AZs**."
+  - id: aws-062-c11
+    kind: qa
+    front: "An Application Load Balancer must send traffic to servers in a peered VPC and to on-premises servers over Direct Connect. Which target type do you use, and which addresses are allowed?"
+    back: "An **`ip`** target group with **private IPs** from RFC 1918, 100.64.0.0/10 or the target VPC's subnets. **Public IPs are not allowed**."
+    extra: "A peered-VPC instance can't be registered by instance ID, only by IP. The target type can't be changed after the group is created."
+  - id: aws-062-c12
+    kind: qa
+    front: "An ALB target group sends a fresh Java instance a full share of requests the moment it passes its first health check, and the cold instance struggles. What ALB setting fixes this?"
+    back: "**Slow start mode**: the ALB ramps the new target's share up **linearly** over **30 to 900 seconds**. The default is 0, which means off."
+    extra: "It can't be used with the least outstanding requests or weighted random algorithms. The ASG counterpart is instance warmup."
 questions:
   - id: aws-062-q01
     kind: mcq
@@ -86,3 +96,14 @@ questions:
       - "The node opens a new connection to the target's private IP, so targets need no public IP"
       - "The client IP is passed in the X-Forwarded-For header because the target sees the load balancer as the source"
     relatedCards: [aws-062-c06, aws-062-c08]
+  - id: aws-062-q05
+    kind: mcq
+    prompt: "A company is migrating a web application to AWS over six months. Half of the application servers already run on EC2 behind an Application Load Balancer. The rest stay on premises, connected to the VPC by AWS Direct Connect, and have private 10.x addresses. Users must be served by both groups through the same DNS name during the migration, with the LEAST operational overhead. What should the solutions architect do?"
+    choices:
+      - "Register the on-premises private IP addresses in an ip-type target group on the existing ALB"
+      - "Register the on-premises servers by instance ID in the ALB's existing instance-type target group, using the Direct Connect link"
+      - "Register the servers' public IP addresses in an ip-type target group and open the firewall to the ALB"
+      - "Put a Gateway Load Balancer in front of the on-premises servers and chain it to the ALB"
+    answerIndex: 0
+    explanation: "An ALB target group of type ip accepts private IP addresses from RFC 1918 and 100.64.0.0/10 ranges, including on-premises servers reachable over Direct Connect or Site-to-Site VPN, so one ALB can balance both groups. On-premises servers are not EC2 instances and have no instance ID, and the target type of a group cannot be changed after creation. An ip target group does not accept publicly routable IP addresses. A Gateway Load Balancer inserts network appliances such as firewalls into a traffic path, and it is not a way to add application servers behind an ALB."
+    relatedCards: [aws-062-c11]

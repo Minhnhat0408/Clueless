@@ -60,6 +60,9 @@ A group holds users so you can attach one policy to many people: add a new devel
 - there is **no default "all users" group**;
 - a user can belong to at most **10 groups** (not adjustable); an account gets **300 groups** by default (adjustable to 500).
 
+![An AWS account containing Admins, Developers and Test groups, each group holding users and applications that each have their own credentials](https://docs.aws.amazon.com/IAM/latest/UserGuide/images/Relationship_Between_Entities_Example.diagram.png)
+*Figure: groups contain only users, never other groups, and each user keeps their own credentials. Source: [IAM User Guide: IAM user groups](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups.html)*
+
 ### IAM role: an identity you *become* temporarily
 
 A role has permissions but **no long-term credentials**. Instead, a trusted principal **assumes** it: it calls **AWS STS (Security Token Service)**, and STS returns **temporary credentials**: an access key ID, a secret access key and a **session token**, which expire.

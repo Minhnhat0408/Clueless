@@ -80,6 +80,9 @@ What follows from the table:
 
 **Hibernation** tells the OS to suspend to disk. It writes RAM to the **EBS root volume**, then shuts down. On start, the OS reloads RAM and processes carry on where they were. Use it for applications with a long warm-up, such as big caches or JVMs that take minutes to get fast.
 
+![Hibernate flow: RAM is written to an encrypted EBS root volume, the instance stops, then resumes on start](https://docs.aws.amazon.com/images/AWSEC2/latest/UserGuide/images/hibernation-flow.png)
+*Figure: Hibernation saves RAM to the encrypted root volume. Source: [EC2 User Guide: How Amazon EC2 instance hibernation works](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-hibernate-overview.html)*
+
 Prerequisites:
 
 - You must **enable it at launch**. You can't add it to an existing instance.
@@ -122,6 +125,19 @@ The recovered instance keeps:
 It loses RAM contents, and with alarm-based recovery, instance store data.
 
 Unlike a manual stop/start, recovery **keeps the public IPv4**. Recovery does **not** run when only the **instance** check fails, and it never leaves the AZ. AWS says it is designed for individual instances, not for building a resilient system.
+
+The two mechanisms differ in ways that decide which one a question wants:
+
+| | Simplified automatic recovery | CloudWatch alarm with the recover action |
+|---|---|---|
+| Setup | **On by default** on supported types | You create the alarm on `StatusCheckFailed_System` |
+| Cost | No additional cost | Might incur CloudWatch charges |
+| Notification | Basic, through the AWS Health Dashboard | Customisable, through **SNS** |
+| `metal` sizes | **Excluded** | Included |
+| Instance store attached at launch | Not supported | Supported on a few older types, with the data lost |
+| Speed | Standard attempt | Faster attempts than simplified recovery |
+
+Neither works for an instance in an **Auto Scaling group** (the group replaces unhealthy instances instead), one using an **Elastic Fabric Adapter**, or one on a **Dedicated Host** (which has its own Dedicated Host auto recovery).
 
 ## Shutdown behaviour and protection
 
@@ -170,6 +186,7 @@ Why this works:
 
 - **Fixed address after a weekly stop** → an **Elastic IP**. Rebooting instead of stopping also keeps the address, but you keep paying for compute.
 - Read which check failed. **System** means host trouble: stop/start or let recovery move the instance. **Instance** means your OS or config: reboot or fix it, and recovery won't run.
+- **Recovery for a `metal` instance, or an SNS alert when it recovers** → the **CloudWatch alarm recover action**. The default simplified recovery excludes metal sizes.
 - **Slow warm-up, fast resume, no overnight compute bill** → **hibernation** on a new instance launched with it enabled and an **encrypted** EBS root. Limits: RAM under **150 GiB** on Linux, **60 days** maximum, not in Auto Scaling groups.
 - **Auto Scaling kills instances mid-job** → the group's **scale-in protection**. EC2 termination and stop protection don't apply to Auto Scaling.
 - **Bills continue after a stop** → EBS storage and Elastic IPs. **Root volume vanished after termination** → its `DeleteOnTermination` default of true.

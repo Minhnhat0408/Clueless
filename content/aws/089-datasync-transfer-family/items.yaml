@@ -7,8 +7,8 @@ cards:
   - id: aws-089-c02
     kind: qa
     front: "When does AWS DataSync need an agent, and when doesn't it?"
-    back: "An **agent is needed for storage you or another cloud manage** (on-premises NFS/SMB/HDFS, EFS/FSx ↔ other clouds). **No agent** is needed for **AWS ↔ AWS in the same account** or for **S3 ↔ another cloud's object storage**."
-    extra: "S3 ↔ another AWS storage service across accounts is also agentless. Cross-account transfers where neither side is S3 need an agent."
+    back: "An **agent is needed for storage you or another cloud manage** (on-premises NFS/SMB/HDFS, EFS/FSx ↔ other clouds). **No agent** is needed for **AWS ↔ AWS in the same account**."
+    extra: "S3 ↔ another AWS storage service across accounts is also agentless. Cross-account transfers where neither side is S3 need an agent. On the exam, moving data from another cloud used an agent. As of 2026, an Enhanced mode task between S3 and another cloud's object storage needs none, but Basic mode does (https://docs.aws.amazon.com/datasync/latest/userguide/working-with-locations.html)."
   - id: aws-089-c03
     kind: qa
     front: "A DataSync migration from on premises over Direct Connect must not send any data across the public internet. How is the agent configured?"
@@ -46,6 +46,16 @@ cards:
     kind: qa
     front: "Files uploaded through AWS Transfer Family arrive PGP-encrypted and must be decrypted, tagged and handed to a processing function. What feature does this without custom polling?"
     back: "**Transfer Family managed workflows**: steps that run after each upload, such as **copy, tag, delete, decrypt** and a **custom Lambda** step."
+  - id: aws-089-c11
+    kind: qa
+    front: "A company must move 30 TB from Azure Blob Storage to Amazon S3 on a schedule, with integrity checks. Which AWS service does it, and is an agent needed?"
+    back: "**AWS DataSync.** It has locations for **Azure Blob**, Azure Files, **Google Cloud Storage** and S3-compatible stores. An **Enhanced mode** task to or from S3 needs no agent, but **Basic mode** does."
+    extra: "Azure Files is an SMB share, so it uses the agent path. On the exam, other-cloud transfers used an agent."
+  - id: aws-089-c12
+    kind: qa
+    front: "A company must push files from its S3 bucket to a partner's own SFTP server every night. Which AWS Transfer Family feature fits?"
+    back: "An **SFTP connector**. It makes AWS the **client**: it sends files from S3 to the partner's SFTP server, or retrieves files from it."
+    extra: "A Transfer Family server is the other direction: it receives files from clients. AS2 has its own outbound **AS2 connectors**, which use local and partner profiles and certificates."
 questions:
   - id: aws-089-q01
     kind: mcq

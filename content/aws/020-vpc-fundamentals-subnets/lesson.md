@@ -14,6 +14,8 @@ sources:
   - https://docs.aws.amazon.com/vpc/latest/userguide/amazon-vpc-limits.html
   - https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Internet_Gateway.html
   - https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/dedicated-instance.html
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-tenancy-vpc.html
   - https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/
 preQuestions:
   - "You create a subnet with CIDR `10.0.0.0/28`. How many EC2 instances can you launch into it, at most, if each needs one private IP?"
@@ -50,6 +52,9 @@ flowchart TB
     end
 ```
 
+![A VPC drawn inside one Region and stretched across three Availability Zones](https://docs.aws.amazon.com/images/vpc/latest/userguide/images/vpc-diagram.png)
+*Figure: a VPC spans all Availability Zones of its Region. Source: [Amazon VPC User Guide: VPCs and subnets](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-subnet-basics.html)*
+
 ### CIDR: how address ranges are written
 
 A **CIDR block** such as `10.0.0.0/16` is a base address plus a **prefix length**. The `/16` means the first 16 bits are fixed and the remaining 16 bits are free, so the block holds 2^16 = 65,536 addresses. Each extra prefix bit halves the size: `/24` = 256 addresses, `/28` = 16.
@@ -81,6 +86,15 @@ The DNS resolver itself sits at the **base of the VPC's primary CIDR + 2** (`10.
 ### What a new VPC comes with
 
 Every VPC is created with a **main route table**, a **default network ACL**, a **default security group** and a **default DHCP option set**. A custom VPC has **no internet gateway** and no route out, so nothing can get in or out until you add one. What makes a subnet "public" is purely its route table, covered in [[aws-021-igw-routing-bastion|IGW and route tables]].
+
+### Instance tenancy: a VPC-level attribute
+
+Every VPC also carries an **instance tenancy** attribute, `default` or `dedicated`. It decides what *hardware* instances launched into the VPC run on:
+
+- **`default` tenancy (the norm):** instances run on shared hardware, so other AWS accounts may use the same physical server. You can still ask for single-tenant hardware **per instance** at launch by setting that instance's tenancy to `dedicated`.
+- **`dedicated` tenancy:** **every** instance launched into the VPC runs as a **Dedicated Instance**, on hardware dedicated to your account, with no per-instance opt-out. Dedicated Instances are billed per instance and give no host visibility or host affinity. For per-host billing, visibility of sockets and cores, and affinity you need a **Dedicated Host**, covered in [[aws-035-ec2-purchase-options-part-2|EC2 purchase options, part 2]].
+
+Three consequences to remember. You **cannot change a VPC from `default` to `dedicated`** after creation: a dedicated VPC means creating a new VPC. You *can* switch `dedicated` back to `default`, but only with the CLI or API (`modify-vpc-tenancy`, not the console), and it only affects instances launched afterwards. Finally, some instance types and some AWS services or features are not supported in a dedicated-tenancy VPC, and the EBS volumes of a Dedicated Instance still do not run on single-tenant hardware.
 
 ### The default VPC
 
@@ -144,4 +158,5 @@ A `/16` holds sixteen `/20`s. Nine are used, seven stay spare. Each `/20` has 4,
 - **Another trap:** "a subnet spans two AZs". It can't. One subnet = one AZ.
 - **Default VPC:** `172.31.0.0/16`, a `/20` per AZ, all subnets public, IGW attached.
 - **Numbers:** VPC and subnet CIDR `/16`–`/28`; 5 reserved IPs per subnet; 5 IPv4 CIDRs per VPC (up to 50); 200 subnets per VPC; 5 VPCs per Region (soft limits).
+- **"Instances must run on single-tenant hardware, for every instance in the VPC"** → a **dedicated-tenancy VPC**. Tenancy can't be raised from `default` to `dedicated` later, so the answer is a new VPC. If only some instances need it, launch those with `dedicated` tenancy in a default VPC.
 - **Overlapping CIDRs** are why a peering request fails; the fix is re-addressing, not a setting.

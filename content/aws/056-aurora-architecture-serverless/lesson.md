@@ -56,6 +56,9 @@ This answers both pre-questions:
 - **A single-instance cluster still keeps six copies in three AZs**, because the storage layer does the replication, not the instances. When the AZ fails, the data survives. However, there is no other instance to take over. Aurora recovers the primary **in the same AZ**, which typically takes **under 10 minutes**. If the whole AZ is down, you have to create an instance in another AZ yourself.
 - **A new replica copies nothing.** It attaches to the existing volume, so it can serve reads as soon as the instance is up.
 
+![Aurora writer and readers in three AZs share one six-copy volume backed up to S3](https://docs.aws.amazon.com/images/AmazonRDS/latest/AuroraUserGuide/images/aurora_architecture.png)
+*Figure: Aurora separates compute from shared storage. All instances read the same cluster volume, so the arrows between instances do not mean a data copy per reader. Source: [Amazon Aurora User Guide: Amazon Aurora DB clusters](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.html)*
+
 ### Failover and endpoints
 
 If the writer fails and replicas exist, Aurora **promotes a replica**. Service is typically restored in **under 60 seconds, often under 30**. You set the order with **promotion tiers** from **0 (highest)** to **15 (lowest)**. Within the same tier, the **largest** replica wins.

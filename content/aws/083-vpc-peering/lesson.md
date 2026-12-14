@@ -49,6 +49,9 @@ flowchart LR
    - If the peer deletes a referenced group, or the peering is deleted, the rule becomes **stale**.
 5. **DNS (optional).** By default, an instance's **public DNS hostname** resolves to its **public IP**, even when queried from the peer. Enable **DNS resolution support** on the peering so it resolves to the **private IP** and traffic stays on the peering. For **inter-Region** peering you need this even with private RFC 1918 ranges. You also can't query the peer VPC's Amazon DNS server directly.
 
+![Peering connection states from pending-acceptance to active, expired, rejected or deleted](https://docs.aws.amazon.com/images/vpc/latest/peering/images/peering-lifecycle-diagram.png)
+*Figure: a request that is not accepted in time ends in the expired state. Source: [Amazon VPC Peering Guide: Peering connection basics](https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html)*
+
 ### What peering does NOT do
 
 **1. It isn't transitive.** If A peers with B and A peers with C, **B cannot reach C through A**, whatever routes you write. A peering connection only carries traffic whose source and destination are the two VPCs it joins. B and C need their own peering.

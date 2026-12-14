@@ -11,6 +11,9 @@ sources:
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-prerequisites.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-using-eice.html
   - https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-prerequisites.html
+  - https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/TroubleshootingInstancesConnecting.html
+  - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/replacing-key-pair.html
   - https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html
   - https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html
@@ -42,10 +45,12 @@ The answers are **four connection methods**, **user data** and the **Instance Me
 - Key types are **RSA** and **ED25519**. ED25519 is **not supported on Windows**.
 - You can have up to **5,000 key pairs per Region**, and key pairs are Regional.
 - This method needs a network path, usually a public IP, plus an inbound rule for **22** (SSH) or **3389** (RDP). Revoking one person means removing their key from every instance.
+- **Lost the private key?** Nobody can recover it, but you can **replace the public key** on the instance. The documented route for an **EBS-backed** instance: stop it, detach its root volume, attach that volume to a temporary instance in the same AZ, add a new public key to `~/.ssh/authorized_keys` on it, move the volume back and start the instance. If you can still get a shell another way, such as Session Manager, just edit `authorized_keys` directly. An **instance-store root** instance can't use the volume swap, because it has no detachable root volume.
 
 **2. EC2 Instance Connect.** You call an API, authorised by **IAM**, that **pushes a temporary SSH public key** into the instance metadata. The key stays there for **60 seconds**. sshd on the instance reads it through a helper, so you need no long-lived key on disk.
 
 - The instance must be reachable. Over the internet, that means a **public IPv4 or IPv6 address**.
+- It is for **Linux** instances over SSH. For RDP to Windows, use the Instance Connect **Endpoint** below, or Session Manager.
 - For browser connections from the console, the security group must allow port 22 from the AWS-managed prefix list `com.amazonaws.<region>.ec2-instance-connect`.
 
 **3. EC2 Instance Connect Endpoint.** You create an endpoint **inside your VPC**, and it opens a **private tunnel** to instances that have **no public IP**. It supports SSH and **RDP**, and IAM controls who may open a tunnel (including an optional maximum tunnel duration). The instance's security group allows SSH or RDP **from the endpoint**. In short, this replaces a bastion host (see [[aws-021-igw-routing-bastion|bastion hosts]]).
@@ -55,7 +60,8 @@ The answers are **four connection methods**, **user data** and the **Instance Me
 - **No inbound rule at all.** You need no port 22, no bastion and no keys.
 - The instance needs an IAM role with Systems Manager permissions, typically `AmazonSSMManagedInstanceCore`.
 - In a subnet with no internet route, create **interface VPC endpoints** for those three services (see [[aws-082-vpc-endpoints|VPC endpoints]]).
-- Session activity can be logged.
+- It works on **Windows, Linux and macOS**, and on **non-EC2 managed nodes** such as on-premises servers and VMs in a hybrid setup, once they are registered with Systems Manager.
+- **Session activity can be logged**: the session output can go to an **S3 bucket** and/or a **CloudWatch Logs** log group (optionally KMS-encrypted), and the API calls are in CloudTrail. Sessions tunnelled over **port forwarding or SSH** are not logged this way, because SSH encrypts the data inside the tunnel.
 
 ```mermaid
 flowchart LR
@@ -147,6 +153,8 @@ A company runs web instances in private subnets. Admins currently reach them thr
   - "no inbound ports, no bastion, no SSH keys, audit sessions" → **Session Manager**;
   - "SSH or RDP to an instance with no public IP, without a bastion" → **EC2 Instance Connect Endpoint**;
   - "IAM-controlled, short-lived SSH access" → **EC2 Instance Connect**.
+- **"Lost the .pem file"** → AWS can't resend it. **Replace the public key** on the instance, through an existing Session Manager shell or by swapping the root volume to a helper instance. "Contact AWS support to retrieve the key" is the wrong answer.
+- **"Audit what administrators typed in their sessions"** → **Session Manager** with logging to S3 or CloudWatch Logs. SSH needs a bastion plus extra tooling for the same trail.
 - **Classic wrong answer:** opening port 22 for Session Manager. It needs **no inbound rule**, only outbound 443 (or VPC endpoints), the SSM Agent and an instance role.
 - **Classic wrong answer:** storing keys or passwords in user data. User data is readable via IMDS and isn't encrypted. Use an **instance role**.
 - **User data:**

@@ -74,6 +74,8 @@ EC2 in private subnet -> CloudWatch metric (e.g. StatusCheckFailed)
   -> CloudWatch alarm -> Route 53 health check of type CLOUDWATCH_METRIC
 ```
 
+The alarm has limits. It must be in the **same account** as the health check, and it must use a **standard-resolution** metric with the `Average`, `Minimum`, `Maximum`, `Sum` or `SampleCount` statistic. Route 53 does **not** support high-resolution metrics, extended statistics, "M out of N" alarms or alarms that use **metric math** to query several metrics. So a scenario that needs such an expression to judge a private resource's health can't be wired straight into Route 53.
+
 **On the exam**, that alarm-based chain is *the* answer for private resources. **As of November 2026**, Route 53 also offers **private endpoint health checks**. You create a **health check source** in your VPC, with three subnets in three AZs (two subnets in a Region that has only two AZs). Checkers then probe private IPs or names directly, including on-premises targets over Direct Connect or VPN. The limits are 5 sources per account and 200 checks per source. Teach yourself both, but answer exam questions with the alarm pattern.
 
 ## Mechanism 2: how Route 53 uses health
@@ -147,7 +149,7 @@ On recovery, 3 consecutive passes flip it back automatically.
 - **Stem keywords:**
   - "Active-passive", "standby Region" or "maintenance page when the site is down" → **failover routing**. The secondary is often an **S3 website** alias.
   - "Healthy only if the web tier AND the DB tier are OK" → a **calculated** health check.
-  - "Health-check an instance with only a private IP" → a **CloudWatch alarm** plus a health check on that alarm.
+  - "Health-check an instance with only a private IP" → a **CloudWatch alarm** plus a health check on that alarm. That alarm must be in the same account, standard resolution, and not multi-metric math or "M out of N".
 - **Classic wrong answers:**
   - "Simple routing drops unhealthy IPs". It has no health checks.
   - "Disable the check to stop traffic". Disabled means always healthy. Use **invert**.

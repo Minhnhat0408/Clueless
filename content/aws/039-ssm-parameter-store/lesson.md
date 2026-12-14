@@ -64,6 +64,9 @@ sequenceDiagram
     PS-->>App: Decrypted value
 ```
 
+![Advanced SecureString encryption: a data key from KMS encrypts the parameter value, and the encrypted data key is stored with it](https://docs.aws.amazon.com/images/systems-manager/latest/userguide/images/service-pstore-advanced.png)
+*Figure: Envelope encryption of an advanced SecureString. Source: [Systems Manager User Guide: How AWS KMS is used in Parameter Store](https://docs.aws.amazon.com/systems-manager/latest/userguide/secure-string-parameter-kms-encryption.html)*
+
 Parameter Store does no cryptography itself. When you create a standard SecureString, it calls KMS `Encrypt` on the value, which can be at most 4,096 bytes. Advanced SecureStrings use envelope encryption with a data key from KMS. When you read with `WithDecryption`, Parameter Store calls KMS `Decrypt` **on your behalf, as you**. So reading a SecureString needs **two permissions**:
 
 - `ssm:GetParameter` on the parameter, and

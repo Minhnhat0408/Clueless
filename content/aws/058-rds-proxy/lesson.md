@@ -47,6 +47,9 @@ Inside the proxy:
 2. **Multiplexing.** By default, the proxy **reuses a database connection after each transaction**. While client A is idle between transactions, its database connection can run client B's transaction. Thousands of client connections can therefore share a few dozen database connections. AWS calls taking a connection from the pool **borrowing**.
 3. **Protection.** You set a maximum share of the database's connections that the proxy may use. When the pool can't serve a request immediately, the proxy **queues or throttles** it. Latency rises, but the database isn't overwhelmed. Beyond the limits you configure, the proxy **rejects** connections, which AWS calls shedding load.
 
+![Many Lambda and EC2 connections enter RDS Proxy, which keeps fewer database connections](https://docs.aws.amazon.com/images/AmazonRDS/latest/UserGuide/images/Proxy-Overview.png)
+*Figure: RDS Proxy turns many client connections into fewer pooled database connections. Source: [Amazon RDS User Guide: Amazon RDS Proxy](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html)*
+
 ### Pinning: when multiplexing stops
 
 Multiplexing is only safe if a transaction doesn't depend on session state left behind by earlier statements. When a client changes that state, the proxy **pins** the client to one database connection until the session ends. Examples:

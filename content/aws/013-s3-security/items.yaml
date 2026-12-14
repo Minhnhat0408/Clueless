@@ -44,6 +44,11 @@ cards:
     front: "Why is `\"Principal\": \"*\"` with a condition `aws:PrincipalOrgID = o-xxxx` not considered public by S3 Block Public Access?"
     back: "S3 treats a policy as non-public when every grant is pinned to **fixed values** of keys such as `aws:PrincipalOrgID`, `aws:SourceVpce` or a narrow `aws:SourceIp`."
     extra: "A wildcard value (`vpc-*`) or an IPv4 range broader than /8 makes the policy public again."
+  - id: aws-013-c11
+    kind: qa
+    front: "For per-request auditing of an S3 bucket, how do S3 server access logs differ from CloudTrail data events?"
+    back: "**Server access logs** cost nothing extra to deliver (only storage), arrive within hours and also record lifecycle actions and authentication failures. **CloudTrail data events** are billed and arrive in about 5 minutes, but add log-file integrity validation and prefix-level filtering."
+    extra: "Both record object and bucket operations. AWS recommends CloudTrail for bucket-level and object-level logging. Server access logs cannot be limited to a prefix."
 questions:
   - id: aws-013-q01
     kind: mcq

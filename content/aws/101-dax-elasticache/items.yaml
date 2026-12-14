@@ -46,6 +46,16 @@ cards:
     front: "What does ElastiCache Global Datastore give you, and can apps write in the secondary Region?"
     back: "Asynchronous **cross-Region replica clusters** for low-latency reads and **DR**. Secondaries are **read-only**, and you **promote** one to primary if the primary Region fails."
     extra: "Valkey or Redis OSS, node-based clusters only."
+  - id: aws-101-c11
+    kind: qa
+    front: "An ElastiCache for Valkey replication group was created without encryption at rest, and auditors now require it. Can you switch it on for the running cluster?"
+    back: "**No.** At-rest encryption is chosen **when the cache is created**. For an existing node-based cluster you back it up, restore into a new encrypted one and delete the old one."
+    extra: "Serverless caches are always encrypted at rest and in transit. In-transit encryption is different: on Valkey 7.2+ and Redis OSS 7+ replication groups it can be enabled later, by setting the transit encryption mode to preferred and then required (https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/in-transit-encryption-enable.html)."
+  - id: aws-101-c12
+    kind: qa
+    front: "In ElastiCache for Valkey or Redis OSS, how do RBAC and the older AUTH token differ for client authentication?"
+    back: "**AUTH** is one shared token per cluster, so every authenticated client has full access. **RBAC** gives each user its own password and an **access string** limiting commands and keys."
+    extra: "Serverless caches must use RBAC. Secrets Manager can rotate RBAC passwords, and IAM authentication (short-lived tokens, TLS required) is the third option."
 questions:
   - id: aws-101-q01
     kind: mcq
@@ -123,3 +133,22 @@ questions:
       - "Explains that lazy-loaded ElastiCache entries stay stale after a database update until TTL expiry or explicit deletion"
       - "Chooses DAX for eventually consistent GetItem reads with a reason (minimal code, microsecond hits)"
     relatedCards: [aws-101-c02, aws-101-c03, aws-101-c07]
+  - id: aws-101-q05
+    kind: mcq
+    prompt: >-
+      A company caches customer session data in ElastiCache for Valkey. Auditors require encryption on the wire and on
+      disk. Each of three microservices must authenticate with its own credentials and may run only the commands
+      for its own key prefix. Which solution meets these requirements?
+    choices:
+      - "TLS and at-rest encryption on one shared AUTH token that all three services present"
+      - "TLS, at-rest encryption set at creation, and one RBAC user per service in a user group"
+      - "A private subnet with one security group rule per microservice and no cache credentials"
+      - "Memcached with TLS enabled and an IAM role for each service that limits its commands"
+    answerIndex: 1
+    explanation: >-
+      RBAC users each have their own credentials and an access string that limits commands and keys, and TLS plus
+      at-rest encryption cover the wire and disk requirements. A shared AUTH token gives every authenticated client
+      full access, so the per-service command limits are impossible. Security groups filter network paths but
+      authenticate nobody and cannot restrict commands. Memcached has no RBAC, and IAM roles cannot limit Memcached
+      commands.
+    relatedCards: [aws-101-c11, aws-101-c12]

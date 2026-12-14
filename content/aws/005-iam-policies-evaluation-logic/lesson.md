@@ -92,6 +92,9 @@ The diagram is simplified: in the same account, a resource-based policy that nam
 
 In short: **grants add up, caps cut down, an explicit Deny always wins.**
 
+![Full IAM evaluation flowchart for a cross-account request: explicit deny checks, SCP and RCP, identity and resource policies, boundaries and session policies](https://docs.aws.amazon.com/IAM/latest/UserGuide/images/PolicyEvaluationCrossAccount.png)
+*Figure: AWS's full evaluation flow for a cross-account request, with the identity side in Account A and the resource side in Account B. Source: [IAM User Guide: Cross-account policy evaluation logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html)*
+
 Two exceptions to the same-account union are worth knowing: a **role trust policy** and a **KMS key policy** must explicitly allow the principal; an identity policy alone is not enough.
 
 ## Consequences and trade-offs

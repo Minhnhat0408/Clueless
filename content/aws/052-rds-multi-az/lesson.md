@@ -40,6 +40,9 @@ flowchart LR
     p -.->|"on failure, DNS record flips<br/>typically 60-120 s"| s
 ```
 
+![Primary instance replicating synchronously to a standby in another AZ that clients cannot read](https://docs.aws.amazon.com/images/AmazonRDS/latest/UserGuide/images/con-multi-AZ.png)
+*Figure: Multi-AZ DB instance: synchronous replication to a standby that clients cannot read. Source: [Amazon RDS User Guide: Multi-AZ DB instance deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html)*
+
 1. RDS keeps a **standby** in a different AZ of the same Region. For Db2, MariaDB, MySQL, Oracle and PostgreSQL it uses Amazon's own failover technology. SQL Server uses Database Mirroring or Always On Availability Groups.
 2. Replication is **synchronous at the block level**. A write is acknowledged only once it is stored on **both** the primary and the standby, so a committed transaction is never lost in a failover. The cost is **higher write and commit latency** than Single-AZ, because every commit waits for a cross-AZ round trip.
 3. The standby is **not readable**. You can't connect to it at all. AWS states plainly that this "isn't a scaling solution for read-only scenarios".
@@ -99,6 +102,9 @@ flowchart TB
   - **PostgreSQL:** the reader with the lowest lag must catch up.
 - **Hardware:** only instance classes with **local NVMe SSD** ("d" types such as `db.m6gd`, `db.r6gd`).
 - **Not Aurora.** A Multi-AZ DB cluster is three RDS instances, each with its own storage and engine replication. An Aurora cluster shares one distributed storage volume ([[aws-056-aurora-architecture-serverless|Aurora architecture]]).
+
+![Multi-AZ DB cluster with a writer and two readers in three AZs, readable by clients](https://docs.aws.amazon.com/images/AmazonRDS/latest/UserGuide/images/multi-az-db-cluster.png)
+*Figure: Multi-AZ DB cluster: one writer and two readable standbys across three AZs. Source: [Amazon RDS User Guide: Multi-AZ DB cluster deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html)*
 
 ## Comparison
 

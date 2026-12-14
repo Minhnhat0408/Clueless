@@ -23,6 +23,8 @@ sources:
   - https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html
   - https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html
   - https://aws.amazon.com/step-functions/pricing/
+  - https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html
+  - https://docs.aws.amazon.com/step-functions/latest/dg/state-map-inline.html
 preQuestions:
   - "When any EC2 instance in your account stops, three teams each want their own function to react, and more teams may join later. Would you write one workflow that calls all three functions, or something else? Why?"
   - "An order process must charge a card, then wait up to three days for a manager's approval, then create a shipment. Can one Lambda function run this from start to finish? What would you use?"
@@ -62,6 +64,9 @@ flowchart LR
   - **partner buses** receive events from SaaS providers.
 - A **rule** belongs to **one bus**. It matches events with an **event pattern** (any field, such as `"state": ["stopped"]`) and sends each match to **up to 5 targets**: Lambda, SQS, SNS, Step Functions, ECS tasks, Kinesis, another bus, an HTTP API destination and more. That limit isn't adjustable. For more consumers, add rules or fan out through [[aws-070-sns|SNS]].
 
+![An EventBridge event bus compares each event against rules and sends matching events to the specified targets](https://docs.aws.amazon.com/eventbridge/latest/userguide/images/bus-overview_eventbridge_conceptual.svg)
+*Figure: an event bus matches events against rules and routes them to targets. Source: [Amazon EventBridge guide: Event buses](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus.html)*
+
 Producers don't know the consumers. The first pre-question is a choreography problem: three rules (or one rule per team) on the default bus. New teams add their own rules and nothing else changes. A workflow that calls all three would have to be edited for every new team.
 
 ### Delivery, replay and scale
@@ -81,6 +86,11 @@ Producers don't know the consumers. The first pre-question is a choreography pro
 - **Task**: call Lambda, an AWS API (DynamoDB, SNS, ECS, Glue…) or an HTTP endpoint;
 - **Choice**: branch on input; **Parallel**: run branches at once and wait for all; **Map**: run the same steps for each item;
 - **Wait**: pause for a time or until a timestamp; **Pass**, **Succeed**, **Fail**.
+
+**Map** has two modes. **Inline** (the default) loops over a **JSON array** passed in from an earlier step, adds every iteration to the parent's history and runs at most **40** iterations at once. **Distributed** reads a huge dataset straight from **Amazon S3** (a large JSON or CSV file, or a bucket listing of objects) and runs each item as its own **child workflow execution** with a separate history, up to **10,000** in parallel by default. The stem keyword is **"process every object in a large S3 dataset in parallel"**, and Distributed Map needs a **Standard** parent workflow (Express can't use it), although the child executions themselves can be Standard or Express.
+
+![Distributed Map state: a parent workflow fans S3 dataset items out to many parallel child workflow executions](https://docs.aws.amazon.com/step-functions/latest/dg/images/autobahn-concept.png)
+*Figure: large-scale parallel processing with a Distributed Map state. Source: [AWS Step Functions guide: Map state in Distributed mode](https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html)*
 
 The service stores the execution's **state between steps**, so the functions can stay small and stateless. Error handling is declarative: **Retry** (with backoff) and **Catch** (route to a fallback state) on Task, Parallel and Map states. Without them, an error fails the whole execution.
 
@@ -144,6 +154,7 @@ Illustrative run: the email function sends a link containing the token. When the
 - **"Millions of short executions, cost-sensitive"** → **Express**. Classic wrong answer: Express for anything over **5 minutes** or needing callbacks.
 - **"Run every night at 2 a.m., serverless"** → **EventBridge Scheduler**.
 - **"Reprocess past events after a bug fix"** → **archive and replay**.
+- **"Process each object or row of a huge S3 dataset in parallel with Step Functions"** → **Distributed Map** (parent must be Standard, up to 10,000 child executions). Inline Map is capped at 40 concurrent iterations.
 - Trap: **5 targets per rule**, and a rule watches **one** bus.
 - Trap: payloads over **256 KiB** between states fail. Pass S3 pointers.
 - Numbers: Standard **1 year**, Express **5 minutes**, history **25,000 events**, retries **24 h / 185**.

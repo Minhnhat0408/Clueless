@@ -18,6 +18,8 @@ sources:
   - https://docs.aws.amazon.com/AmazonECR/latest/userguide/replication.html
   - https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache.html
   - https://docs.aws.amazon.com/AmazonECR/latest/userguide/security-iam-awsmanpol.html
+  - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/private-auth.html
+  - https://docs.aws.amazon.com/AmazonECR/latest/userguide/migrate-from-third-party.html
   - https://aws.amazon.com/ecr/pricing/
 preQuestions:
   - "Fargate tasks in a private subnet with no NAT gateway must pull from ECR. You create interface endpoints for ecr.api and ecr.dkr. Does the pull work?"
@@ -101,6 +103,21 @@ AWS states that Fargate tasks on platform version 1.4.0 or later *require both* 
 
 **Pull through cache** caches images from an upstream registry (ECR Public, Docker Hub, GitHub Container Registry and others) in your private registry. On each pull, ECR rechecks the upstream if it has not validated the image within the last **24 hours**. Upstreams that need authentication, such as Docker Hub, need the credentials in a **Secrets Manager** secret. The first pull of a cached image through PrivateLink still needs a NAT path to the internet.
 
+A common reason to set it up is **Docker Hub's pull rate limits**. Docker sets those limits (check Docker's current policy), and the ECR docs warn that high pull frequency raises the risk of hitting them. With a cache rule, only the first pull and pulls that arrive after the 24-hour recheck window go to Docker Hub, and every task start after that is served from your own registry in the same Region.
+
+**Pulling a private image that is not in ECR.** An ECS task can also pull straight from a private registry outside AWS, such as Docker Hub, Quay.io or your own. You store the registry login in a **Secrets Manager** secret and name it in the container definition (this works on Fargate and EC2 capacity):
+
+```json
+"containerDefinitions": [{
+  "image": "registry.example.com/team/web:1.4.2",
+  "repositoryCredentials": {
+    "credentialsParameter": "arn:aws:secretsmanager:us-east-1:111122223333:secret:hub-login-AbCdEf"
+  }
+}]
+```
+
+The **task execution role** reads the secret, so it needs `secretsmanager:GetSecretValue` (plus `kms:Decrypt` if a customer managed key encrypts it). Do not mix this up with pull through cache: there, ECR itself reads the upstream credentials from a secret whose name must start with `ecr-pullthroughcache/`, in the same account and Region as the rule.
+
 ## Costs in one paragraph
 
 You pay for storage, and for data transferred out. Pulls by ECS, EKS, Lambda or EC2 in the **same Region** carry no transfer charge. Pulls from another Region are charged at internet data-transfer rates, which is one reason to replicate images to each Region you run in. SSE-S3 encryption is free. With SSE-KMS you pay the KMS request charges.
@@ -124,4 +141,5 @@ A payments service runs on Fargate in private subnets of a VPC with no internet 
 - **"A deployed tag must never be overwritten"** → **tag immutability**.
 - **"Another account must pull our images"** → a **repository policy** that allows that account, plus IAM permissions on their side.
 - **"Encrypt images with a customer managed key"** → choose SSE-KMS **when creating** the repository. It cannot be changed later, and the key must be in the same Region.
+- **"ECS task must pull a private Docker Hub image"** → store the credentials in **Secrets Manager** and reference them with **`repositoryCredentials`** in the container definition, with `secretsmanager:GetSecretValue` on the **task execution role**. Never bake credentials into the image or the task definition's plain environment variables.
 - Numbers: auth token **12 hours**. Pull through cache rechecks upstream after **24 hours**.

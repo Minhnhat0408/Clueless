@@ -9,6 +9,8 @@ sources:
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/capacity-launch-type-comparison.html
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-tasks-services.html
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-storage.html
+  - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/using_data_volumes.html
+  - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ebs-volumes.html
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-capacity-providers.html
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/cluster-auto-scaling.html
   - https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ManagedInstances.html
@@ -36,6 +38,9 @@ ECS offers four kinds of capacity:
 - **Fargate**: serverless. You ask for vCPU and memory per task, and there are no hosts to see.
 - **ECS Managed Instances**: EC2 instances in your account that AWS provisions, patches and scales.
 - **ECS Anywhere**: your own on-premises servers or VMs, registered as *external instances*.
+
+![ECS layers: provisioning tools, the ECS scheduler, and EC2, Fargate or on-premises capacity](https://docs.aws.amazon.com/images/AmazonECS/latest/developerguide/images/ecs-layers.png)
+*Figure: the ECS scheduler (controller) is separate from the capacity it places tasks on. The figure predates ECS Managed Instances, which also sits in the capacity layer. Source: [Amazon ECS Developer Guide: What is Amazon ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html)*
 
 ## The mechanism: capacity providers
 
@@ -65,6 +70,8 @@ On the exam, moving an existing service between EC2 and Fargate meant creating a
 **Sizing.** Task-level CPU and memory are required and come in fixed combinations, from 0.25 vCPU with 512 MiB up. On the exam, the largest task is **16 vCPU / 120 GB**. As of 2026 (June 2026), Fargate also offers **32 vCPU** with 60, 120 or 244 GB on Linux.
 
 **Billing.** You pay for the vCPU, memory and OS/architecture you *request*, per second with a **1-minute minimum** (5 minutes for Windows). The clock starts when the image pull starts. Each task gets **20 GiB** of ephemeral storage free, expandable to **200 GiB** for a fee.
+
+**Storage beyond the 20 GiB.** A Fargate task can also have an **EBS volume** attached, configured when the service or task is deployed. But for a task managed by a **service**, that volume is **not preserved**: it is always deleted when the task terminates, and only a standalone task can keep its volume. State that must survive task replacement belongs on a shared file system such as [[aws-060-efs|EFS]], which Fargate also supports.
 
 **Isolation.** Each Fargate task has its own isolation boundary and does not share its kernel, CPU, memory or ENI with another task. It always uses the `awsvpc` network mode.
 
@@ -159,4 +166,5 @@ If Spot capacity disappears, the 6 Spot tasks get SIGTERM and two minutes. The 4
 - **"Spot task must finish its work"** → handle **SIGTERM**, set `stopTimeout` up to **120 s**. The warning is **2 minutes**.
 - **"ECS on EC2: tasks stuck in PENDING when the service scales out"** → **cluster auto scaling** (ASG capacity provider with managed scaling).
 - **"ECS tasks on on-premises servers behind a load balancer"** → not ECS Anywhere, which has no ELB support.
+- **"Fargate tasks in a service need data that survives replacement"** → **EFS**. An EBS volume attached to a service's task is deleted when the task terminates.
 - Numbers: Fargate ephemeral storage **20 GiB default, 200 GiB max**. Billing **per second, 1-minute minimum**.

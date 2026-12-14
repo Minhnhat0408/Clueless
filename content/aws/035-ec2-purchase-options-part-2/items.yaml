@@ -46,7 +46,16 @@ cards:
     front: "An older SAA practice question offers Spot blocks (Spot for a fixed 1–6 hours) for a 3-hour job. Why is it the wrong pick today?"
     back: "**Spot blocks are discontinued.** They closed to new customers on 1 July 2021, and existing users lost them after 31 December 2022."
     extra: "As of 2026, AWS also calls the RequestSpotFleet and RequestSpotInstances APIs legacy. Use an ASG with a mixed instances policy, or EC2 Fleet."
-
+  - id: aws-035-c11
+    kind: qa
+    front: "On EC2 Spot, what is the difference between a one-time and a persistent Spot request when the instance is interrupted?"
+    back: "A **one-time** request is **not resubmitted**, so the instance can only terminate. A **persistent** request is **resubmitted** to replenish the instance, which allows **stop** or **hibernate**."
+    extra: "One-time is the default request type. A persistent request stays active until cancelled or its expiry date passes."
+  - id: aws-035-c12
+    kind: qa
+    front: "On EC2 Spot, you terminate an instance launched by a persistent Spot request but the workload comes back. Why, and what is the correct order to shut it down for good?"
+    back: "Terminating the instance moves the persistent request back to **open**, so EC2 launches a **new** Spot Instance. **Cancel the request first**, then terminate the instance."
+    extra: "Cancelling an active request does not terminate its running instance, so you terminate it yourself. Cancelling a disabled request with a stopped instance terminates that instance automatically."
 questions:
   - id: aws-035-q01
     kind: mcq

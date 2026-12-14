@@ -45,6 +45,11 @@ cards:
     front: "When would you choose an Elastic Fabric Adapter over plain ENA enhanced networking?"
     back: "For **tightly coupled HPC (MPI) or distributed ML training (NCCL)**: EFA adds **OS-bypass**, so those libraries skip the kernel TCP/IP stack for lower, steadier latency."
     extra: "EFA traffic can't cross AZs or VPCs and isn't routable; pair it with a cluster placement group. ENA (up to 100 Gbps) is standard on all Nitro instances."
+  - id: aws-032-c11
+    kind: qa
+    front: "On EC2, what does an EBS-optimized instance give you, and do you normally have to turn it on?"
+    back: "**Dedicated bandwidth for EBS I/O**, so storage traffic doesn't compete with network traffic. Current instance types are **EBS-optimized by default**, so there is nothing to enable."
+    extra: "A few older types offer it as an opt-in with an extra hourly fee. The effective limit is the smaller of the instance type's EBS limit and the attached volumes' combined performance."
 questions:
   - id: aws-032-q01
     kind: mcq

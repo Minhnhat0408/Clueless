@@ -46,6 +46,12 @@ cards:
     kind: qa
     front: "Why can't an Amazon AppFlow 'run on event' trigger be used with every SaaS source?"
     back: "It needs the source to **emit change events** (Salesforce does, for example). For a source without change events, use **on demand** or **on schedule**."
+  - id: aws-075-c11
+    kind: qa
+    front: "Analysts query an S3 data lake through Athena, and a table has a column of personal data that only HR may see. Which AWS service enforces column-level access across engines?"
+    back: "**AWS Lake Formation**: it grants `SELECT` on tables, columns, rows or cells over the Glue Data Catalog and S3, and vends temporary credentials to the query engine."
+    extra: "A request must pass both IAM and Lake Formation permissions. Bucket policies can't filter columns inside a file. Lake Formation also supports LF-Tags and cross-account sharing."
+
 questions:
   - id: aws-075-q01
     kind: mcq
