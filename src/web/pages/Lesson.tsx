@@ -17,7 +17,7 @@ type Load = { state: "loading" } | { state: "ok"; detail: TopicDetail } | { stat
 
 /**
  * Answer-first lesson (FR3): type an answer to every pre-question → "Submit & read" unlocks the lesson body,
- * with the answers kept above it for comparison → "Complete" introduces the topic's cards into FSRS.
+ * with the answers kept above it for comparison → "Mark as done" introduces the topic's cards into FSRS.
  */
 export function Lesson() {
   const { id = "" } = useParams();
@@ -251,7 +251,7 @@ function Reading({ detail }: { detail: TopicDetail }) {
         {completed ? (
           <div role="status" className="btn-done min-h-12 w-full">
             <CheckIcon width={18} height={18} />
-            Completed
+            Done
           </div>
         ) : (
           <CompleteButton topicId={detail.topic.id} />
@@ -285,7 +285,7 @@ function CompleteButton({ topicId }: { topicId: string }) {
       onClick={() => void complete()}
       className="btn-primary min-h-12 w-full"
     >
-      {pending ? "Saving…" : "Complete"}
+      {pending ? "Saving…" : "Mark as done"}
     </button>
   );
 }

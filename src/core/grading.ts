@@ -42,7 +42,7 @@ export function buildGradingPrompt(
     userAnswer,
     "",
     "## Instructions",
-    "Briefly list what is wrong and what is missing compared with the rubric. No praise, and no points beyond the rubric.",
+    "Briefly list what is wrong and what is missing compared with the rubric. Don't praise, and don't add ideas that aren't in the rubric.",
     "The last line of your reply MUST be exactly in this format (a single line):",
     SCORE_FORMAT_LINE,
   ].join("\n");

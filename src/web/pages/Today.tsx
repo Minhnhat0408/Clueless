@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { studyDay } from "../../core/day";
-import type { PauseReason, TodayPlan } from "../../core/types";
+import { BUSY_REVIEW_CAP, type PauseReason, type TodayPlan } from "../../core/types";
 import { prefersReducedMotion } from "../ambient";
 import { api } from "../api";
 import { CheckIcon, ChevronIcon, Frog } from "../components/icons";
@@ -15,7 +15,7 @@ const SECONDS_PER_CARD = 20;
 const PAUSE_REASON: Record<PauseReason, string> = {
   backlog: "too many cards due, review some first",
   pending: "many new cards still waiting",
-  busy: "busy today",
+  busy: "busy mode",
 };
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -80,7 +80,7 @@ function buildSteps(plan: TodayPlan): Step[] {
 
   steps.push({
     key: "reviews",
-    label: "Due cards",
+    label: "Review",
     to: reviewCount > 0 ? "/review" : undefined,
     title: reviewCount > 0 ? `${reviewCount} ${reviewCount === 1 ? "card" : "cards"}` : deferred > 0 ? "Today's limit reached" : "No cards left to review",
     sub:
@@ -221,7 +221,7 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
             <div className="slab mb-4 px-4 py-3 text-sm">
               <p className="font-semibold">Busy mode is on</p>
               <p className="mt-0.5 text-muted">
-                Today: up to 10 reviews, no test, no new lesson. Your streak still counts.
+                Up to {BUSY_REVIEW_CAP} reviews today, no test, no new lesson. Your streak still counts.
               </p>
             </div>
           )}
@@ -543,7 +543,7 @@ function BusyButton({ reload }: { reload: () => Promise<void> }) {
   }
   return (
     <div className="slab px-4 py-4">
-      <p className="text-sm">Today you'll review up to 10 cards, with no test and no new lesson. You can't undo this today.</p>
+      <p className="text-sm">Busy mode: up to {BUSY_REVIEW_CAP} reviews today, no test and no new lesson. You can't undo it until tomorrow.</p>
       <div className="mt-3 flex gap-2">
         <button type="button" disabled={pending} onClick={() => void setBusy()} className="btn-primary flex-1">
           {pending ? "Saving…" : "Turn on busy mode"}

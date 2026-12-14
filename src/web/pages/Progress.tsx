@@ -107,7 +107,7 @@ function ProgressBody({ data }: { data: ProgressData }) {
                         <span className="tabular-nums">
                           {d.total} / {d.total + d.planned}
                         </span>{" "}
-                        roadmap topics written
+                        lessons written
                       </>
                     )}
                   </span>
@@ -134,7 +134,7 @@ function ProgressBody({ data }: { data: ProgressData }) {
 
       <Section
         title="Mastery"
-        subtitle="Accuracy over the last 5 tests of each topic. Tap a stone to open the lesson."
+        subtitle="Accuracy over the last 5 tests of each lesson. Tap a stone to open the lesson."
       >
         <MasteryGrid summary={summary} topics={data.mastery} />
       </Section>
@@ -360,7 +360,7 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
     return ordered;
   }, [summary, topics]);
 
-  if (groups.length === 0) return <p className="text-sm text-muted">No topics yet.</p>;
+  if (groups.length === 0) return <p className="text-sm text-muted">No lessons yet.</p>;
 
 
   return (

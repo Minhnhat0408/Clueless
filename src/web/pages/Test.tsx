@@ -266,7 +266,7 @@ function NextButton({ last, onClick }: { last: boolean; onClick: () => void }) {
 }
 
 const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
-const SCORE_HINT: Record<Score, string> = { 0: "Wrong", 1: "A little", 2: "Gaps", 3: "Complete" };
+const SCORE_HINT: Record<Score, string> = { 0: "Wrong", 1: "Partly", 2: "Mostly", 3: "Complete" };
 
 function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | null; onChoose: (original: number) => void }) {
   const { q, busy, result, onChoose } = props;
