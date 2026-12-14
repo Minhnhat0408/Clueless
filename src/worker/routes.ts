@@ -12,7 +12,7 @@ import { flagCard, getReviewQueue, submitReview } from "./services/review";
 import { deletePushSubscription, isAllowedPushEndpoint, savePushSubscription } from "./services/push";
 import { getDomainSettings, getSettings, updateDomainSettings, updateSettings } from "./services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
-import { getToday, setBusy } from "./services/today";
+import { clearBusy, getToday, setBusy } from "./services/today";
 import { getWeather } from "./services/weather";
 
 /** Authenticated API, mounted at /api. Guarded here (exactly once) so every route below requires Access. */
@@ -108,6 +108,11 @@ api.get("/today", async (c) => c.json(await getToday(c.env.DB, c.var.userId, new
 
 api.post("/today/busy", async (c) => {
   await setBusy(c.env.DB, c.var.userId, new Date());
+  return c.json({ ok: true });
+});
+
+api.delete("/today/busy", async (c) => {
+  await clearBusy(c.env.DB, c.var.userId, new Date());
   return c.json({ ok: true });
 });
 

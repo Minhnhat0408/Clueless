@@ -217,14 +217,7 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
               ))}
             </div>
           )}
-          {plan.busy && (
-            <div className="slab mb-4 px-4 py-3 text-sm">
-              <p className="font-semibold">Busy mode is on</p>
-              <p className="mt-0.5 text-muted">
-                Up to {BUSY_REVIEW_CAP} reviews today, no test, no new lesson. Your streak still counts.
-              </p>
-            </div>
-          )}
+          {plan.busy && <BusyBanner reload={reload} />}
         </>
       }
       footer={!plan.busy && <BusyButton reload={reload} />}
@@ -514,6 +507,35 @@ function StoneRow({ step, n, ref }: { step: Step; n: number; ref: (el: HTMLEleme
   );
 }
 
+function BusyBanner({ reload }: { reload: () => Promise<void> }) {
+  const [pending, setPending] = useState(false);
+
+  async function turnOff() {
+    setPending(true);
+    try {
+      await api("/api/today/busy", { method: "DELETE" });
+      toast.success("Busy mode off");
+      await reload();
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="slab mb-4 px-4 py-3 text-sm">
+      <p className="font-semibold">Busy mode is on</p>
+      <p className="mt-0.5 text-muted">
+        Up to {BUSY_REVIEW_CAP} reviews today, no test, no new lesson. Your streak still counts.
+      </p>
+      <button type="button" disabled={pending} onClick={() => void turnOff()} className="btn-quiet mt-2 px-4">
+        {pending ? "Saving…" : "Turn off busy mode"}
+      </button>
+    </div>
+  );
+}
+
 function BusyButton({ reload }: { reload: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
@@ -543,7 +565,7 @@ function BusyButton({ reload }: { reload: () => Promise<void> }) {
   }
   return (
     <div className="slab px-4 py-4">
-      <p className="text-sm">Busy mode: up to {BUSY_REVIEW_CAP} reviews today, no test and no new lesson. You can't undo it until tomorrow.</p>
+      <p className="text-sm">Busy mode: up to {BUSY_REVIEW_CAP} reviews today, no test and no new lesson. You can turn it off again today.</p>
       <div className="mt-3 flex gap-2">
         <button type="button" disabled={pending} onClick={() => void setBusy()} className="btn-primary flex-1">
           {pending ? "Saving…" : "Turn on busy mode"}

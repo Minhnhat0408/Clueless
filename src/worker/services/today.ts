@@ -103,6 +103,14 @@ export async function setBusy(db: D1Database, userId: number, now: Date): Promis
     .onConflictDoUpdate({ target: [dayFlags.userId, dayFlags.studyDay], set: { busy: 1 } });
 }
 
+/** DELETE /api/today/busy: turns busy mode off again for today's study day. Idempotent; no row is a no-op. */
+export async function clearBusy(db: D1Database, userId: number, now: Date): Promise<void> {
+  await drizzle(db)
+    .update(dayFlags)
+    .set({ busy: 0 })
+    .where(and(eq(dayFlags.userId, userId), eq(dayFlags.studyDay, studyDay(now))));
+}
+
 /** Due now, not suspended (leech), card and its topic not retired, domain not disabled (same rule as the review queue). Unexecuted. */
 export function dueCountQuery(orm: Db, userId: number, now: Date) {
   return orm
