@@ -324,6 +324,6 @@ function useGlossPopover(html: string) {
  * unwrapped to their text and images dropped (no nested interactive content, no stray loads).
  */
 export function InlineMarkdown({ source, className = "", lang }: { source: string; className?: string; lang?: string }) {
-  const html = useMemo(() => sanitize(inlineMarkdownToHtml(source), ["a", "img"]), [source]);
+  const html = useMemo(() => sanitize(inlineMarkdownToHtml(source), ["a", "img", "button"]), [source]);
   return <span lang={lang} className={`inline-md ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }

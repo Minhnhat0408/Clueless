@@ -5,7 +5,7 @@ import { api, ApiError } from "../api";
 import { BackLink } from "../components/BackLink";
 import { Backlinks } from "../components/Backlinks";
 import { GlossList } from "../components/GlossList";
-import { InlineMarkdown, Markdown } from "../components/Markdown";
+import { Markdown } from "../components/Markdown";
 import { PlannedSummary } from "../components/PlannedSummary";
 import { StatusChip } from "../components/StatusChip";
 import { notifyError } from "../errors";
@@ -132,9 +132,7 @@ function LessonBody({ detail }: { detail: LibraryTopicDetail }) {
                   <GlossList sources={[c.front, c.back]} className="mt-2" />
                 </div>
                 {c.extra && (
-                  <p className="mt-2 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">
-                    <InlineMarkdown source={c.extra} />
-                  </p>
+                  <Markdown source={c.extra} render={markdownToHtml} className="card-face-small mt-2 text-xs! leading-relaxed!" />
                 )}
               </li>
             ))}

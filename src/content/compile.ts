@@ -20,7 +20,7 @@ import {
   type Question,
   type Topic,
 } from "./schema";
-import { findMalformedGlosses } from "../core/gloss";
+import { findGlossesInLinkLabels, findMalformedGlosses, hasGlossMarkup } from "../core/gloss";
 import { extractWikilinks } from "../core/wikilinks";
 
 export { ContentError } from "./schema";
@@ -65,12 +65,22 @@ function lineAt(text: string, index: number): number {
 
 const GLOSS_HINT = "expected {surface|reading|meaning} or {surface||meaning}, no nesting";
 
-/** Malformed gloss markup in the lesson body → error at its line in lesson.md (`raw` = the whole file). */
+const LINK_GLOSS = "glosses are not allowed in link labels (a link cannot hold a tappable term)";
+
+/** Malformed gloss markup, or a gloss in a link label, in the lesson body → error at its line in lesson.md (`raw` = the whole file). */
 function checkLessonGlosses(file: string, raw: string, body: string): void {
+  const at = (index: number) => lineAt(raw, raw.length - body.length + index);
   const bad = findMalformedGlosses(body)[0];
-  if (!bad) return;
-  const line = lineAt(raw, raw.length - body.length + bad.index);
-  throw new ContentError(file, `malformed gloss "${bad.snippet}" (${GLOSS_HINT})`, line);
+  if (bad) throw new ContentError(file, `malformed gloss "${bad.snippet}" (${GLOSS_HINT})`, at(bad.index));
+  const link = findGlossesInLinkLabels(body)[0];
+  if (link) throw new ContentError(file, `${LINK_GLOSS}: "${link.snippet}"`, at(link.index));
+}
+
+/** Titles and names render as plain text everywhere: no gloss markup at all, well-formed or not. */
+function checkNoGlosses(file: string, raw: string, value: string | undefined, where: string): void {
+  if (value === undefined || !hasGlossMarkup(value)) return;
+  const at = raw.indexOf(value);
+  throw new ContentError(file, `${where}: glosses are not allowed in titles`, at < 0 ? undefined : lineAt(raw, at));
 }
 
 /**
@@ -87,10 +97,13 @@ function checkYamlGlosses(file: string, raw: string, value: unknown, where: stri
   walk(value);
   for (const text of strings) {
     const bad = findMalformedGlosses(text)[0];
-    if (!bad) continue;
-    let at = raw.indexOf(bad.snippet);
+    const link = bad ? undefined : findGlossesInLinkLabels(text)[0];
+    if (!bad && !link) continue;
+    const snippet = bad ? bad.snippet : link!.snippet;
+    let at = raw.indexOf(snippet);
     if (at < 0 && anchor) at = anchor.exec(raw)?.index ?? -1;
-    throw new ContentError(file, `${where}: malformed gloss "${bad.snippet}" (${GLOSS_HINT})`, at < 0 ? undefined : lineAt(raw, at));
+    const msg = bad ? `malformed gloss "${snippet}" (${GLOSS_HINT})` : `${LINK_GLOSS}: "${snippet}"`;
+    throw new ContentError(file, `${where}: ${msg}`, at < 0 ? undefined : lineAt(raw, at));
   }
 }
 
@@ -117,7 +130,10 @@ async function subdirs(dir: string): Promise<string[]> {
 
 export async function loadContent(rootDir: string): Promise<ContentBundle> {
   const domainsPath = join(rootDir, "domains.yaml");
-  const df = check(domainsPath, DomainsFile, parseYamlText(domainsPath, await readText(domainsPath)));
+  const domainsRaw = await readText(domainsPath);
+  const df = check(domainsPath, DomainsFile, parseYamlText(domainsPath, domainsRaw));
+  for (const t of df.tracks) checkNoGlosses(domainsPath, domainsRaw, t.name, `track "${t.id}" name`);
+  for (const d of df.domains) checkNoGlosses(domainsPath, domainsRaw, d.name, `domain "${d.id}" name`);
 
   // Ids are one namespace per bundle (topics, cards, questions, plus tracks/domains among themselves).
   const seen = new Map<string, string>();
@@ -161,6 +177,8 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       if (fm.domain !== domainDir) {
         throw new ContentError(lessonPath, `topic domain "${fm.domain}" does not match its folder "${domainDir}"`);
       }
+      checkNoGlosses(lessonPath, lessonRaw, fm.title, "title");
+      checkNoGlosses(lessonPath, lessonRaw, fm.section, "section");
       if (fm.planned) {
         // Planned: frontmatter only. Turning it into a lesson = drop `planned`, write the body, add items.yaml.
         if (body.trim() !== "") throw new ContentError(lessonPath, "planned topic must not have a lesson body");

@@ -53,18 +53,26 @@ function maskGlosses(markdown: string): { masked: string; glosses: Gloss[] } {
   return { masked, glosses };
 }
 
-/** Placeholders in text become buttons; one that landed inside a tag (e.g. image alt text) becomes the surface. */
+/**
+ * Placeholders in text become buttons. One that landed inside a tag (e.g. image alt text) or inside a link (a
+ * button cannot nest in `<a>`; the validator rejects this in content) becomes the surface.
+ */
 function fillGlosses(html: string, glosses: Gloss[]): string {
   if (glosses.length === 0) return html;
+  let inLink = 0;
   return html
     .split(/(<[^>]*>)/)
-    .map((part, i) =>
-      part.replace(GLOSS_PLACEHOLDER, (m, n: string) => {
+    .map((part, i) => {
+      if (i % 2 === 1) {
+        if (/^<a[\s>]/i.test(part)) inLink++;
+        else if (/^<\/a\s*>/i.test(part)) inLink = Math.max(0, inLink - 1);
+      }
+      return part.replace(GLOSS_PLACEHOLDER, (m, n: string) => {
         const g = glosses[Number(n)];
         if (!g) return m;
-        return i % 2 === 1 ? escapeHtml(g.surface) : glossButtonHtml(g);
-      }),
-    )
+        return i % 2 === 1 || inLink > 0 ? escapeHtml(g.surface) : glossButtonHtml(g);
+      });
+    })
     .join("");
 }
 

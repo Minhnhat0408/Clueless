@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMalformedGlosses, parseGlosses, stripGlosses } from "../../src/core/gloss";
+import { findGlossesInLinkLabels, findMalformedGlosses, hasGlossMarkup, parseGlosses, stripGlosses } from "../../src/core/gloss";
 
 describe("parseGlosses", () => {
   it("parses {surface|reading|meaning} in order", () => {
@@ -62,5 +62,28 @@ describe("findMalformedGlosses", () => {
     expect(findMalformedGlosses("{|b|c}").length).toBe(1);
     expect(findMalformedGlosses("{a|b|}").length).toBe(1);
     expect(findMalformedGlosses("{a|{b|c|d}|e}").length).toBeGreaterThan(0);
+  });
+});
+
+describe("gloss guards", () => {
+  it("flags doubled braces around a gloss, but not clozes", () => {
+    expect(findMalformedGlosses("{{語|ご|từ}}").map((b) => b.snippet)).toEqual(["{{語|ご|từ}}"]);
+    expect(findMalformedGlosses("x {{a|b}} y").map((b) => b.snippet)).toEqual(["{{a|b}}"]);
+    expect(findMalformedGlosses("{{c1::a|b}} {{c2::{語|ご|từ}}}")).toEqual([]);
+    expect(findMalformedGlosses("`{{a|b}}`")).toEqual([]);
+  });
+
+  it("hasGlossMarkup: well-formed or malformed", () => {
+    expect(hasGlossMarkup("{語|ご|từ}")).toBe(true);
+    expect(hasGlossMarkup("{a|b}")).toBe(true);
+    expect(hasGlossMarkup("VPC basics {x: 1}")).toBe(false);
+  });
+
+  it("finds glosses inside wikilink labels and markdown link text, not elsewhere", () => {
+    expect(findGlossesInLinkLabels("see [[a|{語|ご|từ}]] and [x {b||c}](https://e.com)").map((l) => l.snippet)).toEqual([
+      "{語|ご|từ}",
+      "x {b||c}",
+    ]);
+    expect(findGlossesInLinkLabels("{語|ご|từ} [[a|plain]] [ok](/x) `[{a|b|c}](/y)`")).toEqual([]);
   });
 });

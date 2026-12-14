@@ -155,4 +155,11 @@ describe("glosses in rendered markdown", () => {
     expect(vocab).toContain('<td lang="ja">VPC</td><td lang="ja"></td><td lang="vi">mạng riêng ảo</td>');
     expect(lessonToHtml("plain")).not.toContain("gloss-vocab");
   });
+
+  it("a gloss inside a link renders as its surface (no button nested in <a>)", async () => {
+    const { markdownToHtml } = await import("../../src/web/lesson");
+    const html = markdownToHtml("[{語|ご|từ} docs](https://example.com) then {語|ご|từ}");
+    expect(html).toContain('<a href="https://example.com">語 docs</a>');
+    expect(html.match(/<button/g)!.length).toBe(1);
+  });
 });

@@ -295,6 +295,40 @@ describe("loadContent", () => {
     await expectContentError(root2, join("be", "01-a", "items.yaml"), /items\.yaml:\d+: question "a-q1": malformed gloss "\{y\|z"/);
   });
 
+  it("rejects any gloss markup in a lesson title or section, with file:line", async () => {
+    const root = await tree({ "be/01-a/lesson.md": lesson("a").replace('title: "Bài a"', 'title: "{冗長化|じょうちょうか|dự phòng}"') });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /lesson\.md:4: title: glosses are not allowed in titles/);
+    const root2 = await tree({ "be/01-a/lesson.md": lesson("a").replace('title: "Bài a"', 'title: "{a|b}"') });
+    await expectContentError(root2, join("be", "01-a", "lesson.md"), /title: glosses are not allowed in titles/);
+    const root3 = await tree({ "be/01-a/lesson.md": lesson("a").replace("order: 1", 'order: 1\nsection: "{語||từ}"') });
+    await expectContentError(root3, join("be", "01-a", "lesson.md"), /section: glosses are not allowed in titles/);
+  });
+
+  it("rejects gloss markup in a track or domain name", async () => {
+    const root = await tree({ "domains.yaml": DOMAINS_YAML.replace("name: Backend", 'name: "{裏側||backend}"') });
+    await expectContentError(root, "domains.yaml", /domains\.yaml:5: domain "be" name: glosses are not allowed in titles/);
+    const root2 = await tree({ "domains.yaml": DOMAINS_YAML.replace('name: "Kỹ thuật"', 'name: "{技術|ぎじゅつ|kỹ thuật}"') });
+    await expectContentError(root2, "domains.yaml", /track "tech" name: glosses are not allowed in titles/);
+  });
+
+  it("rejects a gloss inside a wikilink label or markdown link text", async () => {
+    const root = await tree({ "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "ok\n\nxem [[b|{語|ご|từ}]]") });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /lesson\.md:15: glosses are not allowed in link labels/);
+    const root2 = await tree({
+      "be/02-b/items.yaml": `cards:\n  - id: k\n    kind: qa\n    front: "[{語|ご|từ}](https://example.com)"\n    back: x\nquestions: []\n`,
+    });
+    await expectContentError(root2, join("be", "02-b", "items.yaml"), /items\.yaml:4: card "k": glosses are not allowed in link labels/);
+  });
+
+  it("rejects a doubled-brace gloss ({{…|…}}) but not a cloze", async () => {
+    const root = await tree({ "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "x {{語|ご|từ}} y") });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /lesson\.md:13: malformed gloss "\{\{語\|ご\|từ\}\}"/);
+    const root2 = await tree({ "be/02-b/items.yaml": `cards:\n  - { id: k, kind: qa, front: "{{a|b}}", back: x }\n` });
+    await expectContentError(root2, join("be", "02-b", "items.yaml"), /items\.yaml:2: card "k": malformed gloss "\{\{a\|b\}\}"/);
+    const ok = await tree({ "be/02-b/items.yaml": `cards:\n  - { id: k, kind: cloze, front: "{{c1::a || b}}", back: x }\n` });
+    await expect(loadContent(ok)).resolves.toBeTruthy();
+  });
+
   it("rejects a wikilink to a topic that does not exist", async () => {
     const root = await tree({
       "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[ghost|bài ma]]."),

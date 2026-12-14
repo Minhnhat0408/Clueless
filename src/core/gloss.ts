@@ -15,6 +15,10 @@ const GLOSS = /\{([^{}|\n]+)\|([^{}|\n]*)\|([^{}|\n]+)\}/g;
 const CODE = /(```[\s\S]*?```|`[^`\n]*`)/;
 /** After well-formed glosses are blanked out: a `{` (not part of `{{`) with a `|` before the end of the brace or line. */
 const MALFORMED = /(?<!\{)\{[^{}\n]*\|[^{}\n]*\}?/g;
+/** A doubled-brace mistake (`{{word|reading|meaning}}`, `{{a|b}}`): `{{` then a `|` before `}}`, unless it is a cloze. */
+const DOUBLED = /\{\{(?!c\d+::)[^}\n]*\|[^\n]*?\}\}/g;
+/** Link labels: `[[id|label]]` wikilinks and markdown `[text](…)` / `![alt](…)`. */
+const LINK_LABEL = /\[\[[^\]\n|]+\|([^\]\n]+)\]\]|\[((?:[^\[\]\n]|\[[^\]\n]*\])*)\]\(/g;
 
 function toGloss(surface: string, reading: string, meaning: string): Gloss | null {
   const s = surface.trim();
@@ -71,6 +75,31 @@ export function findMalformedGlosses(text: string): { index: number; snippet: st
       );
       for (const m of blanked.matchAll(MALFORMED)) {
         out.push({ index: offset + m.index, snippet: part.slice(m.index, m.index + m[0].length) });
+      }
+      for (const m of part.matchAll(DOUBLED)) out.push({ index: offset + m.index, snippet: m[0] });
+    }
+    offset += part.length;
+  });
+  return out.sort((a, b) => a.index - b.index);
+}
+
+/** Any gloss markup at all, well-formed or not (for plain-text fields such as titles, which never render glosses). */
+export function hasGlossMarkup(text: string): boolean {
+  return parseGlosses(text).length > 0 || findMalformedGlosses(text).length > 0;
+}
+
+/**
+ * Glosses inside link labels outside code (a gloss button inside a link would be nested interactive content):
+ * `index` is the offset of the link in `text`, `snippet` the label.
+ */
+export function findGlossesInLinkLabels(text: string): { index: number; snippet: string }[] {
+  const out: { index: number; snippet: string }[] = [];
+  let offset = 0;
+  text.split(CODE).forEach((part, i) => {
+    if (i % 2 === 0) {
+      for (const m of part.matchAll(LINK_LABEL)) {
+        const label = m[1] ?? m[2] ?? "";
+        if (hasGlossMarkup(label)) out.push({ index: offset + m.index, snippet: label });
       }
     }
     offset += part.length;
