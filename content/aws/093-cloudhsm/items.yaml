@@ -1,0 +1,94 @@
+cards:
+  - id: aws-093-c01
+    kind: qa
+    front: "When you add an HSM to an AWS CloudHSM cluster, what appears in your subnet, and where does the HSM itself run?"
+    back: "An **elastic network interface (ENI)** appears in your subnet. The **HSM runs in a separate VPC owned by AWS CloudHSM**, in the same AZ as its ENI."
+    extra: "Client software on your instances talks to the HSMs only through these ENIs, over an end-to-end encrypted channel."
+  - id: aws-093-c02
+    kind: qa
+    front: "In AWS CloudHSM, an IAM policy denies a developer all `cloudhsm:*` actions, but the developer has a crypto user's password. Can they still sign data with keys on the HSM?"
+    back: "**Yes.** IAM controls only the **CloudHSM API** (clusters, HSMs, backups). Crypto operations are authenticated with **HSM user credentials**, which IAM does not govern."
+    extra: "HSM users are created inside the HSM with CloudHSM CLI, and they are distinct from IAM users."
+  - id: aws-093-c03
+    kind: qa
+    front: "A company loses the credentials of every user on its AWS CloudHSM cluster. Can AWS recover the keys?"
+    back: "**No.** AWS has **no access to your keys or HSM credentials**, so it has no way to recover them."
+    extra: "This is the price of exclusive customer control, and the main contrast with KMS."
+  - id: aws-093-c04
+    kind: qa
+    front: "A company wants Amazon S3 and EBS encryption to use key material held in its own CloudHSM cluster. Which feature connects them?"
+    back: "A **KMS custom key store** backed by CloudHSM (an *AWS CloudHSM key store*). AWS services call **KMS**, and KMS runs the operations on your HSMs."
+    extra: "AWS services never call CloudHSM directly. KMS logs in to the cluster as a dedicated crypto user named kmsuser."
+  - id: aws-093-c05
+    kind: cloze
+    front: "To back a KMS custom key store, a CloudHSM cluster must have at least {{c1::two active HSMs in different Availability Zones}}."
+    back: "**Two active HSMs in different AZs.** Each cluster can back only one CloudHSM key store."
+  - id: aws-093-c06
+    kind: qa
+    front: "A team wants an asymmetric RSA signing key in KMS whose material lives in its CloudHSM key store. Is that possible?"
+    back: "**No.** A CloudHSM key store supports only **symmetric encryption KMS keys** (AES-256 generated in the cluster). Asymmetric and HMAC KMS keys aren't supported there."
+    extra: "For asymmetric keys in your own HSMs, the application can use CloudHSM directly through PKCS#11, JCE or CNG."
+  - id: aws-093-c07
+    kind: qa
+    front: "You disconnect a KMS CloudHSM key store from its cluster. What happens to S3 objects encrypted under KMS keys in that key store?"
+    back: "They **can't be decrypted** until you reconnect, because KMS cannot use those keys while the key store is disconnected."
+  - id: aws-093-c08
+    kind: qa
+    front: "How many HSMs does AWS recommend in a production CloudHSM cluster, and where?"
+    back: "**At least two HSMs in two different AZs**, and at least three for mission-critical workloads. A single HSM is a single point of failure."
+    extra: "The cluster keeps keys and users in sync, and the client spreads requests across HSMs and routes around a failed one."
+  - id: aws-093-c09
+    kind: qa
+    front: "Why is \"FIPS 140-2 Level 3\" in a question stem no longer, on its own, a solid technical reason to choose CloudHSM over KMS?"
+    back: "The KMS docs now say KMS keys are protected by **FIPS 140-3 Security Level 3** validated HSMs. The durable reasons for CloudHSM are **single tenancy**, **exclusive customer key control** and **standard APIs** (PKCS#11, JCE, CNG)."
+    extra: "On the exam, still read \"FIPS 140-2 Level 3\" as a hint toward CloudHSM, because older material rated KMS lower."
+  - id: aws-093-c10
+    kind: qa
+    front: "A CloudHSM cluster was created in FIPS mode, and a team now needs an algorithm that isn't FIPS-approved. Can they switch the cluster to non-FIPS mode?"
+    back: "**No.** A cluster's mode **can't be changed after creation**. They need a new cluster in non-FIPS mode (hsm2m.medium only)."
+    extra: "Backups from a FIPS cluster can be restored only to FIPS clusters, and the same applies to non-FIPS clusters."
+
+questions:
+  - id: aws-093-q01
+    kind: mcq
+    prompt: "A healthcare company must encrypt S3 objects and EBS volumes. Compliance rules say the key material must live in single-tenant HSMs under the company's exclusive control. The team wants to keep using native S3 and EBS encryption with the LEAST operational overhead. Which solution meets these requirements?"
+    choices:
+      - "KMS customer managed keys with imported key material, generated on premises"
+      - "A CloudHSM cluster in two AZs, with each app encrypting data before writing it"
+      - "A KMS custom key store backed by a CloudHSM cluster in two AZs"
+      - "KMS customer managed keys, with a key policy limited to the security team"
+    answerIndex: 2
+    explanation: "A CloudHSM key store keeps the key material in the company's own single-tenant HSMs, while S3 and EBS keep using normal SSE-KMS and EBS encryption through KMS. Imported key material still lives inside multi-tenant KMS once imported. Encrypting in each application works with CloudHSM alone but throws away native S3 and EBS encryption and adds the most work. A restrictive key policy controls access but doesn't change where the key material lives or who operates the HSMs."
+    relatedCards: [aws-093-c04, aws-093-c05]
+  - id: aws-093-q02
+    kind: mcq
+    prompt: "A company runs a certificate-signing application that uses the PKCS#11 interface against an on-premises HSM. It is moving the application to EC2 and wants the FEWEST code changes while keeping keys in dedicated hardware. Which service should it use?"
+    choices:
+      - "AWS KMS asymmetric keys, called with the KMS Sign API"
+      - "AWS CloudHSM, with the PKCS#11 library on the instances"
+      - "AWS Secrets Manager, storing the private key as a secret"
+      - "AWS Private CA, issuing the certificates from a managed CA"
+    answerIndex: 1
+    explanation: "CloudHSM provides single-tenant HSMs and supports PKCS#11, JCE and CNG/KSP, so the application keeps its crypto interface and its keys stay in dedicated hardware. KMS uses its own API, so every PKCS#11 call would need rewriting, and it is multi-tenant. Secrets Manager would store the raw private key as data, with no HSM protection at use time. Private CA replaces the whole signing workflow instead of migrating it."
+    relatedCards: [aws-093-c09]
+  - id: aws-093-q03
+    kind: mcq
+    prompt: "A production CloudHSM cluster in eu-west-1 has one HSM, in eu-west-1a. An audit finds that an AZ outage would stop all signing until the HSM was recreated. Which change makes the cluster MOST highly available with the least effort?"
+    choices:
+      - "Add a second HSM to the existing cluster, placing it in eu-west-1b"
+      - "Enable the cluster's Multi-AZ option, which creates a standby HSM"
+      - "Rely on the daily cluster backup and restore it into eu-west-1b"
+      - "Create a second cluster in another Region and copy keys by hand"
+    answerIndex: 0
+    explanation: "HSMs in one cluster are kept in sync automatically, and the client spreads requests across them, so a second HSM in another AZ removes the single point of failure. CloudHSM has no Multi-AZ switch: you get HA only by adding HSMs in different AZs yourself. Restoring a backup means downtime while a new HSM is created. A second cluster with manual key copies adds work and risk without automatic failover."
+    relatedCards: [aws-093-c08]
+  - id: aws-093-q04
+    kind: free
+    prompt: "A colleague says: \"CloudHSM is just KMS with a better FIPS rating, so we should always use KMS.\" Explain what really differs between the two, and when CloudHSM is still the right answer."
+    modelAnswer: "KMS is a multi-tenant managed service: AWS runs the HSMs and the service, and access to keys is decided by key policies and IAM. CloudHSM gives you single-tenant HSMs reached through ENIs in your VPC, and only HSM users that you create can use the keys. IAM controls just the CloudHSM API, and AWS cannot see or recover your keys or credentials. The FIPS argument is weak today, because the KMS docs say KMS keys are protected by FIPS 140-3 Level 3 validated HSMs. CloudHSM is still right when a rule demands dedicated hardware under exclusive customer control, or when applications use PKCS#11, JCE or CNG. The cost is that you run users, keys and high availability yourself, with at least two HSMs in different AZs, and AWS services can use those keys only through a KMS custom key store."
+    rubric:
+      - "Contrasts tenancy and control: KMS multi-tenant with key policies and IAM, CloudHSM single-tenant with HSM users only and no AWS access"
+      - "Notes that the FIPS argument is weak because KMS HSMs are now FIPS 140-3 Level 3 validated"
+      - "Gives a valid CloudHSM case: exclusive-control or dedicated-hardware requirement, or PKCS#11/JCE/CNG applications"
+      - "Mentions a cost or limit of CloudHSM: customer-managed HA with multiple AZs, or AWS services reach it only via a KMS custom key store"
+    relatedCards: [aws-093-c02, aws-093-c04, aws-093-c09]

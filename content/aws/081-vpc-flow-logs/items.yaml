@@ -1,0 +1,91 @@
+cards:
+  - id: aws-081-c01
+    kind: qa
+    front: "A VPC flow log shows ACCEPT for an inbound request and REJECT for the reply. Which control blocked the reply, and why that one?"
+    back: "The **network ACL**. Security groups are **stateful** and always let the reply to an allowed request out, while NACLs are **stateless**, so the reply needs its own outbound rule."
+    extra: "If the security group had blocked the request, you would see a single REJECT record for the inbound packet, because it never reached the instance."
+  - id: aws-081-c02
+    kind: qa
+    front: "A security team must inspect the contents of packets leaving an EC2 instance for malware signatures. Why don't VPC Flow Logs work, and what does?"
+    back: "Flow logs hold only **metadata** (IPs, ports, bytes, ACCEPT/REJECT), never payloads. **Traffic Mirroring** copies the actual packets from the ENI to an inspection appliance."
+    extra: "Mirror targets: an ENI (instance), an NLB, or a GWLB with a UDP listener. Filters and packet truncation limit what is copied."
+  - id: aws-081-c03
+    kind: qa
+    front: "You need to add the `vpc-id` and `tcp-flags` fields to an existing VPC flow log. How?"
+    back: "**Delete it and create a new one.** A flow log's configuration, including its record format and IAM role, **can't be changed** after creation."
+    extra: "Deleting a flow log doesn't delete records already delivered to the destination."
+  - id: aws-081-c04
+    kind: cloze
+    front: "VPC Flow Logs aggregate packets into records over a maximum aggregation interval of {{c1::10 minutes}} by default, or 1 minute if you choose it."
+    back: "**10 minutes** by default. On **Nitro-based** instances the interval is always 1 minute or less, whatever you set."
+    extra: "Delivery then adds roughly 5 minutes to CloudWatch Logs or 10 minutes to S3 (best effort), so flow logs are never real-time."
+  - id: aws-081-c05
+    kind: qa
+    front: "An instance makes thousands of DNS queries to the Amazon-provided DNS server, but none appear in the VPC flow log. Why?"
+    back: "Flow logs **don't record traffic to the Amazon DNS server** (Route 53 Resolver). Traffic to your **own** DNS server would be logged."
+    extra: "Also not logged: instance metadata (169.254.169.254), Amazon Time Sync (169.254.169.123), DHCP, ARP and Windows license activation. Use Route 53 Resolver query logging to record DNS lookups."
+  - id: aws-081-c06
+    kind: qa
+    front: "In a NAT gateway's flow log, `srcaddr` shows the gateway's own private IP. Which field shows the private instance that really sent the packet?"
+    back: "**`pkt-srcaddr`** (and `pkt-dstaddr` for the destination), available in a **custom format**; it records the original packet-level address rather than the ENI's primary IP."
+  - id: aws-081-c07
+    kind: qa
+    front: "VPC flow logs are published to S3 and queried with Athena. Which delivery option makes the queries much faster and cheaper?"
+    back: "**Parquet** format: queries run **10 to 100 times faster** than on plain text, and storage is about **20% smaller** than gzip text. **Hive-compatible prefixes** help Athena partition the data."
+  - id: aws-081-c08
+    kind: qa
+    front: "You need the traffic of an RDS instance's network interface in a flow log. RDS gives you no OS access. Is that possible?"
+    back: "**Yes.** A flow log on the **VPC or subnet** covers every ENI in it, including those created by RDS, ELB, ElastiCache, NAT gateways and transit gateways; you can also target that ENI directly."
+  - id: aws-081-c09
+    kind: qa
+    front: "A team hesitates to enable VPC Flow Logs on a busy production VPC because of performance. Is the worry justified?"
+    back: "**No.** Flow log data is collected **outside the path of network traffic**, so it doesn't affect throughput or latency. The cost is in log ingestion and storage (**vended logs** pricing)."
+  - id: aws-081-c10
+    kind: qa
+    front: "Your VPC is peered with a VPC in a partner's AWS account. Can you create a flow log on the partner's VPC from your account?"
+    back: "**No.** You can't enable flow logs for a peered VPC **unless it is in your own account**; the partner must create the flow log, or you log your own side of the traffic."
+
+questions:
+  - id: aws-081-q01
+    kind: mcq
+    prompt: "Clients can't reach an HTTPS service on an EC2 instance. The subnet's network ACL allows inbound TCP 443 and outbound TCP 1024-65535. The VPC flow log for the instance's ENI shows a single REJECT record for each inbound TCP 443 attempt and no records of replies. Which change fixes the problem?"
+    choices:
+      - "Add a network ACL inbound rule allowing TCP 1024-65535 from 0.0.0.0/0"
+      - "Add a security group outbound rule allowing TCP 1024-65535 to 0.0.0.0/0"
+      - "Add a security group inbound rule allowing TCP 443 from the clients"
+      - "Add a route for 0.0.0.0/0 to the internet gateway in the subnet's route table"
+    answerIndex: 2
+    explanation: "A **single REJECT on the inbound request** means the packet never reached the instance, and the NACL already allows inbound 443, so the **security group** is blocking it. A **NACL inbound ephemeral rule** matters for replies coming back to a client, not for requests arriving at a server. A **security group outbound rule** is useless here: security groups are stateful, and the request never got in. A **missing route** isn't the issue: the request reached the ENI, and a REJECT action records a security group or network ACL decision."
+    relatedCards: [aws-081-c01]
+  - id: aws-081-q02
+    kind: mcq
+    prompt: "A company must keep VPC flow logs for every VPC for one year. Analysts run a few ad hoc SQL queries per month during investigations. Which solution is the MOST cost-effective?"
+    choices:
+      - "Publish to CloudWatch Logs with one-year retention and query with Logs Insights"
+      - "Publish to Amazon S3 in Parquet with Hive-compatible prefixes and query with Athena"
+      - "Publish to Kinesis Data Firehose and index every record in OpenSearch"
+      - "Publish to CloudWatch Logs and copy each record to DynamoDB through a Lambda subscription"
+    answerIndex: 1
+    explanation: "**S3** is the cheapest place to keep a year of logs, and **Athena** charges only for the data each query scans; **Parquet** cuts both the scan and the storage. **CloudWatch Logs** storage for a year of high-volume records costs far more than the same data in S3. An **OpenSearch** cluster runs and bills around the clock for a few queries a month. **DynamoDB via Lambda** adds per-record compute and write costs and isn't built for SQL analysis."
+    relatedCards: [aws-081-c07]
+  - id: aws-081-q03
+    kind: mcq
+    prompt: "A security team wants to run an intrusion detection system that looks for exploit payloads in traffic reaching a fleet of EC2 web servers. The solution must not change the application or the request path. Which solution meets these requirements?"
+    choices:
+      - "Enable VPC Flow Logs with a custom format including tcp-flags, sent to Firehose"
+      - "Enable CloudTrail data events for the instances and analyze them with Athena"
+      - "Set up VPC Traffic Mirroring from the servers' ENIs to an NLB in front of IDS instances"
+      - "Put a Gateway Load Balancer inline and route all traffic through IDS appliances"
+    answerIndex: 2
+    explanation: "**Traffic Mirroring** copies the actual packets out of band to monitoring appliances, so the IDS sees payloads while the request path is untouched. **Flow logs**, even with extra fields, contain only metadata, never payloads. **CloudTrail** records AWS API calls, not network packets. An inline **Gateway Load Balancer** would inspect traffic but puts the appliances in the request path, which the requirement rules out."
+    relatedCards: [aws-081-c02]
+  - id: aws-081-q04
+    kind: free
+    prompt: "A connection to an EC2 instance fails, and you have VPC Flow Logs with traffic type ALL. Explain how the ACCEPT and REJECT records let you tell whether a security group or a network ACL is the problem, and give one reason why the flow log might show nothing useful at all."
+    modelAnswer: "Security groups are stateful, so if an inbound request is allowed, its reply is allowed out automatically; network ACLs are stateless, so the reply must also match an outbound rule. If you see an ACCEPT record for the inbound request and a REJECT record for the outbound reply, the security group can't be the cause, so the network ACL is missing an outbound rule, typically for ephemeral ports. If you see a single REJECT for the inbound request, either the security group or the inbound NACL blocked it before it reached the instance, and you check both. The log might show nothing useful because records are aggregated for up to 10 minutes (1 minute on Nitro) and delivered minutes later, or because the traffic is of a type that is never logged, such as queries to the Amazon DNS server or instance metadata."
+    rubric:
+      - "Explains SG stateful vs NACL stateless in terms of the reply traffic"
+      - "Identifies ACCEPT request + REJECT reply as the NACL outbound/ephemeral-port problem"
+      - "Identifies a single inbound REJECT as SG or inbound NACL blocking"
+      - "Gives a valid reason for missing data: aggregation/delivery delay, or traffic types that are not logged"
+    relatedCards: [aws-081-c01, aws-081-c04, aws-081-c05]

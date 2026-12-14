@@ -1,0 +1,93 @@
+cards:
+  - id: aws-084-c01
+    kind: qa
+    front: "In AWS Transit Gateway, what does associating an attachment with a route table decide, and how many tables can one attachment be associated with?"
+    back: "It decides **which TGW route table is used to look up packets arriving from that attachment**, and each attachment is associated with **exactly one** route table."
+  - id: aws-084-c02
+    kind: qa
+    front: "Dev and prod VPCs share a transit gateway. How does route propagation let you keep dev from reaching prod while both reach shared services?"
+    back: "Propagation installs an attachment's routes into **chosen** TGW route tables. Propagate **shared** into the dev and prod tables, but never propagate **prod into the dev table** (or dev into prod), so dev's lookups find no route to prod."
+    extra: "An attachment can propagate into many tables but is associated with only one. Blackhole routes can also drop specific ranges explicitly."
+  - id: aws-084-c03
+    kind: qa
+    front: "Two transit gateways in different Regions are peered, but routes from one never show up in the other. Why?"
+    back: "**TGW peering attachments support static routes only**: nothing propagates across them, so you add static routes that point at the peering attachment."
+    extra: "Inter-Region TGW peering is encrypted on the AWS backbone. Use unique ASNs per TGW; only one peering per TGW pair."
+  - id: aws-084-c04
+    kind: qa
+    front: "A VPC is attached to a transit gateway with subnets in AZ-a and AZ-b only. Can instances in an AZ-c subnet use the transit gateway?"
+    back: "**No.** A VPC attachment needs **one subnet per AZ** you enable; resources in an AZ with no attachment subnet can't reach the transit gateway."
+    extra: "Best practice: a separate small subnet (e.g. /28) per AZ for the attachment ENIs, in several AZs."
+  - id: aws-084-c05
+    kind: qa
+    front: "Traffic between VPCs flows through stateful firewalls in an inspection VPC behind a transit gateway, and return packets are randomly dropped. What fixes it, and why?"
+    back: "Enable **appliance mode** on the inspection VPC's attachment. Without it, the TGW keeps traffic in its **originating AZ**, so request and reply can cross **different** firewalls; appliance mode pins both directions of a flow to one AZ."
+  - id: aws-084-c06
+    kind: qa
+    front: "On an AWS transit gateway, which setting spreads traffic across equal-cost VPN tunnels, and what does the gateway do with equal routes when it is off?"
+    back: "The transit gateway option **VPN ECMP support**. With it **disabled**, the gateway uses internal metrics to pick **one preferred path** among equal prefixes instead of spreading traffic."
+    extra: "The VPN connections must use dynamic (BGP) routing: static VPNs don't support ECMP. A standard tunnel carries up to 1.25 Gbps. TGW peering and VPC attachments don't support ECMP, but Direct Connect gateway attachments do when prefix, prefix length and AS_PATH match exactly."
+  - id: aws-084-c07
+    kind: cloze
+    front: "An AWS transit gateway supports an MTU of {{c1::8,500}} bytes between VPCs, lower than the 9,001 bytes of in-Region VPC peering."
+    back: "**8,500 bytes.** When migrating from peering to a TGW, update both VPCs together so asymmetric jumbo packets aren't dropped."
+  - id: aws-084-c08
+    kind: qa
+    front: "Two VPCs both use 10.0.0.0/24 and must talk through a transit gateway. What is the exam-era answer, and what does AWS offer as of 2026?"
+    back: "Exam era: a TGW **can't route overlapping CIDRs**, so use **PrivateLink** (or re-address). As of 2026: **TGW 1:1 NAT** (October 2026) maps a CIDR to another of the same size on the attachment, statically and statelessly."
+    extra: "1:1 NAT is IPv4 only, translates in both directions with no port translation, and can't be enabled on an attachment that uses appliance mode."
+  - id: aws-084-c09
+    kind: qa
+    front: "Can a security group in one VPC reference a security group in another VPC when both are attached to the same transit gateway?"
+    back: "**Yes, since September 2024**, in **inbound** rules only, if referencing is enabled on both the TGW and the VPC attachments. Older exam questions treat this as **peering-only**."
+    extra: "Not supported across TGW peering or for PrivateLink endpoints."
+  - id: aws-084-c10
+    kind: qa
+    front: "Thirty VPCs each run their own NAT gateways. How can a transit gateway reduce that, and what does each spoke VPC's route table point at?"
+    back: "**Centralised egress**: each spoke routes `0.0.0.0/0` to the **transit gateway**, which forwards it to an **egress VPC** whose NAT gateways serve every spoke."
+    extra: "Trade-off: TGW attachment-hours and per-GB processing replace the per-VPC NAT gateway hours."
+
+questions:
+  - id: aws-084-q01
+    kind: mcq
+    prompt: "A company attaches 40 VPCs to one transit gateway: development, production and shared services. Development VPCs must not reach production VPCs, and both must reach shared services and on premises. Which solution has the LEAST operational overhead?"
+    choices:
+      - "Add network ACL deny rules for the production CIDRs in every development subnet"
+      - "Use separate TGW route tables for dev and prod, each learning only shared and on-prem routes"
+      - "Create a second transit gateway for production and peer it with the first one"
+      - "Add security group deny rules for the production CIDRs to every development instance"
+    answerIndex: 1
+    explanation: "Separate **TGW route tables** with controlled **association and propagation** isolate dev from prod centrally, and new VPCs only need the right association. **NACL deny rules** in every dev subnet work but must be maintained in dozens of places. A **second TGW** with peering adds cost and static routing without solving segmentation by itself. **Security groups have no deny rules**, so that option can't work."
+    relatedCards: [aws-084-c01, aws-084-c02]
+  - id: aws-084-q02
+    kind: mcq
+    prompt: "A company has 60 VPCs in 12 accounts in one Region. All VPCs must reach each other and an on-premises data centre over an existing AWS Direct Connect connection. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "A full mesh of VPC peering connections plus a private VIF from Direct Connect to each VPC"
+      - "A transit VPC of EC2 router instances with VPN tunnels to every VPC and the data centre"
+      - "A transit gateway shared with AWS RAM, plus a Direct Connect gateway on a transit VIF"
+      - "VPC peering from each VPC to a hub VPC that holds the Direct Connect virtual gateway"
+    answerIndex: 2
+    explanation: "A **transit gateway** gives one attachment per VPC with transitive routing, **AWS RAM** lets the 12 accounts attach their own VPCs, and a **Direct Connect gateway** on a **transit VIF** brings on premises into the same hub. A **full peering mesh** needs 1,770 connections and exceeds per-VPC peering quotas, and per-VPC VIFs multiply the work. A **transit VPC** of EC2 routers is self-managed and a bottleneck. **Hub-VPC peering** fails because peering is non-transitive and has no edge-to-edge routing to the hub's Direct Connect."
+    relatedCards: [aws-084-c01, aws-084-c04]
+  - id: aws-084-q03
+    kind: mcq
+    prompt: "A company has a transit gateway in us-east-1 with 20 VPCs and a second one in eu-west-1 with 15 VPCs. All 35 VPCs must reach each other privately and encrypted, without crossing the public internet. Which solution has the LEAST operational overhead?"
+    choices:
+      - "Peer the two transit gateways and enable route propagation on the peering attachment"
+      - "Create inter-Region VPC peering connections between every pair of VPCs across the two Regions"
+      - "Connect the two transit gateways with Site-to-Site VPNs over the internet using BGP"
+      - "Peer the two transit gateways and add static routes pointing at the peering attachment"
+    answerIndex: 3
+    explanation: "A **transit gateway peering attachment** carries inter-Region traffic encrypted over the AWS backbone, and each VPC still has just one attachment. Peering attachments support **static routes only**, so you add a route in each gateway's route table that targets the peering attachment. **Route propagation** isn't supported on peering attachments, so the first option never learns the remote CIDRs. An **inter-Region VPC peering** mesh between 20 and 15 VPCs needs up to 300 connections plus route updates in every VPC. **VPNs over the internet** need customer gateway devices to manage and don't meet the no-public-internet requirement."
+    relatedCards: [aws-084-c03]
+  - id: aws-084-q04
+    kind: free
+    prompt: "Traffic between spoke VPCs is routed through a transit gateway to stateful firewall instances in an inspection VPC that spans two AZs. Some connections fail because return packets are dropped. Explain why this happens and how appliance mode fixes it."
+    modelAnswer: "Without appliance mode, a transit gateway keeps traffic in the Availability Zone where it originated. A request from an instance in AZ-a therefore enters the inspection VPC through the AZ-a attachment and passes the AZ-a firewall, but the reply from a server in AZ-b enters through the AZ-b attachment and reaches the AZ-b firewall. That firewall is stateful and has never seen the connection, so it drops the reply as unknown traffic. Enabling appliance mode on the inspection VPC's attachment makes the transit gateway choose one network interface, using a flow hash, for the whole life of the flow, so both directions cross the same firewall in the same AZ. (Appliance mode can't be enabled together with TGW 1:1 NAT on the same attachment.)"
+    rubric:
+      - "States that without appliance mode the TGW keeps traffic in its originating AZ"
+      - "Explains that request and reply can therefore cross different firewall instances in different AZs"
+      - "Explains that a stateful firewall drops a reply for a connection it has no state for"
+      - "States that appliance mode pins both directions of a flow to the same AZ / interface"
+    relatedCards: [aws-084-c05]

@@ -1,0 +1,92 @@
+cards:
+  - id: aws-094-c01
+    kind: qa
+    front: "The AWS Config recorder uses daily recording. A security group changes three times in one afternoon. What does Config's history show for that day?"
+    back: "**One configuration item** with the security group's **latest state**. The intermediate states are never recorded."
+    extra: "Daily recording writes at most one CI per 24 hours, and only if the state differs from the previous CI. Use continuous recording for security forensics."
+  - id: aws-094-c02
+    kind: qa
+    front: "For a changed security group, which question does AWS Config answer and which one does AWS CloudTrail answer?"
+    back: "**Config**: what the configuration looked like **before and after**. **CloudTrail**: **who** made the API call, when and from where."
+  - id: aws-094-c03
+    kind: qa
+    front: "AWS Config is enabled only in us-east-1. Someone opens a security group to the world in eu-west-1. Does Config record or flag it?"
+    back: "**No.** Config is **Regional**. The recorder records resources only in the Region where it runs, so each Region needs its own recorder and rules."
+    extra: "Organizations usually roll Config out to every account and Region with StackSets or Control Tower."
+  - id: aws-094-c04
+    kind: qa
+    front: "A CloudFormation pipeline uses AWS Config rules in proactive mode. A template defines an unencrypted EBS volume. Does proactive evaluation stop the deployment?"
+    back: "**No.** Proactive evaluation only **reports** whether the resource definition would be COMPLIANT or NON_COMPLIANT. It **neither blocks nor remediates**."
+    extra: "The pipeline itself must act on the result, for example by failing the stage."
+  - id: aws-094-c05
+    kind: qa
+    front: "What does AWS Config actually run when it remediates a NON_COMPLIANT resource?"
+    back: "An **AWS Systems Manager Automation document**, either AWS-managed or your own, started manually or automatically."
+    extra: "Automatic remediation can retry, for example 5 retries in 300 seconds. For notifications or tickets, route Config events through EventBridge."
+  - id: aws-094-c06
+    kind: qa
+    front: "A security team set up an AWS Config aggregator over the whole organization. Can it use the aggregator to push a new rule into every account?"
+    back: "**No.** An aggregator is a **read-only** view of configuration and compliance data. Use an **organization conformance pack** (or StackSets) to deploy rules."
+    extra: "Aggregators cost nothing extra."
+  - id: aws-094-c07
+    kind: qa
+    front: "What is an AWS Config conformance pack, and how is it written?"
+    back: "A bundle of **Config rules plus remediation actions**, written as a **YAML template** and deployed as one unit to an account or **across an organization**."
+    extra: "AWS also offers managed conformance packs and sample templates. Limits: 130 rules per pack, 50 packs per account."
+  - id: aws-094-c08
+    kind: cloze
+    front: "AWS Config keeps configuration items for a retention period between 30 days and 7 years. If you don't choose one, it keeps them for {{c1::7 years}}."
+    back: "**7 years** (2,557 days). Custom periods range from 30 to 2,557 days."
+  - id: aws-094-c09
+    kind: qa
+    front: "Before changing a security group, how can AWS Config show you what the change could affect?"
+    back: "Config records **relationships** between resources, so the security group's configuration item shows which instances, ENIs and other resources are associated with it."
+  - id: aws-094-c10
+    kind: qa
+    front: "A team wants a custom AWS Config rule but doesn't want to write or maintain a Lambda function. What option does Config offer?"
+    back: "A **custom policy rule** written in **Guard**, a policy-as-code language, instead of a custom Lambda rule."
+
+questions:
+  - id: aws-094-q01
+    kind: mcq
+    prompt: "After an incident, an auditor asks which IAM principal added an inbound rule for port 3389 to a production security group, and what the group's full rule set was before the change. Which combination of services answers BOTH questions?"
+    choices:
+      - "AWS Config configuration history alone, which stores each change with its author"
+      - "AWS CloudTrail for the caller, and AWS Config history for the earlier rule set"
+      - "VPC Flow Logs for the traffic, and AWS CloudTrail for the caller of the API"
+      - "Amazon GuardDuty findings, and IAM Access Analyzer for the principal's access"
+    answerIndex: 1
+    explanation: "CloudTrail records the AuthorizeSecurityGroupIngress call with the principal, time and source IP, and Config's configuration history shows the rule set before and after. Config alone records state, not the caller's identity. Flow Logs show packets, not the earlier configuration. GuardDuty detects threats and Access Analyzer reviews permissions, and neither keeps a history of security group rules."
+    relatedCards: [aws-094-c02]
+  - id: aws-094-q02
+    kind: mcq
+    prompt: "A company has 40 accounts in AWS Organizations, using 3 Regions each. AWS Config already records in every account and Region. The security team wants one place to see compliance and resource configuration for all of them, with the LEAST operational overhead. What should it set up?"
+    choices:
+      - "An AWS Config aggregator for the whole organization, in the security account"
+      - "An organization conformance pack deployed from the management account"
+      - "A Lambda function in each account that copies Config snapshots to one S3 bucket for Athena"
+      - "An organization CloudTrail trail delivered to an S3 bucket in the security account"
+    answerIndex: 0
+    explanation: "An organization aggregator pulls configuration and compliance data from every member account and Region into one read-only view, at no extra cost. A conformance pack deploys rules but doesn't give a central view. Copying snapshots with Lambda and querying with Athena works but is custom code to build and run. CloudTrail centralises API activity, not resource configuration or compliance."
+    relatedCards: [aws-094-c06, aws-094-c03]
+  - id: aws-094-q03
+    kind: mcq
+    prompt: "A security policy says any security group that allows SSH from 0.0.0.0/0 must be closed automatically within minutes, whether it was changed in the console, the CLI or CloudFormation. Which solution has the LEAST operational overhead?"
+    choices:
+      - "A custom Lambda Config rule that inspects each group and deletes bad rules itself"
+      - "A proactive Config rule in the CloudFormation pipeline that rejects such templates"
+      - "A GuardDuty detector, with an EventBridge rule invoking a Lambda fix"
+      - "The restricted-ssh managed rule with an SSM Automation auto-remediation"
+    answerIndex: 3
+    explanation: "The restricted-ssh managed rule flags the group on every configuration change, and automatic remediation with the AWS-owned runbook AWS-DisablePublicAccessForSecurityGroup removes the open SSH rule with no custom code. A custom Lambda rule would work but means writing and maintaining code. A proactive rule only reports on templates, doesn't block, and never sees console or CLI changes. GuardDuty looks for threats in logs, not for security group misconfigurations."
+    relatedCards: [aws-094-c04, aws-094-c05]
+  - id: aws-094-q04
+    kind: free
+    prompt: "Your CISO wants four things for security groups: (1) the full history of every rule change, (2) the name of whoever made each change, (3) automatic closing of rules open to the world, and (4) a guarantee that such a rule can never exist even for a minute. Explain which parts AWS Config delivers, how, and what else you need."
+    modelAnswer: "AWS Config covers (1) if the recorder uses continuous recording in every Region. Each change creates a configuration item, the history is kept for up to 7 years, and daily recording would lose intermediate states. It also covers (3): a managed rule such as restricted-ssh flags the group on each change, and automatic remediation runs an SSM Automation document that removes the open rule. Config does not deliver (2). The caller's identity comes from CloudTrail, which logs the API call. Config also cannot deliver (4), because it is detective. It evaluates after the change exists, so there is always a short window, and even proactive rules only report. Preventing the change needs IAM policies or an SCP that denies opening such rules."
+    rubric:
+      - "History: continuous recording of configuration items per Region (notes that daily recording loses intermediate states, or the Regional scope)"
+      - "Auto-fix: Config rule (e.g. restricted-ssh) with automatic remediation via an SSM Automation document"
+      - "Identity of the changer comes from CloudTrail, not Config"
+      - "Prevention: Config is detective, leaving a window, so prevention needs IAM or SCP deny policies"
+    relatedCards: [aws-094-c01, aws-094-c02, aws-094-c05]

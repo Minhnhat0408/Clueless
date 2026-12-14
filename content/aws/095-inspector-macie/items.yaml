@@ -1,0 +1,102 @@
+cards:
+  - id: aws-095-c01
+    kind: qa
+    front: "An EC2 instance is not an SSM managed instance. How can Amazon Inspector still find package vulnerabilities on it?"
+    back: "**Agentless scanning**: Inspector takes **EBS snapshots** of the instance's volumes, reads them through the EBS direct APIs, then deletes the snapshots."
+    extra: "Used in hybrid scan mode for EBS-backed instances with a supported file system (ext3, ext4, xfs, ntfs), fewer than 8 volumes and at most 1,200 GB. Agentless scans run every 24 hours."
+  - id: aws-095-c02
+    kind: qa
+    front: "What must be true of an EC2 instance for Amazon Inspector agent-based scanning to cover it?"
+    back: "It must be an **SSM managed instance**: the SSM Agent is running and Systems Manager has permission to manage it, for example through an instance profile with **AmazonSSMManagedInstanceCore**."
+  - id: aws-095-c03
+    kind: qa
+    front: "How does Amazon Inspector decide that an EC2 port is reachable from the internet, and how often?"
+    back: "It **analyses network configuration** (security groups, NACLs, gateways, load balancers, ENIs) for paths from the VPC edges, without sending traffic, every **12 hours**."
+    extra: "VPC edges: internet gateway (including behind an ALB or CLB), VPC peering, VPN through a virtual private gateway. Network reachability findings exist only for EC2."
+  - id: aws-095-c04
+    kind: qa
+    front: "Why might Amazon Inspector give a CVE a lower score on your EC2 instance than its NVD CVSS base score?"
+    back: "The **Inspector score adjusts the CVSS base score to your environment**, for example lowering a network-exploitable CVE when the instance has **no open network path from the internet**."
+  - id: aws-095-c05
+    kind: qa
+    front: "A Lambda function was last invoked and last updated four months ago. Does Amazon Inspector scan it?"
+    back: "**No.** Inspector scans only functions **invoked or updated in the last 90 days** (and `$LATEST`, not excluded by tags)."
+    extra: "Functions encrypted with a customer managed KMS key are not supported for standard or code scanning. Code scanning requires standard scanning."
+  - id: aws-095-c06
+    kind: qa
+    front: "Macie is enabled today. A bucket was made public last month. Does Macie raise a policy finding for it?"
+    back: "**No.** Macie generates policy findings only for changes that happen **after** Macie is enabled. The bucket inventory still shows it as public."
+  - id: aws-095-c07
+    kind: qa
+    front: "In Amazon Macie, when would you run a sensitive data discovery job instead of relying on automated sensitive data discovery?"
+    back: "When you need **deep, targeted analysis** of specific buckets, run **once or on a schedule**. Automated discovery only **samples** representative objects across the whole estate for broad visibility."
+  - id: aws-095-c08
+    kind: qa
+    front: "Macie must detect an internal account-number format that its built-in detectors do not know. What do you create?"
+    back: "A **custom data identifier**: a **regex**, optionally with keywords that must appear near the match and a proximity rule."
+    extra: "An allow list does the opposite: it tells Macie which text to ignore, such as a public support phone number."
+  - id: aws-095-c09
+    kind: qa
+    front: "Objects are encrypted with SSE-KMS using a customer managed key. What does Amazon Macie need before it can analyse them?"
+    back: "The **KMS key policy must allow Macie's service-linked role** to use the key. Without that, Macie cannot decrypt the objects."
+    extra: "SSE-S3 and the AWS managed key work automatically. SSE-C and client-side encrypted objects can never be analysed. Macie reports only their metadata."
+  - id: aws-095-c10
+    kind: qa
+    front: "An Amazon Inspector finding shows a critical CVE on an EC2 instance. What patches the instance?"
+    back: "**Not Inspector.** It only reports. Route the finding through **EventBridge** to **Systems Manager** (Patch Manager or an Automation runbook). After patching, Inspector rescans and closes the finding."
+
+questions:
+  - id: aws-095-q01
+    kind: mcq
+    prompt: "A company runs 300 EC2 instances. About a third were launched from old AMIs without the SSM Agent, and the security policy forbids installing new agents on them. The company must continuously identify operating system package vulnerabilities on all 300 instances. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Activate Amazon Inspector EC2 scanning in hybrid scan mode"
+      - "Enable Amazon GuardDuty Malware Protection for EC2 on all instances"
+      - "Write a Lambda function that snapshots each volume and runs an open-source scanner"
+      - "Deploy AWS Config managed rules for approved AMI IDs on the instances"
+    answerIndex: 0
+    explanation: "Hybrid scan mode uses agent-based scanning on SSM managed instances and agentless EBS-snapshot scanning on the rest, so every instance is covered with no agent installs and no code. GuardDuty Malware Protection scans EBS volumes for malware, not for CVEs in installed packages. A custom snapshot-and-scan Lambda pipeline could work but means building and running your own scanner. AWS Config can flag instances launched from unapproved AMIs, but it does not inventory packages or match them against CVE data."
+    relatedCards: [aws-095-c01, aws-095-c02]
+  - id: aws-095-q02
+    kind: mcq
+    prompt: "A healthcare company stores millions of objects across 400 S3 buckets in several accounts of an AWS Organization. The compliance team needs to know which buckets probably contain patient identifiers, keep that view up to date as data changes, and avoid analysing every object. Which solution is the MOST cost-effective?"
+    choices:
+      - "Run a monthly Amazon Macie discovery job with full sampling depth on all 400 buckets"
+      - "Use Amazon Athena queries with regular expressions over all objects in each bucket"
+      - "Use Macie automated sensitive data discovery via a delegated administrator"
+      - "Use IAM Access Analyzer for S3 to find buckets shared with external principals"
+    answerIndex: 2
+    explanation: "Automated sensitive data discovery samples representative objects across the whole estate each day, so it maintains a broad, current picture without reading everything, and a delegated administrator covers all member accounts. A monthly full-depth job analyses every object and is the expensive, deep option meant for targeted buckets. Athena would scan all the data each time, only works on queryable formats, and needs custom patterns for every identifier. Access Analyzer reports who can access a bucket, not what data is inside it."
+    relatedCards: [aws-095-c07]
+  - id: aws-095-q03
+    kind: mcq
+    prompt: "A security team enabled Amazon Macie and ran a discovery job on a bucket that holds payment exports. The job completed, but no sensitive data findings were produced, although the team knows the files contain card numbers. The objects are encrypted with SSE-KMS using a customer managed key. What should a solutions architect do?"
+    choices:
+      - "Add a custom data identifier with a regex for the card number format"
+      - "Update the KMS key policy to allow Macie's service-linked role to decrypt"
+      - "Move the objects to the S3 Glacier Deep Archive storage class first"
+      - "Grant Macie access through a bucket policy statement for s3:GetObject"
+    answerIndex: 1
+    explanation: "Macie can decrypt objects under a customer managed KMS key only if the key policy lets its service-linked role use the key, so the job saw only metadata. A custom identifier does not help, because card numbers are already covered by managed identifiers and Macie still cannot read the plaintext. Glacier Deep Archive is an unsupported storage class, so Macie would skip the objects entirely. The service-linked role already has S3 read permissions, so a bucket policy grant does not fix the missing KMS permission."
+    relatedCards: [aws-095-c09]
+  - id: aws-095-q04
+    kind: mcq
+    prompt: "A company wants every Amazon Inspector finding of HIGH or CRITICAL severity on EC2 instances to start patching the affected instance automatically, with no servers to manage. Which combination meets this requirement?"
+    choices:
+      - "An Inspector assessment template on a weekly schedule that installs missing patches"
+      - "A GuardDuty suppression rule that archives findings after patching has completed"
+      - "A Security Hub custom action that a security engineer selects for each finding"
+      - "An EventBridge rule matching Inspector2 Finding events that starts SSM Automation"
+    answerIndex: 3
+    explanation: "Inspector publishes findings to EventBridge, and a rule matching HIGH and CRITICAL severity can start a Systems Manager Automation runbook that patches the instance. Inspector then rescans and closes the finding. Assessment templates belong to Inspector Classic and never installed patches. GuardDuty suppression rules only auto-archive GuardDuty findings and do not apply to Inspector or patching. A Security Hub custom action requires a person to click it, so the response is not automatic."
+    relatedCards: [aws-095-c10]
+  - id: aws-095-q05
+    kind: free
+    prompt: "A colleague proposes enabling only Amazon Macie to \"cover security for our S3-based data lake and the EC2 fleet that writes to it\". Explain what Macie would and would not catch in this setup, and what Amazon Inspector would add."
+    modelAnswer: "Macie covers only S3: it would report bucket-level problems that occur after it is enabled, such as a bucket becoming public or shared externally, and it would find PII, financial data or credentials inside objects it can decrypt, through automated sampling or targeted jobs. It would miss objects it cannot read, such as client-side or SSE-C encrypted ones, objects under a customer managed KMS key whose policy does not allow it, and objects in unsupported classes like Glacier Deep Archive. It would say nothing about the EC2 fleet. Inspector would add continuous scanning of the instances for package CVEs, using the SSM Agent or agentless EBS snapshots, plus network reachability analysis every 12 hours showing which ports are exposed. Neither service stops an active attack or fixes anything, so findings should go through EventBridge to automation, and GuardDuty would be needed for threat detection."
+    rubric:
+      - "States Macie covers only S3: policy findings on buckets plus sensitive data findings in objects"
+      - "Names at least one blind spot of Macie (undecryptable objects, CMK without key-policy access, or unsupported storage classes)"
+      - "States Inspector adds CVE scanning of EC2 (agent-based via SSM or agentless via snapshots) and network reachability"
+      - "Notes that both only report findings (remediation via EventBridge) or that active threats need GuardDuty"
+    relatedCards: [aws-095-c01, aws-095-c06, aws-095-c09]

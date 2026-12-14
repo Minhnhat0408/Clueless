@@ -1,0 +1,149 @@
+cards:
+  - id: aws-100-c01
+    kind: qa
+    front: "A Lambda trigger on a DynamoDB stream fails on every batch for 3 days before you fix it. Which item changes does it still get to process?"
+    back: "Only the **last 24 hours**. Lambda retries a failed batch until it succeeds or the records **expire**, and DynamoDB Streams keeps records for just **24 hours**, so older changes are lost for good."
+    extra: "Set a maximum record age or retry count on the event source mapping, plus an on-failure destination (SQS, SNS or S3), so failed batches are kept somewhere."
+  - id: aws-100-c02
+    kind: qa
+    front: "A DynamoDB stream consumer must log changes like \"order status went from PAID to SHIPPED\". Which stream view type does the stream need?"
+    back: "**NEW_AND_OLD_IMAGES**: each record carries the item **before and after** the write, so the consumer can compute the diff."
+    extra: "KEYS_ONLY gives only the key, NEW_IMAGE only the after state, OLD_IMAGE only the before state."
+  - id: aws-100-c03
+    kind: qa
+    front: "Three teams each want their own Lambda function on the same DynamoDB stream. What goes wrong, and what is the usual fix?"
+    back: "More than **two** readers per stream shard can cause **read throttling**. Attach one function that fans out (through SNS or EventBridge), or switch to **Kinesis Data Streams for DynamoDB**."
+    extra: "Kinesis allows 5 shared consumers per shard, or 20 with enhanced fan-out."
+  - id: aws-100-c04
+    kind: qa
+    front: "When would you send DynamoDB item changes to Kinesis Data Streams instead of using DynamoDB Streams?"
+    back: "When you need **retention beyond 24 hours** (up to 1 year), **more consumers**, or Kinesis-native processing such as **Firehose** to S3 or **Managed Flink**."
+    extra: "Trade-offs: Kinesis can deliver occasional duplicates and orders by timestamp rather than strictly per item. Both can be enabled on one table."
+  - id: aws-100-c05
+    kind: qa
+    front: "You enable DynamoDB TTL on attribute `expiresAt`, which holds strings like \"2026-12-01T00:00:00Z\". A month later nothing has been deleted. Why?"
+    back: "The TTL attribute must be a **Number in Unix epoch seconds**. Items whose TTL attribute isn't a Number are **ignored** by the TTL process."
+  - id: aws-100-c06
+    kind: qa
+    front: "A DynamoDB Query returns a session item whose TTL time passed 2 hours ago. Is TTL broken?"
+    back: "No. TTL deletes expired items in the background, **typically within a few days**, not at the exact second. Add a **filter on the TTL attribute** if expired items must never be returned."
+    extra: "You can still update an expired item before it is deleted, for example to extend its TTL."
+  - id: aws-100-c07
+    kind: qa
+    front: "A Lambda function on a DynamoDB stream must archive only items deleted by TTL, not items deleted by the app. How does it tell them apart?"
+    back: "TTL deletes appear as **service deletions**: the REMOVE record's `userIdentity` has type `Service` and principal `dynamodb.amazonaws.com`. Filter on that."
+    extra: "In a global table, userIdentity is set only in the Region where the TTL delete happened, not on the replicated deletes."
+  - id: aws-100-c08
+    kind: qa
+    front: "In a DynamoDB global table using MREC, two Regions update the same item within milliseconds. What happens?"
+    back: "**Last writer wins**: the write with the latest internal timestamp wins **per item** and every replica converges to it. Neither writer gets an error, and the other update is silently lost."
+    extra: "In MRSC mode, the second concurrent write instead fails with ReplicatedWriteConflictException and can be retried."
+  - id: aws-100-c09
+    kind: qa
+    front: "Why can't you disable DynamoDB Streams on the replicas of an MREC global table?"
+    back: "MREC replication **reads each replica's stream** and applies the changes to the other replicas, so the stream is part of the replication mechanism."
+    extra: "MRSC tables don't use streams for replication, so streams are optional there. In the legacy 2017.11.29 version you had to enable NEW_AND_OLD_IMAGES yourself."
+  - id: aws-100-c10
+    kind: cloze
+    front: "A DynamoDB global table in MRSC mode must be deployed in exactly {{c1::three}} Regions: three replicas, or two replicas plus a witness."
+    back: "**Three.** MRSC replicates synchronously to at least one other Region before a write succeeds, which gives an RPO of zero."
+    extra: "MRSC: same account only, table must start empty, no TTL, no LSIs, no transactions. The mode can't be changed after creation."
+questions:
+  - id: aws-100-q01
+    kind: mcq
+    prompt: >-
+      An online shop stores orders in a DynamoDB table. Whenever a new order item is written, the company wants to send a
+      confirmation email within seconds. The solution must not add read load to the table. Which solution meets these
+      requirements with the LEAST operational overhead?
+    choices:
+      - "Enable DynamoDB Streams on the table and attach a Lambda function that sends the confirmation email for each INSERT record"
+      - "Run an EventBridge-scheduled Lambda function every minute that scans the table for orders created since the last run"
+      - "Export the table to S3 every hour and trigger a Lambda function from the S3 event notification for each export"
+      - "Turn on CloudTrail data events for the table and have an EventBridge rule match PutItem calls to invoke a Lambda function"
+    answerIndex: 0
+    explanation: >-
+      A stream records every item change, and a Lambda trigger receives the INSERT records within seconds without
+      reading the table, so it adds no read load and needs no code beyond the email logic. A scheduled scan consumes read capacity on
+      every run, adds up to a minute of delay and can miss items between runs. Hourly exports are far too slow for
+      seconds-level email and produce full table copies. CloudTrail data events record the API call, not the item
+      image, add cost per event and delivery delay, and still leave you to fetch the order details.
+    relatedCards: [aws-100-c02, aws-100-c03]
+  - id: aws-100-q02
+    kind: mcq
+    prompt: >-
+      A fintech company captures every change to a DynamoDB table. Four separate teams must consume the changes, one of
+      them needs to replay the last 7 days after a bug fix, and another wants the changes delivered to S3 by Amazon
+      Data Firehose. Which solution meets these requirements?
+    choices:
+      - "DynamoDB Streams with the retention period raised to 7 days and one Lambda trigger per team"
+      - "Kinesis Data Streams for DynamoDB with 7-day retention, consumed by the teams and by Firehose"
+      - "DynamoDB Streams feeding one Lambda function that copies each record into four SQS queues"
+      - "Daily point-in-time recovery exports to S3 that each team reads and reprocesses on its own"
+    answerIndex: 1
+    explanation: >-
+      Kinesis Data Streams for DynamoDB keeps change records for up to a year, supports several consumers per shard
+      (more with enhanced fan-out), and plugs directly into Firehose. DynamoDB Streams retention is fixed at 24 hours
+      and more than two readers per shard risks throttling. Copying into SQS queues gives each team a copy but no
+      replay, since consumed messages are deleted and the source stream still expires after 24 hours. Daily exports
+      are snapshots, not a change log, so they lose intermediate changes and are a day stale.
+    relatedCards: [aws-100-c03, aws-100-c04]
+  - id: aws-100-q03
+    kind: mcq
+    prompt: >-
+      A social app has users in Europe, North America and Japan. Each user must be able to write with single-digit
+      millisecond latency from their own Region, and the app must keep working if one Region fails. Losing a few
+      seconds of recent writes during a Region failure is acceptable. Which solution has the LEAST operational
+      overhead?
+    choices:
+      - "A DynamoDB table in one Region with a DAX cluster deployed in each of the three Regions"
+      - "A DynamoDB global table in MRSC mode with replicas in the three Regions"
+      - "A DynamoDB global table in MREC mode with a replica table in each of the three Regions"
+      - "Separate tables in each Region kept in sync by Lambda functions reading DynamoDB Streams"
+    answerIndex: 2
+    explanation: >-
+      MREC replicas all accept local writes and replicate asynchronously, usually within a second, which matches the
+      low-latency writes and the few-seconds RPO, and AWS runs the replication. MRSC would also survive a Region
+      failure, but every write waits for synchronous cross-Region replication, which adds cross-Region round-trip latency to every write, which rules out single-digit
+      millisecond writes, and buys a zero RPO nobody asked for. DAX accelerates reads, but every write still goes to the
+      single table in one Region, so remote writes cross the ocean and that Region is a single point of failure. Hand-built stream
+      replication must handle conflicts, retries and the 24-hour expiry, which is exactly what global tables do for you.
+    relatedCards: [aws-100-c08, aws-100-c10]
+  - id: aws-100-q04
+    kind: mcq
+    prompt: >-
+      A DynamoDB table stores user sessions that must disappear about 30 days after the last login, and each expired
+      session must be copied to S3 for audit. The company wants to minimize cost and custom code. Which solution
+      meets these requirements?
+    choices:
+      - "Run a nightly Lambda function that scans for sessions older than 30 days, copies each one to S3, then deletes it"
+      - "Export the table to S3 every night and add an S3 Lifecycle rule that expires the exported objects after 30 days"
+      - "Set a TTL attribute as an ISO-8601 date string and enable point-in-time recovery to keep the deleted sessions"
+      - "Set a TTL attribute in epoch seconds, enable a stream, and have a Lambda trigger archive the service deletions to S3"
+    answerIndex: 3
+    explanation: >-
+      TTL deletes expired items without consuming write throughput, and the deletes appear in the stream as service
+      deletions that a Lambda trigger can filter and archive. A nightly scan pays read and write capacity for the whole
+      table every night and is more code to maintain. Nightly exports archive everything rather than expired sessions,
+      and the S3 Lifecycle rule never removes anything from the table. An ISO date string is ignored by TTL, so nothing
+      is deleted, and PITR is a restore mechanism, not an archive of expired items.
+    relatedCards: [aws-100-c05, aws-100-c07]
+  - id: aws-100-q05
+    kind: free
+    prompt: >-
+      Your team must choose between MREC and MRSC for a new DynamoDB global table that holds account balances,
+      replicated across three Regions. Explain how each mode replicates a write, what happens when two Regions update
+      the same item at once, and which mode you would pick for balances and why.
+    modelAnswer: >-
+      In MREC, the write commits locally and the replica's DynamoDB stream feeds asynchronous replication to the
+      other Regions, typically within a second. If two Regions update the same item at once, last writer wins per item,
+      so one update is silently lost and the RPO is the replication lag. In MRSC, the write is replicated synchronously
+      to at least one other Region before it succeeds, strongly consistent reads are current everywhere, and a
+      concurrent write to the same item fails with ReplicatedWriteConflictException and can be retried. For balances,
+      silently losing a debit is unacceptable, so I would pick MRSC and accept higher write latency, an exactly-three-Region
+      layout and the loss of TTL, LSIs and transactions. The mode has to be chosen at creation because it can't be changed later.
+    rubric:
+      - "Explains MREC as asynchronous replication driven by the replicas' streams, with a non-zero RPO"
+      - "States that MREC resolves concurrent updates by last writer wins, silently losing one write"
+      - "Explains MRSC as synchronous replication to another Region before success, with conflicting writes failing and retried"
+      - "Picks MRSC for balances and names at least one cost: higher latency, exactly 3 Regions, or no TTL/LSI/transactions"
+    relatedCards: [aws-100-c08, aws-100-c09, aws-100-c10]

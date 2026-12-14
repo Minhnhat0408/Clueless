@@ -1,0 +1,94 @@
+cards:
+  - id: aws-090-c01
+    kind: qa
+    front: "A company's only directory on AWS is Simple AD. Can it join a new FSx for Windows File Server file system to that directory?"
+    back: "**No.** FSx for Windows joins only **AWS Managed Microsoft AD** or a **self-managed Microsoft AD**. Simple AD and AD Connector are not supported."
+    extra: "The self-managed domain can run on-premises or on EC2."
+  - id: aws-090-c02
+    kind: qa
+    front: "An FSx for Windows File Server file system was joined to the wrong Active Directory domain at creation. How do you move it to the right domain?"
+    back: "You can't edit the domain name, OU or administrators group afterwards. **Restore a backup into a new file system** that has the correct AD settings."
+    extra: "Only the service user credentials and the DNS server IPs can be updated in place."
+  - id: aws-090-c03
+    kind: qa
+    front: "What does a Multi-AZ FSx for Windows File Server file system run that a Single-AZ one does not?"
+    back: "A **standby file server in a second AZ**, kept in sync with **synchronous replication** through Windows Server Failover Clustering. FSx fails over to it automatically."
+    extra: "Failover typically completes in under 30 seconds, and FSx fails back automatically once the preferred subnet recovers. Single-AZ only repairs failed components inside its one AZ."
+  - id: aws-090-c04
+    kind: qa
+    front: "A Multi-AZ FSx for Windows file system fails over. Windows clients carry on, but Linux clients on the same share stall. Why?"
+    back: "Failover works by moving the file system's **DNS name** to the standby, and **Linux clients don't support DNS-based failover**. They resume only after FSx **fails back** to the preferred server."
+  - id: aws-090-c05
+    kind: qa
+    front: "Users of an FSx for Windows share must restore their own earlier file versions through Windows \"Previous Versions\". Is that available out of the box?"
+    back: "**No.** That needs **shadow copies**, which are **not enabled by default**. You turn them on and set a schedule. Only automatic daily backups are on by default."
+    extra: "Shadow copies live on the file system's own storage and don't replace backups."
+  - id: aws-090-c06
+    kind: qa
+    front: "FSx for Lustre is linked to an S3 bucket. Why is the first read of each file slower than later reads?"
+    back: "FSx imports only the **object listing** up front. A file's **contents are copied from S3 on first access** (lazy loading)."
+    extra: "To avoid the delay, preload files with `lfs hsm_restore` and check with `lfs hsm_action` (NOOP means loaded)."
+  - id: aws-090-c07
+    kind: qa
+    front: "On an FSx for Lustre scratch file system, one file server fails. What happens when a client reads data stored on it?"
+    back: "The client gets an **immediate I/O error**. Scratch has **no replication**, and failed servers are **not replaced**."
+    extra: "Files on the other servers stay readable. On persistent file systems, a failed server is replaced within minutes and clients retry transparently."
+  - id: aws-090-c08
+    kind: cloze
+    front: "An FSx for Lustre scratch file system has a baseline throughput of {{c1::200 MBps per TiB}} of storage and can burst to six times that."
+    back: "**200 MBps per TiB.** So a 24 TiB scratch file system has a 4,800 MBps baseline."
+  - id: aws-090-c09
+    kind: qa
+    front: "Does an FSx for Lustre Persistent file system with SSD storage survive the loss of its Availability Zone?"
+    back: "**No.** For SSD and HDD, persistent data is replicated **within one AZ** only. Only the **Intelligent-Tiering** storage class replicates across AZs."
+    extra: "Intelligent-Tiering is newer than most SAA-C03 material and is available on Persistent 2."
+  - id: aws-090-c10
+    kind: qa
+    front: "Linux servers need NFS, Windows servers need SMB, and a database needs iSCSI block storage. Which single FSx file system can serve all three?"
+    back: "**FSx for NetApp ONTAP.** It serves **NFS, SMB, iSCSI and NVMe** from one file system."
+    extra: "FSx for OpenZFS serves NFS only, FSx for Windows serves SMB only, and Lustre uses its own POSIX client."
+
+questions:
+  - id: aws-090-q01
+    kind: mcq
+    prompt: "A company is moving a Windows line-of-business app to AWS. The app stores documents on an SMB share, and its users authenticate with the company's AWS Managed Microsoft AD. The share must keep working if an Availability Zone fails, and the team wants the LEAST operational overhead. Which solution meets these requirements?"
+    choices:
+      - "Two EC2 Windows file servers in different AZs, kept in sync with DFS Replication"
+      - "FSx for Windows File Server Multi-AZ, joined to the managed AD domain"
+      - "FSx for Windows File Server Single-AZ, with daily backups copied to another AZ"
+      - "FSx for NetApp ONTAP Single-AZ, exporting the volume over SMB and NFS"
+    answerIndex: 1
+    explanation: "Multi-AZ FSx for Windows keeps a standby file server in a second AZ with synchronous replication and fails over automatically, typically in under 30 seconds, with no servers to manage. Self-managed EC2 file servers with DFS Replication can work but carry the most operational overhead. Single-AZ only repairs failures inside one AZ, and restoring a backup after an AZ outage loses recent writes and needs manual work. A Single-AZ ONTAP file system also stops if its AZ fails."
+    relatedCards: [aws-090-c03, aws-090-c04]
+  - id: aws-090-q02
+    kind: mcq
+    prompt: "A research team runs a 10-hour ML training job over 20 TB of images stored in Amazon S3. Thousands of GPU cores read the data in parallel and need sub-millisecond latency. The images stay in S3 after the job, results must be written back to S3, and a failed run can simply be restarted. Which storage choice is the MOST cost-effective?"
+    choices:
+      - "FSx for Lustre Persistent 2 with SSD storage, linked to the bucket"
+      - "Amazon EFS with Elastic throughput, loaded from the bucket by DataSync"
+      - "FSx for Lustre scratch, linked to the bucket with automatic export"
+      - "FSx for OpenZFS Single-AZ (HA), loaded from the bucket by DataSync"
+    answerIndex: 2
+    explanation: "Scratch Lustre gives the parallel throughput the job needs at the lowest cost. Its lack of replication is acceptable because the source data stays in S3 and automatic export writes results back. Persistent 2 SSD would also work, but you pay for replication and server replacement that a short job with an S3 copy doesn't need. EFS has no S3 link and isn't a parallel HPC file system at this throughput. OpenZFS isn't designed for this kind of parallel throughput and also needs a full DataSync copy first."
+    relatedCards: [aws-090-c06, aws-090-c07]
+  - id: aws-090-q03
+    kind: mcq
+    prompt: "A company runs NetApp ONTAP storage on premises. Linux hosts mount volumes over NFS, Windows hosts use SMB shares, and an Oracle server uses iSCSI LUNs. The storage team wants to move to AWS without changing applications or its existing snapshot and cloning workflows. Which AWS service fits BEST?"
+    choices:
+      - "FSx for OpenZFS, exporting each volume over NFS v4.2"
+      - "FSx for Windows File Server, with the Linux hosts mounting over SMB"
+      - "Storage Gateway Volume Gateway, plus Amazon EFS for the NFS volumes"
+      - "FSx for NetApp ONTAP in a Multi-AZ deployment"
+    answerIndex: 3
+    explanation: "FSx for NetApp ONTAP runs the same ONTAP engine, serves NFS, SMB, iSCSI and NVMe from one file system, and keeps snapshots and clones, so tooling and apps don't change. OpenZFS serves only NFS, so the SMB shares and iSCSI LUNs have nowhere to go. FSx for Windows offers only SMB, not iSCSI, and drops the NetApp tooling. Volume Gateway plus EFS splits the data across two services and still has no SMB or NetApp features."
+    relatedCards: [aws-090-c10]
+  - id: aws-090-q04
+    kind: free
+    prompt: "A genomics team runs two kinds of work on FSx for Lustre linked to S3: a nightly 4-hour batch job over input that is always in S3, and a shared analysis file system that scientists use all day for months, writing new files to it. Recommend a deployment type for each and explain the mechanism behind your choice."
+    modelAnswer: "The nightly batch job should use a scratch file system. Scratch has no replication and doesn't replace a failed file server, so a failure means an immediate I/O error on that server's data. That is acceptable because the input is in S3 and the job can simply be rerun. It is the cheapest option and bursts up to six times its 200 MBps per TiB baseline. The long-lived analysis file system should be persistent, because scientists write data there that doesn't exist anywhere else yet. Persistent data is replicated, and a failed server is replaced within minutes while clients retry. In both cases FSx imports only the S3 listing up front and loads file contents on first access, so frequently used files can be preloaded with lfs hsm_restore, and automatic export can copy results back to S3."
+    rubric:
+      - "Chooses scratch for the nightly job and justifies it: the source data is durable in S3 and a failed job can be rerun"
+      - "States the scratch failure behaviour: no replication, no server replacement, so reads of that server's data fail with I/O errors"
+      - "Chooses persistent for the long-lived file system because it holds new data, with replication and automatic server replacement"
+      - "Mentions the S3 link mechanism: metadata imported up front, contents loaded on first access or preloaded, results exported back to S3"
+    relatedCards: [aws-090-c06, aws-090-c07, aws-090-c09]

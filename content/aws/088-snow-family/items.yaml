@@ -1,0 +1,102 @@
+cards:
+  - id: aws-088-c01
+    kind: cloze
+    front: "Moving 100 TB over a 100 Mbps link running flat out 24/7 takes about {{c1::93 days}}, which is why offline transfer exists."
+    back: "**About 93 days**: 100 × 10¹² bytes × 8 = 8 × 10¹⁴ bits, ÷ 10⁸ bits/s = 8 × 10⁶ s. At realistic utilisation it takes even longer."
+    extra: "Formula: bytes × 8 ÷ (link bits per second × utilisation). Compare the result with the deadline before choosing online or offline transfer."
+  - id: aws-088-c02
+    kind: qa
+    front: "Archive data loaded onto a Snowball Edge must end up in S3 Glacier Deep Archive. Where does the import job put it, and how does it reach Deep Archive?"
+    back: "The import job writes into an **S3 bucket**. An **S3 lifecycle rule** then transitions the objects to Deep Archive."
+    extra: "Snow import jobs target S3 buckets, not Glacier vaults. The import also fails if the bucket policy blocks writes or Object Lock default retention is on."
+  - id: aws-088-c03
+    kind: qa
+    front: "A Snowball Edge export job includes objects stored in a Glacier storage class. What happens to them?"
+    back: "They **can't be exported** until you **restore** them. Snowball Edge exports only objects that are readable without a restore."
+  - id: aws-088-c04
+    kind: qa
+    front: "On the SAA-C03 exam, a research ship with no connectivity must run EC2-based processing on sensor data for weeks, then bring the data back to AWS. Which Snow device fits, and what does AWS recommend for edge compute as of 2026?"
+    back: "Exam answer: **Snowball Edge Compute Optimized**. As of 2026: **AWS Outposts** (racks or servers), because Snow devices are no longer offered to new customers."
+    extra: "The current Compute Optimized model offers up to 104 vCPUs, 416 GB of memory and 28 TB of NVMe storage."
+  - id: aws-088-c05
+    kind: qa
+    front: "What is the availability of AWS Snowball Edge for a new AWS customer as of 2026?"
+    back: "**Closed to new customers since November 7, 2025.** AWS points them to **DataSync** (online), **AWS Data Transfer Terminal** or partners (physical), and **Outposts** (edge compute)."
+    extra: "AWS also ends support for Snowball devices in commercial Regions on December 31, 2026. On the exam, Snowball Edge remains the offline-transfer answer."
+  - id: aws-088-c06
+    kind: qa
+    front: "An exam question offers AWS Snowcone for a small, portable edge-data collection job. What is its real status as of 2026?"
+    back: "**Discontinued on November 12, 2024.** After that date neither new nor existing customers could order Snowcone (SSD or HDD)."
+    extra: "Three older Snowball Edge models (80 TB Storage Optimized, 52-vCPU Compute Optimized, GPU Compute Optimized) were discontinued on the same date."
+  - id: aws-088-c07
+    kind: qa
+    front: "To unlock a Snowball Edge you need the job manifest and a 29-character unlock code. Why does AWS recommend storing them separately?"
+    back: "The manifest is **encrypted** and only the **unlock code decrypts it**. Kept apart, someone who steals one of them still **can't access the device**."
+  - id: aws-088-c08
+    kind: qa
+    front: "After AWS imports the data from a returned Snowball Edge, what happens to the data still on the device?"
+    back: "AWS **erases the device** following the **NIST 800-88** media-sanitisation standard."
+  - id: aws-088-c09
+    kind: qa
+    front: "A 300 TB file server is bulk-loaded onto Snowball Edge devices, but users keep changing files during the two weeks of shipping and import. How do you complete the migration?"
+    back: "Run an **online incremental sync**, typically **AWS DataSync**, after the import, to copy only the files changed since the devices were loaded. Then cut over."
+    extra: "Snow is a one-off copy and never syncs continuously. For databases the equivalent catch-up step is DMS change data capture."
+  - id: aws-088-c10
+    kind: cloze
+    front: "The current-generation Snowball Edge Storage Optimized device holds {{c1::210 TB}} of usable storage."
+    back: "**210 TB** of usable NVMe. The older 80 TB model was discontinued on November 12, 2024."
+questions:
+  - id: aws-088-q01
+    kind: mcq
+    prompt: "A company must move 150 TB of archived files from its data centre to Amazon S3 within 3 weeks. Its only internet link is 50 Mbps and is already busy during business hours. Which solution should a solutions architect recommend?"
+    choices:
+      - "AWS DataSync over the existing link, with bandwidth limited during business hours"
+      - "S3 Transfer Acceleration, with uploads running in parallel from several servers"
+      - "AWS Snowball Edge Storage Optimized devices, then imported into the S3 bucket"
+      - "A new 10 Gbps dedicated Direct Connect connection, then copy with the AWS CLI"
+    answerIndex: 2
+    explanation: "150 TB over 50 Mbps would take about 9 months even at full speed, so the data has to travel offline, and Snowball Edge is the exam answer. DataSync and Transfer Acceleration both still use the 50 Mbps link, which is the bottleneck. A new dedicated Direct Connect connection needs physical provisioning that rarely finishes inside 3 weeks, and it is costly for a one-time move. As of 2026, new customers would use AWS Data Transfer Terminal or a partner, because Snowball Edge is closed to them."
+    relatedCards: [aws-088-c01, aws-088-c05]
+  - id: aws-088-q02
+    kind: mcq
+    prompt: "A company ships 120 TB of compliance records to AWS on Snowball Edge devices. The records must be retained for 10 years at the lowest possible storage cost and are almost never read. Which approach meets these requirements?"
+    choices:
+      - "Create the import job with an existing S3 Glacier vault as the job's destination"
+      - "Import into an S3 bucket and add a lifecycle rule to Glacier Deep Archive"
+      - "Order a Snowball Edge configured with Tape Gateway and archive the tapes"
+      - "Import into an S3 bucket and store every object in the S3 Intelligent-Tiering class"
+    answerIndex: 1
+    explanation: "Snow import jobs land data in S3 buckets, and a lifecycle rule then moves it to Glacier Deep Archive, the cheapest class for data that is rarely read. Import jobs don't target Glacier vaults. Tape Gateway on Snowball Edge was deprecated in March 2024, and it adds tape handling for no benefit. Intelligent-Tiering adds a per-object monitoring fee, and its automatic tiers don't reach Deep Archive unless you opt in, so it costs more than a direct lifecycle rule for data known to be cold."
+    relatedCards: [aws-088-c02]
+  - id: aws-088-q03
+    kind: mcq
+    prompt: "In 2026, a company that has never used AWS Snow devices must move 500 TB from a site with poor connectivity into Amazon S3. Its team can drive to an AWS facility. Which option does AWS recommend for this physical transfer?"
+    choices:
+      - "Order Snowball Edge Storage Optimized devices through the AWS Snow Family console"
+      - "Request an AWS Snowmobile truck for the transfer through AWS Support"
+      - "Order a cluster of AWS Snowcone devices and ship them back to AWS"
+      - "Reserve an AWS Data Transfer Terminal and upload from its own drives"
+    answerIndex: 3
+    explanation: "AWS Data Transfer Terminal is AWS's recommended physical transfer option for new customers: you reserve a slot, bring your own storage to the facility and upload at high speed. Snowball Edge has been closed to new customers since November 7, 2025. AWS no longer offers any Snow Family device, Snowmobile included, to new customers. Snowcone was discontinued on November 12, 2024."
+    relatedCards: [aws-088-c05, aws-088-c06]
+  - id: aws-088-q04
+    kind: mcq
+    prompt: "A company is migrating a 400 TB NFS file server to Amazon S3. The bulk copy will go on Snowball Edge devices because the link is slow. Users will keep modifying files until cut-over, about two weeks after the devices are loaded. Which approach gives a complete copy at cut-over with the LEAST operational overhead?"
+    choices:
+      - "Order a second set of Snowball Edge devices the day before cut-over"
+      - "After the import, run an AWS DataSync task to copy only the changed files"
+      - "Deploy S3 File Gateway and ask users to resave every changed file through it"
+      - "Use S3 Cross-Region Replication from the import bucket into a second bucket"
+    answerIndex: 1
+    explanation: "DataSync compares source and destination and transfers only new or changed files, which fits a link too slow for the bulk load but fine for the deltas. A second set of devices takes days to ship and import, so changes would pile up again. Asking users to resave files through a gateway is manual and error-prone. Cross-Region Replication copies between buckets and never sees changes made on the on-premises file server."
+    relatedCards: [aws-088-c09]
+  - id: aws-088-q05
+    kind: free
+    prompt: "A manager asks you to decide between an online transfer and an offline Snow device for moving a large dataset to S3. Explain how you would make the decision, including the calculation, and what you would still need after an offline transfer. Mention how the answer differs between the SAA-C03 exam and AWS as of 2026."
+    modelAnswer: "First compute the network transfer time: the data size in bytes times 8, divided by the link speed in bits per second times the share of the link you can actually use. Compare that with the deadline, allowing for retries and business traffic. If the network finishes comfortably within the deadline, use online transfer such as DataSync. If it would take weeks or months, or the link is metered or shared, ship the data offline. An offline device is a one-off snapshot, so changes made while it travels must be caught up afterwards with an incremental online sync such as DataSync before cut-over. On the exam the offline answer is Snowball Edge. As of 2026, Snowball Edge is closed to new customers, and AWS recommends Data Transfer Terminal or partner services for physical transfer."
+    rubric:
+      - "Describes computing transfer time as bytes × 8 ÷ (bandwidth × utilisation) and comparing it with the deadline"
+      - "Chooses online transfer when the time fits and offline when the link is too slow, shared or costly"
+      - "Notes that the offline copy is one-off and needs an incremental online sync (e.g. DataSync) before cut-over"
+      - "Distinguishes the exam answer (Snowball Edge) from 2026 reality (closed to new customers, Data Transfer Terminal or partners)"
+    relatedCards: [aws-088-c01, aws-088-c05, aws-088-c09]

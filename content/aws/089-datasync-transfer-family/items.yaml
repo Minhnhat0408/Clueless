@@ -1,0 +1,103 @@
+cards:
+  - id: aws-089-c01
+    kind: qa
+    front: "An AWS DataSync task copies a 50 TB NFS share to S3 every night. Why does the second night's run move only a few hundred GB?"
+    back: "Each task execution starts with a **prepare** phase that **compares source and destination** contents and metadata. Only **new or changed** data is transferred, then verified."
+    extra: "The three phases are prepare, transfer and verify. Basic mode runs them sequentially. Enhanced mode runs them in parallel."
+  - id: aws-089-c02
+    kind: qa
+    front: "When does AWS DataSync need an agent, and when doesn't it?"
+    back: "An **agent is needed for storage you or another cloud manage** (on-premises NFS/SMB/HDFS, EFS/FSx ↔ other clouds). **No agent** is needed for **AWS ↔ AWS in the same account** or for **S3 ↔ another cloud's object storage**."
+    extra: "S3 ↔ another AWS storage service across accounts is also agentless. Cross-account transfers where neither side is S3 need an agent."
+  - id: aws-089-c03
+    kind: qa
+    front: "A DataSync migration from on premises over Direct Connect must not send any data across the public internet. How is the agent configured?"
+    back: "Activate the agent with a **VPC service endpoint** (PrivateLink), so transfers flow **through your VPC** over DX or VPN instead of to the public endpoint."
+    extra: "The other endpoint choices are public and FIPS, and both cross the public internet. A FIPS VPC endpoint combines the two."
+  - id: aws-089-c04
+    kind: cloze
+    front: "An AWS DataSync task schedule can run at most every {{c1::1 hour}}."
+    back: "**1 hour** is the minimum interval, set with cron or rate expressions. Near-real-time replication needs a different tool, such as S3 Replication."
+  - id: aws-089-c05
+    kind: cloze
+    front: "A single AWS DataSync task that uses an agent can reach up to {{c1::10 Gbps}} (5 Gbps for agentless transfers)."
+    back: "**10 Gbps** per task with an agent, not adjustable. Split the dataset across several tasks or agents to go faster."
+  - id: aws-089-c06
+    kind: qa
+    front: "A DataSync migration in Basic mode fails on a share with 80 million small files. What limit was hit, and what are the fixes?"
+    back: "Basic mode caps each execution at **50 million files, objects and directories** (on premises ↔ AWS). Split the data into several tasks with **include filters**, or use **Enhanced mode**, which handles virtually unlimited counts."
+    extra: "AWS ↔ AWS transfers in Basic mode are capped at 25 million. Above 20 million items, a Basic-mode agent needs at least 64 GB of RAM."
+  - id: aws-089-c07
+    kind: qa
+    front: "Partners must allow-list fixed IP addresses for your AWS Transfer Family SFTP server, and you want to filter by source IP. Which endpoint type do you use?"
+    back: "A **VPC-hosted, internet-facing** endpoint with **Elastic IPs** (one per subnet, up to 3 AZs) and **security groups**."
+    extra: "A public endpoint can't use security groups to restrict source traffic."
+  - id: aws-089-c08
+    kind: qa
+    front: "A legacy system can only speak plain FTP. Where can an AWS Transfer Family FTP server be exposed, and why?"
+    back: "Only on a **VPC-hosted internal** endpoint, because FTP is **cleartext**. Data crossing the internet must use SFTP or FTPS."
+    extra: "FTPS can't use the public endpoint type either, so it also needs a VPC endpoint. FTP/FTPS data channels use ports 8192–8200."
+  - id: aws-089-c09
+    kind: qa
+    front: "Transfer Family SFTP users must log in with existing credentials from a third-party identity provider such as Okta or an LDAP directory. How do you integrate it?"
+    back: "Use a **custom identity provider** backed by an **AWS Lambda** function (or API Gateway). It authenticates the user and returns the **IAM role and home directory**."
+    extra: "Built-in options are service-managed users with SSH keys, and AWS Directory Service for Microsoft AD."
+  - id: aws-089-c10
+    kind: qa
+    front: "Files uploaded through AWS Transfer Family arrive PGP-encrypted and must be decrypted, tagged and handed to a processing function. What feature does this without custom polling?"
+    back: "**Transfer Family managed workflows**: steps that run after each upload, such as **copy, tag, delete, decrypt** and a **custom Lambda** step."
+questions:
+  - id: aws-089-q01
+    kind: mcq
+    prompt: "A company must migrate 250 TB from an on-premises SMB file server to Amazon FSx for Windows File Server within a month. File permissions must be preserved, data integrity must be verified, and the migration must not use more than half of the 10 Gbps Direct Connect link during business hours. Which solution has the LEAST operational overhead?"
+    choices:
+      - "S3 File Gateway on premises, copying the files to the share and then to FSx"
+      - "AWS DataSync with an on-premises agent, a bandwidth limit and scheduled incremental runs"
+      - "Robocopy scripts on an EC2 instance, pulling the files across Direct Connect"
+      - "AWS Transfer Family with an SFTP endpoint and a scripted upload of each share"
+    answerIndex: 1
+    explanation: "DataSync copies SMB data straight into FSx, preserves metadata, verifies integrity, throttles bandwidth per task and repeats incrementally until cut-over. A File Gateway writes to S3, not FSx, so a second copy step would be needed, and it is a hybrid access tool, not a migration tool. Robocopy scripts work, but you build, monitor and retry them yourself. Transfer Family is an endpoint for external senders, and scripting SFTP uploads for 250 TB adds work without verification or throttling."
+    relatedCards: [aws-089-c01, aws-089-c02]
+  - id: aws-089-q02
+    kind: mcq
+    prompt: "A logistics company receives files from 60 trading partners over SFTP. Today it runs an SFTP server on two EC2 instances and copies the files to S3 with cron jobs. Partners authenticate with SSH keys. The company wants to remove the servers and scripts. Which solution has the LEAST operational overhead?"
+    choices:
+      - "A Transfer Family SFTP server writing to S3, with service-managed users"
+      - "An AWS DataSync task copying from the EC2 SFTP servers' disks to S3 every hour"
+      - "S3 File Gateway on EC2, exposing an SMB share that the partners connect to"
+      - "An Auto Scaling group of SFTP servers behind an NLB that sync to S3 with cron"
+    answerIndex: 0
+    explanation: "Transfer Family provides a managed SFTP endpoint that writes directly to S3, and service-managed users keep the partners' SSH-key logins. DataSync would still need the EC2 SFTP servers, because it only moves data from them. A File Gateway SMB share changes the protocol partners use and isn't built for internet-facing partner access. An Auto Scaling SFTP fleet keeps all the servers and scripts the company wants to remove."
+    relatedCards: [aws-089-c09, aws-089-c10]
+  - id: aws-089-q03
+    kind: mcq
+    prompt: "A bank's partners will upload files to an AWS Transfer Family SFTP server. Their security teams only allow outbound connections to IP addresses they have allow-listed, and the bank must accept connections only from the partners' published CIDR ranges. Which configuration meets these requirements?"
+    choices:
+      - "A public endpoint with a network ACL on the S3 bucket that allows only partner CIDRs"
+      - "A VPC internal endpoint reached through an internet-facing ALB with a WAF IP set"
+      - "A public endpoint whose DNS name the partners resolve once and then add to allow-lists"
+      - "A VPC internet-facing endpoint with Elastic IPs and a security group for partners"
+    answerIndex: 3
+    explanation: "An internet-facing VPC endpoint gets Elastic IPs that partners can allow-list, and its security group restricts sources to the partner CIDRs. A public endpoint can't be filtered with security groups, and S3 buckets don't have network ACLs. An ALB handles HTTP(S), not SFTP. Resolving the public endpoint's DNS name once doesn't promise the IPs behind it stay fixed, and it still gives no source filtering."
+    relatedCards: [aws-089-c07]
+  - id: aws-089-q04
+    kind: mcq
+    prompt: "A company must copy 40 TB from an Amazon EFS file system in one Region to an Amazon FSx for OpenZFS file system in another Region, in the same AWS account. Permissions and timestamps must be kept. Which solution has the LEAST operational overhead?"
+    choices:
+      - "Deploy a DataSync agent on EC2 in the source Region and create a task"
+      - "Mount both file systems on an EC2 instance and run rsync between them"
+      - "Create an agentless DataSync task between the EFS and FSx locations"
+      - "Turn on EFS replication to the destination Region, then convert it to FSx"
+    answerIndex: 2
+    explanation: "DataSync transfers between AWS storage services in the same account, in the same or different Regions, without an agent, and it preserves metadata. An agent adds an EC2 instance that isn't needed here. rsync on EC2 needs cross-Region mounts, scripting and monitoring. EFS replication only creates another EFS file system, and you can't convert EFS into FSx."
+    relatedCards: [aws-089-c02]
+  - id: aws-089-q05
+    kind: free
+    prompt: "A colleague proposes using AWS Storage Gateway for three jobs: a one-time migration of a NAS to S3, a nightly sync of a project share to EFS, and receiving files from external partners over SFTP. Explain which service you would use for each job instead, or why Storage Gateway is right, and the mechanism that makes each choice fit."
+    modelAnswer: "Storage Gateway is a hybrid access tool: it serves a local NFS/SMB share, iSCSI volume or tape library to on-premises applications while storing the data in AWS, so it is the wrong fit for all three jobs. For the one-time NAS migration I would use DataSync with an agent next to the NAS. It copies to S3 with TLS, verifies integrity, preserves metadata and can be throttled. For the nightly sync to EFS I would use a scheduled DataSync task. Its prepare phase compares source and destination, so each run moves only the changes, and schedules can run as often as hourly. For the partner SFTP uploads I would use AWS Transfer Family. It is a managed SFTP endpoint that writes straight to S3 or EFS, with per-user IAM roles and home directories, so partners keep their existing clients and no servers have to be run."
+    rubric:
+      - "States that Storage Gateway provides ongoing local access (serving data) rather than migration or partner endpoints"
+      - "Chooses DataSync for the one-time migration, naming the agent and at least one of verification, metadata preservation or throttling"
+      - "Chooses a scheduled DataSync task for the nightly sync and explains incremental transfer (only changes copied)"
+      - "Chooses Transfer Family for the partner SFTP uploads as a managed endpoint writing to S3/EFS"
+    relatedCards: [aws-089-c01, aws-089-c02, aws-089-c10]

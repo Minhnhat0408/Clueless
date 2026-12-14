@@ -1,0 +1,145 @@
+cards:
+  - id: aws-103-c01
+    kind: qa
+    front: "A CloudFormation stack with an RDS DB instance (not in a cluster) and an EBS volume is deleted. Neither resource sets a DeletionPolicy. What is left afterwards?"
+    back: "A **final snapshot of the RDS instance**, because RDS instances and clusters default to **Snapshot**. The EBS volume is simply **deleted**, because every other resource defaults to **Delete**."
+    extra: "Set Retain to keep a resource, or Snapshot on types that support it (EBS, RDS, ElastiCache, Redshift, Neptune, DocumentDB)."
+  - id: aws-103-c02
+    kind: qa
+    front: "A CloudFormation resource has `DeletionPolicy: Retain`. A stack update changes a property that forces replacement. Is the old physical resource kept?"
+    back: "**No.** DeletionPolicy covers stack deletion and removal from the template, not **replacement**. To keep or snapshot the replaced resource, set **UpdateReplacePolicy**."
+  - id: aws-103-c03
+    kind: qa
+    front: "Before updating a production CloudFormation stack, how do you find out whether any resource will be replaced?"
+    back: "Create a **change set**. It lists each resource that would be **added, modified, replaced or removed**, including a Replacement flag, and nothing changes until you **execute** it."
+    extra: "A change set doesn't guarantee the update will succeed: runtime failures can still occur."
+  - id: aws-103-c04
+    kind: qa
+    front: "Someone edits a security group created by CloudFormation in the console. You run drift detection. What does it do about the change?"
+    back: "It **reports** the resource as **DRIFTED**, with expected vs actual values. It does **not revert** anything: you fix it by updating the stack or the resource."
+    extra: "It only checks properties set explicitly in the template, and unsupported resource types show NOT_CHECKED. For continuous checks use AWS Config."
+  - id: aws-103-c05
+    kind: qa
+    front: "You set a CloudFormation stack policy that only contains a Deny on `Update:Replace` for the database. Can other resources still be updated?"
+    back: "**No.** Once a stack policy exists, **all resources are protected by default**. You need an explicit **Allow** (for example on all resources) next to the Deny."
+    extra: "A stack policy guards updates. Deleting the whole stack is guarded separately by termination protection."
+  - id: aws-103-c06
+    kind: qa
+    front: "App stacks use `Fn::ImportValue` to read a VPC ID that a network stack exports. What happens if you try to delete the network stack?"
+    back: "**The deletion is refused.** You can't delete an exporting stack, or change the exported value, while **any stack imports it**. Remove the imports first."
+    extra: "Export/ImportValue works only within one account and Region. As of 2026, Fn::GetStackOutput can reference outputs across accounts and Regions, but as a weak reference that doesn't block deletion."
+  - id: aws-103-c07
+    kind: qa
+    front: "A CloudFormation StackSet must also deploy to AWS accounts that are created in an organizational unit next year. What makes that automatic?"
+    back: "A StackSet with **service-managed permissions** (AWS Organizations) and **automatic deployment** enabled. Accounts added to a target OU get the stack automatically."
+    extra: "With self-managed permissions you create the IAM roles yourself and add new accounts by hand."
+  - id: aws-103-c08
+    kind: qa
+    front: "When do you use CloudFormation nested stacks rather than StackSets?"
+    back: "**Nested stacks** reuse a common component (such as a standard VPC) **inside one stack's deployment**. **StackSets** deploy one template to **many accounts and Regions**."
+  - id: aws-103-c09
+    kind: qa
+    front: "Developers must launch an approved CloudFormation product in AWS Service Catalog, but they have no EC2 or RDS permissions. What makes the launch work?"
+    back: "A **launch constraint**: an IAM role that **Service Catalog assumes** to provision the product, so users only need permission to use the catalog."
+    extra: "Without a launch constraint, users launch with their own credentials and need CloudFormation plus every underlying service permission."
+  - id: aws-103-c10
+    kind: qa
+    front: "A CloudFormation stack deletion ends in DELETE_FAILED on an S3 bucket resource that has no DeletionPolicy. What is the usual cause?"
+    back: "The bucket **still contains objects**. CloudFormation can delete a bucket only when it is **empty**."
+    extra: "Empty it first, or give the bucket DeletionPolicy Retain if its data must outlive the stack."
+questions:
+  - id: aws-103-q01
+    kind: mcq
+    prompt: >-
+      A company uses AWS Organizations with 60 accounts. The security team must deploy the same IAM roles and AWS
+      Config rules to every account in two Regions, and accounts created in the future must receive them
+      automatically. Which solution has the LEAST operational overhead?
+    choices:
+      - "A parent stack in the management account with one nested stack for each member account and Region"
+      - "A StackSet with service-managed permissions that targets the organization and deploys automatically"
+      - "A pipeline that deploys a stack into each account, started by an EventBridge rule on CreateAccount events"
+      - "A Service Catalog portfolio shared with every account, with each account team asked to launch the product"
+    answerIndex: 1
+    explanation: >-
+      Service-managed StackSets deploy one template to all target accounts and Regions in one operation, create the
+      needed roles through Organizations, and automatically deploy to accounts added later. Nested stacks are created
+      in the parent stack's own account and Region, so they can't place resources across 60 accounts. A custom
+      pipeline triggered by CreateAccount works, but it is code and roles you must build and maintain. A shared
+      portfolio relies on each team to launch the product, so coverage is neither automatic nor guaranteed.
+    relatedCards: [aws-103-c07, aws-103-c08]
+  - id: aws-103-q02
+    kind: mcq
+    prompt: >-
+      A production stack contains an RDS database and dozens of application resources that change weekly. The team
+      wants to make sure no stack update can ever replace or delete the database, while the other resources stay
+      freely updatable through CloudFormation. Which solution meets this requirement?
+    choices:
+      - "Enable termination protection on the stack so that CloudFormation refuses every attempt to delete it"
+      - "Set DeletionPolicy Retain on the database resource so that CloudFormation never removes the DB instance"
+      - "Set a stack policy that denies Update:Replace and Update:Delete on the database and allows the rest"
+      - "Deny rds:DeleteDBInstance in the IAM policies of all developers who are allowed to update the stack"
+    answerIndex: 2
+    explanation: >-
+      A stack policy controls which update actions CloudFormation may perform on each resource, so denying replace and
+      delete on the database while allowing everything else matches the requirement. Termination protection only
+      blocks deleting the whole stack, not updates that replace a resource. DeletionPolicy Retain doesn't apply when an
+      update replaces the resource: the old instance is still deleted. An IAM deny on developers doesn't bind
+      CloudFormation when the stack uses a service role, and when it does apply it just makes updates fail halfway.
+    relatedCards: [aws-103-c02, aws-103-c05]
+  - id: aws-103-q03
+    kind: mcq
+    prompt: >-
+      A platform team wants developers to self-provision test environments, but only from a set of approved, compliant
+      architectures. Developers must not receive IAM permissions to create EC2, RDS or CloudFormation resources
+      directly. Which solution meets these requirements?
+    choices:
+      - "Publish the approved templates in an S3 bucket and give developers a CloudFormation service role to deploy them"
+      - "Use AWS Config conformance packs to detect and delete any resources that don't match the approved templates"
+      - "Deploy the approved templates to each developer account ahead of time with a CloudFormation StackSet"
+      - "Add the templates as products in a Service Catalog portfolio shared with developers, with a launch constraint"
+    answerIndex: 3
+    explanation: >-
+      Service Catalog limits developers to the approved products, and the launch constraint's IAM role does the
+      provisioning, so developers need only catalog permissions. A service role plus a bucket of templates still
+      requires CloudFormation permissions, and nothing stops a developer from deploying a different template with that
+      role. Conformance packs detect non-compliance after the fact and don't provide self-service provisioning. A
+      StackSet pushes stacks centrally, so developers can't launch environments on demand.
+    relatedCards: [aws-103-c09]
+  - id: aws-103-q04
+    kind: mcq
+    prompt: >-
+      A network team manages a VPC stack, and several application stacks in the same account and Region need its VPC
+      and subnet IDs. The network team wants CloudFormation itself to prevent the VPC stack from being deleted while
+      any application stack still depends on it. Which approach meets this requirement?
+    choices:
+      - "Export the IDs as outputs of the VPC stack and read them with Fn::ImportValue in each application stack"
+      - "Make the VPC template a nested stack inside every application stack, so that each application gets its own copy"
+      - "Have the VPC stack write the IDs to SSM Parameter Store and resolve them in the application stacks"
+      - "Pass the IDs as plain template parameters that each application team copies from the VPC stack's outputs"
+    answerIndex: 0
+    explanation: >-
+      Exported outputs create a strong reference: CloudFormation refuses to delete the exporting stack, or change the
+      value, while any stack imports it. Nested stacks would give each application its own VPC instead of sharing one.
+      Parameter Store decouples the stacks, which is useful, but CloudFormation doesn't track who reads the parameter,
+      so the VPC stack can still be deleted. Copied parameters create no link at all, and they go stale silently.
+    relatedCards: [aws-103-c06]
+  - id: aws-103-q05
+    kind: free
+    prompt: >-
+      You must change a property of a production RDS instance in a CloudFormation stack, and the documentation says the
+      change requires replacement. Explain what CloudFormation will do to the database during the update, and describe
+      how you would make the change safely with CloudFormation features.
+    modelAnswer: >-
+      For a replacement, CloudFormation creates a new physical DB instance from the template, points dependent resources
+      at it, and then deletes the old instance, so the new database starts empty unless it is restored from a snapshot.
+      DeletionPolicy does not protect against this, because it applies to stack deletion and removal, not to
+      replacement. Before updating, I would create a change set and confirm that the database shows Replacement: True,
+      so the impact is known before executing. I would set UpdateReplacePolicy to Snapshot (or Retain) so the old instance's data is
+      kept, and protect the database with a stack policy that denies Update:Replace by default, lifting it only for this
+      planned change. Then I would plan the data migration, for example restoring from the snapshot into the new instance.
+    rubric:
+      - "Explains that replacement creates a new physical resource and deletes the old one, so the new DB is empty"
+      - "States that DeletionPolicy does not cover replacement and UpdateReplacePolicy does"
+      - "Uses a change set to preview the update and confirm the replacement before executing"
+      - "Mentions a stack policy (deny Update:Replace) to prevent unplanned replacements of the database"
+    relatedCards: [aws-103-c02, aws-103-c03, aws-103-c05]

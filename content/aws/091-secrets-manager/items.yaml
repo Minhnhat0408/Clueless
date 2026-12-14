@@ -1,0 +1,88 @@
+cards:
+  - id: aws-091-c01
+    kind: qa
+    front: "In AWS Secrets Manager, what do the staging labels AWSCURRENT, AWSPENDING and AWSPREVIOUS each point to?"
+    back: "**AWSCURRENT** is the version apps get by default, **AWSPENDING** is the new value during a rotation, and **AWSPREVIOUS** is the last known good value."
+    extra: "Rotation creates a new version and then moves labels. The app keeps asking for the secret by name and always gets AWSCURRENT."
+  - id: aws-091-c02
+    kind: qa
+    front: "In a Secrets Manager Lambda rotation, what happens in the set_secret and test_secret steps?"
+    back: "**set_secret** changes the credential in the database or service to the AWSPENDING value, and **test_secret** logs in with that value to prove it works."
+    extra: "Order: create_secret (store AWSPENDING), set_secret, test_secret, finish_secret (move AWSCURRENT, old version gets AWSPREVIOUS)."
+  - id: aws-091-c03
+    kind: qa
+    front: "A Secrets Manager rotation Lambda runs in private subnets with no NAT gateway and can reach the database. Why does rotation still time out?"
+    back: "The function must also call the **Secrets Manager API**, and it can't reach the public endpoint. Add a Secrets Manager **interface VPC endpoint** (or a NAT gateway)."
+  - id: aws-091-c04
+    kind: qa
+    front: "With Secrets Manager's single-user rotation strategy, why can an application briefly get a password the database rejects?"
+    back: "Between **set_secret** (database password changed) and **finish_secret** (AWSCURRENT moved), readers still receive the **old** password. Use **retries with backoff**."
+    extra: "Open connections are not dropped. AWS still recommends single user for most cases because it is the simplest."
+  - id: aws-091-c05
+    kind: qa
+    front: "Secrets Manager's alternating-users rotation strategy needs an extra secret that single-user rotation doesn't. Which one, and why?"
+    back: "A **superuser's credentials in a separate secret**, because most database users can't create a clone of themselves (`user_clone`) or change another user's password."
+    extra: "Each rotation updates the user that is not current, so whatever AWSCURRENT returns during rotation keeps working, with near-zero risk of a denied login."
+  - id: aws-091-c06
+    kind: cloze
+    front: "A Secrets Manager rotation schedule can rotate a secret at most every {{c1::four hours}}, and at least every 999 days."
+    back: "**Four hours.** Rotation runs inside a window that starts on the hour and lasts at least one hour (UTC)."
+  - id: aws-091-c07
+    kind: qa
+    front: "A Secrets Manager secret is encrypted with the AWS managed key `aws/secretsmanager`. A role in another account must read it. What has to change besides the secret's resource policy?"
+    back: "Re-encrypt the secret with a **customer managed KMS key** whose key policy lets the other account decrypt. The **AWS managed key can't be used cross-account**."
+  - id: aws-091-c08
+    kind: qa
+    front: "A secret is replicated from us-east-1 to eu-west-1, with rotation turned on. Where does rotation run, and how do replicas get the new value?"
+    back: "Rotation runs **only in the primary Region**, and the new value **propagates** to every replica automatically."
+    extra: "A replica can be promoted to a standalone secret, for example during a regional outage."
+  - id: aws-091-c09
+    kind: cloze
+    front: "When you delete a Secrets Manager secret without forcing it, the default recovery window is {{c1::30 days}} (allowed range 7 to 30)."
+    back: "**30 days.** The secret is inaccessible at once but can be restored until the deletion date. ForceDeleteWithoutRecovery skips the window."
+    extra: "Secrets marked for deletion are not charged."
+
+questions:
+  - id: aws-091-q01
+    kind: mcq
+    prompt: "A company stores the password of an Aurora PostgreSQL application user (not the master user) in Secrets Manager. It must rotate every 30 days. Dashboards query the database around the clock, and no request may fail because of rotation. Which rotation setup meets these requirements?"
+    choices:
+      - "Managed rotation configured on the Aurora cluster with a 30-day schedule"
+      - "Lambda rotation with the single-user strategy and a 30-day schedule"
+      - "Lambda rotation with the alternating-users strategy and a 30-day schedule"
+      - "A Parameter Store SecureString with an Expiration policy every 30 days"
+    answerIndex: 2
+    explanation: "Alternating users keeps two database users and always changes the one that is not current, so the credential that AWSCURRENT returns keeps working throughout rotation. Managed rotation covers only the master user credentials, not an application user. Single-user rotation has a short gap between changing the database password and moving AWSCURRENT, so some requests can be denied. Parameter Store policies only expire or notify. They can't rotate anything."
+    relatedCards: [aws-091-c04, aws-091-c05]
+  - id: aws-091-q02
+    kind: mcq
+    prompt: "A team enabled Lambda rotation for a database secret. The function runs in the same private subnets as the RDS instance, which have no route to the internet. Every rotation attempt times out, and the database password never changes. What is the MOST secure fix?"
+    choices:
+      - "Add a NAT gateway and a default route to it in the function's subnets"
+      - "Create an interface VPC endpoint for Secrets Manager in that VPC"
+      - "Move the function out of the VPC so it reaches public AWS endpoints"
+      - "Raise the function's timeout and memory, then rotate the secret again"
+    answerIndex: 1
+    explanation: "The function must call the Secrets Manager API in every rotation step, and with no internet route it can't reach the public endpoint. An interface endpoint keeps that traffic private inside the AWS network. A NAT gateway would also work, but it opens a general path to the internet, which is less secure. Moving the function out of the VPC would cut it off from the private database. A longer timeout doesn't create a network path."
+    relatedCards: [aws-091-c03, aws-091-c02]
+  - id: aws-091-q03
+    kind: mcq
+    prompt: "A payments service in account A stores an API key in Secrets Manager, encrypted with the default aws/secretsmanager key. A reporting role in account B must read it, and the DR plan says the key must be readable in eu-west-1 if us-east-1 is down. Which combination meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Add account B to the aws/secretsmanager key policy, add a resource policy, and replicate"
+      - "Add a resource policy for account B, and replicate the secret to eu-west-1"
+      - "Switch to a customer managed key, add a resource policy, and replicate to eu-west-1"
+      - "Move the key to Parameter Store advanced tier and share it with account B in both Regions"
+    answerIndex: 2
+    explanation: "Cross-account reads need both a resource policy on the secret and a customer managed KMS key whose key policy allows account B, because aws/secretsmanager can't be used cross-account. Replication keeps an up-to-date copy in eu-west-1 and propagates rotations. A resource policy alone fails at decryption with the AWS managed key. You can't grant another account use of aws/secretsmanager, so editing its key policy is not an option. Parameter Store has no cross-Region replication, so the DR copy would be maintained by hand."
+    relatedCards: [aws-091-c07, aws-091-c08]
+  - id: aws-091-q04
+    kind: free
+    prompt: "Walk a colleague through what happens, step by step, when Secrets Manager rotates a database password with a Lambda function using the single-user strategy. Include where applications could see a failure and how to reduce it."
+    modelAnswer: "Secrets Manager invokes the rotation function four times. In create_secret the function generates a new password and stores it as a new version labelled AWSPENDING. In set_secret it changes the database user's password to that pending value, and in test_secret it logs in with the pending value to check that it works. In finish_secret it moves AWSCURRENT to the new version, and Secrets Manager labels the old version AWSPREVIOUS. Applications always read AWSCURRENT, so between set_secret and finish_secret they still get the old password, which the database now rejects. Open connections stay up, so only new logins in that short gap fail. Retries with backoff cover it, or the alternating-users strategy avoids it entirely."
+    rubric:
+      - "Lists the four steps in order: create_secret, set_secret, test_secret, finish_secret"
+      - "Explains the labels: new value stored as AWSPENDING, then AWSCURRENT moves to it and the old version becomes AWSPREVIOUS"
+      - "Identifies the failure window between changing the database password and moving AWSCURRENT, when readers get the old password"
+      - "Gives a mitigation: retries with backoff, or the alternating-users strategy"
+    relatedCards: [aws-091-c01, aws-091-c02, aws-091-c04]

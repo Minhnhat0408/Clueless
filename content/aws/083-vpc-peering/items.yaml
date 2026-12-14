@@ -1,0 +1,89 @@
+cards:
+  - id: aws-083-c01
+    kind: qa
+    front: "VPC A is peered with VPC B and with VPC C, and every route table points at the peerings. Can B reach C through A?"
+    back: "**No.** VPC peering is **not transitive**: a peering only carries traffic between the two VPCs it joins, so B and C need **their own peering** (or a transit gateway)."
+  - id: aws-083-c02
+    kind: qa
+    front: "A VPC peering connection shows `active`, security groups allow the traffic, yet nothing gets through. What is usually missing?"
+    back: "A **route in both VPCs**: each owner must add a route to the peer's CIDR with the `pcx-` ID as target, because peering adds **no routes automatically**."
+  - id: aws-083-c03
+    kind: qa
+    front: "Two peered VPCs are in different Regions. A security group rule that references the peer's security group is rejected. What should the rule use instead?"
+    back: "The peer VPC's **CIDR block**: security group references across a peering work **only within the same Region**."
+    extra: "Same Region, other account: write it as `123456789012/sg-1a2b3c4d`. A rule whose referenced group or peering is deleted becomes **stale**."
+  - id: aws-083-c04
+    kind: qa
+    front: "VPC A's primary CIDR is 10.0.0.0/16 and its secondary CIDR 172.20.0.0/16 overlaps VPC B. You only want to route the 10.0.0.0/16 traffic. Can you peer A and B?"
+    back: "**No.** If **any** IPv4 or IPv6 CIDR block of one VPC overlaps any block of the other, the peering **can't be created**, even if you'd only use non-overlapping ranges."
+  - id: aws-083-c05
+    kind: qa
+    front: "VPC A has both an S3 gateway endpoint and an SQS interface endpoint. Peered VPC B wants to use them. Which one works over the peering, and why?"
+    back: "Only the **interface endpoint**: it is an ENI with a private IP that B can route to. The **gateway endpoint** is a route in A's route tables, and peering allows **no edge-to-edge routing**."
+    extra: "The same rule blocks B from using A's internet gateway, NAT device, VPN or Direct Connect."
+  - id: aws-083-c06
+    kind: qa
+    front: "Across a VPC peering, an instance calls the peer's public DNS hostname (ec2-…compute.amazonaws.com). Which IP does it get by default, and which setting changes that?"
+    back: "By default the **public IP**, so traffic doesn't use the peering. Enabling **DNS resolution support** on the peering makes the name resolve to the **private IP**."
+    extra: "For inter-Region peering this setting is required even when the VPCs use RFC 1918 ranges."
+  - id: aws-083-c07
+    kind: cloze
+    front: "VPC peering supports jumbo frames with an MTU of 9,001 bytes within a Region, but only {{c1::8,500}} bytes across Regions."
+    back: "**8,500 bytes** for inter-Region peering; 9,001 within one Region."
+  - id: aws-083-c08
+    kind: cloze
+    front: "A VPC peering request that the accepter never answers expires after {{c1::7 days}}."
+    back: "**7 days** (168 hours), and this expiry can't be adjusted."
+  - id: aws-083-c09
+    kind: qa
+    front: "How is VPC peering billed?"
+    back: "**No charge to create and no hourly fee.** Data transfer within the **same AZ is free**, even across accounts; traffic crossing **AZs or Regions** pays normal data-transfer rates."
+  - id: aws-083-c10
+    kind: qa
+    front: "You add a route to a VPC peering connection that is still `pending-acceptance`. What state does the route show, and when does it start working?"
+    back: "It shows **`blackhole`** and has no effect until the peering becomes **`active`**."
+
+questions:
+  - id: aws-083-q01
+    kind: mcq
+    prompt: "A shared-services VPC must be reachable from two application VPCs in the same Region. The two application VPCs must not be able to reach each other. Traffic between the VPCs is moderate. Which solution is the MOST cost-effective?"
+    choices:
+      - "A transit gateway with all three VPCs attached to its default route table"
+      - "Peer the shared VPC with each app VPC, and leave the app VPCs unpeered"
+      - "Peer app-1 with the shared VPC, then route app-2 traffic through app-1"
+      - "Site-to-Site VPN connections from each application VPC to the shared VPC"
+    answerIndex: 1
+    explanation: "Two peerings give both app VPCs access to shared services, and because peering is **not transitive**, the app VPCs can't reach each other, with no hourly charge. A **transit gateway** costs per attachment-hour and per GB, and with one default route table every VPC can reach every other. **Routing app-2 through app-1** fails, because peering won't carry traffic between two other VPCs. **VPN connections** add hourly charges and tunnel throughput limits for no benefit."
+    relatedCards: [aws-083-c01, aws-083-c09]
+  - id: aws-083-q02
+    kind: mcq
+    prompt: "An application in a VPC in eu-west-1 must call a database in a peered VPC in us-east-1. The peering is active and routes exist on both sides. The database's security group rule that references the application's security group can't be saved. Which change allows the traffic?"
+    choices:
+      - "Allow the application VPC's CIDR block in the database security group"
+      - "Write the referenced group as account-id/sg-id in the database's rule"
+      - "Enable DNS resolution support on the peering, then reference the group again"
+      - "Create a second peering connection between the VPCs for security group references"
+    answerIndex: 0
+    explanation: "Security group references work only between peered VPCs **in the same Region**, so a cross-Region rule must use the peer's **CIDR block**. The **account-id/sg-id** format is for another account in the same Region and still fails across Regions. **DNS resolution support** affects how hostnames resolve, not security group references. Only **one peering** can exist between the same two VPCs."
+    relatedCards: [aws-083-c03]
+  - id: aws-083-q03
+    kind: mcq
+    prompt: "A central VPC has an S3 gateway endpoint. A peered spoke VPC sends a large volume of S3 traffic through its own NAT gateway, and the team wants to cut that cost while keeping the traffic private. Which solution is the MOST cost-effective?"
+    choices:
+      - "Route the S3 prefix list in the spoke VPC to the peering connection"
+      - "Create an S3 interface endpoint in the central VPC and call it from the spoke"
+      - "Create an S3 gateway endpoint in the spoke VPC on its private route tables"
+      - "Send the spoke's default route through the peering to the central NAT gateway"
+    answerIndex: 2
+    explanation: "Gateway endpoints are **free** and per VPC, so the spoke simply gets **its own**. Routing S3 traffic **to the peering** fails: peering allows no **edge-to-edge** use of another VPC's gateway endpoint. An **interface endpoint** in the central VPC would work over the peering, but it bills per AZ-hour and per GB. Using the central **NAT gateway** across a peering isn't supported either."
+    relatedCards: [aws-083-c05]
+  - id: aws-083-q04
+    kind: free
+    prompt: "A company has 4 VPCs connected by VPC peering and plans to grow to 30 VPCs that must all reach each other and an on-premises data centre over one Direct Connect link. Explain why peering stops being a good fit, and when peering would still be the better choice."
+    modelAnswer: "Peering is non-transitive, so every pair of VPCs that must talk needs its own connection: a full mesh of 30 VPCs needs 30 × 29 / 2 = 435 peerings, each with routes on both sides. That is a lot of operational work, and each VPC would need 29 peerings, close to the default quota of 50 active peerings per VPC, which can only be raised to 125. Peering also allows no edge-to-edge routing, so the VPCs can't share one VPC's Direct Connect or VPN link to on-premises. A transit gateway solves both problems with one attachment per VPC and transitive routing. Peering is still better for a small number of VPCs, because it has no hourly charge, no extra hop, free same-AZ transfer and no bandwidth bottleneck."
+    rubric:
+      - "States that peering is non-transitive, so a full mesh needs n(n−1)/2 connections (435 for 30)"
+      - "Mentions the route-management burden or the per-VPC peering quota (50, max 125)"
+      - "Explains that no edge-to-edge routing prevents sharing one Direct Connect/VPN link"
+      - "Says peering remains better for few VPCs because of no hourly cost / no extra hop / lowest latency"
+    relatedCards: [aws-083-c01, aws-083-c09]

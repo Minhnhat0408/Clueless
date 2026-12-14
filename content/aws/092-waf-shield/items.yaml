@@ -1,0 +1,94 @@
+cards:
+  - id: aws-092-c01
+    kind: qa
+    front: "In AWS WAF, a request matches a rule whose action is Count. What happens next?"
+    back: "WAF **counts** it (and can add **labels**) and then **keeps evaluating** the remaining rules. Count is **non-terminating**."
+    extra: "Typical use: run a new rule in Count mode on real traffic before switching it to Block. Allow and Block are terminating."
+  - id: aws-092-c02
+    kind: qa
+    front: "An AWS WAF web ACL has a default action of Block. A request matches no rule, or only Count rules. What happens to it?"
+    back: "It is **blocked** (HTTP 403 by default). The **default action** decides every request that no terminating rule has decided."
+    extra: "Default Block with Allow rules is an allow-list. Default Allow with Block rules is the usual \"allow most, block bad\" setup."
+  - id: aws-092-c03
+    kind: qa
+    front: "An ALB behind CloudFront has a WAF rate-based rule that aggregates by source IP. Why does it throttle many innocent users at once?"
+    back: "The ALB's source IPs are **CloudFront edge servers**, so thousands of viewers share a few counters. Attach the rule to the **CloudFront web ACL**, or aggregate by a **forwarded IP header** such as X-Forwarded-For."
+    extra: "WAF uses the first IP in the forwarded header, which a client can set itself, so the CloudFront web ACL is the more reliable option."
+  - id: aws-092-c04
+    kind: cloze
+    front: "An AWS WAF rate-based rule counts requests over an evaluation window of 60, 120, 300 or 600 seconds. The default window is {{c1::300 seconds}}."
+    back: "**300 seconds (5 minutes).** The lowest rate limit you can set is 10 requests per window."
+  - id: aws-092-c05
+    kind: qa
+    front: "Can an AWS WAF rate-based rule use Allow as its action?"
+    back: "**No.** A rate-based rule can use **any action except Allow**, such as Block, Count, CAPTCHA or Challenge."
+    extra: "Rate limiting is approximate: WAF acts near the limit, not exactly at it."
+  - id: aws-092-c06
+    kind: qa
+    front: "You need an AWS WAF web ACL for a CloudFront distribution, and your team works in eu-west-1. In which Region is the web ACL created?"
+    back: "**us-east-1 (N. Virginia).** CloudFront-scope web ACLs are global and always live there. Regional web ACLs live in the protected resource's Region."
+  - id: aws-092-c07
+    kind: qa
+    front: "A site uses only the free AWS Shield Standard. An attacker sends millions of valid HTTP GETs to its search page. Does Shield Standard stop them?"
+    back: "**No.** Shield Standard handles common **layer 3/4** attacks such as SYN floods and UDP reflection. An **HTTP flood is layer 7** and needs **WAF** rules (rate-based, IP reputation)."
+    extra: "Shield Advanced adds automatic application layer mitigation, which it does by managing WAF rules for you."
+  - id: aws-092-c08
+    kind: qa
+    front: "How do you protect an EC2 instance or a Network Load Balancer with AWS Shield Advanced?"
+    back: "Add its **Elastic IP address** as a protected resource. Shield Advanced protects EC2 instances and NLBs **through their Elastic IPs**."
+    extra: "Shield Advanced protects only resources you add (directly or by a Firewall Manager policy). It can't protect Gateway Load Balancers or Global Accelerator custom routing accelerators."
+  - id: aws-092-c09
+    kind: qa
+    front: "A company subscribed to AWS Shield Advanced but can't engage the Shield Response Team during an attack. What is the most likely missing piece?"
+    back: "The SRT requires a **Business or Enterprise Support plan** in addition to the Shield Advanced subscription."
+    extra: "With proactive engagement, the SRT contacts you when a protected resource's Route 53 health check turns unhealthy during an event."
+  - id: aws-092-c10
+    kind: qa
+    front: "A DDoS attack on an ALB protected by AWS Shield Advanced drives up the ALB's usage charges. What can the company claim for the extra cost?"
+    back: "**Shield Advanced service credits** under its **cost protection**, for charges caused by the attack's extra usage of protected resources, such as ALB load balancer capacity units and data transfer out."
+    extra: "Credits apply only to Shield Advanced usage. Eligible charges also include instance costs for protected EC2 instances created by an auto-scaling policy in response to the attack. To be eligible, protection must be added before the attack, and CloudFront and ALB resources need a web ACL with a rate-based rule in Block mode."
+
+questions:
+  - id: aws-092-q01
+    kind: mcq
+    prompt: "A company runs a web application on EC2 instances behind a Network Load Balancer. The security team sees SQL injection attempts in the application logs. They must block these requests before they reach the instances, with the LEAST change to the existing architecture. What should they do?"
+    choices:
+      - "Attach an AWS WAF web ACL with the SQL database managed rule group to the NLB"
+      - "Put CloudFront in front of the NLB and attach a WAF web ACL with SQL injection rules"
+      - "Subscribe to Shield Advanced and add the NLB's Elastic IP addresses as protected resources"
+      - "Add network ACL deny rules for the SQL keywords to the subnets of the NLB"
+    answerIndex: 1
+    explanation: "WAF can't attach to an NLB, but CloudFront can use the NLB as its origin, and a web ACL on the distribution inspects every request for SQL injection. Restricting the NLB's security group to the CloudFront managed prefix list stops attackers from bypassing CloudFront. Attaching WAF to the NLB is not supported. Shield Advanced protects the Elastic IPs against DDoS, but it adds no SQL injection rules for an NLB, which has no web ACL. Network ACLs filter by IP, port and protocol and can't read HTTP payloads."
+    relatedCards: [aws-092-c06]
+  - id: aws-092-q02
+    kind: mcq
+    prompt: "An online retailer serves its site through CloudFront and an ALB. Before a big sale, management wants 24/7 access to AWS DDoS experts during an attack and protection against surprise bills from attack-driven scaling. Which solution meets these requirements?"
+    choices:
+      - "Rely on Shield Standard, with CloudWatch alarms that page the on-call engineer"
+      - "Add WAF rate-based rules and the Bot Control rule group on CloudFront"
+      - "Subscribe to Shield Advanced, protect the distribution and ALB, and have Business Support"
+      - "Enable GuardDuty, with an EventBridge rule that notifies the AWS account team"
+    answerIndex: 2
+    explanation: "Shield Advanced adds the Shield Response Team, which needs Business or Enterprise Support, and cost protection credits for scaling caused by an attack on protected resources. Shield Standard is automatic but has no response team and no cost protection. WAF rules mitigate layer 7 traffic but bring neither experts nor bill protection. GuardDuty detects threats in logs and does not provide DDoS response or credits."
+    relatedCards: [aws-092-c09, aws-092-c10]
+  - id: aws-092-q03
+    kind: mcq
+    prompt: "An app runs behind CloudFront and an ALB. A WAF web ACL on the ALB has a rate-based rule that limits each source IP to 100 requests per 5 minutes on /login. During a busy hour, many legitimate users are blocked together, even though each of them sends only a few login requests. What is the MOST effective fix?"
+    choices:
+      - "Lower the limit to 10 requests per window so the attacker is caught sooner"
+      - "Move the rule to a web ACL on CloudFront, aggregating by viewer IP"
+      - "Add network ACL deny rules for the attacker's IPs on the ALB subnets"
+      - "Enable Shield Advanced automatic application layer DDoS mitigation"
+    answerIndex: 1
+    explanation: "Behind CloudFront, the ALB sees CloudFront edge IPs, so many viewers share each counter and legitimate users get blocked together. A CloudFront web ACL sees each viewer's real IP, so the limit applies per user. A lower limit makes the shared-counter problem worse. NACLs on the ALB subnets see only CloudFront's IPs, so they can't single out users. Shield Advanced's automatic mitigation targets layer 7 DDoS floods and doesn't fix wrong aggregation for a login rate limit."
+    relatedCards: [aws-092-c03, aws-092-c04]
+  - id: aws-092-q04
+    kind: free
+    prompt: "Design DDoS and web-attack protection for a public e-commerce site that runs on EC2 behind an ALB. Explain which layer each component protects, and what would justify paying for Shield Advanced."
+    modelAnswer: "Put CloudFront in front of the ALB, with Route 53 for DNS, and keep the instances in private subnets so the ALB, and ideally only CloudFront, can reach them. Shield Standard is automatic and free. It absorbs common layer 3/4 floods such as SYN floods and UDP reflection, and works best at the edge services CloudFront, Route 53 and Global Accelerator. Layer 7 attacks look like normal HTTP, so attach a WAF web ACL to CloudFront with managed rules for SQL injection and XSS, IP reputation lists and rate-based rules against HTTP floods and brute force. Shield Advanced is worth its 1-year commitment and monthly fee when downtime is very expensive: it adds automatic layer 7 mitigation, the Shield Response Team (with Business or Enterprise Support), detailed attack visibility and cost protection credits for attack-driven scaling."
+    rubric:
+      - "Uses an edge-first design: CloudFront (and Route 53) in front, instances private behind the ALB"
+      - "States that Shield Standard is automatic and free and covers layer 3/4 floods"
+      - "Uses WAF for layer 7: managed SQLi/XSS rules and rate-based rules for HTTP floods or brute force"
+      - "Justifies Shield Advanced with at least two of: SRT (with Business/Enterprise Support), cost protection, automatic L7 mitigation, 1-year commitment trade-off"
+    relatedCards: [aws-092-c07, aws-092-c09, aws-092-c10]

@@ -1,0 +1,91 @@
+cards:
+  - id: aws-082-c01
+    kind: qa
+    front: "Servers in a data centre reach a VPC over Direct Connect. Why can't they use the VPC's S3 gateway endpoint?"
+    back: "A gateway endpoint is only a **route in the VPC's own route tables** (prefix list → vpce), with no IP address to send packets to; traffic arriving over **VPN, Direct Connect, peering or a transit gateway** can't use it. They need an **S3 interface endpoint**."
+  - id: aws-082-c02
+    kind: qa
+    front: "A bucket must accept requests that arrive through the VPC's S3 gateway endpoint only from instances in 10.0.5.0/24. Which condition key matches that private range?"
+    back: "**`aws:VpcSourceIp`**: through an endpoint S3 sees the instance's **private** IP, and `aws:SourceIp` doesn't apply to requests that traverse a VPC endpoint."
+    extra: "Combine it with `aws:SourceVpce` to pin the endpoint too. Adding an endpoint silently breaks existing `aws:SourceIp` allow rules for VPC traffic."
+  - id: aws-082-c03
+    kind: qa
+    front: "To allow traffic through an S3 gateway endpoint, which can reference the S3 prefix list directly: a security group rule or a network ACL rule?"
+    back: "Only a **security group** (outbound TCP 443 → `pl-…`). **NACL rules can't reference prefix lists**, so the NACL must list the service's CIDR ranges from the prefix list."
+  - id: aws-082-c04
+    kind: qa
+    front: "An interface endpoint for SQS has its network interface in AZ-a only. Instances run in AZ-a and AZ-b. What happens when AZ-a fails?"
+    back: "**Both AZs lose access**: private DNS sends every AZ's clients to the single endpoint ENI, so production endpoints need ENIs in **at least two AZs**."
+    extra: "With ENIs in several AZs, the Regional DNS name returns a healthy ENI round-robin; zonal DNS names pin clients to their own AZ."
+  - id: aws-082-c05
+    kind: qa
+    front: "SDK calls to an interface endpoint resolve to the right private IP but time out. What is the most likely misconfiguration?"
+    back: "The **security group on the endpoint's network interfaces** doesn't allow **inbound TCP 443** from the clients."
+    extra: "If you choose no security group at creation, AWS attaches the VPC's default security group."
+  - id: aws-082-c06
+    kind: qa
+    front: "A VPC has both an S3 gateway endpoint and an S3 interface endpoint for on-premises clients. Which private DNS setting keeps VPC traffic on the free gateway endpoint?"
+    back: "**Private DNS only for the inbound Resolver endpoint**: on-premises queries resolve to the interface endpoint's private IPs, while VPC queries still resolve to S3's public IPs, which route to the **gateway endpoint**."
+    extra: "With full private DNS, VPC clients would also use the interface endpoint and pay per GB for traffic the gateway endpoint carries for free."
+  - id: aws-082-c07
+    kind: qa
+    front: "Instances in a private subnet use an S3 gateway endpoint. How do you stop an insider copying data to a personal S3 bucket through it?"
+    back: "Attach an **endpoint policy** that allows S3 actions only on the **company's bucket ARNs**; requests through the endpoint to any other bucket are denied."
+    extra: "An endpoint policy only restricts, it never grants: IAM and bucket policies must still allow the action. Default policy = full access. Max 20,480 characters."
+  - id: aws-082-c08
+    kind: qa
+    front: "A provider exposes a service through AWS PrivateLink to customers whose VPCs use the same 10.0.0.0/16 range as the provider. Why does that work when VPC peering would not?"
+    back: "Each consumer connects to an **endpoint ENI inside its own VPC**, and PrivateLink carries the traffic to the provider's NLB; **no routes** between the two networks are needed, so **overlapping CIDRs** don't matter."
+  - id: aws-082-c09
+    kind: qa
+    front: "An application behind a PrivateLink endpoint service logs the same few source IPs for all customers. Why, and how do you get the real client addresses?"
+    back: "The app sees the **private IPs of the Network Load Balancer nodes**, not the consumers. Enable **Proxy Protocol v2** on the NLB to receive the consumer IP and endpoint ID in a header."
+  - id: aws-082-c10
+    kind: qa
+    front: "Why should you avoid creating or modifying an S3 gateway endpoint while a long S3 upload is running from that subnet?"
+    back: "The endpoint switches the subnet's routes and **disconnects open TCP connections** to S3, and S3 starts seeing **private** source IPs instead of public ones."
+
+questions:
+  - id: aws-082-q01
+    kind: mcq
+    prompt: "EC2 instances in private subnets and on-premises servers connected through AWS Direct Connect both upload large volumes to Amazon S3. Traffic must use private IP addresses and must not traverse the internet. Which solution is the MOST cost-effective?"
+    choices:
+      - "An S3 interface endpoint with private DNS enabled for all clients"
+      - "An S3 gateway endpoint, with on-premises routes pointing at it through the VPC"
+      - "A NAT gateway for the VPC and an S3 interface endpoint for on-premises clients"
+      - "An S3 gateway endpoint plus an S3 interface endpoint with inbound-only private DNS"
+    answerIndex: 3
+    explanation: "The **gateway endpoint** carries VPC traffic for free, and the **interface endpoint** with private DNS **only for the inbound Resolver endpoint** serves on-premises clients, so only their bytes pay processing charges. An **interface endpoint with full private DNS** works but makes the VPC traffic pay per GB too. **On-premises traffic can't use a gateway endpoint**, whatever routes you add. A **NAT gateway** charges per GB and reaches S3 from a public IP through the internet gateway, which breaks the private-IP requirement."
+    relatedCards: [aws-082-c01, aws-082-c06]
+  - id: aws-082-q02
+    kind: mcq
+    prompt: "A SaaS company wants to offer its API privately to about 300 customer VPCs in many AWS accounts. Many customers use the 10.0.0.0/16 range, which is also the provider's range. Customers must reach only the API, not the rest of the provider's network. Which solution meets these requirements?"
+    choices:
+      - "Create a VPC peering connection to each customer VPC with routes to the API subnet"
+      - "Share a transit gateway with customers through AWS RAM and attach every VPC to it"
+      - "Put the API behind an NLB, create an endpoint service, allow customer principals"
+      - "Expose an internet-facing ALB whose security group allows each customer's NAT IPs"
+    answerIndex: 2
+    explanation: "**PrivateLink** (an NLB plus an **endpoint service**) gives each customer an interface endpoint inside its own VPC, exposes only that one service, and works with **overlapping CIDRs** because nothing is routed between the networks. **VPC peering** can't be created between overlapping CIDRs, and 300 peerings exceed the default 50 per VPC. A **transit gateway** routes whole networks and can't route between attachments with the same CIDR without NAT. An **internet-facing ALB** isn't private."
+    relatedCards: [aws-082-c08]
+  - id: aws-082-q03
+    kind: mcq
+    prompt: "Instances in a private subnet reach Amazon S3 through a gateway endpoint. A security review requires that these instances can write only to the company's own buckets, so that data can't be copied to buckets in other accounts. Which control meets this requirement?"
+    choices:
+      - "A bucket policy on each company bucket that denies requests without the endpoint's ID"
+      - "A security group outbound rule that allows TCP 443 only to the S3 prefix list"
+      - "A network ACL that allows outbound 443 only to the S3 address ranges for the Region"
+      - "An endpoint policy that allows S3 actions only on the company bucket ARNs"
+    answerIndex: 3
+    explanation: "The **endpoint policy** filters every request that passes through the endpoint, so S3 calls to any bucket not on the list are denied. A **bucket policy** on the company buckets protects those buckets but can't stop writes to someone else's bucket. The **security group** and **NACL** work on IP addresses, and every bucket in the Region shares the same S3 prefix list ranges, so they can't tell one bucket from another."
+    relatedCards: [aws-082-c07]
+  - id: aws-082-q04
+    kind: free
+    prompt: "Explain how a gateway endpoint and an interface endpoint each get a packet from a private instance to an AWS service, and use that mechanism to explain why only one of them can be used by on-premises clients and why only one of them costs money."
+    modelAnswer: "A gateway endpoint is a route table target: AWS adds a route whose destination is the service's prefix list and whose target is the endpoint, so the instance keeps calling the public S3 or DynamoDB name and longest-prefix matching sends the packets to the endpoint. An interface endpoint is a network interface with a private IP in a subnet of each chosen AZ, and private DNS makes the service's normal hostname resolve to those private IPs, with AWS PrivateLink carrying the traffic to the service. Because the gateway endpoint is just a route in the VPC's own route tables, packets arriving over VPN, Direct Connect, peering or a transit gateway can't use it, whereas any network that can route to the interface endpoint's private IP can reach it. The gateway endpoint is free because no infrastructure is provisioned in your subnets, while the interface endpoint provisions network interfaces and is billed per hour per AZ plus per GB processed."
+    rubric:
+      - "Describes the gateway endpoint as a route-table entry for a prefix list (no ENI or IP)"
+      - "Describes the interface endpoint as an ENI with a private IP per AZ, reached via private DNS / PrivateLink"
+      - "Explains that on-premises (or peered/TGW) clients can reach the ENI's IP but can't use another VPC's route entry"
+      - "States that gateway endpoints are free and interface endpoints are billed per AZ-hour plus per GB"
+    relatedCards: [aws-082-c01, aws-082-c04]

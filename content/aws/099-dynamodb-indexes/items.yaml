@@ -1,0 +1,100 @@
+cards:
+  - id: aws-099-c01
+    kind: qa
+    front: "A DynamoDB table has been in production for a year. Can you add a local secondary index to it?"
+    back: "**No.** LSIs can only be defined **when the table is created**, and they cannot be deleted later. A new access pattern on an existing table needs a **GSI**, or a new table."
+  - id: aws-099-c02
+    kind: qa
+    front: "Why can a DynamoDB local secondary index support strongly consistent reads while a global secondary index cannot?"
+    back: "An LSI lives **with the base table's partition** for the same partition key and is updated with it. A GSI is stored in **its own partitions** and updated **asynchronously**, so it is **eventually consistent only**."
+  - id: aws-099-c03
+    kind: qa
+    front: "Writes to a provisioned DynamoDB table are throttled although the table uses well under its WCU. The table has one GSI. What is the likely cause?"
+    back: "**GSI back-pressure**: the GSI has too little write capacity. A table write succeeds only if the table **and every affected GSI** can absorb it, so DynamoDB throttles the **base table writes**."
+    extra: "AWS guidance: give each GSI write capacity at least equal to the table's, or use on-demand mode."
+  - id: aws-099-c04
+    kind: qa
+    front: "An update changes the value of a DynamoDB GSI's partition key attribute on an item. How many index writes does it cost?"
+    back: "**Two**: one to **delete** the old index entry and one to **put** the new one. A write that touches no indexed or projected attribute costs the GSI nothing."
+  - id: aws-099-c05
+    kind: qa
+    front: "On a DynamoDB table with an LSI, what limits how much data one partition key value can hold?"
+    back: "The **item collection** (table items plus LSI entries for that key) is limited to **10 GB**. Beyond it, writes that grow it fail with **ItemCollectionSizeLimitExceededException**."
+    extra: "GSIs have no per-key size limit."
+  - id: aws-099-c06
+    kind: qa
+    front: "Only unshipped orders carry a PendingSince attribute. Why is a DynamoDB GSI keyed on PendingSince cheap to query and maintain?"
+    back: "It is a **sparse index**: DynamoDB writes an index entry **only when the item has the index key attributes**, so the index holds only pending orders, and writes to other items do not touch it."
+  - id: aws-099-c07
+    kind: qa
+    front: "You Query a DynamoDB GSI projected as KEYS_ONLY and ask for an attribute that isn't projected. What happens?"
+    back: "**You can't get it from the GSI.** A GSI returns **only projected attributes** and never fetches from the table. You would need a GetItem on the base table, or a wider projection."
+    extra: "An LSI differs: it fetches non-projected attributes from the base table automatically, at extra read cost."
+  - id: aws-099-c08
+    kind: qa
+    front: "Why can a DynamoDB GSI with partition key Status serve \"all PENDING orders\" when an LSI never could?"
+    back: "An LSI must keep the **table's partition key**, so it only re-sorts items **within one partition key value**. A GSI can use **any attribute** as its partition key and spans **all partitions**."
+  - id: aws-099-c09
+    kind: cloze
+    front: "A DynamoDB table can have at most {{c1::5}} local secondary indexes, a limit that cannot be raised."
+    back: "**5 LSIs**, fixed. GSIs default to **20** per table, which can be raised."
+  - id: aws-099-c10
+    kind: qa
+    front: "When adding a DynamoDB secondary index, why choose a KEYS_ONLY or INCLUDE projection over ALL?"
+    back: "A smaller projection means **less index storage and cheaper index writes**, because fewer attribute changes touch the index. **ALL** effectively duplicates the table."
+
+questions:
+  - id: aws-099-q01
+    kind: mcq
+    prompt: "A support tool stores tickets in a DynamoDB table with partition key TicketId. Agents now need to list all tickets assigned to a given agent, newest first. The table is in production and holds 200 million items. Which solution meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Add a local secondary index with AgentId as the sort key"
+      - "Add a GSI with partition key AgentId and sort key CreatedAt"
+      - "Scan the table with a filter expression on AgentId and sort results in the app"
+      - "Export the table to S3 every hour and query the agents' tickets with Athena"
+    answerIndex: 1
+    explanation: "A GSI can be added to an existing table online, uses any attribute as partition key, and returns one agent's tickets sorted by CreatedAt through a Query. An LSI cannot be added to an existing table, and it would keep TicketId as its partition key, so it could not group tickets by agent anyway. A filtered Scan reads all 200 million items on every request. Hourly exports with Athena give stale data and add a pipeline to run."
+    relatedCards: [aws-099-c01, aws-099-c08]
+  - id: aws-099-q02
+    kind: mcq
+    prompt: "A provisioned DynamoDB table has 2,000 WCU and peaks at 1,200 WCU. Last week a developer added a GSI with 100 WCU. Since then, writes to the table are throttled during peaks, although the table's consumed WCU stays well below its provisioned 2,000 WCU. What should a solutions architect do?"
+    choices:
+      - "Raise the base table's provisioned WCU from 2,000 to 4,000"
+      - "Change the GSI projection from ALL to KEYS_ONLY to shrink each index write"
+      - "Raise the GSI's WCU to at least the table's WCU, or switch to on-demand"
+      - "Replace the GSI with an LSI that shares the base table's write capacity"
+    answerIndex: 2
+    explanation: "This is GSI back-pressure: a table write succeeds only if every affected GSI can absorb it, so the 100 WCU index throttles table writes. Giving the GSI at least the table's write capacity, or switching to on-demand, removes the bottleneck. More table WCU does not help, because the table is not the constraint. A smaller projection can lower the size of index writes, but at peak the index still needs far more than 100 WCU. An LSI cannot be added to an existing table."
+    relatedCards: [aws-099-c03]
+  - id: aws-099-q03
+    kind: mcq
+    prompt: "A new banking table will be keyed on AccountId (partition key) and TransactionTime (sort key). The app must also list an account's transactions ordered by amount, and that list must always reflect transactions written a moment earlier. Each account's data will stay under 1 GB. Which design meets these requirements?"
+    choices:
+      - "A GSI with partition key AccountId and sort key Amount, read with ConsistentRead"
+      - "A GSI with partition key Amount, queried with a filter on AccountId"
+      - "No index: Query by AccountId and sort the results by amount in the client"
+      - "An LSI with sort key Amount, defined at table creation and read with ConsistentRead"
+    answerIndex: 3
+    explanation: "An LSI keeps AccountId as partition key, re-sorts by Amount, supports strongly consistent reads, and can be defined because the table is new. Data under 1 GB per account stays well within the 10 GB item-collection limit. A GSI does not support ConsistentRead, so a just-written transaction may be missing. A GSI keyed on Amount scatters each account across partitions and needs a filter that still pays for the items read. Sorting in the client works only if the app reads every transaction of the account, which is costly for large accounts and cannot use the sort key to limit results."
+    relatedCards: [aws-099-c02, aws-099-c05]
+  - id: aws-099-q04
+    kind: mcq
+    prompt: "A table of 50 million user accounts includes about 2,000 accounts flagged for fraud review at any time. Reviewers need to list flagged accounts by flag date. Which solution is the MOST cost-effective?"
+    choices:
+      - "Set FlaggedAt only on flagged items and build a GSI keyed on it"
+      - "Add an IsFlagged attribute set to true or false on every item and build a GSI on it"
+      - "Scan the table nightly and copy the flagged accounts into a separate table"
+      - "Create an LSI keyed on the flag status and project all attributes into it"
+    answerIndex: 0
+    explanation: "Items without the index key attribute are left out of a GSI, so a sparse index on FlaggedAt holds only the 2,000 flagged accounts and is cheap to store, write and query. An IsFlagged attribute on every item puts all 50 million items in the index, and a boolean is not even a valid key type. A nightly Scan reads 50 million items every day and leaves results stale. An LSI must keep the table's partition key, so it cannot list flagged accounts across users, and it cannot be added to an existing table."
+    relatedCards: [aws-099-c06]
+  - id: aws-099-q05
+    kind: free
+    prompt: "You are designing a new DynamoDB table and must decide between a local and a global secondary index for a second access pattern. Explain the trade-offs that should drive the choice, and describe one failure mode of each type that a team could hit in production."
+    modelAnswer: "An LSI keeps the table's partition key and only changes the sort key, so it suits re-sorting items within one partition key value. It supports strongly consistent reads and shares the table's capacity, but it must be defined at table creation and is limited to 5 per table. A GSI can use any partition and sort key, can query across all partitions, and can be added or removed at any time, but it is eventually consistent only and has its own capacity. The LSI failure mode is the 10 GB item-collection limit: once one partition key value's table items plus LSI entries reach 10 GB, writes that grow it fail with ItemCollectionSizeLimitExceededException. The GSI failure mode is back-pressure: if the GSI's write capacity is lower than the write load it receives, DynamoDB throttles writes to the base table even though the table has spare capacity. So choose an LSI only when you need strong consistency on an alternate sort order that is known up front and the collections are bounded. Otherwise prefer a GSI sized at least to the table's WCU, or use on-demand."
+    rubric:
+      - "Contrasts key flexibility: LSI has the same partition key, different sort key, while a GSI has any key and spans all partitions"
+      - "Contrasts lifecycle and consistency: LSI only at creation and supports strong reads, GSI added any time but eventual only"
+      - "Names the LSI 10 GB item-collection limit as a production failure mode"
+      - "Names GSI back-pressure (an under-provisioned GSI throttling base-table writes) as a production failure mode"
+    relatedCards: [aws-099-c01, aws-099-c03, aws-099-c05]

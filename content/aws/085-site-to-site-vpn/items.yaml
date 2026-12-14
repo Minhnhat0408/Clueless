@@ -1,0 +1,106 @@
+cards:
+  - id: aws-085-c01
+    kind: qa
+    front: "An AWS Site-to-Site VPN connection has both tunnels UP, in two different AZs. The company's only customer gateway device fails. What happens, and what design avoids it?"
+    back: "The VPN goes **down**, because both tunnels end on that one device. Add a **second customer gateway device with its own second VPN connection**, with both devices advertising the same prefixes over BGP."
+    extra: "The two tunnels only protect against a failure on the AWS side (one endpoint or AZ). Put the second device on a different ISP if the internet link is also a single point of failure."
+  - id: aws-085-c02
+    kind: cloze
+    front: "A standard AWS Site-to-Site VPN tunnel carries up to {{c1::1.25 Gbps}} (and up to 140,000 packets per second)."
+    back: "**1.25 Gbps** per standard tunnel, not adjustable. Going beyond it needs several tunnels with ECMP on a transit gateway."
+    extra: "As of 2026, Large Bandwidth Tunnels of up to 5 Gbps exist for VPNs on a transit gateway or Cloud WAN, but not on a virtual private gateway."
+  - id: aws-085-c03
+    kind: qa
+    front: "Why does adding a second Site-to-Site VPN connection to the same virtual private gateway NOT double the bandwidth from the VPC to on premises?"
+    back: "A VGW picks **one egress tunnel across all VPN connections** on that gateway, and it does **not support ECMP**. The extra connection adds redundancy only."
+    extra: "ECMP across several tunnels is supported only for VPNs on a transit gateway, and only with dynamic (BGP) routing. Office-to-AWS traffic can use both tunnels."
+  - id: aws-085-c04
+    kind: qa
+    front: "A virtual private gateway learns `192.168.0.0/16` over BGP from both a Direct Connect private VIF and a dynamic Site-to-Site VPN. Which path does VPC traffic to that prefix use?"
+    back: "**Direct Connect.** For identical prefixes the VGW prefers **DX BGP routes**, then **VPN static routes**, then **VPN BGP routes**."
+    extra: "Between VPN BGP routes it then compares the shortest AS_PATH and then the lowest MED. Longest prefix match is always applied first. This is why a VPN works as a hands-off DX backup."
+  - id: aws-085-c05
+    kind: qa
+    front: "A team wants to enable acceleration on its existing Site-to-Site VPN, which terminates on a virtual private gateway. Why can't it?"
+    back: "**Accelerated VPN works only on a transit gateway**, and acceleration **can't be switched on for an existing connection**. They must create a new accelerated VPN attachment on a TGW."
+    extra: "Acceleration uses two AWS Global Accelerator accelerators (one per tunnel), which you pay for. NAT-T is required, and it can't run over a Direct Connect public VIF."
+  - id: aws-085-c06
+    kind: qa
+    front: "Why does AWS recommend dynamic (BGP) routing over static routing for a Site-to-Site VPN?"
+    back: "**BGP's liveness detection** notices a dead tunnel, withdraws its routes and fails traffic over to the other tunnel automatically."
+    extra: "BGP is also required for ECMP on a transit gateway and for VPN CloudHub. Static routing is for devices that can't speak BGP; they rely on their own health checks."
+  - id: aws-085-c07
+    kind: qa
+    front: "Three branch offices each have a Site-to-Site VPN to AWS. They now need to reach each other, using only what they already have in AWS. Which feature does this, and what must each branch have?"
+    back: "**VPN CloudHub**: each branch connects a **dynamic (BGP) VPN to the same VGW** with a **unique ASN**, and the VGW re-advertises each branch's routes to the others."
+    extra: "The branches' IP ranges must not overlap. It is a hub-and-spoke design, billed as normal VPN connection-hours plus data transfer."
+  - id: aws-085-c08
+    kind: qa
+    front: "A company needs IPv6 traffic between its office and a VPC over a Site-to-Site VPN. Which AWS-side gateway must it terminate on?"
+    back: "A **transit gateway** (or Cloud WAN). A **virtual private gateway doesn't support IPv6** traffic."
+    extra: "One VPN connection can't carry IPv4 and IPv6 at the same time. You need a separate connection for each."
+  - id: aws-085-c09
+    kind: qa
+    front: "A customer gateway device sits behind the office's NAT firewall. Which traffic must the firewall allow for the Site-to-Site VPN tunnels to come up?"
+    back: "**UDP 500** (IKE) and **UDP 4500** (NAT traversal) between the device and the AWS tunnel endpoints."
+    extra: "In the customer gateway, use the NAT device's public IP. By default the customer device must initiate IKE. AWS-initiated startup is an option."
+  - id: aws-085-c10
+    kind: qa
+    front: "Remote employees on laptops need private access to resources in a VPC. Why is Site-to-Site VPN the wrong service?"
+    back: "Site-to-Site VPN connects **networks** through a router. Individual users need **AWS Client VPN**, a managed TLS (OpenVPN-based) endpoint they connect to with a client app."
+    extra: "Client VPN authenticates with Active Directory, federated (SAML) authentication or certificate-based authentication, and authorization rules limit which groups reach which networks."
+questions:
+  - id: aws-085-q01
+    kind: mcq
+    prompt: "A company connects its data centre to a VPC with one Site-to-Site VPN connection on a virtual private gateway, using a single customer router and BGP. Last month the router was rebooted for patching and the connection was down for 20 minutes. The company wants the VPN to stay up during any single on-premises device failure. What should a solutions architect do?"
+    choices:
+      - "Confirm that both tunnels of the existing connection are configured, UP and advertising routes"
+      - "Add a second router with its own VPN connection to the same virtual private gateway"
+      - "Recreate the VPN connection with acceleration enabled so traffic uses Global Accelerator"
+      - "Switch the existing VPN connection from dynamic BGP routing to static routing"
+    answerIndex: 1
+    explanation: "A second customer gateway device with its own VPN connection, both advertising the same prefixes over BGP, removes the on-premises single point of failure. Both tunnels of one connection already end on the same router, so checking them does nothing for a router failure. Acceleration improves the internet path, it needs a transit gateway, and the single router is still there. Static routing removes BGP's automatic failover and makes things worse."
+    relatedCards: [aws-085-c01, aws-085-c06]
+  - id: aws-085-q02
+    kind: mcq
+    prompt: "A company sends about 4 Gbps of replication traffic between its data centre and several VPCs over Site-to-Site VPN. One VPN connection on a virtual private gateway saturates at about 1.25 Gbps. The customer devices support BGP. Which solution meets the throughput requirement?"
+    choices:
+      - "Add three more VPN connections to the virtual private gateway, using static routing"
+      - "Enable acceleration on the existing VPN connection to raise the per-tunnel bandwidth limit"
+      - "Attach the VPCs to a transit gateway and run several BGP VPN connections with ECMP"
+      - "Attach the VPCs to a transit gateway and run several static VPN connections"
+    answerIndex: 2
+    explanation: "A transit gateway supports ECMP, which spreads traffic across many VPN tunnels, but only with dynamic BGP routing. Extra connections on a virtual private gateway don't add throughput, because the VGW uses one egress tunnel and doesn't support ECMP. Acceleration improves the network path, not the per-tunnel limit, and it requires a transit gateway anyway. Static routing on a transit gateway can't use ECMP, so each flow still lands on one tunnel. As of 2026, a single VPN with Large Bandwidth Tunnels (up to 5 Gbps per tunnel) on a transit gateway could also meet 4 Gbps by itself, but the exam-era answer is ECMP."
+    relatedCards: [aws-085-c02, aws-085-c03]
+  - id: aws-085-q03
+    kind: mcq
+    prompt: "A retailer has five branch offices. Each has a BGP-capable router with its own unique ASN and a dynamic Site-to-Site VPN to the same virtual private gateway. The branches use non-overlapping CIDR ranges. They now need to exchange data with each other. Which option has the LEAST cost and effort?"
+    choices:
+      - "Use VPN CloudHub through the existing virtual private gateway"
+      - "Create VPC peering connections between the branch office networks"
+      - "Deploy AWS Client VPN and install the client on each branch server"
+      - "Order Direct Connect hosted connections and join them with a DX gateway"
+    answerIndex: 0
+    explanation: "VPN CloudHub uses the existing VGW as a hub. It re-advertises each branch's BGP routes to the other branches, and every requirement (unique ASNs, BGP, no overlap) is already met. VPC peering connects VPCs, not on-premises networks. Client VPN is for individual user devices, not for routing between networks. Direct Connect is expensive and slow to provision, and a DX gateway doesn't route traffic between the virtual interfaces attached to it."
+    relatedCards: [aws-085-c07]
+  - id: aws-085-q04
+    kind: mcq
+    prompt: "A company's Singapore office connects to a VPC in us-east-1 through a Site-to-Site VPN on a transit gateway. Users report high and variable latency caused by the long public internet path. The company wants to improve performance without ordering physical circuits. Which solution should a solutions architect recommend?"
+    choices:
+      - "Put an Amazon CloudFront distribution in front of the VPN tunnel endpoint IPs"
+      - "Create a new Accelerated Site-to-Site VPN attachment on the transit gateway and cut over"
+      - "Enable acceleration on the existing VPN connection in the VPN console settings"
+      - "Move the VPN to a virtual private gateway and turn on acceleration for it"
+    answerIndex: 1
+    explanation: "An accelerated VPN enters the AWS global network at the edge location closest to the office, which avoids most of the public internet path. It is available only on a transit gateway, and it must be a new connection. You can't toggle acceleration on an existing connection, so the in-place option fails. A virtual private gateway doesn't support acceleration at all. CloudFront is an HTTP(S) CDN and can't carry IPsec tunnels."
+    relatedCards: [aws-085-c05]
+  - id: aws-085-q05
+    kind: free
+    prompt: "A company runs one Site-to-Site VPN connection from a single on-premises router to a virtual private gateway, with static routing. Explain which failures this design survives and which it doesn't, then describe the changes you would make for high availability and why each one helps."
+    modelAnswer: "Each VPN connection has two tunnels that terminate in different Availability Zones, so the design survives the loss of one AWS tunnel endpoint or AZ. Both tunnels end on the single router, though, so a router failure or reboot, or an outage of the office's only ISP link, takes the whole VPN down. Static routing also makes tunnel failover depend on the device's own health checks. I would add a second customer gateway device, ideally on a different ISP, with its own second VPN connection to the same gateway, and have both devices advertise the same prefixes. I would also switch to dynamic BGP routing, so dead tunnels or devices are detected and their routes withdrawn automatically and AWS sends traffic to the healthy path."
+    rubric:
+      - "States that the two tunnels in two AZs only protect against AWS-side endpoint or AZ failure"
+      - "Identifies the single customer router (and/or single ISP link) as the remaining single point of failure"
+      - "Proposes a second customer gateway device with a second VPN connection advertising the same prefixes"
+      - "Recommends BGP (dynamic routing) for automatic failover through liveness detection and route withdrawal"
+    relatedCards: [aws-085-c01, aws-085-c06]

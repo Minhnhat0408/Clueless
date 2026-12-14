@@ -1,0 +1,143 @@
+cards:
+  - id: aws-102-c01
+    kind: qa
+    front: "An Athena query reads 2 of 40 columns from gzip CSV files. Why does converting the files to Parquet cut the cost far more than gzip did?"
+    back: "Athena bills per **byte scanned**. CSV is **row-oriented**, so every column is read. Parquet is **columnar**, so Athena reads only the **2 needed columns**."
+    extra: "Parquet and ORC also compress per column. A CTAS query can do the conversion."
+  - id: aws-102-c02
+    kind: qa
+    front: "An Athena table is partitioned by `dt` (one S3 prefix per day), but a query filters only on `user_id`. How much data does it scan?"
+    back: "**All partitions.** Partitions are skipped only when the query **filters on the partition column**, so pick partition keys that match the common WHERE clauses."
+  - id: aws-102-c03
+    kind: qa
+    front: "In Athena workgroups, what is the difference between a per-query data usage control and a per-workgroup one?"
+    back: "A **per-query** limit **cancels** any query that scans more than the threshold. A **per-workgroup** limit tracks the total over a period and triggers an **SNS alarm** (or other action) when it is breached."
+  - id: aws-102-c04
+    kind: qa
+    front: "Analysts need one SQL query that joins clickstream files in S3 with customer records in DynamoDB, without building an ETL pipeline. Which AWS feature fits?"
+    back: "**Athena Federated Query**: data source connectors let Athena read DynamoDB (and RDS, CloudWatch Logs and others) in place and join them with S3 data."
+    extra: "Classic connectors run as Lambda functions in your account and are billed as Lambda on top of Athena's per-TB charge."
+  - id: aws-102-c05
+    kind: qa
+    front: "In a multi-node Redshift cluster, what does the leader node do, and what do the compute nodes do?"
+    back: "The **leader** accepts connections, **plans and compiles** each query and **aggregates** the results. The **compute nodes**, split into **slices**, run the compiled steps in parallel on their share of the data (MPP)."
+    extra: "The distribution key decides which slice each row lives on. A good key avoids moving rows between nodes during joins."
+  - id: aws-102-c06
+    kind: qa
+    front: "A Redshift team wants to join warehouse tables with 5 years of rarely used history stored in S3, without loading the history into the cluster. What do they use?"
+    back: "**Redshift Spectrum**: external tables over S3 files, queried in place from Redshift SQL, and joinable with local tables."
+    extra: "As of 2026, RG-node clusters run data lake queries on an integrated engine, while RA3 uses Spectrum. On the exam, the answer is Spectrum."
+  - id: aws-102-c07
+    kind: qa
+    front: "A Redshift cluster in us-east-1 uses default snapshot settings. The whole Region fails. Can you restore it in us-west-2?"
+    back: "**No.** Snapshots stay in the source Region unless you **enable cross-Region snapshot copy**. With it enabled, you restore the copied snapshot into a **new cluster** in us-west-2."
+    extra: "Copied automated snapshots have their own retention in the destination, 7 days by default."
+  - id: aws-102-c08
+    kind: cloze
+    front: "Redshift takes an automated snapshot about every 8 hours or after every {{c1::5 GB per node}} of data changes, whichever comes first."
+    back: "**5 GB per node.** Automated snapshots are incremental. Default retention is 1 day, and RG/RA3 allow 1–35 days."
+  - id: aws-102-c09
+    kind: qa
+    front: "A dashboard needs near-real-time analytics on an Aurora MySQL database's data in Redshift, and the team doesn't want to build or run an ETL pipeline. What fits?"
+    back: "A **zero-ETL integration** from Aurora to Redshift. AWS replicates the changes continuously, with no pipeline to maintain."
+    extra: "Also supported: Aurora PostgreSQL, RDS for MySQL, PostgreSQL and Oracle, and DynamoDB."
+  - id: aws-102-c10
+    kind: qa
+    front: "When is Redshift Serverless a better fit than a provisioned cluster, and how is it billed?"
+    back: "For **spiky or occasional** warehouse use with no cluster to manage. You pay **RPU-hours per second** while queries run, with a **60-second minimum** charge."
+    extra: "1 RPU = 16 GB of memory, and the base capacity starts at 4 RPUs. Provisioned clusters bill per node-hour and suit steady load."
+questions:
+  - id: aws-102-q01
+    kind: mcq
+    prompt: >-
+      A security team stores VPC Flow Logs in S3. A few times a month, an analyst needs to run SQL queries over the
+      last week of logs during an investigation. Which solution meets this need with the LEAST operational overhead?
+    choices:
+      - "Load the logs into a provisioned Redshift cluster every night with COPY and query them there"
+      - "Define a table over the S3 logs in the Glue Data Catalog and query them in place with Amazon Athena"
+      - "Launch an Amazon EMR cluster with Spark SQL whenever an investigation starts, then terminate it"
+      - "Import the logs into an RDS for PostgreSQL instance with a nightly AWS Glue job and query them there"
+    answerIndex: 1
+    explanation: >-
+      Athena queries the files where they sit in S3, with nothing to provision, and charges only for the queries run,
+      which suits occasional use. A provisioned Redshift cluster runs and costs money all month, plus a nightly load
+      job, for a few queries. EMR works, but someone must launch, size and tear down a cluster each time. An RDS
+      instance is an OLTP database that needs ETL, storage sizing and running instances for a few ad-hoc scans.
+    relatedCards: [aws-102-c01]
+  - id: aws-102-q02
+    kind: mcq
+    prompt: >-
+      A company stores 20 TB of gzip-compressed CSV application logs in S3, under one prefix. Analysts query them
+      daily with Athena, always filter on a date range of a few days, and select about 5 of 60 columns. The Athena bill
+      is too high. Which change will reduce it the MOST?
+    choices:
+      - "Move the log objects to S3 Intelligent-Tiering so that rarely accessed files cost less to store"
+      - "Split the CSV files into many smaller gzip files of about 10 MB each, kept under the same prefix"
+      - "Rewrite the data as Parquet partitioned by date using a CTAS query, and query the new table"
+      - "Query the files through an Athena Federated Query connector instead of a native S3 table"
+    answerIndex: 2
+    explanation: >-
+      Athena bills per byte scanned. Date partitions let queries skip all days outside the range, and Parquet lets them
+      read 5 columns instead of 60, so both multiply into a large reduction. Intelligent-Tiering lowers storage cost
+      but not the bytes each query scans. Smaller files of the same row-oriented format are still scanned in full, and
+      very small files even slow Athena down. A federated connector adds Lambda cost and still scans the data.
+    relatedCards: [aws-102-c01, aws-102-c02]
+  - id: aws-102-q03
+    kind: mcq
+    prompt: >-
+      A company's Redshift RA3 cluster runs in eu-west-1. A new policy requires the warehouse to be recoverable in
+      eu-central-1 if eu-west-1 becomes unavailable, with an RPO of several hours. Which solution is the MOST
+      cost-effective way to meet this requirement?
+    choices:
+      - "Enable cross-Region snapshot copy to eu-central-1, and restore a new cluster there if needed"
+      - "Convert the cluster to a Multi-AZ deployment so that its compute runs in two separate Availability Zones"
+      - "Take a manual snapshot every night and set its retention period to keep it indefinitely"
+      - "Run a second provisioned cluster in eu-central-1 loaded nightly by COPY from replicated S3 files"
+    answerIndex: 0
+    explanation: >-
+      Cross-Region snapshot copy automatically sends each snapshot to the other Region, and the automated snapshots
+      every few hours meet the RPO. You pay only for snapshot storage and transfer until you need to restore. Multi-AZ
+      protects against an AZ failure, not a Region failure. Manual snapshots stay in the source Region unless they are
+      copied, so they are lost with it. A second always-on cluster works but roughly doubles the compute cost, for an
+      RPO that snapshots already meet.
+    relatedCards: [aws-102-c07, aws-102-c08]
+  - id: aws-102-q04
+    kind: mcq
+    prompt: >-
+      A retailer's BI dashboards run on Redshift. Analysts now want to join current sales tables with 6 years of
+      historical order files in S3, which are queried only a few times a quarter. The company doesn't want to pay to
+      store the history in the cluster. Which solution meets these requirements?
+    choices:
+      - "Load the 6 years of history into the cluster with COPY and add RA3 nodes to hold the extra data"
+      - "Create external tables over the S3 history and query them with Redshift Spectrum in the same SQL"
+      - "Unload the current sales tables to S3 every night and run the joins in Athena on both datasets"
+      - "Build a nightly Glue job that copies only the queried history slices into temporary Redshift tables"
+    answerIndex: 1
+    explanation: >-
+      Spectrum reads the S3 files in place through external tables and joins them with local tables in one query, so
+      the history is never stored in the cluster. Loading 6 years with COPY pays for managed storage, and possibly more
+      nodes, to serve a few queries a quarter. Unloading sales to S3 every night moves the dashboards' join out of the
+      warehouse, adds a pipeline and leaves the data up to a day stale. A Glue job that guesses which slices to load
+      is custom ETL that Spectrum makes unnecessary.
+    relatedCards: [aws-102-c06]
+  - id: aws-102-q05
+    kind: free
+    prompt: >-
+      A startup has 50 TB of event data in S3. Today a handful of analysts run a few ad-hoc queries a week, but the
+      company plans a customer-facing dashboard with hundreds of concurrent users running complex joins all day.
+      Explain how Athena and Redshift each execute and bill a query, and which you would use now and later.
+    modelAnswer: >-
+      Athena is serverless and schema-on-read: it reads the S3 files in place using table definitions in the Glue Data
+      Catalog, and with the per-query model it bills per TB scanned, so cost tracks the bytes each query reads.
+      Partitioning and Parquet reduce those bytes. Redshift loads data into columnar managed storage, and a leader node
+      plans each query while compute-node slices run it in parallel. It bills for provisioned nodes per hour, or for
+      Serverless RPU-hours while queries run, regardless of bytes scanned. For a few ad-hoc queries a week, Athena is
+      cheapest and needs no infrastructure. For hundreds of concurrent users running complex joins all day, Redshift's
+      loaded, distributed data and steady capacity give predictable performance, and Spectrum can still reach the
+      colder S3 data.
+    rubric:
+      - "Explains Athena as serverless schema-on-read over S3 that bills per data scanned"
+      - "Explains Redshift as loaded columnar storage with MPP (leader plans, compute nodes or slices run in parallel)"
+      - "Contrasts billing: per TB scanned for Athena vs node-hours or RPU-hours for Redshift"
+      - "Recommends Athena for the current ad-hoc use and Redshift for the high-concurrency dashboard, with a reason"
+    relatedCards: [aws-102-c01, aws-102-c05, aws-102-c10]

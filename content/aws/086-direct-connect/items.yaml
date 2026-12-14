@@ -1,0 +1,104 @@
+cards:
+  - id: aws-086-c01
+    kind: qa
+    front: "A compliance team assumes AWS Direct Connect traffic is safe because it never crosses the internet. Is DX traffic encrypted in transit by default?"
+    back: "**No.** Direct Connect does **not encrypt** traffic by default. You add **MACsec** on the link or run an **IPsec VPN** over it."
+    extra: "IPsec options: a Site-to-Site VPN over a public VIF, or a private IP VPN over a transit VIF to a transit gateway."
+  - id: aws-086-c02
+    kind: qa
+    front: "A company enables MACsec on its Direct Connect connection. Why does that NOT give end-to-end encryption from its servers to the VPC?"
+    back: "MACsec is **layer-2, point-to-point** encryption covering only the hop **between your router and the AWS DX device**. End-to-end protection needs **IPsec** or TLS."
+    extra: "MACsec is offered on dedicated 10, 100 and 400 Gbps connections at selected locations."
+  - id: aws-086-c03
+    kind: qa
+    front: "On-premises servers must reach Amazon S3's public endpoints over Direct Connect instead of the internet. Which type of virtual interface is needed?"
+    back: "A **public VIF**. It reaches **AWS public services in all Regions** using public IPs. A private VIF reaches only private VPC addresses."
+    extra: "Alternative: reach an S3 interface endpoint inside a VPC over a private VIF. Gateway endpoints can't be used from on premises."
+  - id: aws-086-c04
+    kind: qa
+    front: "A network engineer plans to send all office internet browsing through a Direct Connect public VIF. Why won't that work?"
+    back: "A public VIF reaches **only AWS public IP addresses and services**, not the whole internet. Over it, AWS advertises **only its own public prefixes**."
+    extra: "BGP community tags (7224:9100 local Region, 7224:9200 continent, 7224:9300 global) control how widely AWS propagates the prefixes you advertise."
+  - id: aws-086-c05
+    kind: qa
+    front: "With Direct Connect, how can one private VIF reach VPCs in several Regions and several AWS accounts?"
+    back: "Attach the private VIF to a **Direct Connect gateway**, a **global** object, and associate it with the **virtual private gateways** of those VPCs."
+    extra: "Up to 20 VGWs per DXGW (not adjustable), and the VPC CIDRs must not overlap. A private VIF attached directly to a VGW reaches one VPC in the same Region only."
+  - id: aws-086-c06
+    kind: qa
+    front: "Two VPCs are associated with the same Direct Connect gateway. Can they send traffic to each other through it?"
+    back: "**No.** A Direct Connect gateway carries traffic **between on premises and VPCs only**, never VPC to VPC, not even by hairpinning through on premises."
+    extra: "VPC-to-VPC needs VPC peering or a transit gateway."
+  - id: aws-086-c07
+    kind: qa
+    front: "A company has two Direct Connect connections on separate AWS devices, both in the same DX location. Which failure does this design NOT survive?"
+    back: "**Loss of the whole location** (power, fire, facility outage). This is the toolkit's **development and test** model: it only protects against device failure."
+    extra: "High resiliency puts one connection in each of two locations (99.9% SLA). Maximum resiliency uses separate devices in more than one location (99.99% SLA)."
+  - id: aws-086-c08
+    kind: qa
+    front: "A partner provisioned a 500 Mbps hosted Direct Connect connection. The company now needs both a private VIF and a public VIF. What is the problem?"
+    back: "A **hosted connection supports only 1 VIF**. They need a second hosted connection or a **dedicated connection** (up to **51 VIFs** in total, of which at most 4 can be transit)."
+  - id: aws-086-c09
+    kind: qa
+    front: "Why does a Direct Connect LAG of four 10 Gbps connections add bandwidth but NOT protect against a DX location failure?"
+    back: "All connections in a LAG must terminate on the **same DX endpoint in the same location**, so losing that location takes down every member."
+    extra: "A LAG holds up to 4 connections below 100 Gbps, or 2 at 100 or 400 Gbps, all of the same speed. It uses LACP."
+  - id: aws-086-c10
+    kind: cloze
+    front: "For a dedicated Direct Connect connection, billing starts when the port becomes active or {{c1::90 days}} after the LOA-CFA is issued, whichever comes first."
+    back: "**90 days.** Delete the port before activation or within 90 days of the LOA to avoid charges."
+questions:
+  - id: aws-086-q01
+    kind: mcq
+    prompt: "A bank connects its data centre to a VPC with a 1 Gbps hosted Direct Connect connection from a partner. Auditors now require all traffic between the data centre and the VPC to be encrypted with IPsec, while keeping the consistent latency of Direct Connect. Which solution meets these requirements?"
+    choices:
+      - "Enable MACsec on the hosted connection and rotate its connection keys every month"
+      - "Run a Site-to-Site VPN to the VPC's gateway over a Direct Connect public VIF"
+      - "Replace Direct Connect with an Accelerated Site-to-Site VPN on a transit gateway"
+      - "Keep the private VIF and enable TLS on the application load balancer"
+    answerIndex: 1
+    explanation: "A Site-to-Site VPN's tunnel endpoints are public AWS IPs, which a public VIF can reach, so the IPsec tunnels run inside the DX link: encrypted and consistent. MACsec is layer-2 encryption, not IPsec, and it is offered on dedicated 10/100/400 Gbps connections, not on this hosted 1 Gbps link. An accelerated VPN still uses the internet for the first hop and drops DX, so latency is no longer consistent. TLS on one load balancer protects only that application, not all traffic, and it isn't IPsec."
+    relatedCards: [aws-086-c01, aws-086-c02]
+  - id: aws-086-q02
+    kind: mcq
+    prompt: "A payment processor relies on Direct Connect for a critical workload and must keep connectivity even if an entire Direct Connect location goes offline or a device fails. Which design gives the MOST resilience?"
+    choices:
+      - "Two connections on separate devices, all in one DX location"
+      - "A LAG of four 10 Gbps connections in the closest DX location"
+      - "Two connections on separate devices at each of two DX locations"
+      - "One connection in one DX location plus a Client VPN endpoint"
+    answerIndex: 2
+    explanation: "Two connections on separate devices at each of two locations is the Resiliency Toolkit's maximum resiliency model (99.99% SLA). It survives device, fibre and whole-location failures. A single connection in each of two locations is only the high resiliency model (99.9% SLA). Two connections in one location only survive a device failure. A LAG terminates on the same endpoint in one location, so it adds bandwidth, not location resilience. Client VPN serves individual users, not a data-centre network path."
+    relatedCards: [aws-086-c07, aws-086-c09]
+  - id: aws-086-q03
+    kind: mcq
+    prompt: "A company has one Direct Connect connection to its headquarters, homed to us-east-1. It must give headquarters private access to VPCs in us-east-1, eu-west-1 and ap-southeast-2, owned by three different accounts. The VPC CIDRs don't overlap. Which solution has the LEAST operational overhead?"
+    choices:
+      - "One public VIF, with security groups that allow headquarters' public IP range"
+      - "One private VIF per VPC, each attached directly to that VPC's gateway"
+      - "Peer the us-east-1 VPC with the others and route through it from the private VIF"
+      - "One private VIF on a Direct Connect gateway associated with each VPC's VGW"
+    answerIndex: 3
+    explanation: "A Direct Connect gateway is global: one private VIF on it can be associated with virtual private gateways in any Region and account. A private VIF attached directly to a VGW reaches only a VPC in the connection's own Region, so the other two Regions fail. VPC peering is not transitive, so on-premises traffic can't pass through one VPC to another. A public VIF reaches AWS public endpoints, not private VPC addresses."
+    relatedCards: [aws-086-c05, aws-086-c06]
+  - id: aws-086-q04
+    kind: mcq
+    prompt: "A company runs production traffic over a single Direct Connect connection to a virtual private gateway, using BGP. It needs a backup path that takes over automatically if DX fails, and it wants to keep costs as low as possible. Which solution should a solutions architect recommend?"
+    choices:
+      - "A Site-to-Site VPN to the same virtual private gateway, with BGP"
+      - "A second dedicated Direct Connect connection in another DX location"
+      - "An AWS Client VPN endpoint associated with the VPC's private subnets"
+      - "A LAG with a second connection on the same Direct Connect device"
+    answerIndex: 0
+    explanation: "A Site-to-Site VPN costs little, takes minutes to set up, and is preferred less than the DX-learned route for identical prefixes, so it carries traffic only when DX fails. A second DX in another location is more resilient but far more expensive, and the stem asks for the lowest cost. Client VPN is for individual users, not site connectivity. A LAG on the same device and location doesn't survive a location or device failure."
+    relatedCards: [aws-086-c09, aws-085-c04]
+  - id: aws-086-q05
+    kind: free
+    prompt: "A healthcare company already has a dedicated 10 Gbps Direct Connect connection and must now encrypt traffic between its data centre and its VPCs. Compare MACsec with running an IPsec VPN over Direct Connect: what does each protect, and what trade-offs would drive your choice?"
+    modelAnswer: "Direct Connect is not encrypted by default, so something has to be added. MACsec encrypts at layer 2 on the single hop between the company's router and the AWS DX device. It runs at line rate on supported dedicated 10/100/400 Gbps ports, but it is not end-to-end: traffic beyond that hop is not covered by it. An IPsec VPN over DX runs Site-to-Site VPN tunnels either over a public VIF to the gateway's public endpoints or, as a private IP VPN, over a transit VIF to a transit gateway. That gives layer-3 encryption all the way from the on-premises device to AWS. The cost is throughput, because each tunnel is limited (about 1.25 Gbps standard), so more tunnels and ECMP on a transit gateway are needed for high bandwidth. I would choose MACsec when line-rate performance matters and hop encryption satisfies the auditors, and IPsec when end-to-end encryption or a specific IPsec requirement is mandated."
+    rubric:
+      - "States that Direct Connect is not encrypted by default"
+      - "Explains MACsec as layer-2, point-to-point encryption between the customer router and the AWS DX device, not end-to-end"
+      - "Explains IPsec over DX via a public VIF (or private IP VPN over a transit VIF) as end-to-end layer-3 encryption"
+      - "Names the trade-off: IPsec tunnel throughput limits versus MACsec's line rate and dedicated-port requirement"
+    relatedCards: [aws-086-c01, aws-086-c02]

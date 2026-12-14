@@ -1,0 +1,93 @@
+cards:
+  - id: aws-080-c01
+    kind: qa
+    front: "AWS Global Accelerator caches nothing. Why does it still cut latency for a TCP API whose clients are far from the Region?"
+    back: "The edge **terminates the client's TCP connection** nearby and opens a new one to the endpoint over the **AWS global network**, so the handshake round trips are short and the long haul avoids the congested public internet."
+    extra: "That is why it helps for dynamic, uncacheable traffic (APIs, games, VoIP), where a CDN cache gives nothing."
+  - id: aws-080-c02
+    kind: cloze
+    front: "In AWS Global Accelerator, an established connection keeps going to its endpoint, even an unhealthy one, until the idle timeout: {{c1::340 seconds}} for TCP and 30 seconds for UDP."
+    back: "**340 seconds** for TCP. Health-based failover only steers **new** connections; existing ones stay pinned until the idle timeout."
+    extra: "The idle timeouts aren't customizable, and TCP keep-alives don't reset them: at least one byte of data must flow."
+  - id: aws-080-c03
+    kind: qa
+    front: "You disable an AWS Global Accelerator accelerator to save money. What happens to its static IPs and its bill?"
+    back: "It **keeps its static IPs** and **still pays the fixed hourly fee**. Only **deleting** the accelerator stops the fee, and that also releases the IPs for good."
+    extra: "Restrict who can delete an accelerator (for example with tag-based IAM) if clients have its IPs hard-coded."
+  - id: aws-080-c04
+    kind: qa
+    front: "In AWS Global Accelerator, what does the traffic dial control, and what do endpoint weights control?"
+    back: "The **traffic dial** is per **endpoint group (Region)**: the % of traffic already directed to that Region that it accepts. **Weights** are per **endpoint**: how a group's traffic is split between its endpoints."
+    extra: "Dial default 100%, set 0 to drain a Region. Weight default 128, max 255. Overflow from a dialled-down group goes to other Regions."
+  - id: aws-080-c05
+    kind: qa
+    front: "A game uses an AWS Global Accelerator custom routing accelerator. One game-server instance crashes. Does the accelerator fail its players over?"
+    back: "**No.** A custom routing accelerator has **no health checks and no failover**: each accelerator port maps deterministically to one EC2 IP and port, so your own matchmaking logic must hand players a different port."
+  - id: aws-080-c06
+    kind: qa
+    front: "An AWS Global Accelerator listener uses UDP with EC2 endpoints, and every endpoint shows unhealthy although the game works. What is the likely cause?"
+    back: "For UDP listeners, Global Accelerator **health-checks over TCP** on the listener port, so the instances need a **TCP server** on that port and security groups that allow the Route 53 health-checker IPs."
+  - id: aws-080-c07
+    kind: qa
+    front: "Every endpoint in an AWS Global Accelerator standard accelerator fails its health checks. Where does traffic go?"
+    back: "It **fails open**: Global Accelerator routes requests to **all** endpoints rather than dropping everything."
+  - id: aws-080-c08
+    kind: qa
+    front: "You `ping` an AWS Global Accelerator static IP to measure latency to your servers. Why is the result misleading?"
+    back: "The **edge location answers ICMP echo itself**; pings are never forwarded to your endpoints, so you only measure the distance to the nearest edge."
+    extra: "Test with the real protocol (an HTTP or TCP request) instead. You also can't block ICMP at the accelerator."
+  - id: aws-080-c09
+    kind: qa
+    front: "With AWS Global Accelerator, which standard endpoint types cannot see the original client IP address?"
+    back: "**Elastic IP** endpoints and **Network Load Balancers without security groups**. ALB, EC2 and NLB-with-security-groups endpoints support **client IP preservation**."
+    extra: "Custom routing accelerators always preserve the client IP."
+  - id: aws-080-c10
+    kind: qa
+    front: "Why does an AWS Global Accelerator accelerator get two static IPv4 addresses instead of one?"
+    back: "Each comes from a separate **network zone** (isolated edge infrastructure), so if one address is **blocked or disrupted**, clients can retry the other."
+    extra: "Dual-stack accelerators get four: 2 IPv4 + 2 IPv6. With BYOIP you can use IPv4 addresses from your own range."
+
+questions:
+  - id: aws-080-q01
+    kind: mcq
+    prompt: "An IoT company has millions of sensors that publish MQTT over TCP to brokers in us-east-1 and eu-west-1. The sensor firmware can only store a short, fixed list of IP addresses, and customer firewalls allow-list those IPs. When a Region fails, sensors must reconnect to the other Region without a firmware update. Which solution meets these requirements?"
+    choices:
+      - "A CloudFront distribution with an origin group that fails over between the two brokers"
+      - "A Global Accelerator standard accelerator with an NLB endpoint in each Region"
+      - "Route 53 failover records that point to an Elastic IP on an NLB in each Region"
+      - "An NLB with Elastic IPs in us-east-1 that forwards to IP targets in eu-west-1"
+    answerIndex: 1
+    explanation: "Global Accelerator gives **two static anycast IPs** that never change, carries any TCP protocol, and moves new connections to the healthy Region automatically. **CloudFront** proxies HTTP(S) only, so MQTT over raw TCP doesn't fit, and its IPs aren't fixed. **Route 53 failover** needs DNS, which the firmware doesn't use, and the two Regions' Elastic IPs would both have to be allow-listed and chosen by the device. A **single-Region NLB** is itself the failure point: if us-east-1 is down, its Elastic IPs go nowhere."
+    relatedCards: [aws-080-c01, aws-080-c10]
+  - id: aws-080-q02
+    kind: mcq
+    prompt: "A studio's matchmaking service places groups of players into sessions on specific EC2 game servers and UDP ports in several Regions. Players are worldwide and suffer from lag on the public internet. The studio wants the matchmaker to keep full control of which server each player reaches. Which solution should it use?"
+    choices:
+      - "A Global Accelerator standard accelerator with client affinity set to source IP"
+      - "One NLB per Region behind Route 53 geoproximity routing with player-specific records"
+      - "A Global Accelerator custom routing accelerator mapped to the game servers"
+      - "CloudFront with Lambda@Edge choosing the game-server origin from a session cookie"
+    answerIndex: 2
+    explanation: "A **custom routing accelerator** maps each accelerator IP and port to one EC2 private IP and port, so the matchmaker hands each player the exact destination while traffic still rides the AWS backbone. A **standard accelerator**, even with client affinity, picks the endpoint itself based on proximity, health and weights. **Route 53 geoproximity** can't target an individual server and port per session, and DNS adds caching delays. **CloudFront** only handles HTTP(S), not the UDP game traffic."
+    relatedCards: [aws-080-c05]
+  - id: aws-080-q03
+    kind: mcq
+    prompt: "A team runs a chat service behind Global Accelerator with EC2 endpoints in two Regions. During maintenance they remove one endpoint from its endpoint group. New users land on the other endpoints at once, but some users with long-lived TCP sessions keep reaching the removed instance for several minutes. What explains this?"
+    choices:
+      - "Client resolvers keep caching the accelerator's DNS name beyond its TTL"
+      - "Established connections stay on their endpoint until the idle timeout expires"
+      - "Endpoint removals only reach the edge locations after the next health-check cycle"
+      - "The traffic dial of that endpoint group was still at its default of 100 percent"
+    answerIndex: 1
+    explanation: "Global Accelerator chooses an endpoint only when a **new connection** starts or after the **idle timeout** (340 s for TCP), even when the endpoint is unhealthy or removed, so established sessions stay put. **DNS caching** isn't involved: the accelerator's IPs never change, and the edge does the routing. Health checks decide where **new** connections go; they don't move existing ones. The **traffic dial** only shares a Region's new traffic, and new users already moved correctly."
+    relatedCards: [aws-080-c02, aws-080-c04]
+  - id: aws-080-q04
+    kind: free
+    prompt: "A colleague says: \"Route 53 failover with a 60-second TTL is as good as Global Accelerator for Regional failover.\" Explain why Global Accelerator usually moves traffic faster and more predictably, and name one situation where traffic still reaches a failed or removed endpoint for a while."
+    modelAnswer: "Route 53 failover only takes effect when clients re-resolve the name, and many resolvers, operating systems and applications cache answers longer than the TTL, so some clients keep using the old Region's IP. With Global Accelerator, clients always use the same two anycast static IPs, and the decision about where traffic goes is made at the edge location based on endpoint health, traffic dials and weights. When an endpoint group becomes unhealthy, new connections are sent to another healthy Region immediately, with nothing for the client to re-resolve. However, connections that are already established stay on their endpoint until the idle timeout, 340 seconds for TCP or 30 seconds for UDP, even if that endpoint is unhealthy or removed. Also, if no endpoint at all is healthy, Global Accelerator fails open and sends traffic to all endpoints."
+    rubric:
+      - "Explains that DNS failover depends on clients re-resolving, and caching beyond the TTL delays it"
+      - "States that Global Accelerator keeps the same static anycast IPs and decides at the edge using health checks"
+      - "States that established connections stay pinned until the idle timeout (340 s TCP / 30 s UDP)"
+      - "Notes that failover applies to new connections, or that it fails open when no endpoint is healthy"
+    relatedCards: [aws-080-c02, aws-080-c07]

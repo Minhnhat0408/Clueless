@@ -1,0 +1,101 @@
+cards:
+  - id: aws-098-c01
+    kind: qa
+    front: "A DynamoDB Query reads 1,000 items and a filter expression returns only 2. Which item count is read capacity charged on?"
+    back: "**All 1,000.** A **filter expression** runs after the items are read and before they are returned, so it shrinks the response, not the read cost."
+    extra: "A projection expression (fewer attributes) does not reduce the cost either."
+  - id: aws-098-c02
+    kind: qa
+    front: "A DynamoDB Query returns zero items but includes a LastEvaluatedKey. What happened, and what should the client do?"
+    back: "The call hit the **1 MB per-call limit, which applies before the filter**, and the filter discarded everything on that page. **Keep paginating** with LastEvaluatedKey until it is absent."
+  - id: aws-098-c03
+    kind: qa
+    front: "Why can a DynamoDB Query that returns ten 1 KB items cost less than ten GetItem calls for the same items?"
+    back: "A **Query sums the sizes of all items it reads, then rounds up once** to 4 KB (10 KB → 12 KB → 3 RCU). Each **GetItem is rounded up separately** (10 × 4 KB → 10 RCU)."
+    extra: "Figures are for strongly consistent reads. BatchGetItem also rounds each item separately."
+  - id: aws-098-c04
+    kind: qa
+    front: "An app writes an item to DynamoDB, gets HTTP 200, then immediately reads it with a default GetItem. Can it see the old value?"
+    back: "**Yes.** Reads are **eventually consistent by default** and may miss a just-completed write. Set **ConsistentRead=true** to see all prior successful writes."
+    extra: "Strongly consistent reads cost twice as much and work only on tables and LSIs."
+  - id: aws-098-c05
+    kind: qa
+    front: "In DynamoDB, how does optimistic locking prevent two clients from overwriting each other's update?"
+    back: "Each item stores a **version number**, and each update uses a **condition expression** that the version is still the one the client read, then increments it. The losing writer gets **ConditionalCheckFailedException** and must re-read and retry."
+  - id: aws-098-c06
+    kind: qa
+    front: "A DynamoDB conditional write fails because its condition is false. Is write capacity consumed?"
+    back: "**Yes.** A failed conditional write **still consumes WCU**, based on the item's size."
+  - id: aws-098-c07
+    kind: qa
+    front: "Why can't BatchWriteItem guarantee that a set of DynamoDB writes all succeed or all fail?"
+    back: "Each put or delete in the batch is atomic, but **the batch is not**. Some writes can succeed while others are returned in **UnprocessedItems**. All-or-nothing needs **TransactWriteItems**."
+  - id: aws-098-c08
+    kind: qa
+    front: "A TransactWriteItems call times out and the client retries it. How do you avoid applying the transaction twice?"
+    back: "Send the same **client token** (ClientRequestToken). For **10 minutes** after the first request, a retry with that token succeeds **without making changes again**."
+  - id: aws-098-c09
+    kind: qa
+    front: "You add a random suffix (1–200) to a hot DynamoDB partition key such as a date. What is the cost on the read side?"
+    back: "To read all items for that date you must **Query every suffix (200 Queries) and merge** the results. **Write sharding** trades read complexity for spread-out writes."
+    extra: "A calculated suffix (for example, a hash of the item ID) lets a single-item read know which shard to hit."
+  - id: aws-098-c10
+    kind: qa
+    front: "A DynamoDB UpdateItem changes one 10-byte attribute on a 10 KB item. How many WCU does it consume?"
+    back: "**10 WCU.** UpdateItem is billed on the **larger of the item's size before and after** the update, rounded up to 1 KB, not on the bytes changed."
+
+questions:
+  - id: aws-098-q01
+    kind: mcq
+    prompt: "An e-commerce app stores orders in DynamoDB with partition key OrderId. A new dashboard must list one customer's orders from the last 30 days. Today it runs a Scan with a filter on CustomerId and OrderDate, which is slow and consumes most of the table's read capacity. Which change is the MOST cost-effective?"
+    choices:
+      - "Run a parallel Scan with 16 segments and keep the same filter expression"
+      - "Use a projection expression so that the Scan returns only the needed attributes"
+      - "Create a GSI on CustomerId and OrderDate and Query it with a date range"
+      - "Put DynamoDB Accelerator (DAX) in front of the table to cache the Scan results"
+    answerIndex: 2
+    explanation: "A GSI keyed on CustomerId with OrderDate as sort key lets a Query read only that customer's recent orders, so cost tracks the result size. A parallel Scan finishes faster but still reads the whole table, consuming capacity even faster. A projection expression trims attributes in the response but not the capacity consumed, which is based on full item sizes. DAX could cache a repeated Scan, but every new customer or date range still scans the table, and the cluster adds cost."
+    relatedCards: [aws-098-c01]
+  - id: aws-098-q02
+    kind: mcq
+    prompt: "A banking app moves money between two account items in a DynamoDB table. Both balance updates must succeed or neither may happen, and a network retry must never apply a transfer twice. Which solution meets these requirements?"
+    choices:
+      - "A BatchWriteItem call with two PutItem requests and a retry loop for UnprocessedItems"
+      - "Two UpdateItem calls with condition expressions on each account's balance"
+      - "A DynamoDB stream with a Lambda function that reverses half-applied transfers"
+      - "A TransactWriteItems call that contains both balance updates and a ClientRequestToken"
+    answerIndex: 3
+    explanation: "TransactWriteItems applies both updates atomically, and the client token makes retries within 10 minutes idempotent. BatchWriteItem is not atomic as a whole, so one put can succeed while the other is returned unprocessed, and retries can double-apply. Two conditional UpdateItem calls protect each item separately but leave a window where only one has succeeded. A compensating stream consumer still exposes half-applied transfers and adds code to maintain."
+    relatedCards: [aws-098-c07, aws-098-c08]
+  - id: aws-098-q03
+    kind: mcq
+    prompt: "Users of a ticketing site sometimes see an old seat status right after they book a seat, although the booking write returned success. The status is read with GetItem from the base table. Which change fixes this with the LEAST effort?"
+    choices:
+      - "Set ConsistentRead to true on the GetItem call that follows the booking"
+      - "Read the seat status from a global secondary index instead of the base table"
+      - "Switch the table from provisioned to on-demand capacity mode"
+      - "Wrap the booking write and the status read in a single TransactWriteItems call"
+    answerIndex: 0
+    explanation: "GetItem is eventually consistent by default, so it can miss a write that just completed. A strongly consistent read reflects all prior successful writes. GSIs are eventually consistent only, so reading from one makes staleness more likely, not less. Capacity mode affects throughput and billing, not consistency. TransactWriteItems contains only writes, so it cannot return the read, and atomicity is not the problem here."
+    relatedCards: [aws-098-c04]
+  - id: aws-098-q04
+    kind: mcq
+    prompt: "A voting app writes every vote to a DynamoDB table with partition key CandidateId. During a TV show, one candidate receives about 5,000 votes per second, and writes for that candidate are throttled. The results page needs the total per candidate every few seconds. Which design meets these requirements?"
+    choices:
+      - "Group the votes into BatchWriteItem calls of 25 items and keep CandidateId as the key"
+      - "Write votes to CandidateId plus a random suffix 1–10, then sum the shards on read"
+      - "Add a global secondary index on CandidateId so that the index absorbs the vote writes"
+      - "Switch to eventually consistent writes to halve the write capacity used"
+    answerIndex: 1
+    explanation: "Write sharding spreads one candidate's votes across 10 partition key values, so each stays well under a single partition's ceiling of about 1,000 write units per second, and the reader sums the 10 shards. Batching 25 puts into one BatchWriteItem saves round trips, but every put still lands on the same CandidateId partition and consumes the same write units. A GSI keyed on CandidateId has the same hot key, and every base-table write is also replicated into the index, so it adds write load instead of absorbing it. Writes have no eventually consistent option: consistency choices apply to reads only."
+    relatedCards: [aws-098-c09]
+  - id: aws-098-q05
+    kind: free
+    prompt: "A team says: \"Our DynamoDB reads are cheap because we only return the fields and items we need, using projection and filter expressions on a Scan.\" Explain why their bill is high, how DynamoDB actually meters Query and Scan reads, and what they should change."
+    modelAnswer: "DynamoDB charges reads on the size of the items it reads, not on what it returns. A Scan evaluates every item in the table or index, and both the filter expression and the projection expression are applied only after the items have been read, so they cut the response size but not the RCUs. Each call also stops at 1 MB of read data before filtering, so the team pays for many pages that return few items. A Query, by contrast, reads only one partition key's item collection, narrowed by a sort key condition, and sums the sizes before rounding up to 4 KB. The fix is to model the access pattern as a key: add a GSI, or an LSI if it fits, whose partition and sort key match the filter, and Query it, using eventually consistent reads where acceptable to halve the cost."
+    rubric:
+      - "States that filter and projection expressions are applied after reading, so they don't reduce consumed RCU"
+      - "Explains that Scan reads every item (charged on items evaluated), unlike Query, which reads one partition key's items"
+      - "Mentions the 1 MB per-call limit applied before filtering, or the sum-then-round-to-4 KB metering of Query"
+      - "Recommends a GSI (or suitable key or LSI) so the pattern becomes a Query, optionally with eventually consistent reads"
+    relatedCards: [aws-098-c01, aws-098-c02, aws-098-c03]

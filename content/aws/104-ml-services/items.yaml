@@ -1,0 +1,123 @@
+cards:
+  - id: aws-104-c01
+    kind: qa
+    front: "Scanned claim forms must become structured data: the value next to each label (\"Policy number\", \"Date\") plus table rows. Rekognition or Textract, and why?"
+    back: "**Textract.** It extracts text **with document structure**: key-value pairs (forms) and tables. Rekognition's text detection returns words in an image, not which value belongs to which label."
+    extra: "Textract also has specialised analysis for invoices and receipts, identity documents and mortgage loan packages."
+  - id: aws-104-c02
+    kind: qa
+    front: "You need the sentiment of recorded phone calls. Which two AWS AI services do you chain, and in which order?"
+    back: "**Transcribe → Comprehend.** Transcribe turns speech into text, and Comprehend analyses the text for sentiment. Comprehend can't take audio."
+    extra: "For contact-centre calls, Transcribe Call Analytics can also return per-speaker sentiment by itself. The general pattern is still Transcribe then Comprehend."
+  - id: aws-104-c03
+    kind: qa
+    front: "A news app must read articles aloud in a natural voice, with control over pronunciation and speaking rate. Which AWS service, and what controls the speech?"
+    back: "**Amazon Polly** (text → speech). **SSML** tags in the input control pronunciation, volume and rate."
+    extra: "Don't confuse it with Transcribe, which goes the other way (speech → text)."
+  - id: aws-104-c04
+    kind: qa
+    front: "In Amazon Lex, what are an intent and a slot, and what usually carries out the user's request?"
+    back: "An **intent** is the action the user wants (BookAppointment). **Slots** are the details the bot must collect (date, city). A **Lambda function** typically **fulfils** the intent."
+  - id: aws-104-c05
+    kind: qa
+    front: "Amazon Translate keeps translating your product name \"Cloud Locker\" into other languages. How do you stop it?"
+    back: "Use **custom terminology**: a terminology file that tells Translate how specific terms (brand names, product names) must appear in each target language."
+  - id: aws-104-c06
+    kind: qa
+    front: "An SAA-style stem asks for review sentiment with the LEAST operational overhead, and one option trains a sentiment model in SageMaker AI. Why is that option wrong?"
+    back: "A **pre-trained AI service** (Comprehend) already returns sentiment through an API. Building, training and hosting a model is far more work. Use **SageMaker AI** only when no AI service produces the prediction you need."
+  - id: aws-104-c07
+    kind: cloze
+    front: "SageMaker AI asynchronous inference queues requests and handles payloads up to {{c1::1 GB}} with processing times up to one hour."
+    back: "**1 GB**, up to **one hour** of processing. Use it for large inputs or slow models that still need near-real-time results."
+    extra: "Real-time endpoints serve interactive low-latency calls. Batch transform scores whole datasets offline."
+  - id: aws-104-c08
+    kind: qa
+    front: "A SageMaker AI model gets a few bursts of requests per day and sits idle in between. Which inference option fits, and what trade-off do you accept?"
+    back: "**Serverless inference**: no instances to manage and no cost while idle. You accept **cold starts** after idle periods."
+  - id: aws-104-c09
+    kind: qa
+    front: "Call transcripts produced by Amazon Transcribe must not contain customers' card numbers. What feature handles this, and what is the catch if you output only redacted transcripts?"
+    back: "Transcribe **PII redaction** masks PII in the transcript. If you keep only the redacted output, the **original audio is the only full copy** of the conversation."
+  - id: aws-104-c10
+    kind: qa
+    front: "Older practice questions offer Amazon Kendra for intelligent search over company documents. What is its status in 2026?"
+    back: "Kendra is **not on the current SAA-C03 in-scope list** and is **no longer open to new customers**. AWS points to Amazon Bedrock Knowledge Bases instead."
+    extra: "Similar changes: SageMaker Ground Truth is closed to new customers, and Rekognition Streaming Video stopped accepting new customers on April 30, 2026."
+questions:
+  - id: aws-104-q01
+    kind: mcq
+    prompt: >-
+      A photo-sharing app stores user uploads in S3. Every new image must be checked automatically for explicit or
+      violent content before it is published. The company has no ML experts. Which solution meets these requirements
+      with the LEAST operational overhead?
+    choices:
+      - "Train an image classifier in SageMaker AI on labeled photos and call its real-time endpoint from Lambda"
+      - "Invoke Lambda from S3 events and call Amazon Rekognition content moderation on each uploaded image"
+      - "Invoke Lambda from S3 events and run Amazon Textract on each image to find offensive words and symbols"
+      - "Send each image's caption and alt text to Amazon Comprehend and block uploads with negative sentiment"
+    answerIndex: 1
+    explanation: >-
+      Rekognition's moderation APIs are pre-trained to flag explicit, violent and other unsafe content, and an S3
+      event with Lambda wires it in without servers. A SageMaker AI classifier needs labeled data, training and a
+      hosted endpoint, which a team without ML experts would struggle to build and maintain. Textract extracts text and
+      structure from documents, and it doesn't judge whether imagery is explicit. Comprehend analyses text only, so it
+      never looks at the pixels, and negative sentiment isn't the same as unsafe content.
+    relatedCards: [aws-104-c06]
+  - id: aws-104-q02
+    kind: mcq
+    prompt: >-
+      An accounts-payable team receives thousands of scanned supplier invoices as PDFs. Each invoice's vendor name,
+      total amount and line-item table must be stored in DynamoDB. Which solution requires the LEAST development
+      effort?
+    choices:
+      - "Run Amazon Rekognition text detection on each page and parse the returned words with regular expressions"
+      - "Train Amazon Comprehend custom entity recognition on labeled invoices and run it on every new PDF received"
+      - "Build and host a custom OCR and layout model in SageMaker AI that outputs invoice fields as JSON"
+      - "Use Amazon Textract invoice analysis to extract the fields and line items, then write them with Lambda"
+    answerIndex: 3
+    explanation: >-
+      Textract extracts text together with structure, and its invoice and receipt analysis returns fields such as
+      vendor and total plus line items, with no training. Rekognition text detection returns loose words without the
+      label-value or table structure, so the parsing code would be fragile. Comprehend custom entity recognition needs
+      labeled training data and still doesn't understand table layout. A custom SageMaker AI model is the most work of
+      all for a problem a pre-trained service already solves.
+    relatedCards: [aws-104-c01, aws-104-c06]
+  - id: aws-104-q03
+    kind: mcq
+    prompt: >-
+      A media company publishes English articles and wants to offer each one as a Spanish audio file, generated
+      automatically when the article is saved to S3. Which pipeline meets this requirement?
+    choices:
+      - "Amazon Polly to produce English audio, then Amazon Translate to convert that audio to Spanish"
+      - "Amazon Translate to convert the text to Spanish, then Amazon Polly to synthesize Spanish speech"
+      - "Amazon Comprehend to detect the article's language, then Amazon Polly to read it out in Spanish"
+      - "Amazon Transcribe to capture the article text, then Amazon Translate to produce the Spanish audio"
+    answerIndex: 1
+    explanation: >-
+      Translate converts text from English to Spanish, and Polly converts the Spanish text into speech. Polly-first
+      fails because Translate works on text, not audio. Comprehend can detect the language, but Polly reads whatever
+      text it gets, so the voice would read English words. Transcribe turns speech into text, so it has nothing to do
+      with a written article, and Translate doesn't output audio.
+    relatedCards: [aws-104-c02, aws-104-c03]
+  - id: aws-104-q04
+    kind: free
+    prompt: >-
+      A contact centre stores call recordings in S3 and wants, for each call, a transcript with credit card numbers
+      removed and a sentiment score, all without training any models. Design the pipeline: name the services in order,
+      explain why each one is needed, and say why SageMaker AI is not the right starting point.
+    modelAnswer: >-
+      An S3 event invokes a Lambda function that starts an Amazon Transcribe job, because the input is audio and only
+      Transcribe turns speech into text. The job enables PII redaction, so card numbers are masked in the transcript
+      written back to S3. A second step, triggered when the job finishes, sends the transcript to Amazon Comprehend,
+      which returns sentiment, because Comprehend analyses text and can't take audio directly. The results can go to S3
+      or DynamoDB and be queried with Athena. (Transcribe Call Analytics could replace both steps, because it returns
+      redacted transcripts and per-speaker sentiment for call-centre audio.) SageMaker AI is for building and training custom models, which needs data,
+      labeling and hosting, while Transcribe and Comprehend are pre-trained and give this result with the least
+      operational overhead.
+    rubric:
+      - "Orders the pipeline as Transcribe (audio to text) before Comprehend (text to sentiment), or uses Transcribe Call Analytics, which returns sentiment itself"
+      - "Uses Transcribe PII redaction to remove card numbers from transcripts"
+      - "Wires the steps with an event mechanism such as S3 events and Lambda (or Step Functions)"
+      - "Explains that pre-trained AI services beat SageMaker AI here because no custom model or training is needed"
+    relatedCards: [aws-104-c02, aws-104-c06, aws-104-c09]

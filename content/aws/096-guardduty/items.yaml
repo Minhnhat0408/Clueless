@@ -1,0 +1,100 @@
+cards:
+  - id: aws-096-c01
+    kind: qa
+    front: "Before enabling Amazon GuardDuty, must you create a CloudTrail trail and turn on VPC Flow Logs?"
+    back: "**No.** GuardDuty consumes CloudTrail management events, VPC Flow Logs and DNS logs as an **independent, duplicated stream**. It neither needs nor changes your own trails or flow logs."
+    extra: "If you want to keep flow logs yourself, you still configure VPC Flow Logs separately: GuardDuty does not make its copy accessible."
+  - id: aws-096-c02
+    kind: qa
+    front: "EC2 instances are configured to use a third-party DNS resolver instead of the AWS-provided one. What does Amazon GuardDuty lose?"
+    back: "The **Route 53 Resolver DNS query log** source. GuardDuty can only see DNS lookups that go through the **AWS DNS resolver**, so domain-based detections such as crypto-mining lookups go blind."
+  - id: aws-096-c03
+    kind: qa
+    front: "Amazon GuardDuty raises a finding for traffic to a command-and-control server. What stops the traffic?"
+    back: "**Nothing in GuardDuty.** It only detects. You stop the traffic with **automation** (EventBridge → Lambda or Step Functions) that changes security groups, NACLs, WAF or Network Firewall."
+  - id: aws-096-c04
+    kind: qa
+    front: "What happens to new Amazon GuardDuty findings that match a suppression rule?"
+    back: "They are **still generated** but **automatically archived**, and stay viewable for 90 days. Suppression reduces noise without discarding data."
+    extra: "Archived findings are not used by Extended Threat Detection when it correlates attack sequences, so broad rules can weaken detection."
+  - id: aws-096-c05
+    kind: qa
+    front: "An IP address appears on both your Amazon GuardDuty trusted list and your threat list. Does activity from it produce a finding?"
+    back: "**No.** The **trusted list takes precedence**, so GuardDuty generates no finding for that entry."
+    extra: "In an organisation, only the GuardDuty administrator account manages lists, and they apply to member accounts."
+  - id: aws-096-c06
+    kind: cloze
+    front: "Amazon GuardDuty keeps findings for {{c1::90 days}}. For longer retention, export them to S3 or route them through EventBridge."
+    back: "**90 days.** Export to S3 or send findings via EventBridge to a SIEM to keep them longer."
+  - id: aws-096-c07
+    kind: qa
+    front: "How often does Amazon GuardDuty send EventBridge updates for repeat occurrences of an existing finding, and can you change it?"
+    back: "Every **6 hours by default**. An administrator can set it to **15 minutes** or **1 hour**. New findings are always sent in near real time."
+  - id: aws-096-c08
+    kind: qa
+    front: "Why does AWS recommend enabling Amazon GuardDuty even in Regions where you run no workloads?"
+    back: "GuardDuty is **Regional**, and attackers with stolen credentials often launch resources in **Regions you are not watching**. A detector in every Region catches that activity."
+  - id: aws-096-c09
+    kind: qa
+    front: "Which GuardDuty capability turns several individually weak signals into one high-severity finding, and what does it cost?"
+    back: "**Extended Threat Detection**, which correlates events across data sources, resources and time into an **attack sequence** finding. It is enabled automatically at **no additional cost**."
+  - id: aws-096-c10
+    kind: qa
+    front: "A GuardDuty finding shows credentials being misused. Which AWS service helps you investigate its root cause and scope?"
+    back: "**Amazon Detective.** It builds a behaviour graph from up to a year of event data and links it to GuardDuty findings."
+
+questions:
+  - id: aws-096-q01
+    kind: mcq
+    prompt: "A startup has 40 AWS accounts in AWS Organizations. The security lead wants threat detection for compromised credentials and crypto-mining in every account and Region, including accounts created in the future, with no agents and minimal ongoing effort. Which solution meets these requirements?"
+    choices:
+      - "Create an organization trail and analyze the logs with Amazon Athena queries"
+      - "Enable AWS Config with conformance packs in every account through StackSets"
+      - "Enable Amazon Inspector in each account and forward findings to Security Hub"
+      - "Designate a delegated GuardDuty administrator and auto-enable new member accounts"
+    answerIndex: 3
+    explanation: "A delegated GuardDuty administrator can enable GuardDuty for existing and new member accounts automatically, and GuardDuty reads its foundational sources with no agents. It is Regional, so it must be enabled in each Region. An organization trail with Athena gives raw logs but no threat intelligence or anomaly detection, so the team would have to write and maintain the detection logic. Config conformance packs check resource configuration compliance, not active threats. Inspector finds software vulnerabilities and network exposure, not crypto-mining or credential misuse."
+    relatedCards: [aws-096-c08, aws-096-c01]
+  - id: aws-096-q02
+    kind: mcq
+    prompt: "A company uses Amazon GuardDuty. When a finding shows an EC2 instance communicating with a known malicious IP, the instance must be isolated from the network within minutes and its disks preserved for forensics, with no manual steps. Which solution meets these requirements?"
+    choices:
+      - "Configure GuardDuty to block the IP and stop the instance when that finding type appears"
+      - "Use an EventBridge rule on GuardDuty findings to start a Step Functions workflow"
+      - "Add the malicious IP to a GuardDuty threat list so that future traffic is denied"
+      - "Create a GuardDuty suppression rule for the finding type and alarm on the archive"
+    answerIndex: 1
+    explanation: "GuardDuty publishes findings to EventBridge, and a Step Functions workflow can swap the instance into a quarantine security group, snapshot its EBS volumes and notify the team automatically. GuardDuty has no blocking or stopping action, because it only detects. A threat list only makes GuardDuty raise findings for those IPs and does not deny any traffic. A suppression rule archives the finding, which hides it rather than responding to it."
+    relatedCards: [aws-096-c03]
+  - id: aws-096-q03
+    kind: mcq
+    prompt: "A security team enabled Amazon GuardDuty months ago. A penetration test shows that an EC2 instance resolved a crypto-mining domain, but no CryptoCurrency finding was raised. VPC Flow Logs are not configured in the account. The instances use a DNS server the company hosts on premises over AWS Direct Connect. What is the MOST likely cause?"
+    choices:
+      - "GuardDuty cannot see DNS queries that bypass the AWS-provided resolver"
+      - "VPC Flow Logs must be turned on in the VPC before GuardDuty receives data"
+      - "The CryptoCurrency finding types require the Runtime Monitoring plan"
+      - "GuardDuty sends updated findings to EventBridge only every 6 hours"
+    answerIndex: 0
+    explanation: "GuardDuty reads DNS query logs only through the AWS-provided resolver, so lookups sent to an on-premises DNS server are invisible to it. GuardDuty does not need your VPC Flow Logs, because it reads an independent stream. CryptoCurrency findings exist in foundational detection, without Runtime Monitoring. The 6-hour default applies to repeat occurrences being pushed to EventBridge, and a new finding would still appear in the GuardDuty console."
+    relatedCards: [aws-096-c02, aws-096-c07]
+  - id: aws-096-q04
+    kind: mcq
+    prompt: "A company's vulnerability scanner runs from two fixed public IP addresses and triggers many GuardDuty port-probe findings every day. The security team wants GuardDuty to stop generating findings for activity from those two addresses only. Which solution meets this requirement with the LEAST effort?"
+    choices:
+      - "Create a suppression rule that archives every Recon finding type"
+      - "Disable the VPC Flow Logs data source in the GuardDuty settings"
+      - "Add the two scanner addresses to a GuardDuty trusted IP list"
+      - "Use an EventBridge rule that drops findings from the two addresses"
+    answerIndex: 2
+    explanation: "GuardDuty generates no findings for activity from entries on a trusted list, so adding the two addresses removes exactly that noise. A suppression rule on every Recon finding still generates the findings, just archived, and it would also hide real reconnaissance from attackers. Flow logs are a foundational source, and removing flow data would blind every network-based detection, not just the scanner's. An EventBridge rule only filters what is forwarded, and GuardDuty keeps generating the findings."
+    relatedCards: [aws-096-c05, aws-096-c04]
+  - id: aws-096-q05
+    kind: free
+    prompt: "Explain how Amazon GuardDuty gets its data and decides that something is a threat, and why a design that relies on GuardDuty alone cannot stop an attack in progress. Describe what you would add."
+    modelAnswer: "GuardDuty reads CloudTrail management events, VPC Flow Logs and Route 53 Resolver DNS logs as independent duplicate streams, so you do not need to configure trails or flow logs, plus optional protection plans such as S3 data events, EKS audit logs and runtime events. It compares this activity with threat intelligence lists of known malicious IPs and domains and with machine-learning baselines of normal behaviour in the account, and emits findings with a type and severity. It sits outside the traffic path and has no blocking action, so a finding by itself changes nothing. To respond, you add an EventBridge rule that matches findings by type or severity and triggers Lambda or Step Functions to isolate the instance with a quarantine security group, revoke credentials, or update WAF or NACLs, and SNS to alert people. You also enable it in every Region and across the organisation through a delegated administrator."
+    rubric:
+      - "Names the foundational sources (CloudTrail management events, VPC Flow Logs, DNS logs) and that they are read independently, without the customer configuring them"
+      - "Explains detection via threat intelligence and ML or anomaly baselines"
+      - "States that GuardDuty only detects and cannot block traffic"
+      - "Proposes EventBridge-triggered automation (Lambda or Step Functions) that changes SGs, NACLs, WAF or credentials"
+    relatedCards: [aws-096-c01, aws-096-c03]

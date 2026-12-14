@@ -1,0 +1,125 @@
+cards:
+  - id: aws-101-c01
+    kind: qa
+    front: "An app sends a strongly consistent GetItem through a DAX cluster. What does DAX do with it?"
+    back: "It **passes the request through** to DynamoDB and does **not cache** the result. DAX only serves **eventually consistent** reads from cache."
+    extra: "So DAX gives strongly consistent workloads no speed-up, only an extra hop."
+  - id: aws-101-c02
+    kind: qa
+    front: "Through DAX, an app updates an item, then repeats a Query whose cached result includes that item. Why does it still see the old value?"
+    back: "Writes update the **item cache** only. The **query cache** is separate and **not invalidated** by writes, so the cached result set stays until its TTL expires."
+    extra: "Likewise, a Scan or Query never warms the item cache."
+  - id: aws-101-c03
+    kind: qa
+    front: "A DynamoDB global table has a DAX cluster in each Region. What do readers in Region B see right after an item is written in Region A?"
+    back: "Possibly the **old item**. Replicated writes go **straight to DynamoDB, around DAX**, so Region B's DAX keeps serving its cached copy until the **cache TTL** expires."
+    extra: "The same happens for any writer that uses the plain DynamoDB SDK instead of the DAX client."
+  - id: aws-101-c04
+    kind: cloze
+    front: "In DynamoDB Accelerator (DAX), the item cache's default TTL is {{c1::5 minutes}}."
+    back: "**5 minutes**, set per cluster at creation. Items are also evicted early by LRU when the cache is full."
+  - id: aws-101-c05
+    kind: qa
+    front: "A team wants to cache Aurora MySQL query results without changing application code, and suggests DAX. Will it work?"
+    back: "No. DAX is **DynamoDB-only**: it speaks the DynamoDB API. For Aurora or RDS use **ElastiCache**, which needs caching logic in the application."
+  - id: aws-101-c06
+    kind: qa
+    front: "A Lambda function that is not attached to any VPC times out connecting to a DAX cluster. Why?"
+    back: "A DAX cluster runs **inside a VPC** and is reachable only from there. Attach the function to the VPC, with a security group the cluster allows."
+  - id: aws-101-c07
+    kind: qa
+    front: "An app uses lazy loading (cache-aside) with ElastiCache and a 1-hour key TTL. A row is updated in the database. What do readers get, and for how long?"
+    back: "The **stale cached value**, until the key **expires** or the app deletes or overwrites it. Lazy loading writes the cache only **on a miss**, so database updates never reach it on their own."
+    extra: "Fixes: write-through on updates, delete the key on write, or a shorter TTL."
+  - id: aws-101-c08
+    kind: qa
+    front: "What is the main cost of a write-through caching strategy in ElastiCache?"
+    back: "Every write pays an **extra cache write**, and the cache fills with data that may **never be read**. Adding a TTL limits the clutter."
+    extra: "In exchange, the cache is never stale for data written through it."
+  - id: aws-101-c09
+    kind: qa
+    front: "An ElastiCache cluster's data must survive the failure of a single node. Memcached or Valkey/Redis OSS, and why?"
+    back: "**Valkey or Redis OSS** with replicas and **Multi-AZ automatic failover**. Node-based **Memcached has no replication**, so a failed node's data is simply gone."
+    extra: "Valkey/Redis replication is asynchronous, so a failover can still lose the last few writes."
+  - id: aws-101-c10
+    kind: qa
+    front: "What does ElastiCache Global Datastore give you, and can apps write in the secondary Region?"
+    back: "Asynchronous **cross-Region replica clusters** for low-latency reads and **DR**. Secondaries are **read-only**, and you **promote** one to primary if the primary Region fails."
+    extra: "Valkey or Redis OSS, node-based clusters only."
+questions:
+  - id: aws-101-q01
+    kind: mcq
+    prompt: >-
+      A mobile game stores player profiles in DynamoDB. Profiles are read far more often than written, eventually
+      consistent reads are acceptable, and the game now needs microsecond read latency. The developers want to change
+      as little application code as possible. Which solution meets these requirements?
+    choices:
+      - "Put an ElastiCache for Valkey cluster in front of the table and add lazy-loading logic to the app"
+      - "Switch the table to on-demand capacity mode so that read throughput scales with demand automatically"
+      - "Add a global secondary index that projects the profile attributes the game reads most frequently"
+      - "Deploy a DAX cluster in the VPC and replace the DynamoDB client with the DAX client"
+    answerIndex: 3
+    explanation: >-
+      DAX is API-compatible with DynamoDB, so swapping the client is the only change, and cache hits are served in
+      microseconds. ElastiCache could serve fast reads, but the developers would have to write and maintain caching
+      logic. On-demand mode scales throughput automatically, but every read still takes DynamoDB's single-digit milliseconds. A GSI
+      changes which queries are possible, not how fast an item is returned.
+    relatedCards: [aws-101-c01, aws-101-c05]
+  - id: aws-101-q02
+    kind: mcq
+    prompt: >-
+      An e-commerce site's RDS for MySQL database is overloaded by the same product-catalog queries repeated thousands
+      of times per minute. Data up to 10 minutes old is acceptable. The cached data must remain available if a single
+      cache node fails. Which solution meets these requirements?
+    choices:
+      - "ElastiCache for Valkey with a replica in another AZ and lazy loading using a 10-minute TTL"
+      - "A DAX cluster with nodes in three AZs in front of the RDS instance, using a 10-minute TTL"
+      - "ElastiCache for Memcached with nodes in three AZs and lazy loading using a 10-minute TTL"
+      - "An RDS Proxy in front of the database that pools connections for the repeated queries"
+    answerIndex: 0
+    explanation: >-
+      Valkey with a replica in another AZ fails over automatically and keeps the cached data when a node fails, and lazy loading with a
+      10-minute TTL caches exactly the repeated queries while bounding staleness to what the business accepts. DAX
+      only works with DynamoDB, so it can't sit in front of RDS. Memcached spreads keys across nodes but doesn't
+      replicate them, so a failed node loses its share of the cache. RDS Proxy pools connections, but every query
+      still runs on the database, so the load doesn't drop.
+    relatedCards: [aws-101-c05, aws-101-c07, aws-101-c09]
+  - id: aws-101-q03
+    kind: mcq
+    prompt: >-
+      A trivia game with millions of players must show a live top-100 leaderboard that updates every time a score
+      changes, with sub-millisecond reads. Which solution meets these requirements with the LEAST development effort?
+    choices:
+      - "Store scores in DynamoDB behind DAX and Scan the whole table, sorting the results in the app"
+      - "Keep a serialized top-100 list in ElastiCache for Memcached and rewrite it after every score change"
+      - "Store scores in an ElastiCache for Valkey sorted set and read the top 100 with a range command"
+      - "Run an ORDER BY score LIMIT 100 query on an Aurora read replica that is continuously updated from the writer"
+    answerIndex: 2
+    explanation: >-
+      A Valkey sorted set keeps members ordered by score as they are updated, so the top 100 is a single in-memory
+      range read. A DAX-cached Scan is a full-table read whose result goes stale, because writes don't invalidate the
+      query cache, and the sorting still happens in the app. Memcached has no sorted structures, so concurrent
+      score updates must read, re-sort and rewrite the list, which is slow and race-prone. An Aurora ORDER BY on
+      millions of rows takes milliseconds or more, not sub-millisecond, and replica lag adds delay.
+    relatedCards: [aws-101-c09]
+  - id: aws-101-q04
+    kind: free
+    prompt: >-
+      A team runs a read-heavy DynamoDB application and must choose between DAX and ElastiCache for Valkey as its cache.
+      Explain how each one gets data into the cache, the situations in which each can serve stale data, and which you
+      would choose if most reads are eventually consistent GetItem calls.
+    modelAnswer: >-
+      DAX is transparent: the app swaps in the DAX client, reads are cached on a miss, and writes made through DAX go
+      to DynamoDB and then into the item cache (write-through). It can serve stale data when writes bypass it, for
+      example other SDK clients or global-table replication, and its query cache is never invalidated by writes, so
+      cached Query results last until their TTL. ElastiCache is not transparent: the application must implement lazy
+      loading or write-through itself, and lazy-loaded keys are stale after any database update until they expire or
+      the code deletes them. For mostly eventually consistent GetItem calls, I'd choose DAX, because it needs almost
+      no code and serves hits in microseconds. ElastiCache makes sense when the cache must also hold non-DynamoDB data
+      or data structures like sorted sets.
+    rubric:
+      - "Says DAX is API-compatible and write-through, needing only a client swap, while ElastiCache needs app caching logic"
+      - "Names a DAX staleness source: writes that bypass DAX (global tables or other clients) or the query cache not being invalidated"
+      - "Explains that lazy-loaded ElastiCache entries stay stale after a database update until TTL expiry or explicit deletion"
+      - "Chooses DAX for eventually consistent GetItem reads with a reason (minimal code, microsecond hits)"
+    relatedCards: [aws-101-c02, aws-101-c03, aws-101-c07]

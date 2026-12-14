@@ -1,0 +1,103 @@
+cards:
+  - id: aws-087-c01
+    kind: qa
+    front: "An on-premises app writes files to an NFS share served by S3 File Gateway. Why can Athena or Lambda use those files without going through the gateway?"
+    back: "S3 File Gateway stores **each file as one native S3 object** (the file path becomes the key), so any S3-aware service can read the bucket directly."
+    extra: "Supports NFS v3/4.1 and SMB 2/3. Lifecycle, versioning and replication apply to the objects as usual."
+  - id: aws-087-c02
+    kind: qa
+    front: "A user renames a top-level folder on an S3 File Gateway share whose objects are in S3 Standard-IA. What happens in S3, and why can it cost money?"
+    back: "Every object under the folder is **deleted and re-created** under the new key, which can trigger **early-deletion and retrieval fees** in IA or Glacier classes."
+    extra: "Changing permissions or ownership and appending to a file also replace the object. With versioning on, each rewrite leaves a noncurrent version, so add an expiration rule for those."
+  - id: aws-087-c03
+    kind: qa
+    front: "A Lambda function writes new objects directly into the bucket behind an S3 File Gateway SMB share. Why don't users see the new files, and how is it fixed?"
+    back: "The gateway serves listings from its **cached inventory** of the bucket. **Refresh the object cache**: the `RefreshCache` API, a scheduled refresh, or an automatic TTL-based refresh."
+  - id: aws-087-c04
+    kind: qa
+    front: "With AWS Volume Gateway, which mode keeps the ENTIRE dataset on premises with low latency and sends asynchronous snapshots to AWS?"
+    back: "**Stored volumes**: the primary copy is local, and point-in-time snapshots go to AWS as an off-site backup."
+    extra: "Cached volumes do the opposite: S3 holds the primary copy and the local disks cache only frequently accessed data."
+  - id: aws-087-c05
+    kind: cloze
+    front: "In AWS Volume Gateway, a cached volume can be up to {{c1::32 TiB}}, while a stored volume can be up to 16 TiB."
+    back: "**32 TiB** for cached volumes. Each gateway supports 32 volumes (1,024 TiB cached, 512 TiB stored)."
+  - id: aws-087-c06
+    kind: qa
+    front: "The data centre running a Volume Gateway is lost. How can the application's iSCSI volume data be brought up on EC2?"
+    back: "Create a **new EBS volume from the gateway's snapshot** (snapshots are stored as **EBS snapshots**) and attach it to an EC2 instance."
+    extra: "This works for snapshots up to 16 TiB. A larger cached-volume snapshot can only be restored to a gateway volume."
+  - id: aws-087-c07
+    kind: qa
+    front: "A cached Volume Gateway stores its primary data in Amazon S3. Can an analyst read that data with the S3 console or API?"
+    back: "**No.** Volume Gateway data is **block data only the gateway understands**. It is encrypted in S3 but not exposed as readable objects."
+    extra: "If the data must be usable as S3 objects, use S3 File Gateway instead."
+  - id: aws-087-c08
+    kind: qa
+    front: "Backup software ejects a virtual tape from an AWS Tape Gateway. Where does the tape go, and what must happen before data can be restored from it?"
+    back: "It moves to the **archive**, backed by **S3 Glacier Flexible Retrieval or Deep Archive**. It must be **retrieved** back to the gateway first, typically **3–5 hours** (Flexible Retrieval) or about **12 hours** (Deep Archive)."
+  - id: aws-087-c09
+    kind: qa
+    front: "Why can a company switch from a physical tape library to AWS Tape Gateway without changing its backup software workflow?"
+    back: "The gateway presents a **virtual tape library over iSCSI**, with **10 tape drives and 1 media changer**, so the backup software sees an ordinary tape library."
+    extra: "Virtual tapes are 100 GiB–15 TiB, and a gateway holds up to 1,500 tapes / 1 PiB, with no limit in the archive."
+  - id: aws-087-c10
+    kind: qa
+    front: "A new AWS customer wants an on-premises SMB cache in front of Amazon FSx for Windows File Server. Why isn't Amazon FSx File Gateway the answer today?"
+    back: "**FSx File Gateway is no longer available to new customers.** AWS points them to accessing **FSx for Windows File Server directly** (for example over VPN or Direct Connect)."
+    extra: "Exam-era questions may still list FSx File Gateway as a valid gateway type. Existing customers can keep using it."
+questions:
+  - id: aws-087-q01
+    kind: mcq
+    prompt: "A media company's on-premises Linux render servers write output files to an NFS share. The files must be stored durably in AWS and queried by Amazon Athena within an hour of being written. Recently written files must stay fast to read locally. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Volume Gateway in cached mode, with the render servers mounting iSCSI volumes"
+      - "S3 File Gateway with an NFS file share mapped to the analytics S3 bucket"
+      - "A nightly AWS DataSync task copying the NFS export to the S3 bucket"
+      - "Tape Gateway, with the render output written to virtual tapes daily"
+    answerIndex: 1
+    explanation: "S3 File Gateway presents an NFS share, writes each file as a native S3 object that Athena can query, and keeps recent data in its local cache. Volume Gateway data in S3 is block data that S3 and Athena can't read, and it needs iSCSI instead of NFS. A nightly DataSync task adds a schedule to run and delays the data. Data on virtual tapes isn't queryable, and tapes are meant for backup, not active files."
+    relatedCards: [aws-087-c01, aws-087-c07]
+  - id: aws-087-q02
+    kind: mcq
+    prompt: "A company backs up to an on-premises tape library with its existing backup application. It wants to stop buying and shipping physical tapes. Backups must be kept for 7 years, and restores are rare and may take up to a day. Which solution is the MOST cost-effective?"
+    choices:
+      - "S3 File Gateway with a lifecycle rule to Glacier Deep Archive"
+      - "Volume Gateway stored volumes, with a daily snapshot retained for 7 years"
+      - "Tape Gateway, archiving ejected tapes to S3 Glacier Deep Archive"
+      - "AWS DataSync, copying the backup files to S3 Glacier Flexible Retrieval"
+    answerIndex: 2
+    explanation: "Tape Gateway looks like a tape library to the existing backup application, and ejected tapes go to the cheapest archive tier, which retrieves in about 12 hours. File Gateway would force the backups from tape jobs to file targets and still needs lifecycle handling. Stored-volume snapshots are EBS snapshots, which are far more expensive per GB than Deep Archive for 7 years of retention. DataSync copies files, so it would also require re-engineering the backups away from tape."
+    relatedCards: [aws-087-c08, aws-087-c09]
+  - id: aws-087-q03
+    kind: mcq
+    prompt: "An on-premises database server uses iSCSI block storage. The database needs low-latency access to all of its 10 TiB of data, and the company wants durable off-site backups in AWS that could be restored onto EC2 in a disaster. Which solution meets these requirements?"
+    choices:
+      - "Volume Gateway cached volumes, keeping frequently used blocks on local disks"
+      - "S3 File Gateway, with the database files on an SMB share"
+      - "Tape Gateway, with the database backed up to virtual tapes each night"
+      - "Volume Gateway stored volumes, with scheduled snapshots to AWS"
+    answerIndex: 3
+    explanation: "Stored volumes keep the whole dataset on local disks for low latency and upload point-in-time snapshots as EBS snapshots, which can become EBS volumes on EC2. Cached volumes keep only hot data locally, so cache misses go over the WAN. A file share is the wrong storage type for database block I/O. Tape backups can't be restored quickly onto EC2 as volumes."
+    relatedCards: [aws-087-c04, aws-087-c06]
+  - id: aws-087-q04
+    kind: mcq
+    prompt: "A company uses S3 File Gateway to give office users an SMB share. A partner now uploads files directly into the same S3 bucket through the S3 API. Office users say the partner's files never appear on the share. What should a solutions architect do?"
+    choices:
+      - "Turn on S3 Versioning so that the gateway notices the new object versions"
+      - "Set up an automatic cache refresh on the file share, or call RefreshCache"
+      - "Enlarge the gateway's local cache disk so it can hold the partner's files"
+      - "Enable S3 Event Notifications that send each new object to the SMB clients"
+    answerIndex: 1
+    explanation: "The gateway answers listings from its cached inventory of the bucket, so objects written directly to S3 appear only after the cache is refreshed, through RefreshCache, a schedule or a TTL-based automatic refresh. Versioning doesn't change what the gateway has listed. A bigger cache stores more data but doesn't refresh the inventory. SMB clients can't receive S3 event notifications."
+    relatedCards: [aws-087-c03]
+  - id: aws-087-q05
+    kind: free
+    prompt: "A company wants to move iSCSI application volumes to Volume Gateway and must choose between cached and stored volumes. Explain how each mode places data, what happens on a read of data not held locally, and which factors decide the choice."
+    modelAnswer: "With cached volumes the primary copy lives in Amazon S3, and the gateway's local cache disks keep only recently or frequently used data plus pending writes. A read of data not in the cache must be fetched from AWS over the WAN, so it is slower. With stored volumes the whole dataset lives on local disks, so every read is local, and the gateway uploads asynchronous point-in-time snapshots to AWS as EBS snapshots for off-site backup. Cached volumes reduce on-premises storage (up to 32 TiB per volume) but depend on a well-sized cache, while stored volumes need full local capacity (up to 16 TiB per volume) but give consistent low latency. The choice depends on whether the goal is shrinking local storage or keeping the full dataset fast locally, on the working-set size and WAN bandwidth, and on whether you need snapshots you can turn into EBS volumes for DR."
+    rubric:
+      - "States that cached volumes keep the primary copy in S3 with only hot data cached locally"
+      - "States that stored volumes keep the entire dataset on premises with asynchronous snapshots to AWS"
+      - "Explains that a cache miss on a cached volume is fetched from AWS over the WAN, adding latency"
+      - "Gives decision factors: reducing local storage vs low latency for all data, working-set size or WAN bandwidth, or size limits (32 vs 16 TiB)"
+    relatedCards: [aws-087-c04, aws-087-c05]
