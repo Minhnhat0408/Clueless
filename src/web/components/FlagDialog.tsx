@@ -36,7 +36,7 @@ export function FlagDialog({ cardId, onClose }: FlagDialogProps) {
     setPending(true);
     try {
       await api(`/api/cards/${encodeURIComponent(cardId)}/flag`, { method: "POST", json: { reason: trimmed } });
-      toast.success("Đã gửi, Claude sẽ sửa thẻ này");
+      toast.success("Sent. Claude will fix this card");
       onClose();
     } catch (err) {
       notifyError(err);
@@ -60,11 +60,11 @@ export function FlagDialog({ cardId, onClose }: FlagDialogProps) {
         className="px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 md:px-5 md:pb-5"
       >
         <h2 id="flag-title" className="text-lg font-bold">
-          Báo thẻ này có vấn đề
+          Report a problem with this card
         </h2>
-        <p className="mt-1 text-sm text-muted">Sai, khó hiểu hay mơ hồ? Ghi ngắn gọn để Claude sửa lại.</p>
+        <p className="mt-1 text-sm text-muted">Wrong, confusing or vague? Write a short note so Claude can fix it.</p>
         <label htmlFor="flag-reason" className="sr-only">
-          Lý do
+          Reason
         </label>
         <textarea
           id="flag-reason"
@@ -72,7 +72,7 @@ export function FlagDialog({ cardId, onClose }: FlagDialogProps) {
           maxLength={MAX_REASON}
           onChange={(e) => setReason(e.target.value)}
           rows={4}
-          placeholder="Ví dụ: đáp án thiếu trường hợp…"
+          placeholder="e.g. the answer misses a case…"
           className="field mt-3 resize-y px-3.5 py-3 text-base leading-relaxed"
         />
         <p className="mt-1 text-right text-xs tabular-nums text-muted">
@@ -84,14 +84,14 @@ export function FlagDialog({ cardId, onClose }: FlagDialogProps) {
             onClick={onClose}
             className="btn-quiet flex-1"
           >
-            Huỷ
+            Cancel
           </button>
           <button
             type="submit"
             disabled={!trimmed || pending}
             className="btn-primary flex-1"
           >
-            {pending ? "Đang gửi…" : "Gửi"}
+            {pending ? "Sending…" : "Send"}
           </button>
         </div>
       </form>

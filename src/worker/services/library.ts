@@ -160,7 +160,7 @@ export function makeSnippet(lessonMd: string, q: string): string | null {
  * Title matches first, then lesson-content matches, at most SEARCH_LIMIT in all. Lessons are free to read
  * in the library, so every live lesson's content is searchable, started or not.
  *
- * Matching runs in JS, not SQL: SQLite lower() folds ASCII only, so "đọc" would miss "Đọc …". At this
+ * Matching runs in JS, not SQL: SQLite lower() folds ASCII only, so a lowercase accented query (e.g. Vietnamese) would miss its capitalised form. At this
  * content size (tens of topics) reading every live topic once per search is cheap, and it also sidesteps
  * D1's 50-byte LIKE pattern cap and %/_/\ escaping.
  */

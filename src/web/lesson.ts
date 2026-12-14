@@ -95,5 +95,5 @@ export function preAnswersComplete(answers: string[], count: number): boolean {
 }
 
 export function completeMessage({ introduced, queued }: CompleteResult): string {
-  return `Đã thêm ${introduced} thẻ${queued > 0 ? ` (${queued} thẻ chờ)` : ""}`;
+  return `Added ${introduced} ${introduced === 1 ? "card" : "cards"}${queued > 0 ? ` (${queued} queued)` : ""}`;
 }

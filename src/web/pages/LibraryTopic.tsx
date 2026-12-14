@@ -57,12 +57,12 @@ function LibraryTopicPage({ id }: { id: string }) {
   }, [id, attempt]);
 
   if (load.state === "loading") return <Skeleton />;
-  if (load.state === "missing") return <Message text="Không tìm thấy bài này trong thư viện." />;
+  if (load.state === "missing") return <Message text="This lesson isn't in the library." />;
   if (load.state === "error") {
     return (
-      <Message text="Không tải được bài.">
+      <Message text="Couldn't load this lesson.">
         <button type="button" onClick={() => setAttempt((n) => n + 1)} className="btn-primary mt-3">
-          Thử lại
+          Try again
         </button>
       </Message>
     );
@@ -74,7 +74,7 @@ function Reading({ detail }: { detail: LibraryTopicDetail }) {
   const { topic } = detail;
   return (
     <article>
-      <BackLink to="/library" label="Thư viện" />
+      <BackLink to="/library" label="Library" />
       <div className="paper -mx-1 px-4 pb-8 pt-6 sm:mx-0 sm:px-8 md:px-12 md:pb-12 md:pt-10">
         <header className="mb-7">
           <div className="flex items-center justify-between gap-3">
@@ -89,7 +89,7 @@ function Reading({ detail }: { detail: LibraryTopicDetail }) {
           </h1>
           {detail.status === "new" && (
             <p className="mt-3 text-sm text-muted">
-              Bài này chưa học. Học chính thức (trả lời trước) ở trang Hôm nay khi tới lượt.
+              Not studied yet. You'll do the real lesson (answer first) on Today when its turn comes.
             </p>
           )}
         </header>
@@ -110,7 +110,7 @@ function LessonBody({ detail }: { detail: LibraryTopicDetail }) {
       {detail.cards.length > 0 && (
         <section aria-labelledby="cards-title" className="mt-10 border-t border-line pt-6">
           <h2 id="cards-title" className="text-lg font-bold tracking-[-0.01em]">
-            Thẻ của bài này
+            Cards in this lesson
           </h2>
           <ul className="mt-4 flex flex-col gap-3">
             {detail.cards.map((c) => (
@@ -150,7 +150,7 @@ function LessonBody({ detail }: { detail: LibraryTopicDetail }) {
 function Message({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <section>
-      <BackLink to="/library" label="Thư viện" />
+      <BackLink to="/library" label="Library" />
       <div className="slab px-4 py-6 text-center">
         <p className="text-sm text-muted">{text}</p>
         {children}
@@ -161,7 +161,7 @@ function Message({ text, children }: { text: string; children?: ReactNode }) {
 
 function Skeleton() {
   return (
-    <div aria-busy="true" aria-label="Đang tải">
+    <div aria-busy="true" aria-label="Loading">
       <div className="mb-1 h-11 w-24" />
       <div className="paper h-[60vh] animate-pulse px-4 pt-6">
         <div className="mb-2 h-3 w-20 rounded bg-surface-2" />

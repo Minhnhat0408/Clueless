@@ -151,8 +151,8 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
   const topicIds = new Set(topics.map((t) => t.id));
   for (const t of topics) {
     for (const id of t.links) {
-      if (id === t.id) throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: link tới chính nó: ${id}`);
-      if (!topicIds.has(id)) throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: link tới topic không tồn tại: ${id}`);
+      if (id === t.id) throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: links to itself: ${id}`);
+      if (!topicIds.has(id)) throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: links to a topic that doesn't exist: ${id}`);
     }
   }
 

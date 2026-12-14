@@ -237,7 +237,7 @@ describe("runReminders", () => {
     expect(s.calls).toHaveLength(1);
     expect(s.calls[0].payload.kind).toBe("morning");
     expect(s.calls[0].payload.url).toBe("/");
-    expect(s.calls[0].payload.body).toContain("bài: HTTP caching");
+    expect(s.calls[0].payload.body).toContain("lessons: HTTP caching");
     expect(
       await count(
         "SELECT COUNT(*) AS n FROM notification_log WHERE user_id = ? AND kind = 'morning' AND study_day = '2026-12-11'",

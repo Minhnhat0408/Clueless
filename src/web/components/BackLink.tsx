@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { BackIcon } from "./icons";
 
 /** Back link top-left of the inner screens (default: back to Today). */
-export function BackLink({ to = "/", label = "Hôm nay" }: { to?: string; label?: string }) {
+export function BackLink({ to = "/", label = "Today" }: { to?: string; label?: string }) {
   return (
     <Link
       to={to}

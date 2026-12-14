@@ -85,7 +85,7 @@ self.addEventListener("push", (event) => {
   const title = typeof data.title === "string" && data.title ? data.title : "Clueless";
   event.waitUntil(
     self.registration.showNotification(title, {
-      body: typeof data.body === "string" ? data.body : "Đến giờ học rồi!",
+      body: typeof data.body === "string" ? data.body : "Time to study.",
       data: { url: safeUrl(data.url) },
       icon: "/icons/icon-192.png",
       tag: typeof data.kind === "string" ? data.kind : "reminder",

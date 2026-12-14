@@ -34,7 +34,7 @@ import {
 
 /**
  * Domain colours, rotated in domain order. Existing tokens only, so both tones follow data-tone. --accent is
- * left out (it is the "đang học" ring) and so is --danger (it reads as an error).
+ * left out (it is the "in progress" ring) and so is --danger (it reads as an error).
  */
 const DOMAIN_COLOURS = [
   "--lily",
@@ -44,10 +44,10 @@ const DOMAIN_COLOURS = [
   "--mastery-2",
 ];
 const STATUS_LABEL: Record<TopicStatus, string> = {
-  done: "đã học",
-  started: "đang học",
-  new: "chưa học",
-  planned: "sắp có",
+  done: "done",
+  started: "in progress",
+  new: "not started",
+  planned: "coming soon",
 };
 
 /** Tap target radius (≥ 44 px across). Node sizes are in screen pixels: nodes, like titles, keep their size at any zoom. */
@@ -608,7 +608,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const onNodeClick = (id: string, kind: GraphNode["kind"]) => {
     if (performance.now() < suppressClickUntil.current) return;
     if (lastPointer.current === "touch" || lastPointer.current === "pen") {
-      // Touch: the first tap selects and shows the preview card ("Đọc bài" opens it).
+      // Touch: the first tap selects and shows the preview card ("Read" opens it).
       if (kind === "topic") setSelected(id);
       else setSelected(null);
       return;
@@ -687,7 +687,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
             width="100%"
             height="100%"
             role="group"
-            aria-label="Graph liên kết giữa các bài"
+            aria-label="Graph of links between lessons"
             className="block cursor-grab select-none active:cursor-grabbing"
             style={{ touchAction: "none" }}
             onClick={(e) => {
@@ -822,7 +822,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                     onPointerLeave={() => setHovered(null)}
                     onFocus={(e) => {
                       setFocused(n.id);
-                      // Keyboard focus selects (so "Chỉ xem quanh bài này" works without a mouse); a mouse press does not.
+                      // Keyboard focus selects (so "Around this lesson" works without a mouse); a mouse press does not.
                       if (isFocusVisible(e.currentTarget)) setSelected(n.id);
                     }}
                     onBlur={() => setFocused(null)}
@@ -935,18 +935,18 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                   goTo(matches[0].id);
                 } else if (e.key === "Escape") setQuery("");
               }}
-              placeholder="Tìm bài trên graph"
-              aria-label="Tìm bài trên graph"
+              placeholder="Find a lesson on the graph"
+              aria-label="Find a lesson on the graph"
               className="field min-h-9 w-full px-3 text-[14px]"
             />
             {q && (
               <ul
                 className="slab mt-1 max-h-[min(50vh,320px)] overflow-y-auto py-1 text-[14px]"
-                aria-label="Kết quả"
+                aria-label="Results"
               >
                 {matches.length === 0 && (
                   <li className="px-3 py-2 text-muted">
-                    Không có bài nào khớp.
+                    No lessons match.
                   </li>
                 )}
                 {matches.slice(0, 12).map((n) => (
@@ -965,7 +965,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                       </span>
                       {n.status === "planned" && (
                         <span className="ml-1.5 text-[12px] text-muted">
-                          Sắp có
+                          Coming soon
                         </span>
                       )}
                     </button>
@@ -980,7 +980,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               className="btn-quiet !min-h-9 px-3 text-[13px]"
               onClick={() => fit(true)}
             >
-              Căn giữa
+              Recenter
             </button>
             {canFullscreen && (
               <button
@@ -989,7 +989,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                 aria-pressed={fullscreen}
                 onClick={toggleFullscreen}
               >
-                {fullscreen ? "Thu nhỏ" : "Toàn màn hình"}
+                {fullscreen ? "Exit full screen" : "Full screen"}
               </button>
             )}
             <button
@@ -998,7 +998,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               aria-pressed={hideDomains}
               onClick={() => setHideDomains(!hideDomains)}
             >
-              Ẩn nhóm
+              Hide groups
             </button>
             <button
               type="button"
@@ -1007,7 +1007,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               disabled={!local && !selected}
               onClick={toggleLocal}
             >
-            Quanh bài này
+            Around this lesson
             </button>
           </div>
         </div>
@@ -1032,7 +1032,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               to={`/library/${encodeURIComponent(selectedNode.id)}`}
               className="btn-primary !min-h-10 shrink-0 px-4 text-sm"
             >
-              {selectedNode.status === "planned" ? "Xem tóm tắt" : "Đọc bài"}
+              {selectedNode.status === "planned" ? "View summary" : "Read"}
             </Link>
           </div>
         )}
@@ -1040,25 +1040,25 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-muted">
         {/* Status only, so a neutral fill: the node colour is the domain, named on its hub. */}
-        <Legend fill="var(--ink)" label="Đã học" />
+        <Legend fill="var(--ink)" label="Done" />
         <Legend
           fill="var(--ink)"
           opacity={0.7}
           stroke="var(--accent)"
-          label="Đang học"
+          label="In progress"
         />
         <Legend
           fill="var(--ink)"
           opacity={0.3}
           stroke="var(--ink)"
-          label="Chưa học"
+          label="Not started"
         />
         {hasPlanned && (
           <Legend
             fill="var(--ink)"
             dot={PLANNED_R}
             groupOpacity={PLANNED_OPACITY}
-            label="Sắp có"
+            label="Coming soon"
           />
         )}
         {domainColours.length > 1 && (
@@ -1076,10 +1076,11 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
           </span>
         )}
         <span className="w-full">
-          Mỗi nhóm là một phần của lộ trình. Bài càng nhiều liên kết, chấm càng
-          to; chấm nhỏ, mờ là mục sắp có, phóng to để thấy tên. Kéo nền để di
-          chuyển, kéo một bài để kéo theo các bài nối với nó, chụm hoặc cuộn để
-          phóng to. Bấm vào bài để đọc; trên điện thoại, chạm để xem trước.
+          Each group is one part of the roadmap. The more links a lesson has, the
+          bigger its dot; small faded dots are coming soon, zoom in to see their
+          names. Drag the background to pan, drag a lesson to pull its linked
+          lessons along, pinch or scroll to zoom. Click a lesson to read it; on a
+          phone, tap to preview.
         </span>
       </div>
     </div>
@@ -1131,12 +1132,12 @@ function Legend({
   );
 }
 
-/** Case- and accent-insensitive title match: "ten mien" finds "tên miền", "dns" finds "DNS". */
+/** Case- and accent-insensitive title match: "cafe" finds "Café", "dns" finds "DNS". */
 function foldTitle(s: string): string {
   return s
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "d")
+    // d with stroke (U+0111/U+0110) has no NFD decomposition.
+    .replace(/[\u0110\u0111]/g, "d")
     .toLowerCase();
 }

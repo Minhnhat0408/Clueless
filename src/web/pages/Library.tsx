@@ -7,7 +7,7 @@ import { useApiQuery } from "../useApi";
 
 type View = "list" | "graph";
 const VIEWS: { id: View; label: string }[] = [
-  { id: "list", label: "Danh sách" },
+  { id: "list", label: "List" },
   { id: "graph", label: "Graph" },
 ];
 
@@ -23,7 +23,7 @@ const topicHref = (id: string) => `/library/${encodeURIComponent(id)}`;
 const snippetText = (s: string) => s.replace(/\[\[[^\]|]*\|([^\]]*)\]\]/g, "$1").replace(/\[\[([^\]]*)\]\]/g, "$1");
 
 /**
- * Thư viện: every lesson, free to read (no start/complete). "Danh sách" groups Track → Domain, with search over
+ * Library: every lesson, free to read (no start/complete). "List" groups Track → Domain, with search over
  * titles and lesson bodies; "Graph" shows the wikilinks between lessons. View and query live in the URL.
  */
 export function Library() {
@@ -55,8 +55,8 @@ export function Library() {
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Thư viện</h1>
-        <div role="tablist" aria-label="Cách xem" onKeyDown={onTabKey} className="slab-recess flex gap-1 p-1">
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Library</h1>
+        <div role="tablist" aria-label="View" onKeyDown={onTabKey} className="slab-recess flex gap-1 p-1">
           {VIEWS.map((v, i) => {
             const selected = v.id === view;
             return (
@@ -91,7 +91,7 @@ export function Library() {
 }
 
 // ---------------------------------------------------------------------------
-// Danh sách: search box over the grouped list
+// List: search box over the grouped list
 // ---------------------------------------------------------------------------
 
 function ListView() {
@@ -121,7 +121,7 @@ function ListView() {
     <>
       <div className="mb-7">
         <label htmlFor="library-search" className="mb-1.5 block text-[13px] font-semibold text-muted">
-          Tìm trong thư viện
+          Search the library
         </label>
         <input
           id="library-search"
@@ -129,7 +129,7 @@ function ListView() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           maxLength={QUERY_MAX}
-          placeholder="Tiêu đề hoặc nội dung, ví dụ: B-tree"
+          placeholder="Title or text, e.g. B-tree"
           autoComplete="off"
           enterKeyHint="search"
           className="field min-h-12 px-3.5 text-base"
@@ -143,16 +143,16 @@ function ListView() {
 function SearchResults({ q }: { q: string }) {
   const { data, error, loading, reload } = useApiQuery<{ hits: SearchHit[] }>(`/api/library/search?q=${encodeURIComponent(q)}`);
   if (!data) {
-    if (error && !loading) return <LoadError text="Không tìm được." onRetry={reload} />;
+    if (error && !loading) return <LoadError text="Search failed." onRetry={reload} />;
     return <ListSkeleton rows={3} />;
   }
   if (data.hits.length === 0) {
-    return <p className="slab-recess px-4 py-5 text-center text-sm text-muted">Không có bài nào khớp “{q}”.</p>;
+    return <p className="slab-recess px-4 py-5 text-center text-sm text-muted">No lessons match “{q}”.</p>;
   }
   return (
-    <section aria-label="Kết quả tìm kiếm">
+    <section aria-label="Search results">
       <p className="mb-3 text-sm text-muted" role="status">
-        {data.hits.length} bài khớp “{q}”
+        {data.hits.length} {data.hits.length === 1 ? "lesson matches" : "lessons match"} “{q}”
       </p>
       <ul className="lib-stones flex flex-col gap-3">
         {data.hits.map((h) => (
@@ -177,7 +177,7 @@ function SearchResults({ q }: { q: string }) {
 function TopicList() {
   const { data, error, loading, reload } = useApiQuery<LibraryResponse>("/api/library");
   if (!data) {
-    if (error && !loading) return <LoadError text="Không tải được thư viện." onRetry={reload} />;
+    if (error && !loading) return <LoadError text="Couldn't load the library." onRetry={reload} />;
     return <ListSkeleton rows={5} />;
   }
   return (
@@ -215,14 +215,14 @@ function DomainBlock({ domain }: { domain: LibraryDomain }) {
         </h3>
         {domain.topics.length > 0 && (
           <span className="shrink-0 text-[13px] tabular-nums text-muted">
-            {written > 0 && `${done}/${written} đã học`}
+            {written > 0 && `${done}/${written} done`}
             {written > 0 && planned > 0 && " · "}
-            {planned > 0 && `${planned} sắp có`}
+            {planned > 0 && `${planned} coming soon`}
           </span>
         )}
       </div>
       {domain.topics.length === 0 ? (
-        <p className="slab-recess px-4 py-3 text-sm text-muted">Chưa có bài. Bảo Claude soạn đợt mới.</p>
+        <p className="slab-recess px-4 py-3 text-sm text-muted">No lessons yet. Ask Claude to write the next batch.</p>
       ) : !sectioned ? (
         <TopicRows topics={domain.topics} />
       ) : (
@@ -233,10 +233,10 @@ function DomainBlock({ domain }: { domain: LibraryDomain }) {
             return (
               <section key={g.section ?? ""} aria-labelledby={headingId}>
                 <h4 id={headingId} className="mb-2 flex items-baseline gap-2 pl-1 text-[13px] font-semibold text-muted">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{g.section ?? "Khác"}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{g.section ?? "Other"}</span>
                   <span aria-hidden="true" className="h-px flex-1 self-center bg-line/70" />
                   <span className="shrink-0 font-normal tabular-nums">
-                    {gPlanned === g.topics.length ? `${gPlanned} sắp có` : `${g.topics.length - gPlanned}/${g.topics.length} đã soạn`}
+                    {gPlanned === g.topics.length ? `${gPlanned} coming soon` : `${g.topics.length - gPlanned}/${g.topics.length} written`}
                   </span>
                 </h4>
                 <TopicRows topics={g.topics} />
@@ -284,11 +284,11 @@ function TopicRows({ topics }: { topics: LibraryTopic[] }) {
 function GraphView() {
   const { data, error, loading, reload } = useApiQuery<LibraryResponse>("/api/library");
   if (!data) {
-    if (error && !loading) return <LoadError text="Không tải được thư viện." onRetry={reload} />;
+    if (error && !loading) return <LoadError text="Couldn't load the library." onRetry={reload} />;
     return <GraphSkeleton />;
   }
   if (!data.tracks.some((t) => t.domains.some((d) => d.topics.length > 0))) {
-    return <p className="slab-recess px-4 py-10 text-center text-sm text-muted">Chưa có bài nào để nối.</p>;
+    return <p className="slab-recess px-4 py-10 text-center text-sm text-muted">No lessons to link yet.</p>;
   }
   return (
     <ChunkBoundary>
@@ -300,11 +300,11 @@ function GraphView() {
 }
 
 function GraphSkeleton() {
-  return <div aria-busy="true" aria-label="Đang tải graph" className="h-[min(68vh,620px)] min-h-[380px] rounded-[14px_16px_14px_12px] border border-line/50 motion-safe:animate-pulse" />;
+  return <div aria-busy="true" aria-label="Loading graph" className="h-[min(68vh,620px)] min-h-[380px] rounded-[14px_16px_14px_12px] border border-line/50 motion-safe:animate-pulse" />;
 }
 
 /** The graph chunk is fetched on demand (not precached): offline before the first visit it cannot load.
- * React.lazy keeps a rejected import, so "Thử lại" reloads the page. */
+ * React.lazy keeps a rejected import, so "Try again" reloads the page. */
 class ChunkBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -314,9 +314,9 @@ class ChunkBoundary extends Component<{ children: ReactNode }, { failed: boolean
     if (!this.state.failed) return this.props.children;
     return (
       <div className="slab px-4 py-6 text-center">
-        <p className="text-sm text-muted">Không tải được graph. Cần có mạng ở lần mở đầu tiên.</p>
+        <p className="text-sm text-muted">Couldn't load the graph. The first open needs a connection.</p>
         <button type="button" onClick={() => window.location.reload()} className="btn-primary mt-3">
-          Thử lại
+          Try again
         </button>
       </div>
     );
@@ -328,7 +328,7 @@ function LoadError({ text, onRetry }: { text: string; onRetry: () => Promise<voi
     <div className="slab px-4 py-6 text-center">
       <p className="text-sm text-muted">{text}</p>
       <button type="button" onClick={() => void onRetry()} className="btn-primary mt-3">
-        Thử lại
+        Try again
       </button>
     </div>
   );
@@ -336,7 +336,7 @@ function LoadError({ text, onRetry }: { text: string; onRetry: () => Promise<voi
 
 function ListSkeleton({ rows }: { rows: number }) {
   return (
-    <div className="flex flex-col gap-2.5" aria-busy="true" aria-label="Đang tải">
+    <div className="flex flex-col gap-2.5" aria-busy="true" aria-label="Loading">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="h-14 animate-pulse rounded-[20px_30px_26px_16px] bg-surface-2/60" />
       ))}

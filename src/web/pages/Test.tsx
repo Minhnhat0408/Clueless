@@ -22,7 +22,7 @@ import { useApiQuery } from "../useApi";
 /**
  * Daily test (FR5): one question at a time. mcq choices are shuffled per presentation and the ORIGINAL index is
  * posted back. Free answers get a copy-paste grading prompt for Claude; the user pastes Claude's
- * `SCORE: n/3 · thiếu: …` line back (live-parsed) or self-grades 0–3.
+ * `SCORE: n/3 · missing: …` line back (live-parsed) or self-grades 0–3.
  */
 // localStorage can be missing or throw (private mode, blocked storage): pending grades are then memory-only.
 function readStore(): PendingGrade[] {
@@ -74,20 +74,20 @@ export function Test() {
 
   return (
     <section>
-      <h1 className="mb-4 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Test hằng ngày</h1>
+      <h1 className="mb-4 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Daily test</h1>
       {items ? (
         items.length === 0 ? (
-          <EndScreen title="Không còn câu test nào hôm nay" note="Câu hỏi đến từ các bài đã học xong từ hôm trước." />
+          <EndScreen title="No test questions left today" note="Questions come from lessons you finished on earlier days." />
         ) : (
           <Runner items={items} email={email} />
         )
       ) : loading || !meSettled ? (
-        <div className="slab h-64 animate-pulse" aria-busy="true" aria-label="Đang tải" />
+        <div className="slab h-64 animate-pulse" aria-busy="true" aria-label="Loading" />
       ) : error ? (
         <div className="slab px-4 py-6 text-center">
-          <p className="text-sm text-muted">Không tải được câu test.</p>
+          <p className="text-sm text-muted">Couldn't load the test.</p>
           <button type="button" onClick={() => void reload()} className="btn-primary mt-3">
-            Thử lại
+            Try again
           </button>
         </div>
       ) : null}
@@ -100,7 +100,7 @@ function Runner({ items, email }: { items: Item[]; email: string | null }) {
   const [done, setDone] = useState(0);
 
   if (index >= items.length) {
-    return <EndScreen title="Xong test hôm nay" note={`Đã làm ${done}/${items.length} câu.`} />;
+    return <EndScreen title="Test done for today" note={`Answered ${done}/${items.length}.`} />;
   }
   const item = items[index]!;
   const topicTitle = item.type === "pending" ? item.pending.topicTitle : item.q.topicTitle;
@@ -115,7 +115,7 @@ function Runner({ items, email }: { items: Item[]; email: string | null }) {
         <div className="flex items-baseline justify-between gap-3 text-sm">
           <span className="min-w-0 truncate text-muted">{topicTitle}</span>
           <span className="shrink-0 font-display text-base font-bold tabular-nums">
-            <span className="sr-only">Câu </span>
+            <span className="sr-only">Question </span>
             {index + 1}
             <span className="font-medium text-muted"> / {items.length}</span>
           </span>
@@ -141,7 +141,7 @@ function EndScreen({ title, note }: { title: string; note?: string }) {
       <p className="mt-3 font-display text-xl font-bold">{title}</p>
       {note && <p className="mt-1 text-sm text-muted">{note}</p>}
       <Link to="/" className="btn-primary mt-5 px-6">
-        Về Hôm nay
+        Back to Today
       </Link>
     </div>
   );
@@ -176,9 +176,9 @@ function handleError(e: unknown): boolean {
 function PendingView({ pending, onNext }: { pending: PendingGrade; onNext: (answered: boolean) => void }) {
   return (
     <article className="slab grain px-4 py-5 md:px-7 md:py-6">
-      <p className="relative text-[13px] font-semibold text-done-text">Tự luận, chưa chấm</p>
+      <p className="relative text-[13px] font-semibold text-done-text">Written answer, not graded</p>
       <Markdown source={pending.prompt} render={markdownToHtml} className="card-face relative mt-1" />
-      <p className="relative mt-2 text-sm text-muted">Bạn đã nộp bài này nhưng chưa lưu điểm — chấm xong mới tính.</p>
+      <p className="relative mt-2 text-sm text-muted">You submitted this but didn't save a score. It only counts once graded.</p>
       <FreeResult
         result={pending.result}
         onDone={() => {
@@ -227,7 +227,7 @@ function QuestionView(props: { q: TestQuestion; email: string | null; last: bool
 
   return (
     <article className="slab grain px-4 py-5 md:px-7 md:py-6">
-      <p className="relative text-[13px] font-semibold text-done-text">{q.kind === "mcq" ? "Trắc nghiệm" : "Tự luận"}</p>
+      <p className="relative text-[13px] font-semibold text-done-text">{q.kind === "mcq" ? "Multiple choice" : "Written answer"}</p>
       <Markdown source={q.prompt} render={markdownToHtml} className="card-face relative mt-1" />
       {q.kind === "mcq" ? (
         <Mcq
@@ -260,13 +260,13 @@ function NextButton({ last, onClick }: { last: boolean; onClick: () => void }) {
       onClick={onClick}
       className="btn-primary relative mt-5 min-h-12 w-full text-base"
     >
-      {last ? "Xong" : "Câu tiếp"}
+      {last ? "Finish" : "Next question"}
     </button>
   );
 }
 
 const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
-const SCORE_HINT: Record<Score, string> = { 0: "Sai", 1: "Đúng ít", 2: "Thiếu ý", 3: "Đủ ý" };
+const SCORE_HINT: Record<Score, string> = { 0: "Wrong", 1: "A little", 2: "Gaps", 3: "Complete" };
 
 function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | null; onChoose: (original: number) => void }) {
   const { q, busy, result, onChoose } = props;
@@ -276,7 +276,7 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
 
   return (
     <>
-      <ul className="relative mt-4 flex flex-col gap-2" aria-label="Các lựa chọn">
+      <ul className="relative mt-4 flex flex-col gap-2" aria-label="Choices">
         {order.map((original, pos) => {
           const isAnswer = result !== null && original === result.answerIndex;
           const isWrongPick = result !== null && original === chosen && !result.correct;
@@ -319,8 +319,8 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
                 )}
                 <span className="min-w-0 flex-1">
                   <InlineMarkdown source={choices[original] ?? ""} />
-                  {state === "answer" && <span className="sr-only"> (đáp án đúng)</span>}
-                  {state === "wrong" && <span className="sr-only"> (bạn chọn, sai)</span>}
+                  {state === "answer" && <span className="sr-only"> (correct answer)</span>}
+                  {state === "wrong" && <span className="sr-only"> (your choice, wrong)</span>}
                 </span>
               </button>
             </li>
@@ -329,7 +329,7 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
       </ul>
       {chosen !== null && !busy && !result && (
         <p role="status" className="relative mt-2 text-sm text-warn">
-          Chưa gửi được — chạm lại lựa chọn đã chọn để thử lại.
+          Not sent. Tap your choice again to retry.
         </p>
       )}
       {result && (
@@ -338,7 +338,7 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
           className={`fade-in relative mt-4 rounded-[14px_18px_16px_12px] px-4 py-3 ${result.correct ? "bg-done-soft" : "bg-danger-soft"}`}
         >
           <p className={`font-display text-lg font-bold ${result.correct ? "text-done-text" : "text-danger"}`}>
-            {result.correct ? "Đúng" : "Sai"}
+            {result.correct ? "Correct" : "Wrong"}
           </p>
           {result.explanation && <Markdown source={result.explanation} render={markdownToHtml} className="card-face card-face-small mt-1 text-ink!" />}
         </div>
@@ -359,7 +359,7 @@ function FreeAnswer({ busy, onSubmit }: { busy: boolean; onSubmit: (answer: stri
       }}
     >
       <label htmlFor="free-answer" className="text-sm font-medium">
-        Câu trả lời của bạn
+        Your answer
       </label>
       <textarea
         id="free-answer"
@@ -374,14 +374,14 @@ function FreeAnswer({ busy, onSubmit }: { busy: boolean; onSubmit: (answer: stri
           }
         }}
         className="field mt-1.5 resize-y px-3 py-2.5 text-base leading-relaxed"
-        placeholder="Trả lời bằng lời của bạn trước khi xem đáp án mẫu…"
+        placeholder="Answer in your own words before you see the model answer…"
       />
       <button
         type="submit"
         disabled={busy || blank}
         className="btn-primary mt-3 min-h-12 w-full text-base"
       >
-        {busy ? "Đang nộp…" : "Nộp bài"}
+        {busy ? "Submitting…" : "Submit"}
       </button>
     </form>
   );
@@ -406,10 +406,10 @@ function FreeResult({ result, onDone }: { result: FreeAnswerResult; onDone: () =
     try {
       if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
       await navigator.clipboard.writeText(result.gradingPrompt);
-      toast.success("Đã copy prompt — dán vào Claude");
+      toast.success("Prompt copied. Paste it into Claude");
     } catch {
       setShowPrompt(true);
-      toast("Không copy tự động được — chọn tất cả trong ô bên dưới rồi copy");
+      toast("Couldn't copy automatically. Select all in the box below and copy it");
     }
   }
 
@@ -419,7 +419,7 @@ function FreeResult({ result, onDone }: { result: FreeAnswerResult; onDone: () =
       const body: GradeInput = { attemptId: result.attemptId, ...choice };
       try {
         await api("/api/test/grade", { method: "POST", json: body });
-        toast.success(`Đã lưu điểm ${choice.score}/3`);
+        toast.success(`Saved score ${choice.score}/3`);
         onDone();
       } catch (e) {
         if (handleError(e)) onDone();
@@ -430,7 +430,7 @@ function FreeResult({ result, onDone }: { result: FreeAnswerResult; onDone: () =
   return (
     <div className="relative mt-4 flex flex-col gap-4">
       <div className="slab-recess px-4 py-3">
-        <p className="text-[13px] font-semibold text-done-text">Đáp án mẫu</p>
+        <p className="text-[13px] font-semibold text-done-text">Model answer</p>
         <Markdown source={result.modelAnswer} render={markdownToHtml} className="card-face card-face-small mt-1 text-ink!" />
         {result.rubric.length > 0 && (
           <>
@@ -447,19 +447,19 @@ function FreeResult({ result, onDone }: { result: FreeAnswerResult; onDone: () =
       </div>
 
       <div>
-        <h2 className="text-base font-bold">Chấm bằng Claude</h2>
-        <p className="mt-0.5 text-sm text-muted">Copy prompt, dán vào Claude, rồi dán câu trả lời của Claude vào ô dưới.</p>
+        <h2 className="text-base font-bold">Grade with Claude</h2>
+        <p className="mt-0.5 text-sm text-muted">Copy the prompt, paste it into Claude, then paste Claude's reply in the box below.</p>
         <button
           type="button"
           onClick={() => void copyPrompt()}
           className="btn-quiet mt-2 w-full"
         >
-          Copy prompt chấm bài
+          Copy grading prompt
         </button>
         {showPrompt && (
           <textarea
             readOnly
-            aria-label="Prompt chấm bài"
+            aria-label="Grading prompt"
             value={result.gradingPrompt}
             rows={6}
             autoFocus
@@ -469,14 +469,14 @@ function FreeResult({ result, onDone }: { result: FreeAnswerResult; onDone: () =
           />
         )}
         <label htmlFor="pasted" className="mt-3 block text-sm font-medium">
-          Dán kết quả của Claude
+          Paste Claude's reply
         </label>
         <textarea
           id="pasted"
           value={pasted}
           rows={3}
           onChange={(e) => setPasted(e.target.value)}
-          placeholder="…SCORE: 2/3 · thiếu: …"
+          placeholder="…SCORE: 2/3 · missing: …"
           className="field mt-1.5 resize-y px-3 py-2 text-[15px]"
         />
         {preview && (
@@ -487,8 +487,8 @@ function FreeResult({ result, onDone }: { result: FreeAnswerResult; onDone: () =
       </div>
 
       <div>
-        <h2 className="text-base font-bold">Hoặc tự chấm</h2>
-        <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label="Tự chấm điểm 0 đến 3">
+        <h2 className="text-base font-bold">Or grade it yourself</h2>
+        <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label="Self-grade from 0 to 3">
           {([0, 1, 2, 3] as const).map((s) => (
             <button
               key={s}
@@ -513,7 +513,7 @@ function FreeResult({ result, onDone }: { result: FreeAnswerResult; onDone: () =
           onClick={save}
           className="btn-primary min-h-12 w-full text-base"
         >
-          {busy ? "Đang lưu…" : choice ? `Lưu điểm ${choice.score}/3${choice.grader === "self" ? " (tự chấm)" : ""}` : "Lưu điểm"}
+          {busy ? "Saving…" : choice ? `Save score ${choice.score}/3${choice.grader === "self" ? " (self-graded)" : ""}` : "Save score"}
         </button>
       </div>
     </div>

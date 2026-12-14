@@ -2,7 +2,7 @@
 @import "./fonts.css";
 
 /* ===========================================================================================================
- * "Đáy giếng": the app seen from the bottom of a well (井の中の蛙). Still water below, the real sky above: weather
+ * "The bottom of the well": the app seen from the bottom of a well (井の中の蛙). Still water below, the real sky above: weather
  * and time of day at the learner's location (src/web/ambient.ts sets <html data-phase data-weather data-tone>).
  * The moon over the date fills as the day's steps get done. One accent only: the frog's amber eye (frog, streak,
  * primary buttons). Lily green means done.

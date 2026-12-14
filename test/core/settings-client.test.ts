@@ -11,7 +11,7 @@ describe("settings form", () => {
   it("validates integers within 0..max like the server", () => {
     expect(fieldError("0", 50)).toBeNull();
     expect(fieldError(" 50 ", 50)).toBeNull();
-    expect(fieldError("51", 50)).toBe("Tối đa 50");
+    expect(fieldError("51", 50)).toBe("Max 50");
     expect(fieldError("", 50)).not.toBeNull();
     expect(fieldError("-1", 50)).not.toBeNull();
     expect(fieldError("2.5", 50)).not.toBeNull();

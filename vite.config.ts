@@ -54,8 +54,8 @@ export default defineConfig({
       manifest: {
         name: "Clueless",
         short_name: "Clueless",
-        description: "Học mỗi ngày: ôn thẻ, test, bài mới.",
-        lang: "vi",
+        description: "Daily study: card reviews, a short test, new lessons.",
+        lang: "en",
         start_url: "/",
         scope: "/",
         display: "standalone",

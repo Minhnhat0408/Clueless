@@ -33,9 +33,9 @@ describe("shuffledOrder", () => {
 
 describe("testErrorAction", () => {
   it("maps 409 codes to Vietnamese and skips", () => {
-    expect(testErrorAction(new ApiError(409, "already_answered"))).toEqual({ message: "Câu này đã làm hôm nay", skip: true });
-    expect(testErrorAction(new ApiError(409, "not_due"))).toEqual({ message: "Câu này chưa đến hạn", skip: true });
-    expect(testErrorAction(new ApiError(409, "already_graded"))).toEqual({ message: "Đã chấm rồi", skip: true });
+    expect(testErrorAction(new ApiError(409, "already_answered"))).toEqual({ message: "You already answered this today", skip: true });
+    expect(testErrorAction(new ApiError(409, "not_due"))).toEqual({ message: "This question isn't due yet", skip: true });
+    expect(testErrorAction(new ApiError(409, "already_graded"))).toEqual({ message: "Already graded", skip: true });
     expect(testErrorAction(new ApiError(409, "conflict")).skip).toBe(true);
     expect(testErrorAction(new ApiError(409, "something_new")).skip).toBe(true);
   });
@@ -45,8 +45,8 @@ describe("testErrorAction", () => {
   });
 
   it("stays on network / server errors (retry with the same attempt id)", () => {
-    expect(testErrorAction(new ApiError(0, "Không kết nối được máy chủ"))).toEqual({
-      message: "Không kết nối được máy chủ",
+    expect(testErrorAction(new ApiError(0, "Can't reach the server"))).toEqual({
+      message: "Can't reach the server",
       skip: false,
     });
     expect(testErrorAction(new ApiError(500, "Internal error")).skip).toBe(false);
@@ -58,11 +58,11 @@ describe("testErrorAction", () => {
 });
 
 describe("gradeChoice / pastePreview", () => {
-  const claude = "Thiếu ý về index.\n\n**SCORE: 1/3** · thiếu: x";
+  const claude = "Missing the index point.\n\n**SCORE: 1/3** · missing: x";
 
   it("uses the parsed line as grader claude", () => {
     expect(gradeChoice(claude, null)).toEqual({ score: 1, grader: "claude", note: "x" });
-    expect(pastePreview(claude)).toEqual({ ok: true, text: "Điểm: 1/3. Thiếu: x" });
+    expect(pastePreview(claude)).toEqual({ ok: true, text: "Score: 1/3. Missing: x" });
   });
 
   it("a self-grade button wins over the pasted line", () => {
@@ -72,17 +72,19 @@ describe("gradeChoice / pastePreview", () => {
 
   it("returns null / an unreadable hint when no score line parses", () => {
     expect(gradeChoice("looks fine", null)).toBeNull();
-    expect(pastePreview("looks fine")).toEqual({ ok: false, text: "Không đọc được điểm — tự chấm bên dưới" });
+    expect(pastePreview("looks fine")).toEqual({ ok: false, text: "Couldn't read a score — grade it yourself below" });
     expect(pastePreview("   ")).toBeNull();
   });
 
-  it("omits a 'không' note in the preview and drops an empty note", () => {
-    expect(pastePreview("SCORE: 3/3 · thiếu: không")).toEqual({ ok: true, text: "Điểm: 3/3" });
+  it("omits a 'none' note (or the legacy 'không') in the preview and drops an empty note", () => {
+    expect(pastePreview("SCORE: 3/3 · missing: none")).toEqual({ ok: true, text: "Score: 3/3" });
+    expect(pastePreview("SCORE: 3/3 · thiếu: không")).toEqual({ ok: true, text: "Score: 3/3" });
+    expect(pastePreview("SCORE: 2/3 · thiếu: x")).toEqual({ ok: true, text: "Score: 2/3. Missing: x" });
     expect(gradeChoice("SCORE: 2/3", null)).toEqual({ score: 2, grader: "claude" });
   });
 
   it("trims the note to the server limit", () => {
-    const g = gradeChoice(`SCORE: 1/3 · thiếu: ${"a".repeat(1500)}`, null);
+    const g = gradeChoice(`SCORE: 1/3 · missing: ${"a".repeat(1500)}`, null);
     expect(g?.note).toHaveLength(MAX_NOTE);
   });
 });

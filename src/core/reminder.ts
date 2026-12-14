@@ -10,7 +10,7 @@ export interface Reminder {
   url: string;
 }
 
-export const RUNWAY_WARNING = "Sắp hết bài — bảo Claude soạn đợt mới";
+export const RUNWAY_WARNING = "Lessons are running out — ask Claude to write the next batch";
 
 /** Saturday/Sunday by the calendar weekday of a `YYYY-MM-DD` study day (study days are JST dates). */
 export function isWeekendDay(day: string): boolean {
@@ -22,7 +22,7 @@ export function isWeekendDay(day: string): boolean {
  * The notification to send, or null to stay silent.
  *
  * - Weekends: always silent (weekdays-only study, FR6).
- * - morning: "Hôm nay: N thẻ · M câu test · bài: <titles>" (+ the runway warning when a domain runs low).
+ * - morning: "Today: N cards · M test questions · lessons: <titles>" (+ the runway warning when a domain runs low).
  *   N = reviews actually allowed today (due, capped). Silent when there is nothing at all to say.
  * - evening: a nudge only if nothing was reviewed today (`reviewsDoneToday`, which TodayPlan lacks) and the
  *   day is not marked busy, and something is still waiting.
@@ -42,17 +42,17 @@ export function buildReminder(
   if (kind === "morning") {
     const lowRunway = plan.lowRunway.length > 0;
     if (!hasWork && !lowRunway) return null;
-    const parts = [`${cards} thẻ`, `${tests} câu test`];
-    if (lessons.length > 0) parts.push(`bài: ${lessons.join(", ")}`);
-    const lines = [`Hôm nay: ${parts.join(" · ")}`];
+    const parts = [`${cards} ${cards === 1 ? "card" : "cards"}`, `${tests} test ${tests === 1 ? "question" : "questions"}`];
+    if (lessons.length > 0) parts.push(`lessons: ${lessons.join(", ")}`);
+    const lines = [`Today: ${parts.join(" · ")}`];
     if (lowRunway) lines.push(RUNWAY_WARNING);
-    return { title: "Clueless · Hôm nay học gì", body: lines.join("\n"), url: "/" };
+    return { title: "Clueless · Today's study", body: lines.join("\n"), url: "/" };
   }
 
   if (reviewsDoneToday > 0 || plan.busy || !hasWork) return null;
   const body =
     cards > 0
-      ? `Hôm nay chưa ôn thẻ nào — còn ${cards} thẻ đang chờ. Vài phút thôi!`
-      : "Hôm nay chưa học gì — còn bài/test đang chờ. Vài phút thôi!";
-  return { title: "Clueless · Chưa ôn hôm nay", body, url: cards > 0 ? "/review" : "/" };
+      ? `No reviews yet today — ${cards} ${cards === 1 ? "card is" : "cards are"} waiting. It only takes a few minutes.`
+      : "Nothing studied yet today — lessons or test questions are waiting. It only takes a few minutes.";
+  return { title: "Clueless · Not reviewed today", body, url: cards > 0 ? "/review" : "/" };
 }

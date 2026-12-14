@@ -16,8 +16,8 @@ const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 type Load = { state: "loading" } | { state: "ok"; detail: TopicDetail } | { state: "missing" } | { state: "error" };
 
 /**
- * Answer-first lesson (FR3): type an answer to every pre-question → "Nộp & đọc bài" unlocks the lesson body,
- * with the answers kept above it for comparison → "Hoàn thành" introduces the topic's cards into FSRS.
+ * Answer-first lesson (FR3): type an answer to every pre-question → "Submit & read" unlocks the lesson body,
+ * with the answers kept above it for comparison → "Complete" introduces the topic's cards into FSRS.
  */
 export function Lesson() {
   const { id = "" } = useParams();
@@ -48,13 +48,13 @@ export function Lesson() {
 
   if (load.state === "loading") return <Skeleton />;
   if (load.state === "missing") {
-    return <Message text="Không tìm thấy bài học này." />;
+    return <Message text="This lesson doesn't exist." />;
   }
   if (load.state === "error") {
     return (
-      <Message text="Không tải được bài học.">
+      <Message text="Couldn't load this lesson.">
         <button type="button" onClick={() => setAttempt((n) => n + 1)} className="btn-primary mt-3">
-          Thử lại
+          Try again
         </button>
       </Message>
     );
@@ -157,9 +157,9 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
   return (
     <form onSubmit={(e) => void submit(e)} noValidate>
       <div className="mb-6 rounded-[14px_18px_16px_12px] bg-done-soft px-4 py-3 text-sm">
-        <p className="font-semibold text-done-text">Trả lời trước, đọc sau</p>
+        <p className="font-semibold text-done-text">Answer first, then read</p>
         <p className="mt-0.5 text-ink">
-          Tự viết câu trả lời theo hiểu biết hiện tại — sai cũng được. Bài học mở ra sau khi bạn nộp.
+          Write what you know right now. Wrong answers are fine. The lesson opens once you submit.
         </p>
       </div>
 
@@ -180,7 +180,7 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
                 value={answers[i] ?? ""}
                 onChange={(e) => update(i, e.target.value)}
                 rows={4}
-                placeholder="Câu trả lời của bạn…"
+                placeholder="Your answer…"
                 aria-invalid={rejected && !(answers[i] ?? "").trim() ? true : undefined}
                 className="field min-h-28 resize-y px-3.5 py-3 text-base leading-relaxed"
               />
@@ -191,7 +191,7 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
 
       {rejected && (
         <p role="alert" className="mt-4 rounded-xl border border-warn/30 bg-warn-soft px-3.5 py-2.5 text-sm text-warn">
-          Cần trả lời đủ mọi câu hỏi trước khi đọc bài.
+          Answer every question before reading the lesson.
         </p>
       )}
 
@@ -200,10 +200,10 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
         disabled={!ready || pending}
         className="btn-primary mt-7 min-h-12 w-full"
       >
-        {pending ? "Đang nộp…" : "Nộp & đọc bài"}
+        {pending ? "Submitting…" : "Submit & read"}
       </button>
       {!ready && count > 0 && (
-        <p className="mt-2 text-center text-xs text-muted">Trả lời hết {count > 1 ? `${count} câu` : "câu hỏi"} để mở bài.</p>
+        <p className="mt-2 text-center text-xs text-muted">Answer {count > 1 ? `all ${count} questions` : "the question"} to open the lesson.</p>
       )}
     </form>
   );
@@ -223,7 +223,7 @@ function Reading({ detail }: { detail: TopicDetail }) {
       {detail.preQuestions.length > 0 && (
         <details open className="group slab-recess mb-8">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-            Câu trả lời của bạn trước khi đọc
+            Your answers before reading
             <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-180">
               ▾
             </span>
@@ -251,7 +251,7 @@ function Reading({ detail }: { detail: TopicDetail }) {
         {completed ? (
           <div role="status" className="btn-done min-h-12 w-full">
             <CheckIcon width={18} height={18} />
-            Đã hoàn thành
+            Completed
           </div>
         ) : (
           <CompleteButton topicId={detail.topic.id} />
@@ -285,7 +285,7 @@ function CompleteButton({ topicId }: { topicId: string }) {
       onClick={() => void complete()}
       className="btn-primary min-h-12 w-full"
     >
-      {pending ? "Đang lưu…" : "Hoàn thành"}
+      {pending ? "Saving…" : "Complete"}
     </button>
   );
 }
@@ -306,7 +306,7 @@ function Message({ text, children }: { text: string; children?: ReactNode }) {
 
 function Skeleton() {
   return (
-    <div aria-busy="true" aria-label="Đang tải">
+    <div aria-busy="true" aria-label="Loading">
       <div className="mb-1 h-11 w-24" />
       <div className="paper h-[60vh] animate-pulse px-4 pt-6">
         <div className="mb-2 h-3 w-20 rounded bg-surface-2" />

@@ -25,7 +25,7 @@ export async function getProgress(db: D1Database, userId: number, now: Date): Pr
         id: domains.id,
         name: domains.name,
         trackName: tracks.name,
-        // Written topics only; planned ones (not written yet) are counted apart for "đã soạn X / Y".
+        // Written topics only; planned ones (not written yet) are counted apart for "X / Y written".
         total: sql<number>`coalesce(sum(case when ${topics.planned} = 0 then 1 else 0 end), 0)`.mapWith(Number),
         done: sql<number>`coalesce(sum(case when ${topics.planned} = 0 and ${topicProgress.completedAt} is not null then 1 else 0 end), 0)`.mapWith(Number),
         planned: sql<number>`coalesce(sum(case when ${topics.planned} = 1 then 1 else 0 end), 0)`.mapWith(Number),

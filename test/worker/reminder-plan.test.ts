@@ -202,7 +202,7 @@ describe("runReminders (read-only)", () => {
     });
     expect(await cardStates()).toBe(0);
     expect(bodies).toHaveLength(1);
-    expect(bodies[0]).toContain("15 thẻ");
+    expect(bodies[0]).toContain("15 cards");
     // The user can still press "bận" before opening the app: nothing was introduced for today.
   });
 

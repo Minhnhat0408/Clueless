@@ -10,8 +10,10 @@ export const HEATMAP_WEEKS = 26;
 /** Columns a month label needs so it does not overlap the next one. */
 const MIN_LABEL_GAP = 3;
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 function monthLabel(day: string): string {
-  return `T${Number(day.slice(5, 7))}`;
+  return MONTHS[Number(day.slice(5, 7)) - 1]!;
 }
 
 /** Review-count bucket: 0 = none, 1 = 1–20, 2 = 21–60, 3 = more than 60. */
@@ -105,22 +107,22 @@ export function buildHeatGrid(days: readonly HeatmapDay[], today: string, weeks 
   return { cells, weeks, monthLabels, activeDays };
 }
 
-const WEEKDAY = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
+const WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** "Thứ 4, 3/12/2026" */
-export function formatDayVi(day: string): string {
+/** "Wed, 3 Dec 2026" (day first, en-GB style) */
+export function formatDay(day: string): string {
   const [y, m, d] = day.split("-").map(Number);
-  return `${WEEKDAY[weekdayMon0(day)]}, ${d}/${m}/${y}`;
+  return `${WEEKDAY[weekdayMon0(day)]}, ${d} ${MONTHS[m! - 1]} ${y}`;
 }
 
 /** One-line detail for a cell (popover / aria-label). */
 export function describeCell(c: HeatCell): string {
-  const date = formatDayVi(c.day);
-  if (c.kind === "future") return `${date}: chưa tới`;
-  if (c.kind === "rest") return `${date}: nghỉ cuối tuần`;
-  if (c.kind === "empty") return `${date}: ${c.isToday ? "chưa học hôm nay" : "không học"}`;
-  const parts = [`${c.reviews} thẻ ôn`];
-  if (c.tests > 0) parts.push(`${c.tests} câu test (${c.correct} đúng)`);
+  const date = formatDay(c.day);
+  if (c.kind === "future") return `${date}: not yet`;
+  if (c.kind === "rest") return `${date}: weekend off`;
+  if (c.kind === "empty") return `${date}: ${c.isToday ? "nothing studied yet today" : "no study"}`;
+  const parts = [`${c.reviews} ${c.reviews === 1 ? "card" : "cards"} reviewed`];
+  if (c.tests > 0) parts.push(`${c.tests} test ${c.tests === 1 ? "question" : "questions"} (${c.correct} right)`);
   return `${date}: ${parts.join(", ")}`;
 }
 
@@ -136,7 +138,7 @@ export const MASTERY_LEGEND: readonly { level: MasteryLevel; label: string }[] =
   { level: 3, label: "70–89%" },
   { level: 2, label: "50–69%" },
   { level: 1, label: "< 50%" },
-  { level: "none", label: "Chưa học" },
+  { level: "none", label: "Not studied" },
 ];
 
 const EPS = 1e-9;

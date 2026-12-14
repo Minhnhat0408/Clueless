@@ -3,7 +3,7 @@ import { addDays } from "../../src/core/day";
 import {
   buildHeatGrid,
   describeCell,
-  formatDayVi,
+  formatDay,
   heatLevel,
   isWeekend,
   masteryLevel,
@@ -38,9 +38,9 @@ describe("calendar math (Monday-first, UTC on YYYY-MM-DD)", () => {
     expect(mondayOf("2027-01-02")).toBe("2026-12-28"); // across the year boundary
   });
 
-  it("formatDayVi", () => {
-    expect(formatDayVi("2026-12-11")).toBe("Thứ 6, 11/12/2026");
-    expect(formatDayVi("2026-12-13")).toBe("Chủ nhật, 13/12/2026");
+  it("formatDay", () => {
+    expect(formatDay("2026-12-11")).toBe("Fri, 11 Dec 2026");
+    expect(formatDay("2026-12-13")).toBe("Sun, 13 Dec 2026");
   });
 });
 
@@ -94,14 +94,14 @@ describe("buildHeatGrid", () => {
     expect(g.cells.find((c) => c.day === "2027-01-01")).toMatchObject({ col: 3, row: 4, level: 3 });
     expect(g.cells.find((c) => c.day === "2027-01-02")!.kind).toBe("rest");
     expect(g.monthLabels).toEqual([
-      { col: 0, label: "T12" },
-      { col: 3, label: "T1" },
+      { col: 0, label: "Dec" },
+      { col: 3, label: "Jan" },
     ]);
   });
 
   it("drops the first-column label when the next month label is too close", () => {
     const g = buildHeatGrid([], "2026-12-11", 3); // starts Mon 2026-11-23; Dec 1 is in column 1
-    expect(g.monthLabels).toEqual([{ col: 1, label: "T12" }]);
+    expect(g.monthLabels).toEqual([{ col: 1, label: "Dec" }]);
   });
 });
 
@@ -109,14 +109,14 @@ describe("describeCell", () => {
   const g = buildHeatGrid([{ day: "2026-12-09", reviews: 25, tests: 3, correct: 2 }], "2026-12-11", 1);
   const at = (day: string) => describeCell(g.cells.find((c) => c.day === day)!);
   it("describes each kind", () => {
-    expect(at("2026-12-09")).toBe("Thứ 4, 9/12/2026: 25 thẻ ôn, 3 câu test (2 đúng)");
-    expect(at("2026-12-08")).toBe("Thứ 3, 8/12/2026: không học");
-    expect(at("2026-12-11")).toBe("Thứ 6, 11/12/2026: chưa học hôm nay");
-    expect(at("2026-12-12")).toBe("Thứ 7, 12/12/2026: chưa tới");
+    expect(at("2026-12-09")).toBe("Wed, 9 Dec 2026: 25 cards reviewed, 3 test questions (2 right)");
+    expect(at("2026-12-08")).toBe("Tue, 8 Dec 2026: no study");
+    expect(at("2026-12-11")).toBe("Fri, 11 Dec 2026: nothing studied yet today");
+    expect(at("2026-12-12")).toBe("Sat, 12 Dec 2026: not yet");
   });
   it("calls an idle weekend rest", () => {
     const past = buildHeatGrid([], "2026-12-14", 2);
-    expect(describeCell(past.cells.find((c) => c.day === "2026-12-12")!)).toBe("Thứ 7, 12/12/2026: nghỉ cuối tuần");
+    expect(describeCell(past.cells.find((c) => c.day === "2026-12-12")!)).toBe("Sat, 12 Dec 2026: weekend off");
   });
 });
 

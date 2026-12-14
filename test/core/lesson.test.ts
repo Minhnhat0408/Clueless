@@ -113,7 +113,7 @@ describe("preAnswersComplete", () => {
 
 describe("completeMessage", () => {
   it("mentions queued cards only when there are some", () => {
-    expect(completeMessage({ introduced: 5, queued: 0 })).toBe("Đã thêm 5 thẻ");
-    expect(completeMessage({ introduced: 3, queued: 2 })).toBe("Đã thêm 3 thẻ (2 thẻ chờ)");
+    expect(completeMessage({ introduced: 5, queued: 0 })).toBe("Added 5 cards");
+    expect(completeMessage({ introduced: 3, queued: 2 })).toBe("Added 3 cards (2 queued)");
   });
 });

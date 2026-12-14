@@ -5,7 +5,7 @@ import { urlBase64ToUint8Array } from "../base64url";
 import { notifyError } from "../errors";
 
 /**
- * "Bật nhắc học" / "Tắt nhắc học" (FR11): subscribes this device to Web Push reminders.
+ * "Turn on reminders" / "Turn off reminders" (FR11): subscribes this device to Web Push reminders.
  * Self-contained; mounted by the Settings page.
  *
  * iPhone/iPad: push exists only in the Home-Screen app (iOS 16.4+), so Safari tabs get a hint instead.
@@ -22,7 +22,7 @@ type Status =
   | "off"
   | "on";
 
-const IOS_HINT = "Trên iPhone: Thêm vào Màn hình chính rồi mở app từ đó để bật nhắc học";
+const IOS_HINT = "On iPhone: Add to Home Screen, then open the app from there to turn on reminders";
 
 function isIos(): boolean {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -56,7 +56,7 @@ function toBody(sub: PushSubscription): { endpoint: string; keys: { p256dh: stri
 
 /** Server error codes → Vietnamese; other errors pass through to notifyError unchanged. */
 function pushError(e: unknown): unknown {
-  if (e instanceof ApiError && e.message === "push_config") return new ApiError(e.status, "Máy chủ chưa cấu hình nhắc học");
+  if (e instanceof ApiError && e.message === "push_config") return new ApiError(e.status, "Reminders are not set up on the server");
   return e;
 }
 
@@ -134,10 +134,10 @@ export function PushToggle() {
         throw e;
       }
       setStatus("on");
-      toast.success("Đã bật nhắc học");
+      toast.success("Reminders on");
     } catch (e) {
       // API errors carry their own message; browser errors (subscribe/permission) get a generic one.
-      notifyError(e instanceof ApiError ? pushError(e) : new Error("Không bật được nhắc học"));
+      notifyError(e instanceof ApiError ? pushError(e) : new Error("Couldn't turn on reminders"));
     } finally {
       setBusy(false);
     }
@@ -156,7 +156,7 @@ export function PushToggle() {
         }
       }
       setStatus("off");
-      toast.success("Đã tắt nhắc học");
+      toast.success("Reminders off");
     } catch (e) {
       notifyError(pushError(e));
       // Show what the browser actually has now (the unsubscribe in `finally` may have succeeded).
@@ -172,20 +172,20 @@ export function PushToggle() {
   }, []);
 
   const text: Record<Status, string> = {
-    checking: "Đang kiểm tra…",
+    checking: "Checking…",
     "ios-install": IOS_HINT,
-    unsupported: "Trình duyệt này không hỗ trợ thông báo đẩy.",
-    "no-sw": "Ứng dụng chưa sẵn sàng (chưa có service worker) — tải lại trang rồi thử lại.",
-    denied: "Thông báo đang bị chặn — bật lại trong cài đặt trình duyệt/điện thoại.",
-    off: "Đang tắt. Nhắc lúc 9:00 và 21:00 (giờ Nhật), thứ Hai–thứ Sáu.",
-    on: "Đang bật trên thiết bị này: thứ Hai–thứ Sáu, 9:00 tóm tắt hôm nay, 21:00 nhắc nếu chưa ôn (giờ Nhật).",
+    unsupported: "This browser doesn't support push notifications.",
+    "no-sw": "The app isn't ready yet (no service worker). Reload the page and try again.",
+    denied: "Notifications are blocked. Allow them in your browser or phone settings.",
+    off: "Off. Reminders come at 9:00 and 21:00 (Japan time), Monday–Friday.",
+    on: "On for this device: Monday–Friday, a summary of the day at 9:00 and a nudge at 21:00 if you haven't reviewed (Japan time).",
   };
   const canToggle = status === "on" || status === "off";
 
   return (
     <div className="slab grain flex items-center gap-3 px-4 py-4 sm:px-6">
       <div className="relative min-w-0 flex-1">
-        <h2 className="text-lg font-bold">Nhắc học</h2>
+        <h2 className="text-lg font-bold">Reminders</h2>
         <p role="status" className="mt-0.5 text-sm text-muted">
           {text[status]}
         </p>
@@ -197,7 +197,7 @@ export function PushToggle() {
           onClick={() => void (status === "on" ? disable() : enable())}
           className={`relative shrink-0 px-4 ${status === "on" ? "btn-quiet" : "btn-primary"}`}
         >
-          {status === "on" ? "Tắt nhắc học" : "Bật nhắc học"}
+          {status === "on" ? "Turn off reminders" : "Turn on reminders"}
         </button>
       )}
     </div>

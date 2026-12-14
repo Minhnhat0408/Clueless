@@ -12,13 +12,13 @@ export interface SettingField {
 }
 
 export const SETTING_FIELDS: readonly SettingField[] = [
-  { key: "newCardsPerDay", label: "Thẻ mới mỗi ngày", help: "Số thẻ mới đưa vào ôn mỗi ngày.", max: 100 },
-  { key: "maxReviewsPerDay", label: "Thẻ ôn tối đa mỗi ngày", help: "Quá số này, thẻ đến hạn để sang mai.", max: 1000 },
-  { key: "testSize", label: "Số câu test mỗi ngày", help: "0 = không test.", max: 50 },
+  { key: "newCardsPerDay", label: "New cards per day", help: "How many new cards enter review each day.", max: 100 },
+  { key: "maxReviewsPerDay", label: "Max reviews per day", help: "Due cards beyond this wait until tomorrow.", max: 1000 },
+  { key: "testSize", label: "Test questions per day", help: "0 = no test.", max: 50 },
   {
     key: "backlogPause",
-    label: "Tạm dừng bài mới khi thẻ đến hạn vượt",
-    help: "Còn nhiều thẻ đến hạn hơn số này thì chưa học bài mới.",
+    label: "Pause new lessons when due cards exceed",
+    help: "With more due cards than this, no new lesson starts.",
     max: 5000,
   },
 ];
@@ -37,9 +37,9 @@ export function toDraft(s: Settings): SettingsDraft {
 /** Error text for one field's raw input, or null when valid. */
 export function fieldError(raw: string, max: number): string | null {
   const t = raw.trim();
-  if (!/^\d+$/.test(t)) return "Nhập số nguyên ≥ 0";
+  if (!/^\d+$/.test(t)) return "Enter a whole number ≥ 0";
   const n = Number(t);
-  if (n > max) return `Tối đa ${max}`;
+  if (n > max) return `Max ${max}`;
   return null;
 }
 

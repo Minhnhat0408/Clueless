@@ -39,7 +39,7 @@ export function PlannedSummary({ detail }: { detail: LibraryTopicDetail }) {
   const links = sourceLinks(detail.topic.sources);
   return (
     <>
-      <p className="text-[15px] leading-relaxed text-ink">Bài này sắp được soạn. Chưa có bài đọc, thẻ hay câu test.</p>
+      <p className="text-[15px] leading-relaxed text-ink">This lesson is not written yet. No reading, cards or test questions so far.</p>
 
       {paragraphs.length > 0 && (
         <figure className="mt-7">
@@ -51,7 +51,7 @@ export function PlannedSummary({ detail }: { detail: LibraryTopicDetail }) {
             ))}
           </blockquote>
           <figcaption className="mt-2 pl-4 text-[13px] text-muted">
-            Trích mô tả trên{" "}
+            From the description on{" "}
             {detail.topic.roadmapUrl ? (
               <a href={detail.topic.roadmapUrl} target="_blank" rel="noopener noreferrer" className="text-info underline underline-offset-[0.2em]">
                 roadmap.sh
@@ -66,7 +66,7 @@ export function PlannedSummary({ detail }: { detail: LibraryTopicDetail }) {
       {links.length > 0 && (
         <section aria-labelledby="sources-title" className="mt-9 border-t border-line pt-5">
           <h2 id="sources-title" className="text-base font-bold tracking-[-0.01em]">
-            Tham khảo
+            References
           </h2>
           <ul className="mt-2 flex flex-col">
             {links.map((l) => (

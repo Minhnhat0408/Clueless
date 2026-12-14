@@ -1,7 +1,7 @@
 /**
  * Pure helpers for the daily-test page (no DOM, no React): the node test project imports them.
  */
-import { parseScoreLine } from "../../core/grading";
+import { isNoneNote, parseScoreLine } from "../../core/grading";
 import type { Score } from "../../core/types";
 import { ApiError, AuthExpiredError } from "../api";
 
@@ -24,10 +24,10 @@ export function shuffledOrder(n: number, random: () => number = Math.random): nu
 }
 
 const CONFLICT_MESSAGES: Record<string, string> = {
-  already_answered: "Câu này đã làm hôm nay",
-  not_due: "Câu này chưa đến hạn",
-  already_graded: "Đã chấm rồi",
-  conflict: "Xung đột dữ liệu — bỏ qua câu này",
+  already_answered: "You already answered this today",
+  not_due: "This question isn't due yet",
+  already_graded: "Already graded",
+  conflict: "Data conflict — skipping this question",
 };
 
 export interface TestErrorAction {
@@ -41,11 +41,11 @@ export interface TestErrorAction {
 export function testErrorAction(e: unknown): TestErrorAction {
   if (e instanceof AuthExpiredError) return { message: null, skip: false };
   if (e instanceof ApiError) {
-    if (e.status === 409) return { message: CONFLICT_MESSAGES[e.message] ?? "Câu này không làm được nữa", skip: true };
-    if (e.status === 404) return { message: "Câu hỏi không còn nữa — bỏ qua", skip: true };
-    return { message: e.message || "Có lỗi xảy ra", skip: false };
+    if (e.status === 409) return { message: CONFLICT_MESSAGES[e.message] ?? "This question can't be answered any more", skip: true };
+    if (e.status === 404) return { message: "This question no longer exists — skipping", skip: true };
+    return { message: e.message || "Something went wrong", skip: false };
   }
-  return { message: e instanceof Error && e.message ? e.message : "Có lỗi xảy ra", skip: false };
+  return { message: e instanceof Error && e.message ? e.message : "Something went wrong", skip: false };
 }
 
 export interface GradeChoice {
@@ -55,8 +55,8 @@ export interface GradeChoice {
 }
 
 /**
- * The grade "Lưu điểm" would send: a self-grade button wins over the pasted line; otherwise the parsed
- * `SCORE: n/3 · thiếu: …` line (grader "claude", note trimmed to the server limit). null = nothing to save.
+ * The grade "Save score" would send: a self-grade button wins over the pasted line; otherwise the parsed
+ * `SCORE: n/3 · missing: …` line (grader "claude", note trimmed to the server limit). null = nothing to save.
  */
 export function gradeChoice(pasted: string, selfScore: Score | null): GradeChoice | null {
   if (selfScore !== null) return { score: selfScore, grader: "self" };
@@ -70,7 +70,7 @@ export function gradeChoice(pasted: string, selfScore: Score | null): GradeChoic
 export function pastePreview(pasted: string): { ok: boolean; text: string } | null {
   if (!pasted.trim()) return null;
   const parsed = parseScoreLine(pasted);
-  if (!parsed) return { ok: false, text: "Không đọc được điểm — tự chấm bên dưới" };
-  const missing = parsed.note && !/^không\.?$/i.test(parsed.note) ? `. Thiếu: ${parsed.note}` : "";
-  return { ok: true, text: `Điểm: ${parsed.score}/3${missing}` };
+  if (!parsed) return { ok: false, text: "Couldn't read a score — grade it yourself below" };
+  const missing = parsed.note && !isNoneNote(parsed.note) ? `. Missing: ${parsed.note}` : "";
+  return { ok: true, text: `Score: ${parsed.score}/3${missing}` };
 }

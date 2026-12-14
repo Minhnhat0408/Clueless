@@ -9,12 +9,12 @@ interface NavItem {
 }
 
 const NAV: NavItem[] = [
-  { to: "/", label: "Hôm nay", Icon: TodayIcon },
-  { to: "/review", label: "Ôn thẻ", Icon: CardsIcon },
+  { to: "/", label: "Today", Icon: TodayIcon },
+  { to: "/review", label: "Review", Icon: CardsIcon },
   { to: "/test", label: "Test", Icon: TestIcon },
-  { to: "/library", label: "Thư viện", Icon: LibraryIcon },
-  { to: "/progress", label: "Tiến độ", Icon: ProgressIcon },
-  { to: "/settings", label: "Cài đặt", Icon: SettingsIcon },
+  { to: "/library", label: "Library", Icon: LibraryIcon },
+  { to: "/progress", label: "Progress", Icon: ProgressIcon },
+  { to: "/settings", label: "Settings", Icon: SettingsIcon },
 ];
 
 /** The scene behind every page, full bleed: the real sky above (weather + time of day), still water below. Decorative. */
@@ -68,7 +68,7 @@ export function Layout() {
             <img src="/icons/icon.svg" alt="" width={30} height={30} className="rounded-[9px]" />
             <span className="font-display text-[19px] font-extrabold tracking-tight">Clueless</span>
           </NavLink>
-          <nav aria-label="Điều hướng chính">
+          <nav aria-label="Main navigation">
             <ul className="flex items-center gap-1">
               {NAV.map(({ to, label, Icon }) => (
                 <li key={to}>
@@ -108,7 +108,7 @@ export function Layout() {
       </main>
 
       <nav
-        aria-label="Điều hướng chính"
+        aria-label="Main navigation"
         className="fixed inset-x-0 bottom-0 z-40 bg-[color-mix(in_srgb,var(--surface)_96%,transparent)] pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_var(--line),0_-12px_24px_-20px_var(--stone-shadow)] md:hidden"
       >
         <ul className="mx-auto flex h-[var(--tabbar-h)] max-w-lg pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">

@@ -84,7 +84,7 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   try {
     res = await fetch(path, { ...rest, headers, body, redirect: "manual", credentials: "same-origin" });
   } catch {
-    throw new ApiError(0, "Không kết nối được máy chủ");
+    throw new ApiError(0, NETWORK_ERROR);
   }
 
   const kind = classifyResponse({
@@ -105,7 +105,7 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   try {
     text = await res.text();
   } catch {
-    throw new ApiError(0, "Không kết nối được máy chủ");
+    throw new ApiError(0, NETWORK_ERROR);
   }
   if (!text) return undefined as T;
   try {
@@ -116,7 +116,8 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
 }
 
 /** A 2xx whose body is not JSON (proxy/edge page, truncated body). */
-export const INVALID_RESPONSE = "Phản hồi máy chủ không hợp lệ";
+export const INVALID_RESPONSE = "The server sent an invalid response";
+export const NETWORK_ERROR = "Can't reach the server. Check your connection and try again";
 
 async function errorMessage(res: Response): Promise<string> {
   try {
@@ -125,5 +126,5 @@ async function errorMessage(res: Response): Promise<string> {
   } catch {
     // fall through
   }
-  return `Lỗi máy chủ (${res.status})`;
+  return `Server error (${res.status})`;
 }

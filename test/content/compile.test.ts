@@ -266,21 +266,21 @@ describe("loadContent", () => {
     const root = await tree({
       "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[ghost|bài ma]]."),
     });
-    await expectContentError(root, join("be", "01-a", "lesson.md"), /^.*a: link tới topic không tồn tại: ghost$/);
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /^.*a: links to a topic that doesn't exist: ghost$/);
   });
 
   it("rejects a wikilink to a card id (only topic ids are linkable)", async () => {
     const root = await tree({
       "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[b-c1]]."),
     });
-    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: link tới topic không tồn tại: b-c1/);
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: links to a topic that doesn't exist: b-c1/);
   });
 
   it("rejects a wikilink to itself", async () => {
     const root = await tree({
       "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[a]]."),
     });
-    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: link tới chính nó: a/);
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: links to itself: a/);
   });
 
   it("ignores <domain>/assets", async () => {
@@ -375,7 +375,7 @@ describe("loadContent: planned topics and section", () => {
     const root = await tree({
       "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Sau này: [[p]]."),
     });
-    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: link tới topic không tồn tại: p/);
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: links to a topic that doesn't exist: p/);
   });
 });
 

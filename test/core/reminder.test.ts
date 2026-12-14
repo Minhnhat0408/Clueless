@@ -25,15 +25,15 @@ describe("buildReminder: morning", () => {
   it("summarises cards, test questions and lesson titles, linking to Today", () => {
     const r = buildReminder("morning", plan(), false, 0);
     expect(r).not.toBeNull();
-    expect(r!.body).toBe("Hôm nay: 23 thẻ · 8 câu test · bài: HTTP caching, Kính ngữ");
+    expect(r!.body).toBe("Today: 23 cards · 8 test questions · lessons: HTTP caching, Kính ngữ");
     expect(r!.url).toBe("/");
     expect(r!.title.length).toBeGreaterThan(0);
-    expect(r!.body).not.toContain("Sắp hết bài");
+    expect(r!.body).not.toContain("running out");
   });
 
   it("counts only the reviews allowed today when the backlog exceeds the cap", () => {
     const r = buildReminder("morning", plan({ reviews: { due: 400, remainingCap: 150 } }), false, 0);
-    expect(r!.body).toContain("150 thẻ");
+    expect(r!.body).toContain("150 cards");
   });
 
   it("leaves out lessons that are missing or already done", () => {
@@ -48,13 +48,13 @@ describe("buildReminder: morning", () => {
       false,
       0,
     );
-    expect(r!.body).toBe("Hôm nay: 23 thẻ · 8 câu test");
+    expect(r!.body).toBe("Today: 23 cards · 8 test questions");
   });
 
   it("adds the runway warning when a track is running out of topics (FR13)", () => {
     const r = buildReminder("morning", plan({ lowRunway: [{ domainId: "be", remainingTopics: 3 }] }), false, 0);
-    expect(r!.body).toContain("Hôm nay: 23 thẻ · 8 câu test · bài: HTTP caching, Kính ngữ");
-    expect(r!.body).toContain("Sắp hết bài");
+    expect(r!.body).toContain("Today: 23 cards · 8 test questions · lessons: HTTP caching, Kính ngữ");
+    expect(r!.body).toContain("running out");
   });
 
   it("is silent on weekends", () => {
@@ -72,7 +72,7 @@ describe("buildReminder: evening", () => {
   it("nudges when nothing was reviewed yet, linking to Review", () => {
     const r = buildReminder("evening", plan(), false, 0);
     expect(r).not.toBeNull();
-    expect(r!.body).toContain("23 thẻ");
+    expect(r!.body).toContain("23 cards");
     expect(r!.url).toBe("/review");
   });
 

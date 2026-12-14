@@ -5,10 +5,10 @@ import type { Rating, ReviewCard } from "../../core/types";
 import { ApiError, AuthExpiredError } from "../api";
 
 export const RATINGS: readonly { rating: Rating; label: string }[] = [
-  { rating: 1, label: "Quên" },
-  { rating: 2, label: "Khó" },
-  { rating: 3, label: "Được" },
-  { rating: 4, label: "Dễ" },
+  { rating: 1, label: "Again" },
+  { rating: 2, label: "Hard" },
+  { rating: 3, label: "Good" },
+  { rating: 4, label: "Easy" },
 ];
 
 /** Server limit for `durationMs` (POST /api/review). */
@@ -101,7 +101,7 @@ export function nextWake(s: SessionCards, now: number): number | null {
   return Math.max(earliest + WAKE_BUFFER_MS, now + WAKE_MIN_MS);
 }
 
-/** Whole minutes until `at`, at least 1 (for "quay lại sau ~N phút"). */
+/** Whole minutes until `at`, at least 1 (for "come back in ~N min"). */
 export function minutesUntil(at: number, now: number): number {
   return Math.max(1, Math.ceil((at - now) / 60_000));
 }

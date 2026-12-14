@@ -494,7 +494,7 @@ describe("POST /api/test/answer (free)", () => {
     expect(body.rubric).toEqual(["SECRET-RUBRIC ta-f1 a", "SECRET-RUBRIC ta-f1 b"]);
     expect(body.gradingPrompt).toContain("Free prompt ta-f1");
     expect(body.gradingPrompt).toContain("Vì nó được sắp xếp");
-    expect(body.gradingPrompt).toContain("giám khảo nghiêm khắc về Backend");
+    expect(body.gradingPrompt).toContain("strict examiner of Backend");
     expect(body.gradingPrompt).toContain("SCORE: <0-3>/3");
 
     expect(await questionRow(uid, "ta-f1")).toBeNull();
@@ -518,7 +518,7 @@ describe("POST /api/test/answer (free)", () => {
       { clientAttemptId: cid(), questionId: "tj-f1", userAnswer: "はい" },
       NOW,
     )) as FreeAnswerResult;
-    expect(res.gradingPrompt).toContain("giám khảo nghiêm khắc về Tiếng Nhật thương mại");
+    expect(res.gradingPrompt).toContain("strict examiner of Tiếng Nhật thương mại");
     expect(res.gradingPrompt).not.toContain("backend");
   });
 });

@@ -54,18 +54,18 @@ export function Progress() {
   const { data, failed, reload } = useProgressData();
   return (
     <section>
-      <h1 className="mb-6 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Tiến độ</h1>
+      <h1 className="mb-6 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Progress</h1>
       {data ? (
         <ProgressBody data={data} />
       ) : failed ? (
         <div className="slab px-4 py-6 text-center">
-          <p className="text-sm text-muted">Không tải được tiến độ.</p>
+          <p className="text-sm text-muted">Couldn't load your progress.</p>
           <button type="button" onClick={() => void reload()} className="btn-primary mt-3">
-            Thử lại
+            Try again
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-4" aria-busy="true" aria-label="Đang tải">
+        <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
           <div className="h-20 animate-pulse rounded-2xl bg-surface-2/60" />
           <div className="h-56 animate-pulse rounded-[24px_30px_26px_22px] bg-[var(--pond)] opacity-60" />
         </div>
@@ -79,20 +79,20 @@ function ProgressBody({ data }: { data: ProgressData }) {
   return (
     <div className="flex flex-col gap-9">
       <dl className="grid grid-cols-3">
-        <Stat label="Chuỗi ngày" value={String(summary.streak)} sub="ngày liên tiếp" />
+        <Stat label="Streak" value={String(summary.streak)} sub={summary.streak === 1 ? "day in a row" : "days in a row"} />
         <Stat
-          label="Ghi nhớ 30 ngày"
+          label="30-day retention"
           value={summary.retention30d === null ? "—" : `${percent(summary.retention30d)}%`}
-          sub={summary.retention30d === null ? "chưa có lượt ôn" : "thẻ không quên"}
+          sub={summary.retention30d === null ? "no reviews yet" : "cards remembered"}
         />
-        <Stat label="Lượt ôn 30 ngày" value={String(summary.reviews30d)} sub="lượt" />
+        <Stat label="30-day reviews" value={String(summary.reviews30d)} sub={summary.reviews30d === 1 ? "review" : "reviews"} />
       </dl>
 
-      <Section title="Lịch học 26 tuần" subtitle="Mỗi lá sen là một ngày. Lá càng sáng, càng nhiều thẻ ôn.">
+      <Section title="26 weeks of study" subtitle="Each lily pad is a day. The brighter the pad, the more cards reviewed.">
         <Heatmap days={data.heatmap} />
       </Section>
 
-      <Section title="Bài đã học" subtitle="Theo domain">
+      <Section title="Lessons done" subtitle="By domain">
         <ul className="flex flex-col gap-4">
           {summary.domains.map((d) => (
             <li key={d.id}>
@@ -105,9 +105,9 @@ function ProgressBody({ data }: { data: ProgressData }) {
                       <>
                         {" · "}
                         <span className="tabular-nums">
-                          đã soạn {d.total} / {d.total + d.planned}
+                          {d.total} / {d.total + d.planned}
                         </span>{" "}
-                        mục lộ trình
+                        roadmap topics written
                       </>
                     )}
                   </span>
@@ -120,7 +120,7 @@ function ProgressBody({ data }: { data: ProgressData }) {
               <div
                 className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"
                 role="img"
-                aria-label={`${d.name}: đã học ${d.done} trên ${d.total} bài`}
+                aria-label={`${d.name}: ${d.done} of ${d.total} lessons done`}
               >
                 <div
                   className="h-full rounded-full bg-done"
@@ -133,8 +133,8 @@ function ProgressBody({ data }: { data: ProgressData }) {
       </Section>
 
       <Section
-        title="Mức nắm vững"
-        subtitle="Độ chính xác 5 lần test gần nhất của mỗi topic. Chạm một viên đá để mở bài."
+        title="Mastery"
+        subtitle="Accuracy over the last 5 tests of each topic. Tap a stone to open the lesson."
       >
         <MasteryGrid summary={summary} topics={data.mastery} />
       </Section>
@@ -174,10 +174,10 @@ const PITCH = CELL + GAP;
 const LEFT = 24;
 const TOP = 16;
 const ROW_LABELS: [number, string][] = [
-  [0, "T2"],
-  [2, "T4"],
-  [4, "T6"],
-  [6, "CN"],
+  [0, "Mon"],
+  [2, "Wed"],
+  [4, "Fri"],
+  [6, "Sun"],
 ];
 
 /** A lily pad: a disc with a notch cut to its centre, the notch turned a little differently per day. */
@@ -232,7 +232,7 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
         viewBox={`0 0 ${width} ${height}`}
         className="relative block h-auto w-full max-w-[560px] rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--frog-eye)]"
         role="group"
-        aria-label={`Lịch học ${grid.weeks} tuần: ${grid.activeDays} ngày có học. Dùng phím mũi tên để xem từng ngày.`}
+        aria-label={`Study calendar, ${grid.weeks} weeks: ${grid.activeDays} ${grid.activeDays === 1 ? "day" : "days"} with study. Use the arrow keys to go through the days.`}
         tabIndex={0}
         onKeyDown={onKeyDown}
       >
@@ -282,16 +282,16 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
           describeCell(sel)
         ) : (
           <span className="text-[var(--pond-muted)]">
-            {grid.activeDays} ngày có học. Chạm vào một lá để xem số thẻ ôn, câu test.
+            {grid.activeDays} {grid.activeDays === 1 ? "day" : "days"} with study. Tap a pad to see its reviews and tests.
           </span>
         )}
       </p>
 
       <ul
         className="relative mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--pond-muted)]"
-        aria-label="Chú thích lịch học"
+        aria-label="Calendar legend"
       >
-        <li>Thẻ ôn mỗi ngày:</li>
+        <li>Reviews per day:</li>
         {HEAT_LEGEND.map((l) => (
           <li key={l.level} className="flex items-center gap-1.5">
             <svg width="12" height="12" aria-hidden="true">
@@ -308,19 +308,19 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
           <svg width="12" height="12" aria-hidden="true">
             <circle cx="6" cy="6" r="1.7" style={{ fill: "var(--heat-rest)" }} />
           </svg>
-          Nghỉ cuối tuần
+          Weekend off
         </li>
         <li className="flex items-center gap-1.5">
           <svg width="12" height="12" aria-hidden="true">
             <TestOnlyMark cx={6} cy={6} r={4.5} />
           </svg>
-          Chỉ làm test
+          Test only
         </li>
         <li className="flex items-center gap-1.5">
           <svg width="14" height="14" aria-hidden="true">
             <circle cx="7" cy="7" r="5.8" style={{ fill: "none", stroke: "var(--pond-ink)", strokeWidth: 1.4 }} />
           </svg>
-          Hôm nay
+          Today
         </li>
       </ul>
     </div>
@@ -360,7 +360,7 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
     return ordered;
   }, [summary, topics]);
 
-  if (groups.length === 0) return <p className="text-sm text-muted">Chưa có topic nào.</p>;
+  if (groups.length === 0) return <p className="text-sm text-muted">No topics yet.</p>;
 
 
   return (
@@ -374,8 +374,8 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
                 const level = masteryLevel(t.accuracy);
                 const label =
                   t.accuracy === null
-                    ? `${t.title}: chưa học`
-                    : `${t.title}: ${percent(t.accuracy)}% (${t.attempts} lần test)`;
+                    ? `${t.title}: not studied`
+                    : `${t.title}: ${percent(t.accuracy)}% (${t.attempts} ${t.attempts === 1 ? "test" : "tests"})`;
                 return (
                   <li key={t.topicId}>
                     <Link
@@ -396,7 +396,7 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
           </div>
         ))}
       </div>
-      <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted" aria-label="Chú thích mức nắm vững">
+      <ul className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted" aria-label="Mastery legend">
         {MASTERY_LEGEND.map((l) => (
           <li key={String(l.level)} className="flex items-center gap-1.5">
             <span
@@ -407,7 +407,7 @@ function MasteryGrid({ summary, topics }: { summary: ProgressSummary; topics: To
             {l.label}
           </li>
         ))}
-        <li>Số trên đá là % đúng</li>
+        <li>The number on a stone is % correct</li>
       </ul>
     </>
   );

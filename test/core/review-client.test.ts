@@ -135,7 +135,7 @@ describe("classifyReviewError", () => {
     expect(classifyReviewError(new ApiError(404, "card not found"))).toBe("gone");
     expect(classifyReviewError(new ApiError(409, "suspended"))).toBe("suspended");
     expect(classifyReviewError(new ApiError(409, "conflict"))).toBe("conflict");
-    expect(classifyReviewError(new ApiError(0, "Không kết nối được máy chủ"))).toBe("retry");
+    expect(classifyReviewError(new ApiError(0, "Can't reach the server"))).toBe("retry");
     expect(classifyReviewError(new ApiError(503, "x"))).toBe("retry");
     expect(classifyReviewError(new TypeError("bad json"))).toBe("retry");
     expect(classifyReviewError(new ApiError(400, "invalid body"))).toBe("error");

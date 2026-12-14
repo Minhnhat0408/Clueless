@@ -1,7 +1,7 @@
 import type { Rating } from "../../core/types";
 import { RATINGS } from "../lib/review";
 
-/** Quên reddish, Khó amber, Được lily, Dễ clear water. Each pebble is cut a little differently. */
+/** Again reddish, Hard amber, Good lily, Easy clear water. Each pebble is cut a little differently. */
 const TONE: Record<Rating, string> = {
   1: "bg-danger-soft text-danger rounded-[16px_12px_14px_18px]",
   2: "bg-accent-soft text-accent-text rounded-[12px_16px_18px_13px]",
@@ -19,7 +19,7 @@ interface RatingBarProps {
 /** Again / Hard / Good / Easy with each rating's next interval. Keys 1–4 are handled by the page. */
 export function RatingBar({ intervals, pending, onRate }: RatingBarProps) {
   return (
-    <div role="group" aria-label="Đánh giá mức nhớ" className="grid grid-cols-4 gap-2">
+    <div role="group" aria-label="How well did you remember?" className="grid grid-cols-4 gap-2">
       {RATINGS.map(({ rating, label }) => (
         <button
           key={rating}

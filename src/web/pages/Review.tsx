@@ -378,28 +378,28 @@ export function Review() {
             session.current.queued.delete(card.cardId);
             session.current.skipped.add(card.cardId);
             settled.current.add(pres.id);
-            toast("Thẻ không còn");
+            toast("This card no longer exists");
             advance(false);
             break;
           case "suspended":
             session.current.queued.delete(card.cardId);
             session.current.skipped.add(card.cardId);
             settled.current.add(pres.id);
-            toast("Thẻ đã tạm ẩn (leech)");
+            toast("Card suspended (leech)");
             advance(false);
             break;
           case "conflict":
             lastAttempt.current = null;
             dispatch({ type: "newId", pres: { id: crypto.randomUUID(), shownAt: pres.shownAt } });
-            toast.error("Chưa lưu được, hãy chấm lại thẻ này");
+            toast.error("Not saved. Rate this card again");
             break;
           case "retry":
-            toast.error("Chưa lưu được đánh giá", {
+            toast.error("Your rating wasn't saved", {
               id: RETRY_TOAST,
               description: e instanceof Error ? e.message : undefined,
               duration: 10_000,
               action: {
-                label: "Thử lại",
+                label: "Try again",
                 onClick: () => {
                   if (stateRef.current.pres?.id === pres.id) void rateRef.current(rating);
                 },
@@ -547,8 +547,8 @@ export function Review() {
   if (state.status === "error") {
     return (
       <Shell>
-        <Panel title="Không tải được thẻ cần ôn.">
-          <PrimaryButton onClick={() => setAttempt((n) => n + 1)}>Thử lại</PrimaryButton>
+        <Panel title="Couldn't load your cards.">
+          <PrimaryButton onClick={() => setAttempt((n) => n + 1)}>Try again</PrimaryButton>
         </Panel>
       </Shell>
     );
@@ -561,10 +561,10 @@ export function Review() {
       return (
         <Shell progress={progress(state)}>
           <div role="status" className="slab px-5 py-8 text-center">
-            <p className="font-display text-lg font-bold">Thẻ học lại sẽ quay lại sau khoảng {minutesUntil(wakeAt, now)} phút</p>
-            <p className="mt-1 text-sm text-muted">Cứ để trang mở, thẻ sẽ tự hiện.</p>
+            <p className="font-display text-lg font-bold">Relearning cards come back in about {minutesUntil(wakeAt, now)} min</p>
+            <p className="mt-1 text-sm text-muted">Keep this page open and they'll show up on their own.</p>
             <button type="button" onClick={() => dispatch({ type: "finish" })} className="btn-quiet mt-5 px-6">
-              Kết thúc
+              Finish
             </button>
           </div>
         </Shell>
@@ -573,15 +573,15 @@ export function Review() {
     if (state.refilling) {
       return (
         <Shell progress={progress(state)}>
-          <Panel title="Đang tải thêm thẻ…" />
+          <Panel title="Loading more cards…" />
         </Shell>
       );
     }
     if (state.refillFailed) {
       return (
         <Shell progress={progress(state)}>
-          <Panel title="Không tải được thêm thẻ.">
-            <PrimaryButton onClick={() => void refill()}>Thử lại</PrimaryButton>
+          <Panel title="Couldn't load more cards.">
+            <PrimaryButton onClick={() => void refill()}>Try again</PrimaryButton>
           </Panel>
         </Shell>
       );
@@ -592,7 +592,7 @@ export function Review() {
   const { revealed } = state;
   const typed = state.typed.trim();
   const frontRender = card.kind === "cloze" ? (revealed ? clozeRevealedHtml : clozeFrontHtml) : markdownToHtml;
-  const swipeLabel = dx < 0 ? "Quên" : "Được";
+  const swipeLabel = dx < 0 ? "Again" : "Good";
 
   return (
     <Shell progress={progress(state)}>
@@ -600,7 +600,7 @@ export function Review() {
         <article
           ref={cardRef}
           tabIndex={-1}
-          aria-label="Thẻ ôn tập"
+          aria-label="Review card"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={(e) => endDrag(e, true)}
@@ -617,8 +617,8 @@ export function Review() {
             </div>
             <button
               type="button"
-              aria-label="Báo lỗi thẻ này"
-              title="Báo lỗi thẻ"
+              aria-label="Report a problem with this card"
+              title="Report a problem"
               onClick={() => setFlagCardId(card.cardId)}
               className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-danger"
             >
@@ -629,7 +629,7 @@ export function Review() {
           <Markdown source={card.front} render={frontRender} className="card-face relative mt-2" />
 
           {card.kind === "produce" && !revealed && (
-            <p className="slab-recess relative mt-4 px-3 py-2 text-sm text-muted">Nói to câu tiếng Nhật rồi mới lật</p>
+            <p className="slab-recess relative mt-4 px-3 py-2 text-sm text-muted">Say the Japanese out loud before you flip</p>
           )}
 
           {!revealed &&
@@ -637,14 +637,14 @@ export function Review() {
               <div className="relative mt-5">
                 <div className="flex items-center justify-between">
                   <label htmlFor="review-answer" className="text-[13px] font-semibold text-muted">
-                    Câu trả lời của bạn
+                    Your answer
                   </label>
                   <button
                     type="button"
                     onClick={toggleType}
                     className="-mr-2 min-h-11 px-2 text-[13px] font-medium text-muted hover:text-ink"
                   >
-                    Ẩn ô gõ
+                    Hide typing box
                   </button>
                 </div>
                 <textarea
@@ -653,10 +653,10 @@ export function Review() {
                   value={state.typed}
                   onChange={(e) => dispatch({ type: "typed", value: e.target.value })}
                   rows={3}
-                  placeholder="Gõ điều bạn nhớ…"
+                  placeholder="Type what you remember…"
                   className="field min-h-24 resize-y px-3.5 py-3 text-base leading-relaxed"
                 />
-                <p className="mt-1 hidden text-xs text-muted pointer-fine:block">⌘/Ctrl + Enter để hiện đáp án</p>
+                <p className="mt-1 hidden text-xs text-muted pointer-fine:block">⌘/Ctrl + Enter to show the answer</p>
               </div>
             ) : (
               <button
@@ -665,7 +665,7 @@ export function Review() {
                 className="relative -ml-1 mt-4 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-muted hover:text-ink"
               >
                 <PencilIcon />
-                Gõ câu trả lời
+                Type your answer
               </button>
             ))}
 
@@ -681,7 +681,7 @@ export function Review() {
               </svg>
               <div className={typed ? "grid gap-4 md:grid-cols-2" : ""}>
                 <div className="min-w-0">
-                  {typed && <FaceLabel>Đáp án</FaceLabel>}
+                  {typed && <FaceLabel>Answer</FaceLabel>}
                   <Markdown
                     source={card.back}
                     render={markdownToHtml}
@@ -691,7 +691,7 @@ export function Review() {
                 </div>
                 {typed && (
                   <div className="min-w-0">
-                    <FaceLabel>Bạn đã gõ</FaceLabel>
+                    <FaceLabel>You typed</FaceLabel>
                     <p className="slab-recess whitespace-pre-wrap px-3 py-2.5 text-base leading-relaxed [overflow-wrap:anywhere]">
                       {state.typed.trim()}
                     </p>
@@ -703,7 +703,7 @@ export function Review() {
                 to={`/library/${encodeURIComponent(card.topicId)}`}
                 className="-mb-2 mt-3 inline-flex min-h-11 items-center text-[13px] font-medium text-muted underline underline-offset-[0.2em] hover:text-ink"
               >
-                Xem bài gốc
+                Open the lesson
               </Link>
             </div>
           )}
@@ -730,7 +730,7 @@ export function Review() {
           <>
             <RatingBar intervals={card.intervals} pending={pending} onRate={(r) => void rate(r)} />
             <p className="mt-2 hidden text-center text-xs text-muted pointer-coarse:block">
-              Vuốt trái để chọn Quên, vuốt phải để chọn Được
+              Swipe left for Again, right for Good
             </p>
           </>
         ) : (
@@ -740,7 +740,7 @@ export function Review() {
             aria-keyshortcuts="Space Enter"
             className="btn-primary min-h-14 w-full text-base"
           >
-            Hiện đáp án
+            Show answer
             <kbd className="hidden rounded-md border border-accent-ink/30 px-1.5 font-sans text-[11px] font-medium opacity-80 pointer-fine:inline">
               Space
             </kbd>
@@ -791,7 +791,7 @@ function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty:
   const capped = plan !== undefined && plan.reviews.remainingCap === 0 && plan.reviews.due > 0;
   const doneToday = serverDone ?? reviewed;
   const capNote = capped
-    ? `Đã đạt giới hạn ôn hôm nay${plan.busy ? ` (chế độ bận: ${BUSY_REVIEW_CAP} thẻ)` : ""}. Còn ${plan.reviews.due} thẻ để mai.`
+    ? `You've hit today's review limit${plan.busy ? ` (busy mode: ${BUSY_REVIEW_CAP} cards)` : ""}. ${plan.reviews.due} ${plan.reviews.due === 1 ? "card waits" : "cards wait"} for tomorrow.`
     : null;
 
   return (
@@ -799,22 +799,22 @@ function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty:
       <div role="status" className="slab px-5 pb-8 pt-6 text-center">
         <Frog className="mx-auto" width={64} height={56} />
         {arrivedEmpty ? (
-          <p className="mt-3 font-display text-xl font-bold">Không có thẻ đến hạn</p>
+          <p className="mt-3 font-display text-xl font-bold">No cards due</p>
         ) : (
           <>
-            <p className="mt-3 font-display text-3xl font-extrabold tracking-tight">Xong!</p>
+            <p className="mt-3 font-display text-3xl font-extrabold tracking-tight">Done</p>
             <p className="mt-1 text-[15px] text-muted">
-              <span className="font-semibold tabular-nums text-ink">{doneToday}</span> thẻ hôm nay
+              <span className="font-semibold tabular-nums text-ink">{doneToday}</span> {doneToday === 1 ? "card" : "cards"} today
             </p>
           </>
         )}
         {capNote ? (
           <p className="mx-auto mt-3 max-w-sm rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">{capNote}</p>
         ) : (
-          arrivedEmpty && <p className="mt-1 text-sm text-muted">Quay lại sau nhé.</p>
+          arrivedEmpty && <p className="mt-1 text-sm text-muted">Come back later.</p>
         )}
         <Link to="/" className="btn-primary mt-6 px-6">
-          Về Hôm nay
+          Back to Today
         </Link>
       </div>
     </Shell>
@@ -827,10 +827,10 @@ function Shell({ progress, children }: { progress?: { at: number; total: number 
       <BackLink />
       <header className="mb-4">
         <div className="flex items-baseline justify-between gap-3">
-          <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Ôn thẻ</h1>
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Review</h1>
           {progress && progress.total > 0 && (
             <p className="font-display text-base font-bold tabular-nums text-muted">
-              <span className="sr-only">Thẻ </span>
+              <span className="sr-only">Card </span>
               {progress.at}
               <span className="font-medium"> / {progress.total}</span>
             </p>
@@ -873,7 +873,7 @@ function FaceLabel({ children }: { children: ReactNode }) {
 
 function Skeleton() {
   return (
-    <div aria-busy="true" aria-label="Đang tải">
+    <div aria-busy="true" aria-label="Loading">
       <div className="mb-1 h-11 w-24" />
       <div className="mb-5 h-8 w-32 animate-pulse rounded-lg bg-surface-2" />
       <div className="slab h-56 animate-pulse" />

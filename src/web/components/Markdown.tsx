@@ -91,7 +91,7 @@ async function renderMermaid(root: HTMLElement, dark: boolean, cancelled: () => 
         out = document.createElement("div");
         out.className = "mermaid-svg";
         out.setAttribute("role", "img");
-        out.setAttribute("aria-label", "Sơ đồ");
+        out.setAttribute("aria-label", "Diagram");
         block.append(out);
       }
       out.innerHTML = svg;

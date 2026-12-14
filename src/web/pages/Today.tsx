@@ -13,12 +13,12 @@ import { useApiQuery } from "../useApi";
 const SECONDS_PER_CARD = 20;
 
 const PAUSE_REASON: Record<PauseReason, string> = {
-  backlog: "nhiều thẻ đến hạn quá, ôn bớt trước",
-  pending: "còn nhiều thẻ mới chưa học hết",
-  busy: "hôm nay bận",
+  backlog: "too many cards due, review some first",
+  pending: "many new cards still waiting",
+  busy: "busy today",
 };
 
-const dayFormat = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "numeric", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 function formatStudyDay(day: string): string {
   const d = new Date(`${day}T00:00:00Z`);
@@ -44,11 +44,11 @@ export function Today() {
         <Skeleton />
       ) : error ? (
         <>
-          <h1 className="mb-4 text-[28px] font-bold leading-tight tracking-tight">Hôm nay</h1>
+          <h1 className="mb-4 text-[28px] font-bold leading-tight tracking-tight">Today</h1>
           <div className="slab px-4 py-6 text-center">
-            <p className="text-sm text-muted">Không tải được kế hoạch hôm nay.</p>
+            <p className="text-sm text-muted">Couldn't load today's plan.</p>
             <button type="button" onClick={() => void reload()} className="btn-primary mt-3">
-              Thử lại
+              Try again
             </button>
           </div>
         </>
@@ -80,23 +80,23 @@ function buildSteps(plan: TodayPlan): Step[] {
 
   steps.push({
     key: "reviews",
-    label: "Ôn thẻ đến hạn",
+    label: "Due cards",
     to: reviewCount > 0 ? "/review" : undefined,
-    title: reviewCount > 0 ? `${reviewCount} thẻ` : deferred > 0 ? "Đã đủ giới hạn hôm nay" : "Không còn thẻ cần ôn",
+    title: reviewCount > 0 ? `${reviewCount} ${reviewCount === 1 ? "card" : "cards"}` : deferred > 0 ? "Today's limit reached" : "No cards left to review",
     sub:
       reviewCount > 0
-        ? `Khoảng ${reviewMinutes(reviewCount)} phút${deferred > 0 ? `, ${deferred} thẻ để mai` : ""}`
+        ? `About ${reviewMinutes(reviewCount)} min${deferred > 0 ? `, ${deferred} left for tomorrow` : ""}`
         : deferred > 0
-          ? `${deferred} thẻ để mai`
+          ? `${deferred} left for tomorrow`
           : undefined,
   });
   states.push(reviewCount === 0 ? "done" : "todo");
 
   steps.push({
     key: "test",
-    label: "Test hằng ngày",
+    label: "Daily test",
     to: plan.test.remaining > 0 ? "/test" : undefined,
-    title: plan.test.remaining > 0 ? `${plan.test.remaining} câu` : plan.busy ? "Nghỉ test hôm nay" : "Xong test hôm nay",
+    title: plan.test.remaining > 0 ? `${plan.test.remaining} ${plan.test.remaining === 1 ? "question" : "questions"}` : plan.busy ? "No test today" : "Test done for today",
   });
   // A busy day skips the test: nothing was done, the frog just climbs past it.
   states.push(plan.test.remaining > 0 ? "todo" : plan.busy ? "blocked" : "done");
@@ -106,10 +106,10 @@ function buildSteps(plan: TodayPlan): Step[] {
   for (const l of plan.lessons) domainsPerTrack.set(l.trackId, (domainsPerTrack.get(l.trackId) ?? 0) + 1);
 
   for (const l of plan.lessons) {
-    const label = `Bài mới: ${l.domainName}${(domainsPerTrack.get(l.trackId) ?? 0) > 1 ? ` · ${l.trackName}` : ""}`;
+    const label = `New lesson: ${l.domainName}${(domainsPerTrack.get(l.trackId) ?? 0) > 1 ? ` · ${l.trackName}` : ""}`;
     const key = `lesson:${l.domainId}`;
     if (l.doneForToday) {
-      steps.push({ key, label, title: "Xong bài hôm nay" });
+      steps.push({ key, label, title: "Lesson done for today" });
       states.push("done");
     } else if (l.topic) {
       steps.push({
@@ -124,9 +124,9 @@ function buildSteps(plan: TodayPlan): Step[] {
         key,
         label,
         title: plan.pausedNewLessons
-          ? `Tạm dừng bài mới${plan.pauseReason ? `: ${PAUSE_REASON[plan.pauseReason]}` : ""}`
-          : "Hết bài",
-        sub: plan.pausedNewLessons ? undefined : "Bảo Claude soạn đợt mới",
+          ? `New lessons paused${plan.pauseReason ? `: ${PAUSE_REASON[plan.pauseReason]}` : ""}`
+          : "No lessons left",
+        sub: plan.pausedNewLessons ? undefined : "Ask Claude to write the next batch",
       });
       // Nothing to do today in this domain: the frog climbs past it.
       states.push("blocked");
@@ -192,7 +192,7 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
           : {
               ...s,
               state: "blocked" as const,
-              title: s.key === "reviews" && plan.reviews.due === 0 ? "Không có thẻ đến hạn" : s.key === "test" ? "Không có câu test hôm nay" : s.title,
+              title: s.key === "reviews" && plan.reviews.due === 0 ? "No cards due" : s.key === "test" ? "No test today" : s.title,
             },
       )
     : steps;
@@ -211,17 +211,17 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
             <div role="status" className="slab mb-4 px-4 py-3 text-sm">
               {plan.lowRunway.map((r) => (
                 <p key={r.domainId}>
-                  <span className="font-semibold text-warn">Sắp hết bài {domainName(r.domainId)}</span>: còn{" "}
-                  {r.remainingTopics}, bảo Claude soạn đợt mới.
+                  <span className="font-semibold text-warn">{domainName(r.domainId)} is running low</span>:{" "}
+                  {r.remainingTopics} left. Ask Claude to write the next batch.
                 </p>
               ))}
             </div>
           )}
           {plan.busy && (
             <div className="slab mb-4 px-4 py-3 text-sm">
-              <p className="font-semibold">Chế độ bận đang bật</p>
+              <p className="font-semibold">Busy mode is on</p>
               <p className="mt-0.5 text-muted">
-                Hôm nay chỉ ôn tối đa 10 thẻ, không test, không bài mới. Vẫn tính chuỗi ngày.
+                Today: up to 10 reviews, no test, no new lesson. Your streak still counts.
               </p>
             </div>
           )}
@@ -429,11 +429,11 @@ function Well(props: {
       <SkyHeader day={day} streak={streak} streakRef={topRef} moon={restDay ? 0 : n ? completed / n : 0} />
 
       <p className="sr-only" role="status">
-        {restDay ? "" : allDone ? "Đã xong mọi bước hôm nay" : `Đã xong ${completed} trên ${n} bước`}
+        {restDay ? "" : allDone ? "All of today's steps are done" : `${completed} of ${n} steps done`}
       </p>
       {restDay && (
         <p className="mt-4 text-center text-sm font-medium text-muted lg:text-left">
-          Hôm nay không có việc. Nghỉ ngơi, hoặc bảo Claude soạn bài mới.
+          Nothing to do today. Rest, or ask Claude to write new lessons.
         </p>
       )}
       {allDone && (
@@ -443,7 +443,7 @@ function Well(props: {
             bright ? "opacity-100" : "opacity-0"
           }`}
         >
-          Ra khỏi giếng rồi. Hẹn mai nhé.
+          Out of the well. See you tomorrow.
         </p>
       )}
       </div>
@@ -496,7 +496,7 @@ function StoneRow({ step, n, ref }: { step: Step; n: number; ref: (el: HTMLEleme
         {sub && <span className="mt-0.5 block text-sm text-muted">{sub}</span>}
       </span>
       {to && <ChevronIcon className="shrink-0 text-muted" />}
-      {state === "done" && <span className="sr-only">(đã xong)</span>}
+      {state === "done" && <span className="sr-only">(done)</span>}
     </>
   );
   return (
@@ -522,7 +522,7 @@ function BusyButton({ reload }: { reload: () => Promise<void> }) {
     setPending(true);
     try {
       await api("/api/today/busy", { method: "POST" });
-      toast.success("Đã bật chế độ bận cho hôm nay");
+      toast.success("Busy mode on for today");
       await reload();
     } catch (e) {
       notifyError(e);
@@ -536,20 +536,20 @@ function BusyButton({ reload }: { reload: () => Promise<void> }) {
     return (
       <div className="flex justify-center lg:justify-start">
         <button type="button" onClick={() => setConfirming(true)} className="btn-quiet px-6 text-muted">
-          Hôm nay bận
+          Mark today busy
         </button>
       </div>
     );
   }
   return (
     <div className="slab px-4 py-4">
-      <p className="text-sm">Hôm nay chỉ ôn tối đa 10 thẻ, bỏ test và bài mới. Không hoàn tác được trong ngày.</p>
+      <p className="text-sm">Today you'll review up to 10 cards, with no test and no new lesson. You can't undo this today.</p>
       <div className="mt-3 flex gap-2">
         <button type="button" disabled={pending} onClick={() => void setBusy()} className="btn-primary flex-1">
-          {pending ? "Đang lưu…" : "Bật chế độ bận"}
+          {pending ? "Saving…" : "Turn on busy mode"}
         </button>
         <button type="button" disabled={pending} onClick={() => setConfirming(false)} className="btn-quiet flex-1">
-          Thôi
+          Cancel
         </button>
       </div>
     </div>
@@ -646,20 +646,20 @@ function SkyHeader({
   return (
     <header className="sky-header">
       {phase === "night" ? <Moon fraction={moon} /> : <Sun fraction={moon} />}
-      <h1 className="mt-3 text-[15px] font-semibold leading-none text-muted lg:mt-7 lg:text-[17px]">Hôm nay</h1>
+      <h1 className="mt-3 text-[15px] font-semibold leading-none text-muted lg:mt-7 lg:text-[17px]">Today</h1>
       <p className="mt-1.5 font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em] md:text-[38px] lg:mt-2 lg:text-[64px] lg:leading-[0.98] lg:tracking-[-0.035em]">
         {formatStudyDay(day)}
       </p>
       {streak === undefined ? (
         <p className="streak invisible mt-3 lg:mt-5" aria-hidden="true">
           <b>0</b>
-          <span>ngày liên tiếp</span>
+          <span>day streak</span>
         </p>
       ) : (
-        <p ref={streakRef} className="streak mt-3 lg:mt-5" title="Chuỗi ngày học liên tiếp">
+        <p ref={streakRef} className="streak mt-3 lg:mt-5" title="Days studied in a row">
           <b aria-hidden="true">{streak}</b>
-          <span aria-hidden="true">ngày liên tiếp</span>
-          <span className="sr-only">Chuỗi {streak} ngày học liên tiếp</span>
+          <span aria-hidden="true">day streak</span>
+          <span className="sr-only">{streak}-day study streak</span>
         </p>
       )}
     </header>
@@ -668,7 +668,7 @@ function SkyHeader({
 
 function Skeleton() {
   return (
-    <div aria-busy="true" aria-label="Đang tải">
+    <div aria-busy="true" aria-label="Loading">
       {/* The header renders before the plan arrives (the study day is computable locally). */}
       <SkyHeader day={studyDay(new Date())} />
       <div className="stones mt-6 lg:mx-auto lg:max-w-xl">

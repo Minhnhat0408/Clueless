@@ -26,18 +26,18 @@ export function Settings() {
 
   return (
     <section className="flex flex-col gap-5">
-      <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Cài đặt</h1>
+      <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Settings</h1>
 
       {settings.data ? (
         // key: a reload after saving resets the draft to the stored values
         <SettingsForm key={JSON.stringify(settings.data)} initial={settings.data} />
       ) : settings.loading ? (
-        <div className="slab h-80 animate-pulse" aria-busy="true" aria-label="Đang tải" />
+        <div className="slab h-80 animate-pulse" aria-busy="true" aria-label="Loading" />
       ) : (
         <div className="slab px-4 py-6 text-center">
-          <p className="text-sm text-muted">Không tải được cài đặt.</p>
+          <p className="text-sm text-muted">Couldn't load your settings.</p>
           <button type="button" onClick={() => void settings.reload()} className="btn-primary mt-3">
-            Thử lại
+            Try again
           </button>
         </div>
       )}
@@ -48,9 +48,9 @@ export function Settings() {
         <div className="slab h-60 animate-pulse" aria-busy="true" aria-label="Loading" />
       ) : (
         <div className="slab px-4 py-6 text-center">
-          <p className="text-sm text-muted">Could not load your study topics.</p>
+          <p className="text-sm text-muted">Couldn't load your study domains.</p>
           <button type="button" onClick={() => void domains.reload()} className="btn-primary mt-3">
-            Retry
+            Try again
           </button>
         </div>
       )}
@@ -59,7 +59,7 @@ export function Settings() {
 
       <div className="px-1 text-sm text-muted">
         <p>
-          Đăng nhập: <span className="break-all font-medium text-ink">{me.data?.email ?? "…"}</span>
+          Signed in as <span className="break-all font-medium text-ink">{me.data?.email ?? "…"}</span>
         </p>
         <p className="mt-1 text-xs">Clueless{import.meta.env.DEV ? " (dev)" : ""}</p>
       </div>
@@ -82,7 +82,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
       const next = await api<SettingsData>("/api/settings", { method: "PUT", json: parsed });
       setSaved(next);
       setDraft(toDraft(next));
-      toast.success("Đã lưu cài đặt");
+      toast.success("Settings saved");
     } catch (err) {
       notifyError(err);
     } finally {
@@ -92,7 +92,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
 
   return (
     <form onSubmit={(e) => void onSubmit(e)} className="slab grain px-4 py-5 sm:px-6" noValidate>
-      <h2 className="relative text-lg font-bold">Giới hạn mỗi ngày</h2>
+      <h2 className="relative text-lg font-bold">Daily limits</h2>
       <div className="relative mt-3 flex flex-col gap-4">
         {SETTING_FIELDS.map((f) => {
           const error = fieldError(draft[f.key], f.max);
@@ -129,7 +129,7 @@ function SettingsForm({ initial }: { initial: SettingsData }) {
         disabled={!parsed || !dirty || saving}
         className="btn-primary relative mt-5 w-full"
       >
-        {saving ? "Đang lưu…" : "Lưu"}
+        {saving ? "Saving…" : "Save"}
       </button>
     </form>
   );

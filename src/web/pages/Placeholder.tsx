@@ -12,12 +12,12 @@ export function Placeholder({ title, note }: { title: string; note?: string }) {
       {id && <p className="mt-1 break-all text-sm text-muted">{id}</p>}
       <div className="slab mt-6 flex items-center gap-4 px-4 py-6 text-sm text-muted">
         <Frog width={46} height={40} className="shrink-0" />
-        <p>{note ?? "Màn hình này đang được xây dựng."}</p>
+        <p>{note ?? "This screen is still being built."}</p>
       </div>
     </section>
   );
 }
 
 export function NotFound() {
-  return <Placeholder title="Không tìm thấy trang" note="Đường dẫn này không tồn tại." />;
+  return <Placeholder title="Page not found" note="This link doesn't exist." />;
 }
