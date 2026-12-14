@@ -1,0 +1,91 @@
+cards:
+  - id: aws-001-c01
+    kind: qa
+    front: "Under the AWS Shared Responsibility Model, who patches the guest operating system on an EC2 instance?"
+    back: "**The customer.** EC2 is IaaS: AWS secures the host, hypervisor and facility, and you own the **guest OS updates and security patches**."
+    extra: "You also own installed software and the security group configuration."
+  - id: aws-001-c02
+    kind: qa
+    front: "Under the AWS Shared Responsibility Model, who patches the operating system and database engine of an RDS instance?"
+    back: "**AWS**, during the **maintenance window** you choose. Required security patches are scheduled automatically."
+    extra: "You still own database users, network access (security groups), encryption choices and the data."
+  - id: aws-001-c11
+    kind: qa
+    front: "Players in one large city need single-digit millisecond latency to EC2 game servers, but the nearest AWS Region is hundreds of kilometres away. Which AWS infrastructure option fits?"
+    back: "An **AWS Local Zone** near that city: it runs select compute and storage close to users, while the **control plane stays in the parent Region**."
+    extra: "CloudFront and Global Accelerator speed up the path to the Region, but the servers still run in the Region."
+  - id: aws-001-c04
+    kind: qa
+    front: "Which security responsibilities stay with the AWS customer no matter which service is used?"
+    back: "Their **data** (classification and encryption choices) and **identity and access configuration** (IAM permissions, who can reach the resource)."
+  - id: aws-001-c05
+    kind: qa
+    front: "Why are Availability Zones in one AWS Region placed meaningfully far apart but not too far?"
+    back: "Far enough (up to about **100 km**) to avoid **shared fate** such as floods or power loss, close enough for **synchronous replication** with single-digit millisecond latency."
+  - id: aws-001-c06
+    kind: cloze
+    front: "Every public AWS Region is built with at least {{c1::three}} Availability Zones."
+    back: "**Three** at minimum, so a workload can lose one AZ and still run in two."
+  - id: aws-001-c07
+    kind: qa
+    front: "An EC2 instance runs in one AZ and that AZ fails. What does AWS do with the instance?"
+    back: "**Nothing automatic**: EC2 is a **zonal** service, so the instance is down until the AZ recovers. Surviving an AZ loss means deploying across AZs yourself."
+    extra: "Auto Scaling across several AZs or RDS Multi-AZ are the usual tools."
+  - id: aws-001-c08
+    kind: qa
+    front: "IAM, Route 53 and CloudFront are called global services. Where does their control plane actually run?"
+    back: "In **one Region, us-east-1**, while the **data plane** runs in every Region or at the edge. Existing configuration keeps working if us-east-1 is impaired, but changes may fail."
+    extra: "Since December 2025, Route 53 offers **accelerated recovery**: a standby control plane in us-west-2 for public hosted zones. It is opt-in per hosted zone, must be enabled before the outage, and takes up to about 60 minutes to fail over."
+  - id: aws-001-c09
+    kind: qa
+    front: "Why should you use AZ IDs such as `use1-az1` rather than AZ names such as `us-east-1a` to align resources across two AWS accounts?"
+    back: "In older accounts and Regions, AZ **names are mapped independently per account**, so `us-east-1a` can be different physical AZs; the **AZ ID** is the same location in every account."
+    extra: "As of 2026, accounts created from November 2025 get consistent mappings, but older accounts keep independent ones."
+  - id: aws-001-c10
+    kind: qa
+    front: "You want to use an AWS Region launched in 2023 and it does not appear in your console. Why?"
+    back: "Regions introduced after **March 20, 2019** are **opt-in**: you must enable them for the account before you can use them."
+questions:
+  - id: aws-001-q01
+    kind: mcq
+    prompt: "A company is migrating a self-managed MySQL database from EC2 to Amazon RDS for MySQL. The security team asks which task the company will NO LONGER have to perform after the migration."
+    choices:
+      - "Controlling which subnets and security groups can reach the database"
+      - "Applying operating system security patches on the database host"
+      - "Deciding whether the database storage is encrypted with KMS"
+      - "Managing database user accounts and their privileges"
+    answerIndex: 1
+    explanation: "With RDS, **AWS patches the host OS and engine** in your maintenance window. Network access through subnets and security groups remains the customer's job on RDS. Encryption is a customer decision, made by enabling it with a KMS key. Database users and grants are still managed by the customer inside the engine."
+    relatedCards: [aws-001-c02, aws-001-c04]
+  - id: aws-001-q02
+    kind: mcq
+    prompt: "A web application runs on two EC2 instances in a single Availability Zone behind an Application Load Balancer. The business requires the application to keep serving users if a data center outage takes down an entire AZ. Which change is MOST cost-effective while meeting the requirement?"
+    choices:
+      - "Deploy a full standby copy of the stack in a second AWS Region"
+      - "Replace the instances with larger instance types"
+      - "Move one instance into a second Availability Zone"
+      - "Use a dedicated host to isolate the instances physically"
+    answerIndex: 2
+    explanation: "Spreading the instances across **two AZs** survives an AZ loss at no extra instance cost. A second Region also survives it but costs far more than needed for an AZ-level requirement. Larger instances are still in one AZ, so the failure takes them all down. A dedicated host is a single physical server in a single AZ, which makes the blast radius worse, not better."
+    relatedCards: [aws-001-c07, aws-001-c06]
+  - id: aws-001-q03
+    kind: mcq
+    prompt: "A game studio runs stateful multiplayer game servers on EC2 in its nearest AWS Region, which is several hundred kilometres from its largest player base in one metropolitan area. Players there need single-digit millisecond latency to the servers. Which solution BEST meets this requirement?"
+    choices:
+      - "Run the game servers on EC2 in an AWS Local Zone in that metropolitan area"
+      - "Put Amazon CloudFront in front of the game servers in the Region"
+      - "Use AWS Global Accelerator in front of the game servers in the Region"
+      - "Spread the game servers across three Availability Zones in the Region"
+    answerIndex: 0
+    explanation: "A **Local Zone** places EC2 compute close to a large population centre, so the round trip to the server itself becomes short. CloudFront caches and accelerates HTTP content, but every game packet must still reach servers in the distant Region. Global Accelerator moves traffic onto the AWS backbone at the nearest edge location, but the servers stay hundreds of kilometres away, so the physical distance remains. Multiple AZs improve availability, not the latency to a distant city."
+    relatedCards: [aws-001-c11]
+  - id: aws-001-q04
+    kind: free
+    prompt: "Explain why running an application in two Availability Zones protects it against far more failures than running it on two instances in one AZ, and what the AZ design trades off to make that possible."
+    modelAnswer: "Each AZ is one or more data centers with independent power, networking and connectivity, so most physical failures (power, flooding, fiber cuts) take down at most one AZ. Two instances in one AZ share that fate and fail together, while instances in two AZs only fail together if both independent sites fail. AWS places AZs up to about 100 km apart to avoid shared fate, but close enough for synchronous replication with single-digit millisecond latency, which is what lets databases keep a synchronous standby in another AZ. The trade-off is that EC2 and EBS are zonal, so AWS does not move them for you: you must deploy and route across AZs yourself, and pay for cross-AZ data transfer and the spare capacity."
+    rubric:
+      - "States that AZs have independent power, networking and connectivity, so a physical failure usually affects only one AZ"
+      - "Explains that instances in one AZ share fate and fail together"
+      - "Mentions the distance trade-off: far enough to avoid shared fate, close enough for synchronous replication with low latency"
+      - "Notes that zonal resources are not moved by AWS, so multi-AZ is the customer's design responsibility"
+    relatedCards: [aws-001-c05, aws-001-c07]

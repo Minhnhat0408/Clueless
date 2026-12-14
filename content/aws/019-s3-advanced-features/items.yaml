@@ -1,0 +1,122 @@
+cards:
+  - id: aws-019-c01
+    kind: qa
+    front: "When S3 receives a request made with a presigned URL, whose permissions does it check, and when?"
+    back: "The **signer's** permissions, evaluated **at the time of use**: if the signer's permission or credentials are revoked, the URL stops working before its expiry."
+  - id: aws-019-c02
+    kind: qa
+    front: "A backend running on EC2 signs an S3 presigned URL with its instance role and sets a 7-day expiry. Why do users report it failing after a few hours?"
+    back: "A URL signed with **temporary credentials** expires when **the role session expires**, regardless of the requested expiry."
+    extra: "For up to 7 days, sign with IAM user long-term credentials (SigV4). Console-generated URLs max out at 12 hours."
+  - id: aws-019-c03
+    kind: cloze
+    front: "An S3 presigned URL generated with the AWS CLI or SDK can be valid for at most {{c1::7 days}}; one generated in the S3 console, at most 12 hours."
+    back: "7 days (604,800 seconds), and only if the signing credentials themselves last that long."
+  - id: aws-019-c04
+    kind: qa
+    front: "You need S3 event notifications delivered to an SQS FIFO queue. What do you configure?"
+    back: "Send the events to **Amazon EventBridge** and route them to the FIFO queue; plain S3 event notifications **don't support FIFO queues** as a destination."
+    extra: "Native destinations: Lambda, SQS (standard), SNS, EventBridge. To give several systems their own copy and their own retries, fan out: S3 event to SNS, subscribed by one SQS queue per consumer."
+  - id: aws-019-c05
+    kind: qa
+    front: "What delivery guarantee do S3 event notifications give, and what does that require of consumers?"
+    back: "**At-least-once** delivery (typically seconds, sometimes a minute or more), so the same event can arrive twice: consumers must be **idempotent**."
+  - id: aws-019-c06
+    kind: qa
+    front: "A Lambda function triggered by S3 ObjectCreated writes its output into the same bucket and prefix. What goes wrong, and how do you fix it?"
+    back: "It **triggers itself recursively** (an execution loop). Write output to a **different bucket**, or scope the trigger to an input prefix the function never writes to."
+  - id: aws-019-c07
+    kind: qa
+    front: "A request arrives through an S3 access point. Which policies must allow it?"
+    back: "**Both** the access point policy **and** the underlying bucket policy."
+    extra: "Recommended: delegate from the bucket policy to access points owned by your account (condition s3:DataAccessPointAccount), then manage permissions in each access point policy."
+  - id: aws-019-c08
+    kind: qa
+    front: "Many teams share one S3 bucket and the bucket policy has become unmanageable; one team must only reach it from its VPC. Which S3 feature fits?"
+    back: "**S3 access points**: one named endpoint per consumer with its own policy and Block Public Access settings, and a **VPC-only** network origin where needed."
+    extra: "Access points support object operations only (not bucket deletion or replication config). Default quota: 10,000 per account per Region, adjustable."
+  - id: aws-019-c09
+    kind: qa
+    front: "Does an S3 Multi-Region Access Point copy data between its buckets?"
+    back: "**No.** It only **routes** requests (over the AWS global network via Global Accelerator) to the nearest active bucket; **Cross-Region Replication** keeps the buckets in sync."
+    extra: "Failover controls shift traffic away from a Region within minutes. Requests are signed with SigV4A."
+  - id: aws-019-c10
+    kind: qa
+    front: "Exam scenario: \"filter rows from a single large CSV object in S3 without downloading all of it\" versus \"run SQL across thousands of objects\". Which service for each?"
+    back: "One object: **S3 Select** (exam answer). Many objects / a data lake: **Amazon Athena**."
+    extra: "As of 2026, S3 Select is closed to new customers; AWS points new workloads to Athena or other query engines."
+  - id: aws-019-c11
+    kind: qa
+    front: "An S3 bucket has static website hosting enabled and an index.html, but visitors get 403 Access Denied at the website endpoint. What is usually missing?"
+    back: "**Public read access**: Block Public Access must be off (bucket **and** account level) **and** a bucket policy must allow `s3:GetObject` to everyone. The website endpoint serves only publicly readable content."
+    extra: "Website endpoints are HTTP only. For HTTPS or a private bucket, put CloudFront in front with origin access control (OAC) and the bucket's REST endpoint as origin; OAC can't use a website endpoint. For a Route 53 alias to the website endpoint, the bucket name must equal the domain."
+  - id: aws-019-c12
+    kind: qa
+    front: "An S3 bucket shares a large dataset with Requester Pays enabled. Can anonymous users download from it, and what must each request include?"
+    back: "**No anonymous access**: every request must be **authenticated**, so S3 knows which account to bill, and must include **`x-amz-request-payer: requester`**. Otherwise S3 returns 403."
+    extra: "The requester pays for requests and data transfer; the owner still pays for storage. If the requester assumed a role, the role's account is charged. Requester Pays buckets don't work through the website endpoint."
+questions:
+  - id: aws-019-q01
+    kind: mcq
+    prompt: "A mobile app must let users upload videos of up to 2 GB to a private S3 bucket. The company does not want to route uploads through its API servers and must not embed AWS credentials in the app. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Give each app user an IAM user and embed its access keys"
+      - "Allow anonymous PutObject on an uploads/ prefix"
+      - "Have the backend return a presigned PutObject URL for each upload"
+      - "Stream uploads through API Gateway and Lambda"
+    answerIndex: 2
+    explanation: "A presigned PUT URL lets the client upload directly to S3 for one key and a limited time, with no AWS credentials on the device. Per-user IAM users means embedding and managing long-term keys, which is insecure and does not scale. Anonymous PutObject opens the bucket to anyone on the internet. API Gateway and Lambda put the API layer back in the data path, and their payload size limits are far below 2 GB."
+    relatedCards: [aws-019-c01, aws-019-c03]
+  - id: aws-019-q02
+    kind: mcq
+    prompt: "When a file lands in an S3 bucket, three independent systems must each process it: a virus scanner, an indexer, and an audit logger. Each should retry independently if it fails. Which design is MOST appropriate?"
+    choices:
+      - "S3 to SNS, fanned out to one SQS queue each"
+      - "S3 event notification to a single SQS queue polled by all three systems"
+      - "Three separate S3 event notifications to the same Lambda function"
+      - "S3 server access logs parsed hourly by each system"
+    answerIndex: 0
+    explanation: "SNS fans one event out to several SQS queues, so each system gets its own copy and its own retries. With one shared queue, each message is consumed by only one system. Notifying the same Lambda function three times couples the three systems in one code path, so a failure in one affects the others. Server access logs are best-effort and delayed by hours, so they're unsuitable as a trigger."
+    relatedCards: [aws-019-c04, aws-019-c05]
+  - id: aws-019-q03
+    kind: mcq
+    prompt: "A company keeps a shared dataset in S3 buckets in us-east-1 and eu-west-1, kept in sync by two-way replication. Applications worldwide need one endpoint that sends each request to the nearest bucket, and operators must be able to shift all traffic away from a Region within minutes during an outage. What should a solutions architect use?"
+    choices:
+      - "Amazon CloudFront with both buckets as an origin group"
+      - "An S3 Multi-Region Access Point with failover controls"
+      - "Route 53 latency-based records pointing at each bucket's endpoint"
+      - "S3 Transfer Acceleration enabled on both buckets"
+    answerIndex: 1
+    explanation: "A Multi-Region Access Point gives one global endpoint, routes each request over the AWS network to the nearest active bucket, and has failover controls that shift traffic within minutes. A CloudFront origin group fails over only for reads (GET, HEAD, OPTIONS), and writes get no nearest-bucket routing. Route 53 latency records can't give one hostname to two differently named buckets, because S3 identifies the bucket from the hostname, and DNS failover is slowed by record caching. Transfer Acceleration speeds up uploads to a single bucket and does no routing or failover."
+    relatedCards: [aws-019-c09]
+  - id: aws-019-q04
+    kind: mcq
+    prompt: "A data lake bucket is shared by 25 analytics teams. Each needs read access to a different prefix, and one ETL team must be restricted to traffic from its VPC. The single bucket policy has become too large to manage safely. Which solution requires the LEAST ongoing effort?"
+    choices:
+      - "Split the data into 25 buckets, each with its own bucket policy"
+      - "Generate presigned URLs for each team's objects every day"
+      - "Use IAM permission boundaries on each team's roles instead"
+      - "Create one S3 access point per team, one VPC-only"
+    answerIndex: 3
+    explanation: "Access points give each team its own endpoint and small policy, and the ETL team's access point can be VPC-only, while the bucket policy just delegates to access points. Splitting into 25 buckets means migrating data and duplicating pipelines. Daily presigned URLs is custom, error-prone automation for internal teams. Permission boundaries limit identities but don't give per-consumer network controls, and they don't shrink the bucket policy problem."
+    relatedCards: [aws-019-c07, aws-019-c08]
+  - id: aws-019-q06
+    kind: mcq
+    prompt: "A single-page app is served from https://www.example.com. Its backend hands out presigned GET URLs for JSON reports in a separate bucket, reports-data. Opening a URL in a browser tab downloads the report, but the app's fetch() call fails, and the browser console says the response was blocked by CORS policy. What should a solutions architect change?"
+    choices:
+      - "Add a CORS rule on reports-data that allows GET from https://www.example.com"
+      - "Add a CORS rule on the bucket hosting the app that allows reports-data as an origin"
+      - "Turn off Block Public Access on reports-data and allow public s3:GetObject"
+      - "Sign the URLs with an IAM user's keys and extend their expiry to 7 days"
+    answerIndex: 0
+    explanation: "The browser blocks JavaScript from reading a response from another origin unless that origin returns CORS headers, so the CORS configuration belongs on the bucket being called, reports-data, allowing the app's origin and method. A rule on the app's own bucket changes nothing, because that bucket isn't answering the cross-origin request. Making reports-data public doesn't add CORS headers, and the URL already works in a tab, so permissions aren't the problem. A different signer or a longer expiry doesn't affect CORS either."
+  - id: aws-019-q05
+    kind: free
+    prompt: "A partner reports that download links your service emails them stop working after a few hours, even though your code sets ExpiresIn to 7 days. Your service runs on ECS with a task role. Explain why this happens and give two ways to fix it, with their trade-offs."
+    modelAnswer: "S3 checks a presigned URL as the signer, at the time of use. A URL signed with temporary credentials, such as an ECS task role's session, expires when that session expires, whatever ExpiresIn says. One fix is to sign with long-term IAM user credentials, which allows up to 7 days, but you then have to store and rotate access keys, a security cost. Another fix is to stop emailing long-lived URLs: email a link to your own endpoint, which authenticates the partner and generates a fresh, short-lived presigned URL on demand. That is more secure, because the URLs are short-lived and revocable, but your service must stay in the path. In every case, revoking the signer's permissions also invalidates outstanding URLs."
+    rubric:
+      - "Explains that a URL signed with role or temporary credentials can't outlive the session, regardless of ExpiresIn"
+      - "Offers signing with IAM user long-term credentials (up to 7 days) and notes the key-management risk"
+      - "Offers generating fresh short-lived URLs on demand (or a similar re-issue design) and its trade-off"
+      - "Notes that permissions are checked at use time, so revoking the signer kills outstanding URLs"
+    relatedCards: [aws-019-c01, aws-019-c02, aws-019-c03]

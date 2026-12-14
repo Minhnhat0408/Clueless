@@ -1,0 +1,86 @@
+cards:
+  - id: aws-003-c01
+    kind: qa
+    front: "In Cantrill's AWS network model, what lives in the 'AWS public zone', and is it the same as the public internet?"
+    back: "Services with **public endpoints** (S3, DynamoDB, SQS, service APIs). It is the **AWS network between the internet and your VPCs**, not the internet itself; access is still controlled by IAM."
+    extra: "This three-zone model (public internet, AWS public, AWS private) is a teaching model, not official AWS terminology."
+  - id: aws-003-c02
+    kind: qa
+    front: "An EC2 instance is in a VPC with no internet gateway, NAT gateway or VPC endpoint. Can it reach S3 in the same Region?"
+    back: "**No.** S3 sits in the AWS public zone and a VPC is **sealed by default**; without a route to an IGW, a NAT path or an endpoint, there is no way out."
+  - id: aws-003-c03
+    kind: qa
+    front: "In a VPC, what makes a subnet 'public'?"
+    back: "Its **route table has a route to an internet gateway** (usually `0.0.0.0/0`). A subnet without that route is private."
+    extra: "An instance in a public subnet still needs a public IPv4 or IPv6 address to talk to the internet."
+  - id: aws-003-c04
+    kind: qa
+    front: "An EC2 instance has a public IPv4 address. Does its operating system see that address on its network interface?"
+    back: "**No.** The OS only sees its **private IP**; the **internet gateway performs one-to-one NAT**, swapping the private address for the public one on the way out and back."
+  - id: aws-003-c05
+    kind: qa
+    front: "Why must a public NAT gateway be placed in a public subnet rather than in the private subnet it serves?"
+    back: "Because the NAT gateway forwards traffic **out through the internet gateway**, so its own subnet needs a **route to the IGW**; private instances then route `0.0.0.0/0` to the NAT gateway."
+  - id: aws-003-c06
+    kind: qa
+    front: "A private subnet only needs to reach S3 and DynamoDB in its own Region. What is the cheapest way?"
+    back: "A **gateway VPC endpoint**: it adds a route to the service's prefix list, needs no IGW or NAT, and has **no additional charge**."
+    extra: "Gateway endpoints exist only for S3 and DynamoDB and only reach the same Region, because prefix lists are Region-specific."
+  - id: aws-003-c07
+    kind: qa
+    front: "An instance with a public IP uploads to S3 in the same Region through the internet gateway. Does the traffic cross the public internet?"
+    back: "**No.** According to AWS, traffic between AWS resources and **public AWS service endpoints stays on the AWS global network**, even when public IPs are used."
+    extra: "Exceptions: traffic to or from the China Regions and the European Sovereign Cloud Region."
+  - id: aws-003-c08
+    kind: cloze
+    front: "Since February 1, 2024, AWS charges {{c1::$0.005}} per hour for every public IPv4 address, in use or idle."
+    back: "**$0.005 per hour** per public IPv4 address, about $3.60 per month. Before 2024 only idle Elastic IPs were charged, so older exam questions treat public IPs as free."
+  - id: aws-003-c09
+    kind: qa
+    front: "A private subnet routes `0.0.0.0/0` to a NAT gateway and also has a gateway endpoint route for S3. Which path does S3 traffic take, and why?"
+    back: "The **gateway endpoint**: route tables choose the **most specific route**, and the S3 prefix list is more specific than `0.0.0.0/0`."
+    extra: "This avoids NAT per-GB processing charges for S3 traffic."
+questions:
+  - id: aws-003-q01
+    kind: mcq
+    prompt: "Application servers in private subnets write several terabytes per month to an S3 bucket in the same Region through a NAT gateway. The finance team flags high NAT gateway data processing charges. Which change is the MOST cost-effective?"
+    choices:
+      - "Move the servers into public subnets and assign them public IPv4 addresses"
+      - "Add a gateway VPC endpoint for S3 to the route tables of the private subnets"
+      - "Create an interface VPC endpoint for S3 in each Availability Zone"
+      - "Replace the NAT gateway with a NAT instance on a large EC2 type"
+    answerIndex: 1
+    explanation: "A **gateway endpoint** for S3 is free and route-table based, so S3 traffic bypasses the NAT gateway entirely. Public subnets expose the servers and add a public IPv4 charge per instance. An interface endpoint works but bills per hour per AZ and per GB. A NAT instance removes the per-GB fee but adds instance cost, a single point of failure and patching work."
+    relatedCards: [aws-003-c06, aws-003-c09]
+  - id: aws-003-q02
+    kind: mcq
+    prompt: "A company launches EC2 instances in a new subnet. The instances will have only private IPv4 addresses. They must download OS updates from the internet, but no connection from the internet may ever be initiated to them. Which configuration meets the requirement?"
+    choices:
+      - "Private subnet routing 0.0.0.0/0 to a NAT gateway that sits in a public subnet"
+      - "Subnet routing 0.0.0.0/0 straight to the internet gateway, with no NAT"
+      - "Private subnet routing 0.0.0.0/0 to a NAT gateway in the same private subnet"
+      - "Private subnet with a gateway VPC endpoint for the update repository"
+    answerIndex: 0
+    explanation: "A **NAT gateway in a public subnet** gives private-only instances outbound access, and because they have no public IPs, nothing on the internet can initiate a connection to them. Routing straight to the internet gateway fails: the IGW only translates addresses for instances that have a public IP, so packets from a private-only address get no reply. A NAT gateway in the private subnet has no route to the IGW, so traffic goes nowhere. Gateway endpoints exist only for S3 and DynamoDB, not for arbitrary update repositories."
+    relatedCards: [aws-003-c05, aws-003-c03, aws-003-c04]
+  - id: aws-003-q03
+    kind: mcq
+    prompt: "A web server runs in a subnet whose route table sends 0.0.0.0/0 to the VPC's internet gateway. Its security group allows inbound HTTPS from anywhere, but users on the internet cannot reach it. The instance has only a private IPv4 address. Which solution makes the server reachable with the LEAST change?"
+    choices:
+      - "Associate an Elastic IP address with the instance"
+      - "Add a NAT gateway and route inbound traffic through it"
+      - "Attach a second internet gateway to the VPC"
+      - "Create an interface VPC endpoint for the instance"
+    answerIndex: 0
+    explanation: "The internet gateway performs **one-to-one NAT** between a private IP and a **public IP**; without a public IPv4 address there is nothing for internet traffic to target, so an **Elastic IP** (or a public IP) fixes it. A NAT gateway only allows connections initiated from inside the VPC, never inbound. A VPC can have only one internet gateway attached, and the existing one is not the problem. An interface endpoint gives private access to AWS services and does not expose an instance to the internet."
+    relatedCards: [aws-003-c04, aws-003-c03]
+  - id: aws-003-q04
+    kind: free
+    prompt: "Using the public internet / AWS public zone / AWS private zone model, explain why an instance in a private subnet cannot reach S3 by default, and compare two ways of fixing it."
+    modelAnswer: "S3 lives in the AWS public zone, while a VPC is an isolated private network with no route out by default, so a private instance has no path to S3's public endpoint. One fix is a NAT gateway in a public subnet: private instances route 0.0.0.0/0 to it, it translates their addresses and sends the traffic out through the internet gateway to S3's public endpoint, but you pay per hour and per GB processed. The other fix is a gateway VPC endpoint: it adds a route for the S3 prefix list straight to the endpoint, so traffic never needs the IGW or NAT, and it costs nothing extra, but it only works for S3 and DynamoDB in the same Region. For S3-heavy workloads the gateway endpoint is usually the better choice, and NAT remains for general internet access."
+    rubric:
+      - "States that S3 is in the AWS public zone and the VPC is isolated by default with no route to it"
+      - "Explains the NAT gateway path: route to NAT, NAT in a public subnet, out via the IGW"
+      - "Explains the gateway endpoint: prefix-list route, no IGW or NAT, free"
+      - "Names a trade-off: NAT per-GB cost versus the endpoint's S3/DynamoDB-only, same-Region scope"
+    relatedCards: [aws-003-c02, aws-003-c05, aws-003-c06]

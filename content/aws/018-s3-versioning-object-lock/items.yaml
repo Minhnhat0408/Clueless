@@ -1,0 +1,106 @@
+cards:
+  - id: aws-018-c01
+    kind: qa
+    front: "In a versioning-enabled S3 bucket, what does a DELETE request without a version ID actually do?"
+    back: "It deletes nothing: S3 adds a **delete marker** as the new current version, so a plain GET returns 404 while every earlier version is still stored (and billed)."
+    extra: "To undelete, permanently delete the delete marker; the version beneath becomes current again."
+  - id: aws-018-c02
+    kind: qa
+    front: "Can you return an S3 bucket to the unversioned state after enabling versioning?"
+    back: "**No.** Once enabled, versioning can only be **suspended**, and suspending keeps every existing version."
+    extra: "While suspended, new writes get version ID null and overwrite any existing null version."
+  - id: aws-018-c03
+    kind: qa
+    front: "Why can enabling S3 versioning make a bucket's storage bill grow far beyond the size of the current data?"
+    back: "Every overwrite keeps the old version as a **full copy (not a diff)**, billed at normal rates, until a **lifecycle noncurrent-version rule** transitions or expires it."
+    extra: "If the bucket already had an Expiration rule before versioning, that rule now only adds delete markers: add NoncurrentVersionExpiration to actually free space."
+  - id: aws-018-c04
+    kind: qa
+    front: "Which two S3 operations does MFA Delete protect?"
+    back: "**Permanently deleting an object version** and **changing the bucket's versioning state**."
+    extra: "A simple DELETE (which only adds a delete marker) does not need MFA."
+  - id: aws-018-c05
+    kind: qa
+    front: "An admin IAM user tries to enable S3 MFA Delete in the console. Why does it fail?"
+    back: "Only the **bucket owner's root user** can enable MFA Delete, and only via the **CLI or API**, never the console."
+    extra: "MFA Delete also can't be used together with a lifecycle configuration."
+  - id: aws-018-c06
+    kind: qa
+    front: "In S3 Object Lock, who can delete a version locked in Compliance mode before its retain-until date?"
+    back: "**Nobody, not even the root user.** The retention can't be shortened or its mode changed; the only escape is deleting the AWS account."
+    extra: "Retention can always be extended."
+  - id: aws-018-c07
+    kind: qa
+    front: "In S3 Object Lock Governance mode, what does a user need to delete a locked version early?"
+    back: "The **`s3:BypassGovernanceRetention`** permission **and** the request header `x-amz-bypass-governance-retention:true`."
+    extra: "The S3 console sends that header by default, so a user holding the permission can delete via a normal console click. A legal hold still blocks the delete even with bypass."
+  - id: aws-018-c08
+    kind: qa
+    front: "When would you use an S3 Object Lock legal hold instead of a retention period?"
+    back: "When the object must stay immutable for an **unknown duration** (litigation, an audit): a legal hold has **no expiry** and stays until someone with `s3:PutObjectLegalHold` removes it."
+    extra: "Legal hold and retention are independent: with both, the version stays locked until the retention expires AND the hold is removed."
+  - id: aws-018-c09
+    kind: qa
+    front: "An object version in S3 is under Object Lock retention. Does a simple DELETE (no version ID) on that key succeed?"
+    back: "**Yes, 200 OK**: S3 adds a delete marker on top. The **locked version is untouched** and still protected; only a version-ID delete is refused (403)."
+    extra: "Delete markers are not WORM-protected. A new PUT to the key also succeeds and creates a new version."
+  - id: aws-018-c10
+    kind: qa
+    front: "As of 2026, can S3 Object Lock be enabled on an existing bucket, and can it be turned off later?"
+    back: "It **can be enabled on an existing bucket** (console, CLI, API), but once enabled it can **never be disabled**, and versioning on that bucket can never be suspended."
+    extra: "Exam-era material says Object Lock could only be enabled at bucket creation (or via AWS Support)."
+questions:
+  - id: aws-018-q01
+    kind: mcq
+    prompt: "A broker-dealer must store trade records so that no one, including administrators and the root user, can delete or alter them for 6 years, to satisfy SEC 17a-4. Which solution meets this requirement?"
+    choices:
+      - "S3 Versioning with MFA Delete enabled by the root user"
+      - "S3 Object Lock in Governance mode with a 6-year retention"
+      - "A bucket policy that denies s3:DeleteObject to all principals"
+      - "S3 Object Lock in Compliance mode with a 6-year retention"
+    answerIndex: 3
+    explanation: "Compliance mode prevents every principal, including root, from deleting the version or shortening its retention, and Object Lock is assessed for SEC 17a-4. MFA Delete only adds a second factor; the root user can still permanently delete versions. Governance mode lets anyone with s3:BypassGovernanceRetention delete early. A bucket policy can be edited by an administrator and doesn't stop lifecycle deletions."
+    relatedCards: [aws-018-c06, aws-018-c07]
+  - id: aws-018-q02
+    kind: mcq
+    prompt: "A company enabled versioning on a heavily updated bucket two years ago. Storage costs have grown to many times the size of the current objects. The company must keep the ability to recover recent overwrites. What is the MOST cost-effective fix?"
+    choices:
+      - "Add a lifecycle rule that expires noncurrent versions after 30 days"
+      - "Suspend versioning on the bucket so that S3 removes the noncurrent versions"
+      - "Disable versioning and re-enable it to reset the version history"
+      - "Enable S3 Intelligent-Tiering on the bucket"
+    answerIndex: 0
+    explanation: "A NoncurrentVersionExpiration rule permanently deletes old versions after a window, keeping recent recovery points while capping growth. Suspending keeps every existing version, so nothing is freed. Versioning can't be disabled once enabled. Intelligent-Tiering lowers the per-GB price but still stores every version forever."
+    relatedCards: [aws-018-c02, aws-018-c03]
+  - id: aws-018-q03
+    kind: mcq
+    prompt: "A legal team is notified of litigation and must ensure a set of S3 objects cannot be deleted until the case ends. Nobody knows how long the case will last. Which approach is MOST appropriate?"
+    choices:
+      - "Apply Compliance-mode retention with a 10-year retain-until date"
+      - "Place an Object Lock legal hold on the object versions"
+      - "Enable MFA Delete on the bucket"
+      - "Apply Governance-mode retention for 1 year and extend it as needed"
+    answerIndex: 1
+    explanation: "A legal hold blocks deletion and overwrite with no expiry date, and can be removed when the case ends. A 10-year Compliance retention guesses the duration and can't be shortened if the case ends early. MFA Delete still lets the root user permanently delete versions. One-year Governance retention needs someone to keep extending it before it lapses, and users with s3:BypassGovernanceRetention can still delete the objects."
+    relatedCards: [aws-018-c08]
+  - id: aws-018-q04
+    kind: mcq
+    prompt: "A bucket has versioning and Object Lock in Governance mode. A developer with s3:DeleteObject but without s3:BypassGovernanceRetention runs a DELETE without a version ID on a locked object. What is the result?"
+    choices:
+      - "The request fails with 403 Access Denied because the object version is locked"
+      - "The locked version is deleted because Governance mode allows it"
+      - "S3 returns 200 OK and adds a delete marker, while the locked version remains"
+      - "The request fails until the developer supplies an MFA code"
+    answerIndex: 2
+    explanation: "Object Lock protects specific versions, not the key: a simple DELETE succeeds by adding a delete marker, and the locked version stays intact. A 403 is returned only for a delete that specifies the locked version ID. Deleting the locked version in Governance mode needs the bypass permission and header. MFA codes belong to MFA Delete, which isn't configured here."
+    relatedCards: [aws-018-c09, aws-018-c01]
+  - id: aws-018-q05
+    kind: free
+    prompt: "A startup wants to protect its S3 backups from ransomware: an attacker with stolen admin credentials should not be able to destroy them. A teammate suggests \"just enable versioning and MFA Delete\". Explain why that is not enough and what design you would recommend."
+    modelAnswer: "Versioning only protects against overwrites and simple deletes: an attacker with admin rights can still issue version-ID deletes, or add lifecycle rules that expire everything. MFA Delete helps only for two operations and only if the attacker lacks the root MFA device; it is root-only, CLI-only and blocks the use of lifecycle rules, so it is a weak control. The robust design is S3 Object Lock in Compliance mode with a retention period covering the backup window, so no principal, including root, can delete or shorten the lock. Add replication to a bucket in a separate account (also with Object Lock) so a compromise of one account does not reach the copy. Governance mode would not suffice, because a stolen admin role may hold the bypass permission."
+    rubric:
+      - "Explains that versioning alone can be defeated by version-ID deletes (or lifecycle expiration) by an admin"
+      - "Identifies MFA Delete's limits (two operations only, root-only, incompatible with lifecycle)"
+      - "Recommends Object Lock in Compliance mode, noting even root cannot delete or shorten it (and why Governance is weaker)"
+      - "Recommends an isolated copy, e.g. replication to a bucket in another account"
+    relatedCards: [aws-018-c04, aws-018-c06, aws-018-c07]

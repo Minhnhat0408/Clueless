@@ -1,0 +1,94 @@
+cards:
+  - id: aws-004-c01
+    kind: qa
+    front: "In AWS IAM, a new IAM user is created with no policies attached. What can it do?"
+    back: "**Nothing.** IAM is **deny by default** (implicit deny): every action must be explicitly allowed by some policy."
+    extra: "Not read-only, not 'its own resources'. Even `s3:ListAllMyBuckets` returns AccessDenied."
+  - id: aws-004-c02
+    kind: qa
+    front: "Why is an IAM role safer than an IAM user's access key for an application running on EC2?"
+    back: "A role has **no long-term credentials**: STS issues **temporary credentials** that expire and are refreshed automatically, so no secret is stored on the instance and nothing needs manual rotation."
+    extra: "On EC2 the role is attached through an instance profile and the SDK reads the credentials from instance metadata."
+  - id: aws-004-c03
+    kind: qa
+    front: "In IAM, why can't you name an IAM group in the `Principal` element of a resource-based policy?"
+    back: "A group is **not a principal**: groups relate to **permissions, not authentication**, and principals are authenticated entities (users, role sessions, services)."
+    extra: "For the same reason nobody can log in as a group. Name the users or a role instead."
+  - id: aws-004-c04
+    kind: qa
+    front: "Can an IAM group contain another IAM group?"
+    back: "**No.** IAM groups **cannot be nested**; a group contains only users."
+    extra: "There is also no default 'all users' group. You must create one and add each user."
+  - id: aws-004-c05
+    kind: qa
+    front: "You create an IAM role while the console shows eu-west-1. Can an EC2 instance in ap-southeast-1, in the same account, use that role?"
+    back: "**Yes.** IAM is a **global service**: users, groups, roles and policies are not tied to a Region, so there is no Region choice when you create them."
+    extra: "Its control plane is hosted in us-east-1, while authentication works in every Region."
+  - id: aws-004-c06
+    kind: cloze
+    front: "An IAM user can have at most {{c1::two}} access keys, which lets you rotate a key without downtime."
+    back: "**Two.** Create the second key, deploy it everywhere, confirm the old key is no longer used, then deactivate and delete the old one."
+    extra: "This is a fixed quota. Better still, replace access keys with roles wherever possible."
+  - id: aws-004-c07
+    kind: qa
+    front: "In a standalone AWS account, an S3 bucket policy accidentally denies every principal, including all administrators. Which identity can still delete that bucket policy?"
+    back: "The **root user**. Removing a bucket policy that denies all principals is one of the **tasks that require root user credentials**."
+    extra: "Other root-only tasks include closing a standalone account and restoring IAM permissions when the only admin locked themselves out. With centralized root access in Organizations, the management account can do this for member accounts."
+  - id: aws-004-c08
+    kind: cloze
+    front: "IAM quota: an AWS account can have at most {{c1::5,000}} IAM users, and this quota is not adjustable."
+    back: "**5,000** users per account, not adjustable. That is why IAM users are never the answer for an application's end users (use Cognito or federation)."
+    extra: "Related fixed quotas: 10 groups per user, 8 MFA devices per user. Groups per account: 300, adjustable to 500."
+  - id: aws-004-c09
+    kind: qa
+    front: "Can you attach an IAM policy or a permissions boundary to the AWS account root user?"
+    back: "**No.** Identity-based policies and permissions boundaries **cannot be attached to the root user**, so you protect it instead: **MFA, no root access keys**, and use it only for root-only tasks."
+    extra: "In a member account of AWS Organizations, an SCP can limit root; that is covered in the Organizations topic."
+  - id: aws-004-c10
+    kind: qa
+    front: "When does AWS still recommend creating an IAM user for a human, given IAM Identity Center exists?"
+    back: "Only for narrow cases such as **emergency break-glass access** or tools that **cannot use roles or federation**; humans should normally get **temporary credentials via federation** (IAM Identity Center)."
+questions:
+  - id: aws-004-q01
+    kind: mcq
+    prompt: "A company runs a Python application on a fleet of EC2 instances that must write objects to an S3 bucket. A security review found an IAM user's access key in the application's config file. Which solution is the MOST secure with the LEAST operational overhead?"
+    choices:
+      - "Store the access key in AWS Secrets Manager and rotate it every 30 days with a Lambda function"
+      - "Attach an IAM role with S3 write access to the instances via an instance profile"
+      - "Create an IAM group with S3 write permissions and add the EC2 instances to the group"
+      - "Pass the access key as user data at launch and delete it from disk after boot"
+    answerIndex: 1
+    explanation: "An **instance profile role** gives the SDK temporary STS credentials that rotate automatically, with nothing secret stored. Secrets Manager rotation still relies on a long-term key and adds a rotation function to run. EC2 instances cannot be members of an IAM group: groups contain only IAM users. User data is readable from instance metadata and the key is still long-term, so this is no improvement."
+    relatedCards: [aws-004-c02, aws-004-c04]
+  - id: aws-004-q02
+    kind: mcq
+    prompt: "A team lead wants every member of the Contractors IAM group to also get the permissions of the Developers group, without editing each user. Contractors change weekly. Which solution meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Add the Contractors group as a member of the Developers group"
+      - "Add each contractor user to both the Contractors and Developers groups"
+      - "Name the Contractors group as the Principal in a resource policy on each resource"
+      - "Attach the Developers policies to the Contractors group as well"
+    answerIndex: 3
+    explanation: "Attaching the same managed policies to the Contractors group gives every current and future contractor those permissions with one change. Groups cannot be nested, so adding a group to a group is impossible. Adding each user to both groups works but means editing every user each week, which the requirement rules out. A group is not a principal and cannot appear in a `Principal` element."
+    relatedCards: [aws-004-c03, aws-004-c04]
+  - id: aws-004-q03
+    kind: mcq
+    prompt: "A small company runs everything in one standalone AWS account that is not part of AWS Organizations. Its only IAM administrator accidentally detached AdministratorAccess from their own user, and no other IAM identity can edit IAM. Which action restores access with the LEAST effort?"
+    choices:
+      - "Sign in as the root user and reattach the policy to the administrator's IAM user"
+      - "Have the management account assume OrganizationAccountAccessRole in the account"
+      - "Use the IAM policy simulator to re-grant the missing IAM permissions"
+      - "Open an AWS Support case asking AWS to reattach the IAM policy"
+    answerIndex: 0
+    explanation: "**Restoring IAM user permissions** when the only administrator has locked themselves out is a documented **root user task**, so signing in as root fixes it in minutes. OrganizationAccountAccessRole trusts an organization's management account (and is created automatically only in accounts created through AWS Organizations); a standalone account has no management account. The policy simulator only tests how policies would evaluate; it never changes them. A support case is slow and unnecessary when the account owner can use the root user."
+    relatedCards: [aws-004-c09, aws-004-c07]
+  - id: aws-004-q04
+    kind: free
+    prompt: "A colleague says: 'Roles and users are the same thing, roles are just users for machines.' Explain what is mechanically different about how a role gets and uses credentials, and why that difference matters for security."
+    modelAnswer: "A user owns long-term credentials (a password and up to two access keys) that never expire until someone deletes them. A role owns no credentials at all; a principal allowed by the role's trust policy calls STS AssumeRole and receives temporary credentials (access key, secret and session token) that expire, by default after 1 hour and at most 12 hours. While the session is active the caller acts only with the role's permissions, not its own. Because the credentials expire and are refreshed automatically, a leaked copy is useful only briefly and nothing secret has to be stored on disk or rotated by hand. Access is revoked by changing one role rather than finding every copy of a key."
+    rubric:
+      - "States that users have long-term credentials that do not expire, while roles have none of their own"
+      - "Explains that a role is assumed via STS, which returns temporary credentials including a session token, gated by the trust policy"
+      - "Explains the security benefit: expiry limits a leak's blast radius and removes manual rotation and stored secrets"
+      - "Mentions that the session acts with the role's permissions only, replacing the caller's own"
+    relatedCards: [aws-004-c02, aws-004-c06]

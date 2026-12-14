@@ -1,0 +1,88 @@
+cards:
+  - id: aws-007-c01
+    kind: qa
+    front: "AWS splits federation by who the identity belongs to. Which service fits employees across many accounts, and which fits the customers of your mobile app?"
+    back: "Employees → **IAM Identity Center**. App customers → **Amazon Cognito**. Workloads (CI, servers) → **IAM roles** via OIDC/SAML providers or Roles Anywhere."
+  - id: aws-007-c02
+    kind: qa
+    front: "In IAM Identity Center, what actually happens in an AWS account when you assign a permission set to a group for that account?"
+    back: "Identity Center **creates an IAM role** in that account with the permission set's policies, and keeps it updated whenever the permission set changes."
+    extra: "Users pick that role from the AWS access portal and get short-term credentials."
+  - id: aws-007-c03
+    kind: cloze
+    front: "In SAML 2.0 federation with IAM, the client exchanges the IdP's signed assertion for temporary credentials by calling the STS API {{c1::`AssumeRoleWithSAML`}}."
+    back: "**AssumeRoleWithSAML**, passing the assertion, the IAM SAML provider ARN and the role ARN. OIDC uses `AssumeRoleWithWebIdentity` instead."
+  - id: aws-007-c04
+    kind: qa
+    front: "How can a GitHub Actions workflow deploy to AWS without any AWS access key stored in GitHub?"
+    back: "Register GitHub's **OIDC provider** in IAM and create a role whose trust policy checks the token's `sub` (repo/branch) claim. The workflow calls **`AssumeRoleWithWebIdentity`** with its GitHub-issued JWT."
+  - id: aws-007-c05
+    kind: qa
+    front: "On-premises servers (no IdP, not on AWS) need temporary AWS credentials without IAM users. Which AWS feature provides them?"
+    back: "**IAM Roles Anywhere**: servers authenticate with an **X.509 certificate** from a CA you registered as a trust anchor."
+  - id: aws-007-c06
+    kind: qa
+    front: "An exam question says 'AWS Single Sign-On'. What is it today?"
+    back: "The same product as **IAM Identity Center**. AWS SSO was renamed on 26 July 2022."
+  - id: aws-007-c07
+    kind: qa
+    front: "Why does IAM Identity Center's multi-account access depend on AWS Organizations?"
+    back: "Only an **organization instance**, enabled in the Organizations management account, can assign permission sets across accounts. An account instance is bound to one account."
+    extra: "Account instances exist only for isolated deployments of select AWS managed applications."
+  - id: aws-007-c08
+    kind: cloze
+    front: "IAM Identity Center supports {{c1::one}} identity source per organization: its own directory, Active Directory, or an external SAML IdP."
+    back: "**One.** Users and groups from an external IdP can be synced automatically with **SCIM**."
+  - id: aws-007-c09
+    kind: cloze
+    front: "In IAM Identity Center, a permission set's session duration in an AWS account defaults to 1 hour and can be set up to {{c1::12 hours}}."
+    back: "**12 hours.** The separate AWS access portal session defaults to 8 hours."
+  - id: aws-007-c10
+    kind: qa
+    front: "When should you use a SAML or OIDC identity provider directly in IAM instead of IAM Identity Center?"
+    back: "For a **single standalone account**, short-term small-scale human access, or **machine federation** such as CI pipelines. AWS recommends Identity Center for the workforce across multiple accounts."
+
+questions:
+  - id: aws-007-q01
+    kind: mcq
+    prompt: "A company uses AWS Organizations with 40 accounts. Its 1,500 employees are managed in Microsoft Entra ID. The security team wants employees to sign in once with their existing credentials and reach only the accounts their team owns. User onboarding and offboarding must not require changes in AWS. Which solution meets these requirements with the LEAST operational overhead?"
+    choices:
+      - "Create IAM users in each account and sync their passwords from Entra ID with a scheduled Lambda script"
+      - "IAM Identity Center with Entra ID as identity source, SCIM, and per-team permission sets"
+      - "Create an Amazon Cognito user pool federated with Entra ID and grant AWS access through an identity pool"
+      - "Configure a SAML identity provider and roles in each of the 40 accounts manually"
+    answerIndex: 1
+    explanation: "Identity Center centralises workforce access across the organization. SCIM keeps users and groups in sync with Entra ID, and permission sets become roles in each assigned account automatically. Syncing IAM user passwords creates 1,500 long-term identities per account and a fragile script. Cognito is meant for application end users, not workforce access to AWS accounts and the console. Per-account SAML providers work but must be built and maintained 40 times, which is far more overhead."
+    relatedCards: [aws-007-c01, aws-007-c02, aws-007-c08]
+  - id: aws-007-q02
+    kind: mcq
+    prompt: "A team runs GitHub Actions to deploy CloudFormation stacks. Today an IAM user's access key is stored as a GitHub secret. The security team wants no long-lived AWS credentials outside AWS. Which change should the team make?"
+    choices:
+      - "Move the access key into AWS Secrets Manager and fetch it at the start of each workflow run"
+      - "Rotate the IAM user's access key every 30 days using AWS Config remediation"
+      - "Use IAM Roles Anywhere with a certificate stored in the GitHub repository"
+      - "Register GitHub as an IAM OIDC provider and assume a role with the workflow token"
+    answerIndex: 3
+    explanation: "OIDC federation lets the workflow exchange a short-lived GitHub-issued token for role credentials through AssumeRoleWithWebIdentity, so no AWS secret exists outside AWS. Fetching from Secrets Manager still needs credentials to call Secrets Manager, and the IAM user key still exists. Rotating a key shortens its life but keeps a long-term credential. Roles Anywhere targets servers with X.509 certificates from your CA. Storing a private key in the repository just swaps one long-lived secret for another."
+    relatedCards: [aws-007-c04, aws-007-c05]
+  - id: aws-007-q03
+    kind: mcq
+    prompt: "A startup is building a mobile app expected to reach two million users. Users sign up with email or sign in with Google, and the app uploads photos directly to S3 under each user's own prefix. Which solution should the architect choose?"
+    choices:
+      - "IAM Identity Center with Google configured as its external identity provider for all users"
+      - "One IAM user per app user, created by a Lambda function at sign-up and tagged by user ID"
+      - "A Cognito user pool for sign-in plus an identity pool for scoped AWS credentials"
+      - "A SAML identity provider in IAM, with one role per app user"
+    answerIndex: 2
+    explanation: "Cognito is AWS's directory for application end users. The user pool handles sign-up and social login, and the identity pool exchanges the login for temporary, scoped AWS credentials. Identity Center is for the workforce reaching AWS accounts and apps, not millions of customers. IAM users and per-user roles hit IAM quotas and create unmanageable long-term identities. A SAML provider with a role per user has the same quota and management problems, and Google sign-in for consumers is OIDC, not enterprise SAML."
+    relatedCards: [aws-007-c01]
+  - id: aws-007-q04
+    kind: free
+    prompt: "Explain step by step how an employee who signs in to the corporate IdP ends up making AWS API calls in a member account through IAM Identity Center. Say where IAM roles appear and why no IAM user is needed."
+    modelAnswer: "The employee authenticates to the identity source that Identity Center trusts, for example Okta over SAML. AWS never handles the corporate password. Identity Center knows the user's group memberships, often synced by SCIM, and the assignments of group × account × permission set. For each assignment, Identity Center has already created an IAM role in the target account that matches the permission set. When the user picks an account and role in the AWS access portal, Identity Center has STS issue short-term credentials for that role, valid for the permission set's session duration (1 hour by default, up to 12). Because the user's identity lives in the IdP and every session is a temporary role session, no IAM user or long-term key exists, and disabling the user in the IdP cuts off access."
+    rubric:
+      - "Authentication happens at the IdP or identity source, not with an IAM password"
+      - "Permission sets are provisioned as IAM roles in each assigned account"
+      - "The user receives temporary STS credentials for that role (short-term, session duration)"
+      - "Explains why no IAM user is needed: identity lives in the IdP, so offboarding there removes access"
+    relatedCards: [aws-007-c02, aws-007-c07, aws-007-c09]

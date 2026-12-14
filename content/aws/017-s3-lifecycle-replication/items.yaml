@@ -1,0 +1,103 @@
+cards:
+  - id: aws-017-c01
+    kind: qa
+    front: "A bucket policy explicitly denies all actions to all principals. Does an S3 lifecycle expiration rule on that bucket still delete objects?"
+    back: "**Yes.** A bucket policy cannot prevent lifecycle transitions or expirations; only **Object Lock** (retention or legal hold) stops lifecycle from deleting a locked version."
+  - id: aws-017-c02
+    kind: qa
+    front: "In S3 lifecycle, can a rule move an object from Glacier Flexible Retrieval back to Standard-IA?"
+    back: "**No.** Transitions only flow downhill (the **waterfall**); Flexible Retrieval can only go to Deep Archive, and Deep Archive is terminal."
+    extra: "To go uphill: restore the object, then CopyObject it over itself with the hotter storage class."
+  - id: aws-017-c03
+    kind: qa
+    front: "Why does S3 reject a single lifecycle rule that transitions objects to Glacier Instant Retrieval at day 4 and to Deep Archive at day 20?"
+    back: "Glacier IR has a **90-day minimum storage duration**, and one rule cannot violate it: the Deep Archive step must be at **day 94 or later**."
+    extra: "Two separate rules can do it, but you then pay the early-transition (minimum duration) charge."
+  - id: aws-017-c04
+    kind: qa
+    front: "As of 2026, what does S3 lifecycle do by default with objects smaller than 128 KB in a transition rule, and why?"
+    back: "It **does not transition them to any storage class**, because the per-object transition request fee can outweigh the storage saving."
+    extra: "Changed September 2024; before, sub-128 KB objects could still go to Glacier Flexible Retrieval or Deep Archive. Override with an ObjectSizeGreaterThan/LessThan filter or the x-amz-transition-default-minimum-object-size header."
+  - id: aws-017-c05
+    kind: qa
+    front: "You enabled S3 Cross-Region Replication on a bucket that already holds millions of objects. How do you get the existing objects into the destination?"
+    back: "Run an **S3 Batch Replication** job; live replication only copies objects written **after** the rule exists."
+    extra: "Batch Replication also retries failed replications, re-replicates to a new destination, and replicates replicas onward (A→B→C)."
+  - id: aws-017-c06
+    kind: qa
+    front: "What must be true of both buckets before S3 replication (CRR or SRR) can be configured?"
+    back: "**Versioning must be enabled on both the source and the destination bucket.**"
+    extra: "Also needed: an IAM role S3 assumes; for cross-account, a destination bucket policy allowing that role; for SSE-KMS, a key in the destination Region (or a multi-Region key); Object Lock on the destination if the source has it."
+  - id: aws-017-c07
+    kind: qa
+    front: "With a current (filter-based) S3 replication rule, someone issues DELETE without a version ID on a source object. What happens in the destination?"
+    back: "Nothing by default: the source gets a **delete marker that is not replicated**, so the object stays visible in the destination unless **delete marker replication** is enabled."
+    extra: "Delete marker replication can't be used on tag-based rules. Older V1 rules (no Filter element) replicate user-created delete markers."
+  - id: aws-017-c08
+    kind: qa
+    front: "Why does S3 replication never replicate a DELETE that specifies a version ID?"
+    back: "By design, to **protect replicas from malicious or mistaken permanent deletion** in the source bucket."
+  - id: aws-017-c09
+    kind: cloze
+    front: "S3 Replication Time Control is designed to replicate 99.99% of new objects within {{c1::15 minutes}}, backed by an SLA."
+    back: "15 minutes. RTC also enables replication metrics and events for objects that miss the threshold."
+    extra: "The SLA commitment itself is 99.9% per Region pair per month, and it does not apply while replication exceeds the default 1 Gbps quota."
+  - id: aws-017-c10
+    kind: qa
+    front: "A lifecycle rule on an S3 replication source bucket expires objects after 90 days. Are the destination's copies expired too?"
+    back: "**No.** Actions performed by lifecycle are not replicated; apply the **same lifecycle configuration on the destination** if you want parity."
+questions:
+  - id: aws-017-q01
+    kind: mcq
+    prompt: "A company stores logs in many S3 buckets across 30 AWS accounts, all in us-east-1. The security team wants every new log object copied automatically into one central bucket in a security account in the same Region. Which solution requires the LEAST operational overhead?"
+    choices:
+      - "S3 Same-Region Replication from each bucket to the central bucket"
+      - "A scheduled Lambda function in each account that copies new objects"
+      - "S3 Cross-Region Replication to a central bucket in us-west-2"
+      - "A nightly S3 Batch Operations copy job in each account"
+    answerIndex: 0
+    explanation: "SRR is built for aggregating logs from many buckets and accounts into one bucket in the same Region, and it copies each new object automatically and asynchronously. Scheduled Lambda functions are custom code you must build and operate. CRR would move data to another Region, which nobody asked for, and adds inter-Region transfer cost. Nightly Batch Operations copies are delayed and need scheduling and manifests."
+    relatedCards: [aws-017-c06]
+  - id: aws-017-q02
+    kind: mcq
+    prompt: "A company enabled Cross-Region Replication on a bucket with 8 TB of historical data. New uploads appear in the destination, but none of the historical objects do. What should a solutions architect do to replicate them?"
+    choices:
+      - "Enable S3 Replication Time Control on the rule"
+      - "Run an S3 Batch Replication job on the bucket"
+      - "Enable versioning on the destination bucket"
+      - "Add delete marker replication to the rule"
+    answerIndex: 1
+    explanation: "Live replication only copies objects written after the rule was added; existing objects need S3 Batch Replication. RTC speeds up and monitors live replication but is not retroactive. Versioning must already be on in both buckets, or no new uploads would replicate at all. Delete marker replication only affects deletes."
+    relatedCards: [aws-017-c05]
+  - id: aws-017-q03
+    kind: mcq
+    prompt: "A compliance rule requires that objects written to a primary bucket in eu-west-1 exist in a secondary Region within a guaranteed time window, and that the team is alerted when an object misses it. Which configuration meets these requirements?"
+    choices:
+      - "Cross-Region Replication with S3 Replication Time Control enabled"
+      - "Default Cross-Region Replication plus a CloudWatch dashboard"
+      - "A lifecycle rule that copies objects to the other Region"
+      - "Same-Region Replication behind a Multi-Region Access Point"
+    answerIndex: 0
+    explanation: "RTC adds an SLA-backed 15-minute replication target plus replication metrics and events for objects that miss the threshold. Default CRR is asynchronous with no time guarantee, so a dashboard only watches lag it cannot bound. Lifecycle rules transition storage classes or expire objects; they never copy to another Region. SRR stays in the same Region, and a Multi-Region Access Point routes requests, it does not replicate."
+    relatedCards: [aws-017-c09]
+  - id: aws-017-q04
+    kind: mcq
+    prompt: "A lifecycle rule moves objects in a bucket to S3 Glacier Flexible Retrieval after 60 days. Months later, an analytics team needs some of those objects to be readable in milliseconds permanently. What must the team do?"
+    choices:
+      - "Add a lifecycle rule that transitions the objects to S3 Standard"
+      - "Change the storage class of the objects in the S3 console"
+      - "Restore the objects, then copy them over themselves as S3 Standard"
+      - "Enable S3 Intelligent-Tiering, which promotes archived objects automatically"
+    answerIndex: 2
+    explanation: "Lifecycle transitions only go downhill, so moving out of Flexible Retrieval requires a restore followed by a CopyObject with the new storage class (done via CLI, SDK or API). A lifecycle rule back to Standard is not a supported transition. The console cannot copy restored archived objects to a new class. Intelligent-Tiering only moves objects that are already in the Intelligent-Tiering class."
+    relatedCards: [aws-017-c02]
+  - id: aws-017-q05
+    kind: free
+    prompt: "A team configures Cross-Region Replication from bucket A to bucket B as a disaster-recovery copy. An engineer worries: \"If an attacker deletes everything in A, B gets wiped too.\" Explain what actually happens for the different kinds of deletes, and what else replication does not copy that the team should know about."
+    modelAnswer: "A DELETE without a version ID only adds a delete marker in A; with current filter-based rules that marker is not replicated unless delete marker replication is enabled, so the object stays visible in B. A DELETE that specifies a version ID permanently removes that version in A, but S3 never replicates version-specific deletes, precisely to protect replicas from malicious deletion. So B keeps the data either way. However, replication is not a full mirror: objects that existed before the rule need Batch Replication, lifecycle actions on A are not applied to B, replicas are not chained onward to a third bucket, and archived Glacier Flexible or Deep Archive objects are not replicated. For stronger protection the team can add Object Lock on B."
+    rubric:
+      - "Explains that a simple DELETE creates a delete marker that is not replicated by default (unless delete marker replication is on)"
+      - "Explains that a version-ID DELETE is never replicated, to protect against malicious deletion"
+      - "Names at least two things replication does not copy (pre-existing objects, lifecycle actions, replicas of replicas, archived Glacier objects)"
+      - "Mentions Batch Replication for existing objects or Object Lock for stronger protection of the replica"
+    relatedCards: [aws-017-c07, aws-017-c08, aws-017-c10]

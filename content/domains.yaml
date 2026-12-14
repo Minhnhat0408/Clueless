@@ -2,15 +2,15 @@
 # Track order in the app = order of this list. lessonsPerDay = default new lessons/day for that domain.
 tracks:
   - id: tech
-    name: "Kỹ thuật"
+    name: "Tech"
   - id: aws
     name: "AWS"
   - id: jp
-    name: "Tiếng Nhật"
+    name: "Japanese"
 
 domains:
   - { id: be, track: tech, name: "Backend", order: 1, lessonsPerDay: 1 }
   - { id: sd, track: tech, name: "System Design", order: 2, lessonsPerDay: 1 }
   - { id: aws, track: aws, name: "AWS SAA-C03", order: 1, lessonsPerDay: 2 }
   - { id: jp-biz, track: jp, name: "JP Business", order: 1, lessonsPerDay: 1 }
-  - { id: jp-daily, track: jp, name: "JP hằng ngày", order: 2, lessonsPerDay: 1 }
+  - { id: jp-daily, track: jp, name: "JP Daily", order: 2, lessonsPerDay: 1 }

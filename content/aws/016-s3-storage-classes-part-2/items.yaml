@@ -1,0 +1,99 @@
+cards:
+  - id: aws-016-c01
+    kind: qa
+    front: "In S3, what is the practical difference between Glacier Instant Retrieval and the other two Glacier classes when you want to read an object?"
+    back: "Glacier Instant Retrieval serves a **normal GET in milliseconds**; Glacier Flexible Retrieval and Deep Archive are **archived** and need a `RestoreObject` before any GET."
+    extra: "Glacier IR has the same latency and throughput as Standard-IA, with lower storage cost but higher per-GB retrieval cost."
+  - id: aws-016-c02
+    kind: qa
+    front: "You need an object back from S3 Glacier Deep Archive as fast as possible. Which retrieval tier do you use, and how long does it typically take?"
+    back: "**Standard** retrieval, typically **within 12 hours**: Deep Archive has no Expedited tier."
+    extra: "Bulk from Deep Archive takes within 48 hours. With S3 Batch Operations, Standard restores from Deep Archive typically complete in 9–12 hours."
+  - id: aws-016-c03
+    kind: cloze
+    front: "In S3 Glacier Flexible Retrieval, an Expedited retrieval of an object under 250 MB typically takes {{c1::1–5 minutes}}."
+    back: "1–5 minutes. Standard takes 3–5 hours and Bulk takes 5–12 hours (Bulk is free)."
+  - id: aws-016-c04
+    kind: qa
+    front: "In S3, why might an Expedited retrieval from Glacier Flexible Retrieval fail, and what fixes it?"
+    back: "Without reserved capacity, Expedited requests **can be rejected during periods of high demand**. **Provisioned capacity** guarantees them."
+    extra: "Each provisioned capacity unit allows at least 3 Expedited retrievals every 5 minutes and up to 300 MB/s. It is bought by the account that makes the retrieval request."
+  - id: aws-016-c05
+    kind: qa
+    front: "After an S3 restore from Glacier Flexible Retrieval completes, what storage class does HeadObject report, and what are you billed for?"
+    back: "It still reports **GLACIER**. The restore made a **temporary copy**, so you pay the archive at the Glacier rate **plus** the copy at the S3 Standard rate until the copy expires."
+    extra: "To make the object permanently hot, restore it, then CopyObject it over itself with a new storage class. This cannot be done in the console."
+  - id: aws-016-c06
+    kind: cloze
+    front: "S3 minimum storage durations: Glacier Instant Retrieval and Glacier Flexible Retrieval {{c1::90}} days, Glacier Deep Archive 180 days."
+    back: "90 days. Deleting, overwriting or transitioning out earlier still bills the remainder of the period."
+  - id: aws-016-c07
+    kind: qa
+    front: "Why is archiving millions of tiny objects to S3 Glacier Flexible Retrieval or Deep Archive often a bad deal?"
+    back: "Each archived object carries **40 KB of metadata overhead**: 32 KB billed at the Glacier rate plus **8 KB billed at the S3 Standard rate**. Tiny objects can end up costing more than the data itself."
+    extra: "Each object also costs one lifecycle transition request. Aggregate small files (tar or zip) into large objects before archiving."
+  - id: aws-016-c08
+    kind: qa
+    front: "You must restore 20 million objects from S3 Glacier Flexible Retrieval. Why not just loop over RestoreObject, and what do you use instead?"
+    back: "Restore requests are throttled at about **1,000 per second** per account. **S3 Batch Operations** restores the whole manifest from one job and makes full use of that rate."
+    extra: "With Batch Operations, Standard restores from Flexible Retrieval typically start within minutes, at a throughput of up to 1–2 PB per day."
+  - id: aws-016-c09
+    kind: qa
+    front: "In S3, Glacier Instant Retrieval and Standard-IA both give millisecond GETs. Which is cheaper to store, which is cheaper to read, and what decides between them?"
+    back: "**Glacier IR** is cheaper to store; **Standard-IA** is cheaper to read (about a third of Glacier IR's per-GB retrieval fee). Access frequency decides: about **once a quarter** favours Glacier IR, about **once a month** favours Standard-IA."
+    extra: "Illustrative us-east-1 list prices, Dec 2026: storage $0.0125 vs $0.004 per GB-month, retrieval $0.01 vs $0.03 per GB (Standard-IA vs Glacier IR). Glacier IR also has a 90-day minimum vs 30 days for Standard-IA."
+questions:
+  - id: aws-016-q01
+    kind: mcq
+    prompt: "A hospital keeps radiology images for 10 years. After 90 days an image is opened only when the patient returns, about once a quarter, and the viewer must load it in under a second. Which storage class is the MOST cost-effective for images older than 90 days?"
+    choices:
+      - "S3 Glacier Flexible Retrieval with Expedited retrievals"
+      - "S3 Glacier Instant Retrieval"
+      - "S3 One Zone-IA"
+      - "S3 Glacier Deep Archive"
+    answerIndex: 1
+    explanation: "Glacier Instant Retrieval is designed for long-lived data read about once a quarter that still needs millisecond access, and it is cheaper to store than Standard-IA. Flexible Retrieval needs a restore that takes minutes even when Expedited, so the viewer misses the sub-second requirement. One Zone-IA keeps the only copy of irreplaceable medical records in a single AZ and costs more per GB than Glacier IR. Deep Archive restores take up to 12–48 hours."
+    relatedCards: [aws-016-c01, aws-016-c09]
+  - id: aws-016-q02
+    kind: mcq
+    prompt: "A media company stores raw footage in S3 Glacier Flexible Retrieval. A few times a year an editor needs a specific clip of about 100 MB within 10 minutes, and the company cannot risk that request being refused during busy periods. What should a solutions architect do?"
+    choices:
+      - "Use Bulk retrievals and notify editors when the restore completes"
+      - "Move the footage to S3 Glacier Deep Archive and use Standard retrievals"
+      - "Use Expedited retrievals and purchase provisioned capacity"
+      - "Enable S3 Transfer Acceleration on the bucket"
+    answerIndex: 2
+    explanation: "Expedited retrievals return objects under 250 MB in 1–5 minutes, and provisioned capacity guarantees they are accepted even when demand is high. Bulk takes 5–12 hours. Deep Archive has no Expedited tier, and its Standard retrieval takes up to 12 hours. Transfer Acceleration speeds up transfers over long distances but cannot read an archived object that has not been restored."
+    relatedCards: [aws-016-c03, aws-016-c04]
+  - id: aws-016-q03
+    kind: mcq
+    prompt: "A company must retain 2 PB of financial records for 7 years. Regulators may ask for specific records, and the company has 72 hours to deliver them. The records are almost never read otherwise. Which solution has the LOWEST storage cost?"
+    choices:
+      - "S3 Glacier Deep Archive with Standard retrievals on request"
+      - "S3 Glacier Flexible Retrieval, using free Bulk retrievals when requested"
+      - "S3 Intelligent-Tiering with the Archive Access tier activated"
+      - "S3 Glacier Instant Retrieval"
+    answerIndex: 0
+    explanation: "Deep Archive is the lowest-cost storage class in AWS, and both its Standard (within 12 hours) and Bulk (within 48 hours) retrievals fit a 72-hour window. Flexible Retrieval's free Bulk retrievals don't offset storage that costs several times more per GB for 7 years. Intelligent-Tiering adds a per-object monitoring fee, and its Archive Access tier is priced like Flexible Retrieval. Glacier IR pays for millisecond access that nobody needs here."
+    relatedCards: [aws-016-c02, aws-016-c06]
+  - id: aws-016-q04
+    kind: mcq
+    prompt: "A team archives each day's application logs to S3 Glacier Deep Archive with a lifecycle rule. Compliance changes, and the logs now only need to be kept for 60 days, so the team deletes them at day 60. Finance notices the bill barely dropped. What explains this?"
+    choices:
+      - "Deep Archive charges a retrieval fee for every deletion"
+      - "Deleted objects stay billed until the next restore job runs"
+      - "Lifecycle rules double-bill objects that pass through Standard-IA"
+      - "Deep Archive keeps billing each deleted object until it is 180 days old"
+    answerIndex: 3
+    explanation: "Deep Archive has a 180-day minimum storage duration, so deleting at day 60 still bills the remaining 120 days. Deleting an object is not a retrieval and has no retrieval fee. Deletions take effect immediately and have nothing to do with restore jobs. Lifecycle transitions do not double-bill. They bill the destination class from the date the rule is satisfied."
+    relatedCards: [aws-016-c06]
+  - id: aws-016-q05
+    kind: free
+    prompt: "A colleague proposes moving 50 million small JSON files (about 10 KB each) from S3 Standard to S3 Glacier Flexible Retrieval \"because Glacier is about 85% cheaper per GB\". Explain why this may not save money, and what you would do instead."
+    modelAnswer: "The per-GB price is not the whole bill. Every object archived to Flexible Retrieval carries 40 KB of overhead: 32 KB billed at the Glacier rate and 8 KB billed at the S3 Standard rate. For 10 KB objects the overhead is four times the data, and the 8 KB at Standard rates alone nearly matches what they pay today. Each object also costs a lifecycle transition request, so 50 million objects mean a large one-time fee that the tiny monthly saving may never pay back. In addition, reading them requires a restore that takes minutes to hours, and there is a 90-day minimum duration. The fix is to aggregate the files into large archives (tar or zip, or Parquet) before archiving, or to leave them in Standard."
+    rubric:
+      - "Mentions the 40 KB per-object overhead, with part of it (8 KB) billed at the S3 Standard rate"
+      - "Mentions the per-object transition request cost making millions of small objects expensive"
+      - "Proposes aggregating small files into larger objects before archiving (or keeping them in Standard)"
+      - "Notes a further Flexible Retrieval drawback: a restore before reading, or the 90-day minimum duration"
+    relatedCards: [aws-016-c07, aws-016-c05, aws-016-c06]

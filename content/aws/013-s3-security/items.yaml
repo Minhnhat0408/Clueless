@@ -1,0 +1,121 @@
+cards:
+  - id: aws-013-c01
+    kind: qa
+    front: "Account A's S3 bucket policy allows account B's role to `s3:GetObject`. The role's own IAM policies grant no S3 permissions. Can it read the objects?"
+    back: "**No.** Cross-account requests are allowed only if **both** accounts allow them: A's bucket policy **and** B's identity policy."
+    extra: "Within one account it is a union: either the IAM policy or the bucket policy is enough."
+  - id: aws-013-c02
+    kind: qa
+    front: "A user and an S3 bucket are in the same account. Only the bucket policy allows `s3:GetObject`, and the user has no IAM policy. Is the request allowed?"
+    back: "**Yes.** Within one account, S3 allows the request if **either** the identity policy **or** the bucket policy allows it, provided nothing explicitly denies it."
+  - id: aws-013-c03
+    kind: qa
+    front: "Why does a bucket policy statement granting `s3:ListBucket` on `arn:aws:s3:::my-bucket/*` have no effect?"
+    back: "`ListBucket` is a **bucket-level** action, so it must target the **bare bucket ARN** `arn:aws:s3:::my-bucket`. The `/*` ARN only matches objects."
+  - id: aws-013-c04
+    kind: qa
+    front: "A bucket policy grants `s3:GetObject` to `\"Principal\": \"*\"`, but anonymous users get 403. What is the most likely cause?"
+    back: "**S3 Block Public Access** is on at the bucket, account or organization level. It overrides public policies and ACLs."
+    extra: "BPA changes nothing on disk. Turn it off and the public policy is live again at once."
+  - id: aws-013-c05
+    kind: qa
+    front: "In S3 Block Public Access, what is the difference between `BlockPublicAcls` and `IgnorePublicAcls`?"
+    back: "`BlockPublicAcls` **rejects** new requests that set a public ACL. `IgnorePublicAcls` lets them succeed but **ignores** every public ACL, existing or new."
+  - id: aws-013-c06
+    kind: qa
+    front: "A bucket policy has one statement for a named partner account and one with `\"Principal\": \"*\"`. `RestrictPublicBuckets` is on. What happens to the partner's access?"
+    back: "It is **cut off**. One public statement makes the **whole policy public**, and `RestrictPublicBuckets` then allows only AWS service principals and the owner's own account."
+  - id: aws-013-c07
+    kind: qa
+    front: "In an S3 ACL, who does the `AuthenticatedUsers` group grant access to?"
+    back: "**Any authenticated AWS user in the world**, not just users of your account, so a grant to it is effectively public."
+    extra: "ACL grantees can only be AWS accounts (canonical user ID) or predefined groups, never IAM users."
+  - id: aws-013-c08
+    kind: qa
+    front: "What does S3 Object Ownership set to **Bucket owner enforced** change?"
+    back: "**ACLs are disabled** and the **bucket owner owns every object**, whoever uploaded it, so access is controlled only by policies."
+    extra: "Requests that try to set an ACL fail. It has been the default for new buckets since April 2023. The other settings are Bucket owner preferred and Object writer."
+  - id: aws-013-c09
+    kind: qa
+    front: "SAA-C03 questions may assume new S3 buckets accept ACLs. What has been the default for new buckets since April 2023?"
+    back: "**Block Public Access on** and **ACLs disabled** (Bucket owner enforced), whether the bucket is created in the console, API, CLI or CloudFormation."
+  - id: aws-013-c10
+    kind: qa
+    front: "Why is `\"Principal\": \"*\"` with a condition `aws:PrincipalOrgID = o-xxxx` not considered public by S3 Block Public Access?"
+    back: "S3 treats a policy as non-public when every grant is pinned to **fixed values** of keys such as `aws:PrincipalOrgID`, `aws:SourceVpce` or a narrow `aws:SourceIp`."
+    extra: "A wildcard value (`vpc-*`) or an IPv4 range broader than /8 makes the policy public again."
+questions:
+  - id: aws-013-q01
+    kind: mcq
+    prompt: >-
+      A company has 60 AWS accounts in one AWS Organization, and new accounts are added every month. A central S3 bucket holds
+      shared reference data that every account in the organization must be able to read. The bucket must never be readable from
+      outside the organization. Which solution meets these requirements with the LEAST operational overhead?
+    choices:
+      - "List every account ID as a principal in the bucket policy, and update it when accounts join."
+      - "Allow s3:GetObject in the bucket policy with a condition on aws:PrincipalOrgID."
+      - "Enable ACLs and grant READ to the AuthenticatedUsers group."
+      - "Create an IAM role in the bucket's account that every other account's users must assume."
+    answerIndex: 1
+    explanation: >-
+      A bucket policy conditioned on aws:PrincipalOrgID covers every current and future account with one fixed value, and S3 treats
+      it as non-public. Listing account IDs needs an edit for each new account and runs into the 20 KB bucket policy limit.
+      AuthenticatedUsers means any AWS user in the world, so that grant is effectively public. A shared role works but needs trust
+      policy updates and role assumption everywhere, which is more overhead than a single condition.
+    relatedCards: [aws-013-c10, aws-013-c01]
+  - id: aws-013-q02
+    kind: mcq
+    prompt: >-
+      A partner account uploads daily files into a company's S3 bucket. The company's analysts get Access Denied when they read
+      the partner's files, although their IAM policies allow s3:GetObject on the bucket. The bucket was created in
+      2019. Which change fixes this with the LEAST effort?
+    choices:
+      - "Have the partner re-upload every file with the public-read ACL."
+      - "Add a bucket policy granting the analysts' role s3:GetObject."
+      - "Enable S3 Versioning so the bucket owner gets its own copy."
+      - "Change the bucket's S3 Object Ownership setting to Bucket owner enforced."
+    answerIndex: 3
+    explanation: >-
+      On this older bucket, objects uploaded by the partner are owned by the partner, so the bucket owner's policies don't cover
+      them. Bucket owner enforced makes the bucket owner the owner of all objects, existing ones included, and disables ACLs.
+      Public-read would expose the data to the internet. A bucket policy only applies to objects the bucket owner owns, so it
+      doesn't help. Versioning keeps object versions but never changes who owns them.
+    relatedCards: [aws-013-c08, aws-013-c09]
+  - id: aws-013-q03
+    kind: mcq
+    prompt: >-
+      A security team must guarantee that no S3 bucket in any of the company's 25 accounts can be made public, including buckets
+      created by future accounts. Individual bucket owners must not be able to override this. Which solution is MOST effective?
+    choices:
+      - "Enable all four Block Public Access settings on each bucket through a CloudFormation StackSet."
+      - "Run an AWS Config rule that detects public buckets and sends an SNS alert to the security team."
+      - "Enforce Block Public Access organization-wide with an AWS Organizations S3 policy."
+      - "Add a bucket policy to every bucket that denies s3:GetObject to Principal *."
+    answerIndex: 2
+    explanation: >-
+      Organization-level Block Public Access applies to member accounts automatically, including new ones. S3 enforces the most
+      restrictive setting, so bucket owners cannot undo it. Bucket-level settings can be turned off by anyone with
+      s3:PutBucketPublicAccessBlock, and new buckets would need new stack instances. A Config rule only detects exposure after it
+      happens. A blanket deny on GetObject also blocks legitimate internal reads, has to be added to every bucket, and can be
+      removed by the owner. Exam-era questions, written before the S3 policy type existed, expect account-level BPA in every
+      account plus an SCP denying s3:PutAccountPublicAccessBlock, which achieves the same guarantee.
+    relatedCards: [aws-013-c04, aws-013-c05]
+  - id: aws-013-q04
+    kind: free
+    prompt: >-
+      A bucket policy in account A grants account B access, yet a role in account B still receives Access Denied. Explain
+      how S3 evaluates this cross-account request and list the places you would check, in order, to find the cause.
+    modelAnswer: >-
+      For a cross-account request, AWS evaluates both accounts and allows the request only if both allow it. Account A's
+      bucket policy must allow the action for B's principal, and B's identity policy (and any SCP or permissions boundary in B)
+      must also allow it on that bucket's ARN. First check B's role policy for the S3 action and the right ARN form: the bucket ARN
+      for ListBucket and the /* ARN for GetObject. Next check A's bucket policy for an explicit Deny, for example on
+      aws:SecureTransport or aws:SourceVpce, because a Deny anywhere wins. Then check Block Public Access: if A's policy has any
+      public statement, RestrictPublicBuckets cuts all cross-account access. Finally, if the objects are KMS-encrypted, the KMS
+      key policy must also allow B.
+    rubric:
+      - "States that cross-account access needs an allow in both the bucket policy and the caller's identity policy"
+      - "Mentions that an explicit Deny anywhere overrides the allows"
+      - "Mentions bucket vs object ARN scoping, or the correct action and resource in B's policy"
+      - "Mentions Block Public Access (RestrictPublicBuckets) or KMS key policy as a further gate"
+    relatedCards: [aws-013-c01, aws-013-c03, aws-013-c06]

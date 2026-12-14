@@ -1,0 +1,92 @@
+cards:
+  - id: aws-005-c01
+    kind: qa
+    front: "In IAM policy evaluation, an identity policy allows `s3:PutObject` and a bucket policy explicitly denies it for the same principal. What is the result, and why?"
+    back: "**Denied.** An **explicit Deny overrides any Allow**, in any policy type."
+    extra: "Order of precedence: explicit Deny > explicit Allow > implicit (default) Deny."
+  - id: aws-005-c02
+    kind: qa
+    front: "You assume a role that has AdministratorAccess and pass a session policy that allows only `s3:GetObject`. Can that session call `ec2:DescribeInstances`?"
+    back: "**No.** A **session policy** is a cap: the session gets the **intersection** of the role's identity-based policies and the session policy, and the session policy grants nothing by itself."
+    extra: "You pass it in `AssumeRole` as inline JSON (`Policy`) or as up to 10 managed policy ARNs (`PolicyArns`). Typical use: one broad role, narrowed per job."
+  - id: aws-005-c03
+    kind: qa
+    front: "Within one AWS account, a user's identity policy does not mention bucket B, but B's bucket policy allows that user `s3:GetObject`. Is the request allowed?"
+    back: "**Yes.** In the same account, identity-based and resource-based policies form a **union**: an Allow in either is enough (if nothing denies it)."
+    extra: "Exceptions: a role trust policy and a KMS key policy must explicitly allow the principal themselves. If the bucket policy names a role ARN, a permissions boundary or session policy on that role still caps the request."
+  - id: aws-005-c04
+    kind: qa
+    front: "A user in account A calls `s3:GetObject` on a bucket in account B. Which policies must allow it?"
+    back: "**Both**: an identity-based policy in account A **and** a resource-based policy (bucket policy) in account B naming the principal from A, because each account must consent."
+  - id: aws-005-c05
+    kind: qa
+    front: "In IAM, what does a permissions boundary do to a role that has `AdministratorAccess` and a boundary allowing only `s3:*` and `cloudwatch:*`?"
+    back: "The role can do only the **intersection**: S3 and CloudWatch actions. The boundary is a **ceiling**, not a grant."
+    extra: "Classic use: let developers create roles for their services while requiring a boundary on each one, which prevents privilege escalation."
+  - id: aws-005-c06
+    kind: qa
+    front: "Why is 'Deny unless `aws:SourceIp` is in the office range' stronger than 'Allow only when `aws:SourceIp` is in the office range'?"
+    back: "Because an **explicit Deny cannot be overridden**: any other policy granting the same action without the IP condition would bypass the Allow version, but never the Deny version."
+  - id: aws-005-c07
+    kind: qa
+    front: "In IAM JSON policies, where is the `Principal` element valid?"
+    back: "Only in **resource-based policies** (bucket policies, queue policies, key policies, role trust policies). In an identity-based policy the principal is implicitly whoever the policy is attached to."
+  - id: aws-005-c08
+    kind: qa
+    front: "What does `\"Effect\": \"Allow\", \"NotAction\": [\"iam:*\"]` with `\"Resource\": \"*\"` grant?"
+    back: "**Every action except IAM actions**: `NotAction` matches everything not listed, so with `Allow` it grants far more than it appears to."
+    extra: "NotAction is usually safer with Deny, for example 'deny everything except these approved actions'."
+  - id: aws-005-c09
+    kind: cloze
+    front: "IAM keeps up to {{c1::5}} versions of a customer managed policy, so you can roll back a bad edit."
+    back: "**5** versions. Inline policies have no versions and are deleted with their identity."
+    extra: "A customer managed policy can be up to 6,144 characters (white space not counted)."
+  - id: aws-005-c10
+    kind: qa
+    front: "Before deploying a policy change, how can you check whether a role would be allowed `s3:GetObject` on a bucket, and which policy decides it, without sending a real request?"
+    back: "The **IAM policy simulator**: it evaluates the identity policies, boundaries, SCPs and resource policies you provide, and shows which policy produced the Allow or explicit Deny."
+    extra: "Results can differ from the live environment, so confirm afterwards. IAM Access Analyzer policy validation checks syntax and best practices before you deploy."
+questions:
+  - id: aws-005-q01
+    kind: mcq
+    prompt: "A developer's role has the AWS managed AdministratorAccess policy. In the production account, every attempt to call ec2:TerminateInstances fails with AccessDenied, while the same role works in the dev account. Both accounts are in one AWS Organization. What is the MOST likely cause?"
+    choices:
+      - "AdministratorAccess does not include EC2 termination actions"
+      - "An SCP attached to the production account's OU denies the action"
+      - "The role's trust policy does not list the production account"
+      - "EC2 termination protection requires the root user to terminate instances"
+    answerIndex: 1
+    explanation: "Behaviour differs only by account, which points to an **SCP** on the production OU: an explicit Deny in an SCP beats AdministratorAccess. AdministratorAccess allows `*` on `*`, so it does include termination. A trust policy controls who can assume the role, not what it does once assumed, and the role is already in use. Termination protection is an instance attribute that any principal with permission can disable; it has nothing to do with root."
+    relatedCards: [aws-005-c01, aws-005-c10]
+  - id: aws-005-q02
+    kind: mcq
+    prompt: "A platform team wants application developers to create IAM roles for their own Lambda functions. The developers must never be able to create a role with more permissions than a fixed set of approved services. Which solution meets this requirement with the LEAST operational overhead?"
+    choices:
+      - "Review and approve each new role manually through a ticketing workflow"
+      - "Attach an SCP that denies iam:CreateRole to the developers' account"
+      - "Require a permissions boundary on every role the developers create"
+      - "Give developers an inline policy that allows iam:CreateRole only"
+    answerIndex: 2
+    explanation: "A **permissions boundary**, enforced with a condition on `iam:CreateRole`, caps every role developers create, so no role can exceed the approved set. Manual review works but carries the most overhead. An SCP denying CreateRole stops developers from creating roles at all, which defeats the goal. Allowing `iam:CreateRole` alone places no limit on what the new role can do, so it enables privilege escalation."
+    relatedCards: [aws-005-c05]
+  - id: aws-005-q03
+    kind: mcq
+    prompt: "An application role in account A must read objects from a bucket in account B. Account B's bucket policy grants s3:GetObject to the role's ARN. Reads still fail with AccessDenied. Which change grants access while following least privilege?"
+    choices:
+      - "Also grant the role's account READ access through the bucket's object ACLs"
+      - "Allow s3:GetObject on the bucket's objects in the role's own identity policy"
+      - "Add a Principal element naming the bucket to the role's identity policy"
+      - "Make the bucket public and restrict access to the application's aws:SourceIp"
+    answerIndex: 1
+    explanation: "Cross-account access needs **both** sides: the bucket policy in B and an **identity policy in A** allowing the action. An ACL is a legacy grant on B's side, which is already satisfied by the bucket policy. `Principal` is invalid in identity-based policies. Making the bucket public widens exposure, and a source IP filter is the wrong control for a role that may run anywhere."
+    relatedCards: [aws-005-c04, aws-005-c07]
+  - id: aws-005-q04
+    kind: free
+    prompt: "Explain how AWS combines grant policies and cap policies when evaluating a request, and use it to explain why a role with AdministratorAccess can still be denied."
+    modelAnswer: "AWS starts from an implicit deny and first checks every applicable policy for an explicit Deny, which ends evaluation immediately and cannot be overridden. Grant policies (identity-based and resource-based) supply the Allow; in the same account either one is enough, while cross-account both sides must allow. Cap policies (SCPs, RCPs, permissions boundaries, session policies) grant nothing and must also allow the action, so the effective permission is the intersection of grants and caps. A role with AdministratorAccess has a broad grant, but an explicit Deny anywhere, such as in an SCP or bucket policy, or a cap that omits the action, such as a boundary or session policy, still produces AccessDenied."
+    rubric:
+      - "States that an explicit Deny in any policy wins and cannot be overridden by an Allow"
+      - "Distinguishes grant policies (identity, resource-based) from cap policies that grant nothing (SCP, boundary, session policy, RCP)"
+      - "States that effective permissions are the intersection of grants and caps, and a union of identity and resource policies within one account"
+      - "Applies this to AdministratorAccess: names at least one concrete place the Deny or missing Allow can come from"
+    relatedCards: [aws-005-c01, aws-005-c02, aws-005-c05]

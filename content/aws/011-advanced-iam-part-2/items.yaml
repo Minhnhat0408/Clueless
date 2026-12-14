@@ -1,0 +1,122 @@
+cards:
+  - id: aws-011-c01
+    kind: qa
+    front: "In IAM, why does an ABAC policy keep working when a brand-new project starts, while an RBAC policy has to be edited?"
+    back: "ABAC compares the **caller's tag with the resource's tag** at request time instead of listing resources, so a new project only needs a role and resources with the same tag value."
+    extra: "The AWS docs name the RBAC weakness: when new resources are added, you have to update the policies to allow access to them."
+  - id: aws-011-c02
+    kind: qa
+    front: "In an IAM ABAC policy, which two condition keys are compared to say \"the caller's project equals the resource's project\"?"
+    back: "**`aws:ResourceTag/project`** (tag on the resource) compared with **`${aws:PrincipalTag/project}`** (tag on the calling user, role or session)."
+    extra: "`aws:RequestTag/<key>` checks tags being set in the request (force tagging at creation). `aws:TagKeys` restricts which tag keys may be used."
+  - id: aws-011-c03
+    kind: qa
+    front: "What happens to an ABAC design in AWS if developers are allowed to change tags on their own roles or on resources?"
+    back: "They can **grant themselves access** by retagging, so an ABAC setup must also **deny tag-changing actions** except where a tag is set at creation."
+    extra: "With SAML/OIDC federation, tags can come from the corporate directory as session tags, which users cannot edit."
+  - id: aws-011-c04
+    kind: qa
+    front: "You enabled an IAM Access Analyzer external access analyzer in us-east-1. Is a public S3 bucket in eu-west-1 reported?"
+    back: "**No.** External access analysis covers only resources in the **Region where the analyzer exists**, so you need an analyzer in every Region you use."
+    extra: "Unused access findings are not Region-specific. A changed policy is usually re-analyzed within about 30 minutes."
+  - id: aws-011-c05
+    kind: qa
+    front: "Why is AWS RAM, not a resource-based policy, used to share a VPC subnet or a Transit Gateway with another account?"
+    back: "Subnets and Transit Gateways **have no resource-based policy**. **RAM** shares resources through a resource share whose managed permission caps what the consumer can do."
+    extra: "RAM is free. The owner keeps full ownership, and the consumer's own IAM policies and SCPs still apply."
+  - id: aws-011-c06
+    kind: qa
+    front: "In AWS RAM, when does sharing a resource require the recipient to accept an invitation?"
+    back: "When the recipient is **outside your organization**. After you **enable sharing with AWS Organizations**, shares inside the org need no invitation."
+  - id: aws-011-c07
+    kind: qa
+    front: "In AWS Organizations, does a tag policy or a backup policy affect the management account? Does an SCP?"
+    back: "**Declarative** policies such as tag and backup policies **do** apply to the management account. **SCPs and RCPs do not**."
+    extra: "All Organizations policy types require all features to be enabled."
+  - id: aws-011-c08
+    kind: qa
+    front: "An auditor needs the MFA status and access-key age of every IAM user in an account. Which IAM feature gives this in one file?"
+    back: "The **credential report**: a CSV covering every IAM user, with password, access key, MFA and certificate columns."
+    extra: "It can be regenerated at most once every 4 hours. Last accessed information is the per-identity tool for finding unused services and actions."
+  - id: aws-011-c09
+    kind: qa
+    front: "Can an IAM account password policy lock a user out after 5 failed sign-in attempts?"
+    back: "**No.** IAM has no lockout option. AWS recommends combining the password policy with **MFA**."
+    extra: "The password policy also does not apply to the root user or to access keys. An expired password blocks console sign-in, but the access keys keep working."
+  - id: aws-011-c10
+    kind: cloze
+    front: "An IAM password policy can set password expiry anywhere from 1 to {{c1::1,095}} days."
+    back: "1,095 days (about 3 years). Minimum length can be 6–128 (default 8), and reuse prevention covers the last 1–24 passwords."
+questions:
+  - id: aws-011-q01
+    kind: mcq
+    prompt: >-
+      A company runs 30 product teams in one AWS account. Teams are created and dissolved every month, and each team launches EC2
+      instances and Secrets Manager secrets. The security team wants each team to manage only its own resources, without editing
+      IAM policies whenever a team or resource is added. Which solution meets these requirements with the LEAST operational overhead?
+    choices:
+      - "Create one IAM policy per team that lists the ARNs of that team's resources, and have a deployment pipeline rewrite it on every release."
+      - "Tag roles and resources by team, and allow actions when aws:ResourceTag/team matches aws:PrincipalTag/team."
+      - "Move each team into its own AWS account and use SCPs to restrict each account to its own resources."
+      - "Use IAM Access Analyzer policy generation every week to produce a least-privilege policy for each team's role."
+    answerIndex: 1
+    explanation: >-
+      ABAC with matching principal and resource tags is one policy that covers future teams and resources with no edits. Per-team
+      ARN policies are RBAC: they still need an update for every new resource, automated or not. One account per team works but is
+      far more overhead than a tag condition, and SCPs cap permissions rather than matching owners to resources. Access Analyzer
+      policy generation builds policies from past CloudTrail activity, so it lags behind new resources and still needs a new policy
+      per team.
+    relatedCards: [aws-011-c01, aws-011-c02]
+  - id: aws-011-q02
+    kind: mcq
+    prompt: >-
+      A company has a networking account that owns a VPC with its route tables and NAT gateways. Ten application accounts in the
+      same AWS Organization must launch their own EC2 instances and RDS databases into specific subnets of that VPC. The networking
+      team must keep control of routing. Which solution meets these requirements with the LEAST operational overhead?
+    choices:
+      - "Peer each application account's VPC with the networking VPC."
+      - "Attach a subnet resource policy that lets the application accounts launch instances."
+      - "Use AWS Resource Access Manager to share the subnets with the OU that holds the application accounts."
+      - "Have application teams assume a cross-account role in the networking account."
+    answerIndex: 2
+    explanation: >-
+      AWS RAM shares subnets (the shared VPC pattern). App accounts launch and own their resources while the networking account
+      keeps routing, and sharing to an OU inside the org needs no invitations. Peering needs a VPC in every account, so it does not
+      put resources in the central VPC. Subnets have no resource-based policy. Assuming a role in the networking account would make
+      that account own and pay for every app resource, which breaks account separation.
+    relatedCards: [aws-011-c05, aws-011-c06]
+  - id: aws-011-q03
+    kind: mcq
+    prompt: >-
+      A security team must detect any S3 bucket, KMS key or IAM role trust policy that grants access to principals outside the
+      company's AWS Organization. Workloads run in us-east-1, eu-west-1 and ap-northeast-1. Which solution meets this requirement?
+    choices:
+      - "Create an organization-wide external access analyzer in each of the three Regions."
+      - "Create a single organization-wide external access analyzer in us-east-1 only."
+      - "Review the IAM credential report in every account for cross-account principals."
+      - "Attach a tag policy that marks externally shared resources, and query them with Resource Groups."
+    answerIndex: 0
+    explanation: >-
+      External access analysis only covers resources in the analyzer's own Region, so each Region needs its own analyzer, and an
+      organization zone of trust flags anything shared outside the org. A single us-east-1 analyzer misses resources in the other two
+      Regions. The credential report lists IAM users' credentials, not resource policies. A tag policy standardizes tag values and
+      cannot discover access paths.
+    relatedCards: [aws-011-c04]
+  - id: aws-011-q04
+    kind: free
+    prompt: >-
+      Your organization has 40 accounts. Explain when you would use a service control policy and when you would use a tag policy to
+      enforce tagging rules, and why their effect on the management account differs.
+    modelAnswer: >-
+      An SCP is an authorization policy. It caps what IAM users and roles in member accounts may do, so it can deny actions such as
+      creating a resource without a required tag key (using aws:RequestTag or aws:TagKeys). A tag policy is a declarative policy that
+      standardizes tag keys and their allowed values, including capitalization, across accounts. It configures rather than caps
+      permissions. SCPs and RCPs do not apply to the management account, because the management account must always be able to
+      administer the organization. Declarative policies such as tag and backup policies do apply to it. In practice you use the tag
+      policy to define the allowed values and an SCP to block creation when a required tag is missing.
+    rubric:
+      - "Says an SCP sets the maximum permissions (a guardrail) and can deny creation without required tags"
+      - "Says a tag policy standardizes tag keys and allowed values across accounts"
+      - "States that SCPs do not affect the management account but tag (declarative) policies do"
+      - "Proposes combining them, or clearly picks the right one for each need"
+    relatedCards: [aws-011-c07, aws-011-c02]

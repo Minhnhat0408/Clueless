@@ -1,0 +1,90 @@
+cards:
+  - id: aws-002-c01
+    kind: qa
+    front: "What is the practical difference between high availability and fault tolerance?"
+    back: "**High availability** minimizes downtime and accepts a brief interruption while it recovers; **fault tolerance** keeps operating through a failure with **no user-visible impact**, using true spare capacity."
+    extra: "Rule of thumb: HA minimizes downtime, FT eliminates it, and FT costs more."
+  - id: aws-002-c02
+    kind: qa
+    front: "A database replicates synchronously to a standby in another AZ. Someone runs a destructive `DELETE` on the primary. Why doesn't the standby help?"
+    back: "**Replication copies the destructive change too**: the standby deletes the same rows. Only a **point-in-time backup** (snapshot, PITR, versioning) can restore the data."
+    extra: "This is the core of 'high availability is not disaster recovery'."
+  - id: aws-002-c03
+    kind: qa
+    front: "In disaster recovery, what does RPO measure?"
+    back: "**Recovery Point Objective**: the maximum acceptable time since the last recovery point, i.e. **how much data you can afford to lose**."
+  - id: aws-002-c04
+    kind: qa
+    front: "In disaster recovery, what does RTO measure?"
+    back: "**Recovery Time Objective**: the maximum acceptable delay between the interruption and restored service, i.e. **how long you can be down**."
+  - id: aws-002-c05
+    kind: qa
+    front: "In AWS DR strategies, what is the precise difference between pilot light and warm standby?"
+    back: "**Pilot light cannot serve traffic** until you deploy or start servers and scale up; **warm standby can serve traffic immediately**, at reduced capacity, and only needs to scale up."
+  - id: aws-002-c06
+    kind: qa
+    front: "In the backup-and-restore DR strategy, why is infrastructure as code (CloudFormation, CDK) essential?"
+    back: "Because on disaster you must **redeploy the entire infrastructure** in the recovery Region, not just restore data; IaC makes that rebuild fast and error-free, which drives the RTO."
+  - id: aws-002-c07
+    kind: qa
+    front: "Why should a DR failover rely on data-plane actions rather than control-plane actions?"
+    back: "**Control planes** (APIs that create or change resources) are more complex and statistically more likely to be impaired during an incident; **data planes** have higher availability, so failover that only shifts traffic is more reliable."
+    extra: "This is the idea behind static stability: pre-provision capacity instead of launching it during the failure."
+  - id: aws-002-c08
+    kind: qa
+    front: "An app depends on three components, each 99.99% available, and needs all three. Roughly what availability can the app reach?"
+    back: "About **99.97%**: hard dependencies **multiply**, so each one lowers the ceiling."
+    extra: "Conversely, two independent redundant 99.9% components give 100% − (0.1% × 0.1%) = 99.9999%."
+  - id: aws-002-c09
+    kind: cloze
+    front: "99.99% availability allows about {{c1::52 minutes}} of downtime per year."
+    back: "**About 52 minutes** per year. 99.9% allows about 8 hours 45 minutes, and 99.999% about 5 minutes."
+  - id: aws-002-c10
+    kind: qa
+    front: "Which AWS service replaced CloudEndure Disaster Recovery, and which DR strategy does it implement?"
+    back: "**AWS Elastic Disaster Recovery (DRS)**. It implements **pilot light**: continuous block-level replication into a low-cost staging area, launching full-capacity servers on failover."
+    extra: "AWS states an RPO measured in seconds and an RTO measured in minutes."
+questions:
+  - id: aws-002-q01
+    kind: mcq
+    prompt: "A company runs an order system in one AWS Region. After a Region-wide outage it must be back online within 30 minutes and lose no more than 1 minute of data. Leadership wants the LOWEST cost that still meets these objectives, and the recovery site does not need to serve traffic before failover."
+    choices:
+      - "Backup and restore with daily snapshots copied to a second Region"
+      - "Pilot light with continuous replication to a second Region"
+      - "Multi-site active/active across two Regions with Route 53"
+      - "Multi-AZ deployment in the existing Region"
+    answerIndex: 1
+    explanation: "**Pilot light** keeps data continuously replicated (meeting a 1-minute RPO) and core infrastructure ready, so servers can be started within the RTO at low standing cost. Daily snapshots lose up to 24 hours of data and rebuilding takes long. Active/active meets the targets but costs the most. Multi-AZ protects against an AZ failure, not a Region outage."
+    relatedCards: [aws-002-c05, aws-002-c03]
+  - id: aws-002-q02
+    kind: mcq
+    prompt: "An RDS database uses Multi-AZ with a synchronous standby. A faulty migration script corrupts a critical table. The team must restore the table to its state 10 minutes before the script ran. Which feature makes this possible?"
+    choices:
+      - "Failing over to the Multi-AZ standby instance"
+      - "Point-in-time recovery from automated backups"
+      - "Promoting a cross-Region read replica of the database"
+      - "Rebooting the instance with failover enabled"
+    answerIndex: 1
+    explanation: "**Point-in-time recovery** restores the database, as a new instance, to a chosen point within the backup retention period, before the corruption. The Multi-AZ standby received the same corrupting writes synchronously. A cross-Region read replica also replicated the corruption, asynchronously but within seconds. A reboot with failover just switches to the same corrupted standby."
+    relatedCards: [aws-002-c02]
+  - id: aws-002-q03
+    kind: mcq
+    prompt: "A trading platform must keep processing requests with no interruption if any single EC2 instance or Availability Zone fails. It runs across 3 AZs behind a load balancer and needs 6 instances of capacity at peak. Which design meets the requirement?"
+    choices:
+      - "6 instances in one AZ with an Auto Scaling group replacing failed ones"
+      - "9 instances, 3 per AZ, so any 2 AZs still provide full peak capacity"
+      - "6 instances, 2 per AZ, with Auto Scaling to launch replacements"
+      - "6 instances in one AZ and a warm standby in another Region"
+    answerIndex: 1
+    explanation: "Fault tolerance needs **true spares** pre-provisioned: with 3 per AZ, losing an AZ still leaves 6 instances (only requests in flight on the failed instances are lost, and clients retry them). Six in one AZ dies with that AZ. Two per AZ leaves only 4 after an AZ loss, and waiting for Auto Scaling to launch replacements means a period of reduced capacity, which is HA, not FT. A warm standby in another Region is DR and requires a failover."
+    relatedCards: [aws-002-c01, aws-002-c07]
+  - id: aws-002-q04
+    kind: free
+    prompt: "Your manager says: 'We run Multi-AZ everywhere, so we don't need a disaster recovery plan.' Explain why this is wrong, using RPO and RTO, and say what minimum DR measure you would add."
+    modelAnswer: "Multi-AZ gives high availability against component and single-AZ failures, but it is a single workload in a single Region, so a Region-level event still takes everything down, with an RTO limited only by how fast you can rebuild somewhere else. Worse, synchronous replication copies destructive changes, so accidental deletion, a bad migration or ransomware corrupts both copies at once, and the effective RPO against those events is unbounded unless point-in-time backups exist. DR is about restoring the whole workload and its data to defined RPO and RTO targets. The minimum measure is regular point-in-time backups (snapshots, PITR, versioning) copied to another Region or account, plus infrastructure as code so the stack can be redeployed: the backup-and-restore strategy."
+    rubric:
+      - "Explains that Multi-AZ is HA within one Region and does not survive a Region-level event"
+      - "Explains that replication copies deletions or corruption, so it does not provide a recovery point"
+      - "Uses RPO (data loss) and RTO (downtime) correctly in the argument"
+      - "Proposes at least backups stored outside the primary Region or account, ideally with IaC for redeployment"
+    relatedCards: [aws-002-c02, aws-002-c03, aws-002-c04]

@@ -1,0 +1,92 @@
+cards:
+  - id: aws-010-c01
+    kind: qa
+    front: "Your users live in on-premises Active Directory and must sign in to Amazon WorkSpaces with their AD credentials. No directory data may be stored in AWS. Which Directory Service option fits?"
+    back: "**AD Connector**: a proxy that forwards sign-in requests to your on-prem domain controllers without caching directory data in AWS."
+    extra: "It can also use your existing RADIUS server for MFA. Because it is a proxy, it depends on connectivity to the on-prem domain controllers."
+  - id: aws-010-c02
+    kind: qa
+    front: "RDS for SQL Server must use Windows Authentication. Which AWS Directory Service option does RDS support for this?"
+    back: "**AWS Managed Microsoft AD**, the only Directory Service option RDS supports. RDS does not support AD Connector, and Simple AD is not compatible with RDS SQL Server."
+    extra: "Managed Microsoft AD can trust your on-prem AD, so on-prem users can still sign in. As of 2026, RDS for SQL Server can also join a self-managed AD domain directly (on-premises, on EC2 or in another cloud), outside Directory Service; exam answers predate this."
+  - id: aws-010-c03
+    kind: qa
+    front: "Why is Simple AD the wrong answer when a question needs a trust with on-premises AD or MFA?"
+    back: "**Simple AD** (Samba 4-based) supports neither **trust relationships** nor **MFA**, nor schema extensions or LDAPS. It is for small, low-cost, basic AD needs."
+  - id: aws-010-c04
+    kind: qa
+    front: "For cross-account access, what happens to the caller's own permissions when it assumes a role, compared with using a resource-based policy?"
+    back: "Assuming a role **gives up** the caller's original permissions for that session. With a **resource-based policy**, the caller keeps its own identity and permissions, so it can use both accounts' resources at once."
+  - id: aws-010-c05
+    kind: qa
+    front: "A bucket policy in account A names `arn:aws:iam::222233334444:root` (account B) as its Principal. Does that grant only account B's root user?"
+    back: "**No.** An account ARN in `Principal` **delegates to the whole account**: B's administrators decide which users and roles get it through their own identity policies."
+    extra: "B cannot delegate more than A granted. To limit the grant to one identity, name that role's or user's ARN instead."
+  - id: aws-010-c06
+    kind: qa
+    front: "In a bucket policy, which condition key restricts access to requests that arrive through one specific VPC endpoint?"
+    back: "**`aws:SourceVpce`** (or `aws:SourceVpc` for a whole VPC)."
+    extra: "`aws:SourceIp` is the classic wrong answer: it is not available for requests that arrive through a VPC endpoint."
+  - id: aws-010-c07
+    kind: qa
+    front: "An S3 bucket policy trusts `cloudtrail.amazonaws.com` with no conditions. What is the risk, and what fixes it?"
+    back: "A **cross-service confused deputy**: anyone who knows the bucket name can point their own trail at it. Add **`aws:SourceArn`**, **`aws:SourceAccount`** or **`aws:SourceOrgID`**."
+  - id: aws-010-c08
+    kind: qa
+    front: "An IAM user has MFA enabled, but their CLI calls with a long-term access key fail a policy that requires `aws:MultiFactorAuthPresent`. Which STS call fixes this?"
+    back: "**`GetSessionToken`** with the MFA code. The returned temporary credentials carry MFA context."
+    extra: "Long-term access keys never carry MFA context, so MFA on the user protects only console sign-in."
+  - id: aws-010-c09
+    kind: qa
+    front: "For MFA-protected cross-account access through `AssumeRole`, which policy must contain the MFA condition?"
+    back: "The **role's trust policy**, so MFA is checked once, when the role is assumed."
+    extra: "Credentials returned by `AssumeRole` do not carry MFA information, so an MFA condition in the role's permission policy would never match."
+  - id: aws-010-c10
+    kind: qa
+    front: "In AWS Organizations, how can you remove the root user password and access keys from all member accounts without signing in as each root user?"
+    back: "**Centralized root access management** (November 2024): the management account or an IAM delegated admin deletes member root credentials and performs privileged root tasks centrally."
+    extra: "Once enabled, new accounts created in Organizations have no root credentials by default."
+
+questions:
+  - id: aws-010-q01
+    kind: mcq
+    prompt: "A nightly job in account B copies new objects from a bucket in account A into a bucket in account B. The job must use one set of credentials for both the read and the write. Which solution meets this requirement with the LEAST complexity?"
+    choices:
+      - "Create a role in account A for the job to assume, and add the role to account B's bucket policy as well"
+      - "A bucket policy in account A granting account B read, plus an identity policy on the job's role"
+      - "Share account A's bucket with account B through AWS Resource Access Manager"
+      - "Create an IAM user in account A and store its access key in the job's configuration"
+    answerIndex: 1
+    explanation: "With a resource-based policy, the job keeps its own identity in B, so it can read from A's bucket and write to B's bucket with one set of credentials. B's identity policy must also allow the read. Assuming a role in A gives up the job's B permissions, so B's bucket must also trust that role. That works but needs two trust setups. RAM does not share S3 buckets in this way. A long-term IAM user key in another account adds a secret to manage and rotate."
+    relatedCards: [aws-010-c04, aws-010-c05]
+  - id: aws-010-q02
+    kind: mcq
+    prompt: "A company is migrating .NET applications and RDS for SQL Server to AWS. The applications need Windows Authentication, and employees must keep signing in with their existing on-premises AD accounts. Which solution meets these requirements?"
+    choices:
+      - "Deploy AD Connector pointing at the on-premises domain controllers"
+      - "Deploy Simple AD and import the on-premises users"
+      - "Use Amazon Cognito user pools federated with the on-premises AD"
+      - "AWS Managed Microsoft AD with a trust to on-premises AD"
+    answerIndex: 3
+    explanation: "Among Directory Service options, RDS for SQL Server supports Windows Authentication only with **AWS Managed Microsoft AD**, and a trust lets on-premises AD users sign in. (As of 2026, RDS can also join a self-managed AD directly, but no choice offers that.) RDS does not support AD Connector for this, even though it is a good proxy for AWS apps such as WorkSpaces. Simple AD is not compatible with RDS SQL Server and does not support trusts. Cognito is a directory for application end users and does not provide AD Windows Authentication."
+    relatedCards: [aws-010-c02, aws-010-c03]
+  - id: aws-010-q03
+    kind: mcq
+    prompt: "Security policy says that administrators may only delete production resources from the CLI if they used MFA in the last hour. Admins currently use IAM users with long-term access keys in the same account. Which approach enforces this requirement?"
+    choices:
+      - "Enable a virtual MFA device on each IAM user, so their access-key calls become MFA-authenticated"
+      - "Require MFA presence and age conditions, and have admins call `GetSessionToken` with MFA"
+      - "Add an `aws:SecureTransport` condition to every delete permission in the admin policies"
+      - "Use an SCP that denies delete actions to IAM users unless they belong to an admin group"
+    answerIndex: 1
+    explanation: "MFA context exists only in temporary credentials obtained with the MFA code. A policy that requires MFA presence and age, combined with GetSessionToken, enforces MFA within the last hour. Enabling MFA on the user protects console sign-in only, because long-term keys never carry MFA context. `aws:SecureTransport` checks TLS, not MFA. An SCP cannot test group membership, and it would not enforce MFA anyway."
+    relatedCards: [aws-010-c08, aws-010-c09]
+  - id: aws-010-q04
+    kind: free
+    prompt: "A central logging bucket receives CloudTrail logs. Its bucket policy allows `cloudtrail.amazonaws.com` to `s3:PutObject` with no conditions. Explain the risk, why an external ID does not apply here, and how you would fix the policy."
+    modelAnswer: "This is a cross-service confused deputy. The bucket trusts the CloudTrail service principal itself, and any AWS customer can configure their own trail to deliver to a bucket whose name they know. CloudTrail then writes on the attacker's behalf. This can pollute or fill the log bucket with untrusted data. External ID is the fix for the cross-account case, where a third-party account assumes your role. Here no role is assumed, and the deputy is an AWS service. The fix is to add conditions on the account or resource the service is acting for: `aws:SourceArn` matching your trail ARNs, or `aws:SourceAccount` or `aws:SourceOrgID` matching your accounts or organization. AWS recommends these conditions whenever a service principal is granted access to a resource."
+    rubric:
+      - "Identifies the cross-service confused deputy: anyone can point the trusted service at the bucket"
+      - "Explains that external ID is for third-party role assumption, not for service principals writing to a resource policy"
+      - "Proposes `aws:SourceArn`, `aws:SourceAccount` or `aws:SourceOrgID` conditions"
+    relatedCards: [aws-010-c07]

@@ -1,0 +1,89 @@
+cards:
+  - id: aws-009-c01
+    kind: qa
+    front: "In AWS Control Tower, which AWS mechanism implements a preventive control?"
+    back: "**SCPs**, which block the API call outright."
+    extra: "As of 2026, preventive controls can also be RCPs or declarative policies. On the exam, preventive = SCP."
+  - id: aws-009-c02
+    kind: qa
+    front: "In AWS Control Tower, which AWS mechanism implements a detective control?"
+    back: "**AWS Config rules**, which flag non-compliant resources after they exist without preventing them."
+  - id: aws-009-c03
+    kind: qa
+    front: "In AWS Control Tower, which AWS mechanism implements a proactive control?"
+    back: "**CloudFormation hooks**, which check resources in a template **before they are provisioned**."
+  - id: aws-009-c04
+    kind: qa
+    front: "AWS Control Tower controls have three guidance levels. Which one can you never turn off?"
+    back: "**Mandatory** controls are always applied and cannot be changed. Strongly recommended and elective controls are optional."
+  - id: aws-009-c05
+    kind: qa
+    front: "Which AWS service does Control Tower's Account Factory build on to vend new accounts?"
+    back: "**AWS Service Catalog**. Account Factory is a provisioned product, and Control Tower calls Organizations `CreateAccount`, then applies baselines and controls."
+  - id: aws-009-c06
+    kind: qa
+    front: "In the classic AWS Control Tower landing zone, which shared account in the Security OU holds the central CloudTrail and Config logs?"
+    back: "The **Log Archive** account. The other shared account, **Audit**, gives the security team cross-account access."
+    extra: "In landing zone 4.0 (November 2025) they are renamed CloudTrail administrator and Config aggregator, and the Security OU is no longer required. Exam questions use the old names."
+  - id: aws-009-c07
+    kind: qa
+    front: "Someone detaches a Control Tower-managed SCP from an OU using the Organizations console. What does Control Tower do?"
+    back: "It does not block the change. It **detects drift**, through daily scans of its managed policies, and sends an SNS notification. You must then repair it."
+  - id: aws-009-c08
+    kind: qa
+    front: "AWS Control Tower has no charge of its own. Why can enabling it still raise your bill?"
+    back: "You pay for the services it enables, especially **AWS Config** (recording), **CloudTrail**, S3 log storage and Service Catalog."
+  - id: aws-009-c09
+    kind: qa
+    front: "A company already runs 200 accounts in AWS Organizations with its own OUs. Does it have to rebuild them to adopt AWS Control Tower?"
+    back: "**No.** It sets up the landing zone in the **existing organization**, then **registers existing OUs** (up to 1,000 accounts per OU), which enrolls their accounts under that OU's controls."
+    extra: "Control Tower is built on Organizations, not a replacement for it."
+  - id: aws-009-c10
+    kind: qa
+    front: "Does an AWS Control Tower preventive control restrict actions in the management account?"
+    back: "**No.** Preventive controls are SCP-based, and SCPs never apply to the management account. Control Tower applies controls to the organization except the management account."
+
+questions:
+  - id: aws-009-q01
+    kind: mcq
+    prompt: "A company is starting a cloud program and expects to create 50 AWS accounts within a year. It wants a multi-account environment that follows AWS best practices, with centralised logging, SSO, guardrails and self-service account creation, set up as quickly as possible. Which solution requires the LEAST operational overhead?"
+    choices:
+      - "Create an organization with AWS Organizations, write SCPs, and script account creation with the CLI"
+      - "Deploy AWS Control Tower and use Account Factory for new accounts"
+      - "Create accounts manually and configure CloudTrail and Config in each one with CloudFormation StackSets"
+      - "Use a single AWS account with separate VPCs and IAM permission boundaries per team"
+    answerIndex: 1
+    explanation: "Control Tower sets up a best-practice landing zone with log and audit accounts, Identity Center, and mandatory controls, and gives self-service account vending through Account Factory. Plain Organizations with your own SCPs and scripts can reach the same result, but you design, build and maintain it all yourself. StackSets automate parts of the baseline but still leave OU design, guardrails and account vending to you. A single account gives up the account boundary for blast radius, quotas and billing that the requirement implies."
+    relatedCards: [aws-009-c05, aws-009-c06]
+  - id: aws-009-q02
+    kind: mcq
+    prompt: "A company uses AWS Control Tower. The security team must make it impossible for anyone in member accounts to delete the organization's CloudTrail trail. Which type of control should they rely on?"
+    choices:
+      - "A detective control that flags the trail as deleted"
+      - "A proactive control that checks CloudFormation templates for the trail"
+      - "A preventive control, implemented as an SCP that denies the API call"
+      - "An AWS Config rule with automatic remediation that recreates the trail"
+    answerIndex: 2
+    explanation: "Preventive controls are SCPs, which deny the API call outright, so the deletion cannot happen in member accounts. A detective control only reports after the trail has been deleted, and logs during the gap are lost. A proactive control checks resources in CloudFormation templates before provisioning. It cannot stop a direct DeleteTrail API call. Config remediation reacts after the fact, so the trail is still deleted for a while."
+    relatedCards: [aws-009-c01, aws-009-c02, aws-009-c03]
+  - id: aws-009-q03
+    kind: mcq
+    prompt: "In an AWS Control Tower landing zone, an administrator moves an enrolled account to a different OU directly in the AWS Organizations console. The security lead asks how the team will find out. What happens?"
+    choices:
+      - "Control Tower blocks the move because its SCPs deny `organizations:MoveAccount`"
+      - "Control Tower reports account drift and sends an SNS notification to be resolved"
+      - "Nothing, because Control Tower only tracks accounts created through Account Factory"
+      - "AWS Organizations rolls the move back automatically within 24 hours"
+    answerIndex: 1
+    explanation: "Moving an account between OUs outside Control Tower is a documented type of account drift. Control Tower reports it on the console and through SNS notifications aggregated in the audit account, and the team repairs it. Organizations actions are performed from the management account, which SCPs never restrict, so the move is not blocked. Control Tower tracks all enrolled accounts, not only those vended by Account Factory. Neither service rolls changes back automatically."
+    relatedCards: [aws-009-c07, aws-009-c10]
+  - id: aws-009-q04
+    kind: free
+    prompt: "A colleague says: 'Control Tower and Organizations are the same thing, so we can skip Control Tower.' Explain how they relate, what Control Tower adds, and give one situation where plain Organizations is the better choice."
+    modelAnswer: "Control Tower is not a replacement for Organizations. It is an orchestration layer built on top of it, along with Identity Center, Service Catalog, CloudTrail, Config and CloudFormation. Organizations provides the raw parts: accounts, OUs, SCPs and consolidated billing. Control Tower adds an opinionated landing zone with central log and audit accounts and SSO. It also adds a curated library of preventive (SCP), detective (Config rule) and proactive (CloudFormation hook) controls, Account Factory for self-service account vending, and a dashboard with drift detection. If the only need is consolidated billing or a couple of hand-written SCPs, plain Organizations is simpler and avoids the extra Config and CloudTrail costs and Control Tower's opinionated structure."
+    rubric:
+      - "States that Control Tower is built on (orchestrates) Organizations rather than replacing it"
+      - "Names at least two things Control Tower adds: landing zone with log/audit accounts, controls, Account Factory, drift detection or dashboard"
+      - "Correctly maps at least one control type to its mechanism (preventive = SCP or detective = Config rule)"
+      - "Gives a valid case for plain Organizations (billing only or a few SCPs) with a reason such as cost or simplicity"
+    relatedCards: [aws-009-c01, aws-009-c02, aws-009-c09]

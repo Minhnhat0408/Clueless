@@ -1,0 +1,88 @@
+cards:
+  - id: aws-008-c01
+    kind: qa
+    front: "An SCP in AWS Organizations allows `s3:*`. A user in that member account has no IAM policies. Can the user read S3?"
+    back: "**No.** SCPs **never grant** permissions. They only set a ceiling, so the user still needs an IAM Allow. Effective permission is the intersection."
+  - id: aws-008-c02
+    kind: qa
+    front: "An SCP denies all actions outside `eu-west-1` and is attached to the organization root. Why can an admin in the management account still launch EC2 in `us-east-1`?"
+    back: "**SCPs never affect the management account**, only member accounts. To constrain workloads, keep them out of the management account."
+  - id: aws-008-c03
+    kind: qa
+    front: "IAM policies cannot restrict an AWS account's root user. What can restrict the root user of a *member* account?"
+    back: "An **SCP**. SCPs apply to all users and roles in member accounts, **including the root user**."
+  - id: aws-008-c04
+    kind: qa
+    front: "In AWS Organizations, an account sits under Root → Prod OU → Payments OU. The root and Payments OU allow EC2, but the Prod OU's SCPs do not allow it. Can the account use EC2?"
+    back: "**No.** An action must be allowed by an SCP at **every level** on the path from root to account. A missing Allow at any level is an implicit deny."
+  - id: aws-008-c05
+    kind: qa
+    front: "In AWS Organizations, why does everything still work right after you enable SCPs?"
+    back: "Organizations attaches the managed SCP **`FullAWSAccess`** (allow everything) to the root, every OU and every account."
+    extra: "Detach it without your own Allow statements and all actions in scope are blocked."
+  - id: aws-008-c06
+    kind: qa
+    front: "A bucket in a member account has a bucket policy that grants access to an account *outside* the organization. Does an SCP on the bucket's account stop that outsider?"
+    back: "**No.** SCPs restrict only identities in the organization's member accounts. To cap outsiders, use a **resource control policy (RCP)**, or an `aws:PrincipalOrgID` condition in the bucket policy."
+    extra: "RCPs were introduced on 13 November 2024, after the SAA-C03 pool was written. Exam answers usually use `aws:PrincipalOrgID`."
+  - id: aws-008-c07
+    kind: qa
+    front: "SCP vs RCP in AWS Organizations: what does each one cap?"
+    back: "An **SCP** caps what **your IAM users and roles** can do. An **RCP** caps what can be done **to resources** in member accounts, whoever the caller is, including outside principals."
+  - id: aws-008-c08
+    kind: qa
+    front: "An organization was created in 'consolidated billing' mode. What do you lose compared with 'all features'?"
+    back: "**All policy types**, including SCPs and RCPs, plus the other advanced features. Billing-only mode gives the shared invoice, combined volume tiers and shared RI/Savings Plans discounts."
+  - id: aws-008-c09
+    kind: cloze
+    front: "In AWS Organizations, OUs can be nested at most {{c1::five}} levels deep under the root."
+    back: "**Five levels.** Policies attached higher up are inherited by every OU and account below."
+  - id: aws-008-c10
+    kind: qa
+    front: "Which identities can neither an SCP nor an RCP restrict?"
+    back: "**Service-linked roles**, plus anything in the **management account**. Service-linked roles let AWS services integrate with your organization."
+
+questions:
+  - id: aws-008-q01
+    kind: mcq
+    prompt: "A company has 25 member accounts in AWS Organizations with all features enabled. Security requires that no one in any member account, including account administrators and the root user, can stop CloudTrail logging or leave the organization. Which solution meets this requirement?"
+    choices:
+      - "Attach an IAM policy that denies those actions to every user and role in each account"
+      - "Attach an SCP with explicit Deny statements to the organization root"
+      - "Enable an AWS Config rule that detects stopped trails and notifies the security team"
+      - "Add an RCP that denies `cloudtrail:StopLogging` to all principals"
+    answerIndex: 1
+    explanation: "An SCP at the root applies to every member account and restricts all IAM users and roles there, including the root user, and account admins cannot remove it. IAM policies cannot restrict the root user, and account admins can detach them. A Config rule only detects and reports after the fact. It does not prevent the action. RCPs cover only supported services, and the CloudTrail control-plane API is not one of them (only CloudTrail Data is). Leaving the organization is not a resource action an RCP governs either. A deny on your own identities is the SCP's job."
+    relatedCards: [aws-008-c03, aws-008-c05]
+  - id: aws-008-q02
+    kind: mcq
+    prompt: "A finance team wants all accounts to get one invoice, and wants unused Reserved Instances in one account to discount matching usage in another. They have no need for central permission guardrails. What is the simplest solution?"
+    choices:
+      - "Create an AWS Organizations organization with consolidated billing"
+      - "Deploy AWS Control Tower and enable its mandatory controls"
+      - "Use Cost Explorer in each account and buy Savings Plans separately per account"
+      - "Configure cross-account IAM roles so the finance team can buy RIs in every account"
+    answerIndex: 0
+    explanation: "Consolidated billing in AWS Organizations gives one bill, combines usage for volume tiers and shares RI and Savings Plans discounts across accounts. Control Tower builds a whole governed landing zone, which is more than this need and still relies on Organizations for billing. Cost Explorer reports costs. It does not combine bills or share discounts. Cross-account roles let finance act in each account but do nothing to combine billing or share discounts."
+    relatedCards: [aws-008-c08]
+  - id: aws-008-q03
+    kind: mcq
+    prompt: "A company stores sensitive data in S3 buckets across 60 member accounts. Developers sometimes add bucket policies that grant access to partner accounts outside the company. The security team wants to block access from any principal outside the organization, centrally, without editing every bucket policy. Which solution meets this requirement?"
+    choices:
+      - "Attach an SCP to the root that denies `s3:*` unless `aws:PrincipalOrgID` matches"
+      - "Enable S3 Block Public Access at the account level in every member account"
+      - "Attach an RCP to the root denying S3 access unless `aws:PrincipalOrgID` matches"
+      - "Use IAM Access Analyzer to list buckets shared externally each week"
+    answerIndex: 2
+    explanation: "An RCP caps what any principal, including one outside the organization, can do to resources in member accounts, so one central RCP blocks external access to every bucket. An SCP only restricts identities in your own accounts. It never evaluates a partner account's principal, so the outsider is not affected. Block Public Access stops public (anonymous or everyone) access, but a grant to a specific partner account is not public. Access Analyzer detects external sharing but does not prevent it."
+    relatedCards: [aws-008-c06, aws-008-c07]
+  - id: aws-008-q04
+    kind: free
+    prompt: "A user in a member account has AdministratorAccess, but their `ec2:RunInstances` call is denied. The account's own SCP allows `*`. Explain how SCP evaluation across the organization tree could cause this, and how you would find and fix it safely."
+    modelAnswer: "SCPs are evaluated at every level of the path from the organization root, through each OU, down to the account. An action is allowed only if every level has an Allow and no level has an explicit Deny. So an account-level Allow of `*` is not enough: an ancestor OU or the root may lack `FullAWSAccess` (an implicit deny) or carry an explicit Deny such as a Region or instance-type condition. AdministratorAccess cannot override this, because effective permission is the intersection of SCPs and IAM. To fix it, inspect the policies attached to each ancestor, find the missing Allow or the matching Deny, and adjust it. Test the change on a test OU before attaching it near the root, since SCP changes affect every account below."
+    rubric:
+      - "States that an Allow is needed at every level from root through each OU to the account"
+      - "Names implicit deny (missing `FullAWSAccess` or Allow) or an explicit Deny at an ancestor as possible causes"
+      - "Explains that IAM AdministratorAccess cannot override an SCP (intersection)"
+      - "Recommends testing SCP changes on a test OU before attaching widely"
+    relatedCards: [aws-008-c01, aws-008-c04, aws-008-c05]

@@ -1,0 +1,126 @@
+cards:
+  - id: aws-014-c01
+    kind: qa
+    front: "A user has full `s3:*` permissions but gets Access Denied on `GetObject` for an SSE-KMS object. What is most likely missing?"
+    back: "**`kms:Decrypt` on the KMS key.** The key policy (with IAM) must allow it. Reading SSE-KMS data needs both S3 and KMS permission."
+    extra: "This is the role-separation property: storage admins can be kept out of the data by leaving them out of the key policy. Writing needs kms:GenerateDataKey, and a multipart upload also needs kms:Decrypt, because S3 decrypts the parts to assemble the object."
+  - id: aws-014-c02
+    kind: qa
+    front: "In SSE-KMS envelope encryption, why doesn't S3 send the object itself to KMS to encrypt?"
+    back: "KMS encrypts at most **4 KB** directly and keys never leave it, so KMS issues a **data key** that encrypts the object in S3. Only the small encrypted data key is stored with the object."
+    extra: "GenerateDataKey returns a plaintext copy (used, then discarded) and an encrypted copy (stored). Reading means calling KMS Decrypt on the encrypted copy."
+  - id: aws-014-c03
+    kind: qa
+    front: "Why does SSE-S3 fail a requirement to audit who decrypted the data?"
+    back: "SSE-S3 never calls KMS. S3 manages the keys internally, so there is **no key policy and no CloudTrail record of key use**."
+  - id: aws-014-c04
+    kind: qa
+    front: "Objects encrypted with SSE-KMS using the AWS managed key `aws/s3` must be read by a role in another account. Will that work?"
+    back: "**No.** The AWS managed key's policy can't be edited, so it **can't be shared cross-account**. Use a **customer managed key** whose key policy allows the other account."
+    extra: "`aws/s3` only works when the uploading and reading principals are in the same account."
+  - id: aws-014-c05
+    kind: qa
+    front: "A busy bucket using SSE-KMS has high KMS costs and KMS throttling. What S3 feature fixes this, and how?"
+    back: "**S3 Bucket Keys**: S3 gets a short-lived bucket-level key from KMS and derives each object's data key locally, cutting KMS requests by up to **99%**."
+    extra: "They work with SSE-KMS only (not DSSE-KMS). They apply to new objects; existing ones need CopyObject."
+  - id: aws-014-c06
+    kind: qa
+    front: "What breaks if you enable S3 Bucket Keys on a bucket whose KMS key policy conditions on the encryption context?"
+    back: "Policies that use the **object ARN** as encryption context stop matching, because Bucket Keys use the **bucket ARN** as encryption context."
+    extra: "KMS CloudTrail events also log the bucket ARN instead of the object ARN, and there are fewer of them."
+  - id: aws-014-c07
+    kind: qa
+    front: "What does the \"dual\" in S3 DSSE-KMS mean?"
+    back: "Two independent AES-256 layers: the object is encrypted with a **KMS-generated data key**, and the result is encrypted again with a **separate S3-managed key**."
+    extra: "It is for regulations requiring multi-layer encryption. It costs more, adds latency, needs a same-Region KMS key and doesn't support Bucket Keys."
+  - id: aws-014-c08
+    kind: qa
+    front: "With S3 SSE-C, what happens if you lose the key you used to upload an object?"
+    back: "The object is **unrecoverable**. S3 never stores the key, only a **salted HMAC** of it to validate later requests."
+    extra: "SSE-C also requires HTTPS, the key on every request, and is not supported in the console."
+  - id: aws-014-c09
+    kind: qa
+    front: "SAA-C03 material may treat SSE-C as always available. What changed in April 2026?"
+    back: "**SSE-C is disabled by default** on new general purpose buckets, and on existing buckets in accounts with no SSE-C objects. Using it requires `BlockedEncryptionTypes` set to `NONE` via `PutBucketEncryption`."
+    extra: "Blocked SSE-C writes fail with 403 AccessDenied. Default SSE-S3 encryption of all new uploads dates from 5 January 2023."
+  - id: aws-014-c10
+    kind: qa
+    front: "You change an S3 bucket's default encryption from SSE-S3 to SSE-KMS. What happens to the objects already in it?"
+    back: "**Nothing.** Default encryption applies only to new uploads. Re-encrypt existing objects with **S3 Inventory + S3 Batch Operations** (copy)."
+questions:
+  - id: aws-014-q01
+    kind: mcq
+    prompt: >-
+      A healthcare company stores patient files in S3. Compliance requires that storage administrators who manage buckets cannot
+      read file contents, and that every decryption is logged with the identity of the caller. Which solution meets these
+      requirements?
+    choices:
+      - "Use SSE-S3 default encryption and enable S3 server access logging."
+      - "Use SSE-KMS with a customer managed key; omit storage admins from the key policy."
+      - "Use SSE-C with keys stored in AWS Secrets Manager, readable by the application only."
+      - "Use SSE-KMS with the AWS managed key aws/s3 and deny s3:GetObject to administrators."
+    answerIndex: 1
+    explanation: >-
+      With a customer managed key, reading needs kms:Decrypt under a key policy you control, so storage admins can be left out, and
+      every Decrypt call is recorded in CloudTrail. SSE-S3 has no key policy, so anyone with s3:GetObject can read the data, and
+      server access logs show requests, not key usage. SSE-C leaves no record of key use in KMS or CloudTrail, and all key storage, rotation and
+      access control fall on the company. The aws/s3 key fails on separation: its key policy can't be edited and lets any
+      principal in the account that is authorized for S3 use the key, so there is no KMS-level gate. An S3 Deny on GetObject is
+      also not enforced against the very people it targets, because admins who manage the bucket policy (or their own IAM
+      policies) can remove it.
+    relatedCards: [aws-014-c01, aws-014-c03]
+  - id: aws-014-q02
+    kind: mcq
+    prompt: >-
+      A data platform reads and writes about 50 million SSE-KMS encrypted objects per day in one bucket, using a single customer
+      managed key. The KMS request bill has grown larger than the storage bill, and some requests are throttled. Security still
+      requires SSE-KMS with that customer managed key. Which solution is the MOST cost-effective?
+    choices:
+      - "Switch default encryption to SSE-S3 and delete the customer managed key."
+      - "Create a separate customer managed key for each application to spread requests."
+      - "Switch the bucket to DSSE-KMS so S3 handles part of the encryption."
+      - "Enable S3 Bucket Keys and re-copy existing objects."
+    answerIndex: 3
+    explanation: >-
+      S3 Bucket Keys let S3 derive per-object data keys from a short-lived bucket-level key, cutting KMS calls by up to 99% while
+      keeping SSE-KMS and the same key. Existing objects need a copy to pick it up. SSE-S3 violates the requirement to keep the
+      customer managed key. Extra keys add monthly key fees and still make one KMS call per request. DSSE-KMS adds a second layer,
+      costs more, and does not support Bucket Keys.
+    relatedCards: [aws-014-c05, aws-014-c06]
+  - id: aws-014-q03
+    kind: mcq
+    prompt: >-
+      A company in account A shares SSE-KMS encrypted reports in an S3 bucket with an analytics team in account B. The bucket policy
+      already grants account B's role s3:GetObject, and the role's IAM policy allows it. Reads still fail with Access Denied. The
+      objects were encrypted with the aws/s3 key. What should the company do?
+    choices:
+      - "Re-encrypt the objects with a customer managed key whose key policy trusts account B."
+      - "Add kms:Decrypt on the aws/s3 key ARN to account B's analytics role."
+      - "Turn off S3 Block Public Access so account B's role can reach the objects."
+      - "Enable S3 Bucket Keys so the bucket-level key is shared with account B."
+    answerIndex: 0
+    explanation: >-
+      The AWS managed key aws/s3 can't be used cross-account, because its key policy can't be edited to trust account B. A customer
+      managed key with a key policy for account B, plus kms:Decrypt in the role's policy, fixes it. An IAM allow in account B is
+      useless while the key policy doesn't trust account B. Block Public Access is unrelated to a named cross-account principal and
+      turning it off weakens security. Bucket Keys change how often KMS is called, not who may use the key.
+    relatedCards: [aws-014-c04, aws-014-c01]
+  - id: aws-014-q04
+    kind: free
+    prompt: >-
+      Explain envelope encryption as S3 uses it with SSE-KMS, and use it to explain both why SSE-KMS can enforce separation of
+      duties and why S3 Bucket Keys reduce cost without giving every object the same key.
+    modelAnswer: >-
+      With SSE-KMS, S3 calls KMS GenerateDataKey and receives a plaintext data key and the same key encrypted under the KMS key.
+      S3 encrypts the object with the plaintext key, discards it, and stores the encrypted data key with the object. KMS never
+      releases the KMS key itself and only encrypts small payloads directly. To read, S3 must call KMS Decrypt on the stored data
+      key, so the caller needs kms:Decrypt under the key policy as well as s3:GetObject. That KMS gate is what separates storage
+      admins from data readers, and each call is logged in CloudTrail. Bucket Keys move one level of this hierarchy into S3: S3
+      fetches a short-lived bucket-level key from KMS and derives a unique data key for each object locally, so KMS is called far
+      less often while each object still has its own data key.
+    rubric:
+      - "Describes the data key generated by KMS: plaintext used then discarded, encrypted copy stored with the object"
+      - "Explains that reading requires kms:Decrypt under the key policy, which enables separation of duties (and CloudTrail audit)"
+      - "Explains that Bucket Keys use a short-lived bucket-level key cached in S3 to derive per-object keys"
+      - "States that objects still get unique data keys and KMS calls drop sharply (up to 99%)"
+    relatedCards: [aws-014-c02, aws-014-c01, aws-014-c05]

@@ -1,0 +1,118 @@
+cards:
+  - id: aws-015-c01
+    kind: qa
+    front: "Which has higher designed durability: S3 Standard (≥3 AZs) or S3 One Zone-IA (1 AZ)?"
+    back: "**Neither.** Both are designed for **11 nines** of durability. One Zone-IA has lower **availability** (99.5%) and is **not resilient to losing its AZ**."
+    extra: "Every storage class except legacy Reduced Redundancy is designed for 99.999999999% durability."
+  - id: aws-015-c02
+    kind: qa
+    front: "In S3, what is the difference between durability and availability?"
+    back: "**Durability** is the chance the object is not lost over a year. **Availability** is the chance you can read it right now. Storage classes differ mainly in availability."
+  - id: aws-015-c03
+    kind: qa
+    front: "Why can moving millions of 20 KB objects from S3 Standard to Standard-IA make the bill go up?"
+    back: "Standard-IA bills each object as at least **128 KB**, so a 20 KB object costs as much as a 128 KB one. That outweighs the lower per-GB price."
+    extra: "Standard-IA, One Zone-IA and Glacier Instant Retrieval all have the 128 KB minimum billable size."
+  - id: aws-015-c04
+    kind: cloze
+    front: "S3 Standard-IA and One Zone-IA bill a minimum storage duration of {{c1::30}} days, even if the object is deleted earlier."
+    back: "30 days. An object deleted on day 10 is still billed for 30 days. Glacier Instant Retrieval and Flexible Retrieval: 90; Deep Archive: 180."
+  - id: aws-015-c05
+    kind: qa
+    front: "When does AWS recommend S3 One Zone-IA instead of Standard-IA?"
+    back: "When the data **can be re-created** if the AZ is lost, for example derived data or a **cross-Region replica**. For a primary or only copy, use **Standard-IA**."
+    extra: "AWS lists One Zone-IA at 20% less than Standard-IA. Its designed availability is 99.5%."
+  - id: aws-015-c06
+    kind: qa
+    front: "Why is S3 Intelligent-Tiering the answer for unknown or changing access patterns, rather than Standard-IA?"
+    back: "It **moves objects between tiers automatically** based on observed access and has **no retrieval fees and no minimum duration**. A wrong guess costs nothing beyond the small per-object monitoring fee."
+  - id: aws-015-c07
+    kind: qa
+    front: "In S3 Intelligent-Tiering, after how many consecutive days without access does an object move to the Infrequent Access tier, and then to Archive Instant Access?"
+    back: "**30 days** to Infrequent Access, **90 days** to Archive Instant Access. Both still serve reads in milliseconds, and any GET moves the object back to Frequent Access."
+    extra: "The optional Archive Access (90+ days) and Deep Archive Access (180+ days) tiers need a restore before reading. HEAD, tagging and LIST calls don't count as access."
+  - id: aws-015-c08
+    kind: qa
+    front: "What happens to an object smaller than 128 KB stored in S3 Intelligent-Tiering?"
+    back: "It is **never monitored or tiered** and always stays in the **Frequent Access** tier. AWS's pricing page says it is not charged the monitoring fee."
+  - id: aws-015-c09
+    kind: qa
+    front: "When is S3 Express One Zone the right storage class, and what do you give up?"
+    back: "For **single-digit-millisecond**, request-heavy workloads co-located with compute in one AZ. You give up **AZ resilience**: it stores data in a single AZ, in a **directory bucket**."
+    extra: "AWS quotes up to 10x faster access and up to 80% lower request costs than Standard. Access uses CreateSession credentials that expire after 5 minutes."
+  - id: aws-015-c10
+    kind: qa
+    front: "Why should short-lived S3 objects, deleted within a week, stay in S3 Standard?"
+    back: "Standard has **no minimum storage duration**. IA classes would bill the full **30 days** for each object, which wipes out any per-GB saving."
+questions:
+  - id: aws-015-q01
+    kind: mcq
+    prompt: >-
+      A media company stores 500 TB of user-uploaded videos, mostly larger than 50 MB. Some videos go viral months after upload,
+      while most are never watched again. The access pattern cannot be predicted, and every video must be playable instantly.
+      Which storage class is the MOST cost-effective?
+    choices:
+      - "S3 Standard-IA, because videos are rarely accessed after upload."
+      - "S3 One Zone-IA, because it is the cheapest class with millisecond access."
+      - "S3 Intelligent-Tiering, with only the automatic access tiers enabled."
+      - "S3 Standard with a lifecycle rule to S3 Glacier Flexible Retrieval after 30 days."
+    answerIndex: 2
+    explanation: >-
+      Intelligent-Tiering moves each video to cheaper tiers when it isn't watched and back when it is, with no retrieval fees. Its
+      automatic tiers all serve reads in milliseconds. Standard-IA charges retrieval fees on every play, which is expensive when a
+      video goes viral. One Zone-IA risks losing user data in an AZ failure and also has retrieval fees. Glacier Flexible Retrieval
+      requires a restore lasting minutes to hours, so videos would not be instantly playable.
+    relatedCards: [aws-015-c06, aws-015-c07]
+  - id: aws-015-q02
+    kind: mcq
+    prompt: >-
+      A company generates image thumbnails from originals stored in S3 Standard. The thumbnails are 2 MB each, read about once a
+      month, kept for a year, and can be regenerated from the originals at any time. Which storage class for the thumbnails is the
+      MOST cost-effective?
+    choices:
+      - "S3 Standard-IA"
+      - "S3 One Zone-IA"
+      - "S3 Express One Zone"
+      - "S3 Standard"
+    answerIndex: 1
+    explanation: >-
+      The data can be re-created, is read about monthly, is well above the 128 KB minimum and is kept far beyond 30 days, which is
+      exactly the One Zone-IA profile. It is listed at 20% less than Standard-IA. Standard-IA would pay extra for multi-AZ resilience
+      that regenerable data doesn't need. Express One Zone is built for low latency and heavy request rates, not cheap cold
+      storage. Standard has no retrieval fee but a higher storage price, which is wasted on data read once a month.
+    relatedCards: [aws-015-c05, aws-015-c03]
+  - id: aws-015-q03
+    kind: mcq
+    prompt: >-
+      An IoT platform writes 50 million sensor readings per day to S3, each about 4 KB. Readings are queried heavily for 3 days and
+      then deleted after 7 days. The team plans to store new readings in S3 Standard-IA to cut costs. What is the MOST cost-effective
+      storage class for these objects?
+    choices:
+      - "S3 Standard"
+      - "S3 Standard-IA"
+      - "S3 Intelligent-Tiering"
+      - "S3 One Zone-IA"
+    answerIndex: 0
+    explanation: >-
+      The objects are tiny, short-lived and read heavily, so S3 Standard has no penalties to trigger. Standard-IA and One Zone-IA
+      would bill every 4 KB object as 128 KB and for a full 30 days although it is deleted after 7, and add retrieval fees for the
+      heavy reads. Intelligent-Tiering never tiers objects under 128 KB, and the data is deleted before any 30-day tiering could
+      happen anyway, so it adds nothing.
+    relatedCards: [aws-015-c03, aws-015-c04, aws-015-c10]
+  - id: aws-015-q04
+    kind: free
+    prompt: >-
+      A colleague says: "S3 One Zone-IA is less durable than Standard-IA, so never use it." Explain what is wrong with this
+      statement, what the real risk of One Zone-IA is, and when that risk is acceptable.
+    modelAnswer: >-
+      Durability is the same: every S3 class except legacy Reduced Redundancy is designed for 11 nines, so One Zone-IA is not
+      more likely to lose data to disk or device failures. The real difference is where the copies live. One Zone-IA stores data
+      in a single AZ, so it is not resilient to the physical loss of that AZ, and its designed availability is lower (99.5% versus
+      99.9%). That risk is acceptable when the data can be re-created, such as derived thumbnails or transcodes, or when it is a
+      secondary copy such as a cross-Region replica. It is not acceptable for a primary or only copy, which belongs in Standard-IA.
+    rubric:
+      - "States that durability is designed to be 11 nines for both classes"
+      - "Identifies the real risk as single-AZ storage that cannot survive losing that AZ (and/or lower availability)"
+      - "Gives an acceptable use: re-creatable data or a secondary or replica copy"
+      - "Says a primary or only copy should use Standard-IA instead"
+    relatedCards: [aws-015-c01, aws-015-c05]

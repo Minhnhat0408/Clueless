@@ -1,0 +1,101 @@
+cards:
+  - id: aws-006-c01
+    kind: qa
+    front: "An IAM role has two policies. Which one decides *who* may assume the role, and which decides *what* the session can do?"
+    back: "The **trust policy** (a resource-based policy on the role, using `Principal`) decides who may assume it. The **permission policy** (identity-based) decides what the session can do."
+    extra: "A missing trust policy entry means nobody can assume the role. A missing permission means the session can assume but then gets AccessDenied."
+  - id: aws-006-c02
+    kind: cloze
+    front: "In AWS STS, using one role's temporary credentials to assume a second role (role chaining) limits the session to a maximum of {{c1::one hour}}."
+    back: "**One hour**, regardless of the second role's configured maximum session duration. Requesting longer fails."
+  - id: aws-006-c03
+    kind: cloze
+    front: "In `sts:AssumeRole`, `DurationSeconds` can range from {{c1::900 seconds (15 minutes)}} up to the role's maximum session duration, which can be set between 1 and 12 hours."
+    back: "**900 seconds** minimum. If you omit `DurationSeconds`, the default is 3600 seconds (1 hour)."
+  - id: aws-006-c04
+    kind: qa
+    front: "On EC2, why can't you attach two IAM roles to one instance?"
+    back: "An **instance profile holds exactly one role** (a hard limit), so every process on the instance shares that role."
+    extra: "For per-application permissions, use ECS task roles or separate instances. A role can be in many instance profiles, but not the reverse."
+  - id: aws-006-c05
+    kind: qa
+    front: "With the AWS CLI, you create a role for EC2 and launch an instance with it, but the launch fails while the same steps work in the console. What object did you probably forget?"
+    back: "The **instance profile**. The console creates it automatically. With the CLI/API you must create it, add the role, then launch with the instance profile name."
+  - id: aws-006-c06
+    kind: qa
+    front: "In IAM, a user can launch EC2 instances but gets AccessDenied when launching one with a role attached. Which permission is missing?"
+    back: "**`iam:PassRole`** on that role. It stops users from handing a more powerful role to a service (**privilege escalation**)."
+    extra: "Without it, a user could attach an admin role to an instance and read its credentials. Scope it to specific role ARNs, and optionally with the `iam:PassedToService` condition (e.g. `ec2.amazonaws.com`)."
+  - id: aws-006-c07
+    kind: qa
+    front: "A SaaS vendor assumes roles in many customers' AWS accounts. What attack does an `sts:ExternalId` condition in your trust policy prevent?"
+    back: "The **confused deputy** problem: another customer submits your (non-secret) role ARN, and the vendor uses its trusted access against your account. The vendor always sends the external ID of the customer who made the request."
+  - id: aws-006-c08
+    kind: qa
+    front: "In IAM, what happens to your own permissions while you use a session from an assumed role?"
+    back: "They **do not apply**. Only the role's permission policy is evaluated for that session, so you cannot combine your own rights with the role's."
+  - id: aws-006-c09
+    kind: qa
+    front: "How does a service-linked role differ from a service role you create for a service?"
+    back: "A **service-linked role** is predefined by one AWS service, which defines its trust and permission policies. You **cannot edit** its permissions, and you can delete it only after removing the service's related resources."
+    extra: "SCPs do not restrict service-linked roles. A service role (e.g. a Lambda execution role) is yours to edit."
+  - id: aws-006-c10
+    kind: qa
+    front: "Account B's developer needs to assume a role in account A. The role's trust policy names account B, but the call still fails with AccessDenied. What else is required?"
+    back: "An **identity policy in account B** that allows `sts:AssumeRole` on the role's ARN. Cross-account access needs an Allow on **both sides**."
+
+questions:
+  - id: aws-006-q01
+    kind: mcq
+    prompt: "An engineer with full administrator permissions scripts EC2 launches with the AWS CLI. They create a role named `app-role` whose trust policy allows `ec2.amazonaws.com`, attach an S3 read policy, then run `aws ec2 run-instances --iam-instance-profile Name=app-role`. The call fails with an error saying the instance profile name is invalid, although the same steps work in the console. Which action fixes the script?"
+    choices:
+      - "Grant the engineer `iam:PassRole` on `app-role`, then rerun the same command"
+      - "Create an instance profile, add `app-role` to it, and launch with that profile's name"
+      - "Add `ec2.amazonaws.com` as a trusted principal in the role's trust policy"
+      - "Launch without a role, then attach the role's ARN to the running instance"
+    answerIndex: 1
+    explanation: "EC2 receives a role only through an **instance profile**. The console creates one with the same name automatically, but the CLI does not, so the script must create the profile and add the role to it. The engineer is already an administrator, and a missing `iam:PassRole` would return an authorization error, not an invalid profile name. The trust policy already allows EC2. Attaching after launch also takes an instance profile (`associate-iam-instance-profile`), never a bare role ARN."
+    relatedCards: [aws-006-c05, aws-006-c04]
+  - id: aws-006-q02
+    kind: mcq
+    prompt: "A third-party monitoring company needs read-only access to your AWS account. The company serves hundreds of customers and uses one AWS account to access them all. You want to prevent another customer from tricking the company into accessing your account. What should you do?"
+    choices:
+      - "Create an IAM user for the company and require MFA on it"
+      - "Create a role that trusts the company's account and requires a unique `sts:ExternalId`"
+      - "Create a cross-account role whose trust policy uses a wildcard principal, restricted with an `aws:SourceIp` condition"
+      - "Share the read-only resources with the company's account through AWS Resource Access Manager"
+    answerIndex: 1
+    explanation: "This is the confused deputy problem. A role trusting the vendor's account plus a per-customer external ID condition ensures that the vendor can only use your role when acting for you. An IAM user with MFA creates long-term credentials and does nothing about a confused deputy. A wildcard as part of a principal ARN is not allowed in a trust policy, and source IPs do not identify which customer the vendor is acting for. RAM shares specific resource types (subnets, Transit Gateways and so on), not general read-only account access."
+    relatedCards: [aws-006-c07, aws-006-c10]
+  - id: aws-006-q03
+    kind: mcq
+    prompt: "An on-premises batch job signs in with an IAM user's access key and assumes RoleA in a tooling account. It then uses RoleA's temporary credentials to assume RoleB in a data account, requesting a 6-hour session because the job runs for 5 hours. RoleB's maximum session duration is set to 12 hours. The second call fails. What is the cause?"
+    choices:
+      - "RoleB's maximum session duration must be raised above 12 hours"
+      - "RoleA needs `iam:PassRole` on RoleB before it can assume it"
+      - "Assuming RoleB with RoleA's credentials is role chaining, capped at one hour"
+      - "Temporary credentials cannot be used to call STS in another account"
+    answerIndex: 2
+    explanation: "Using one role's temporary credentials to assume another role is **role chaining**, and a chained session is limited to **one hour** whatever the target role's maximum is. The job must refresh, for example by re-assuming RoleB each hour, or assume RoleB directly from the IAM user. The maximum session duration cannot go above 12 hours, and it is not the limit here. `iam:PassRole` is for handing a role to an AWS service, not for assuming it. Temporary credentials are routinely used across accounts. That is the point of cross-account roles."
+    relatedCards: [aws-006-c02, aws-006-c03]
+  - id: aws-006-q04
+    kind: mcq
+    prompt: "A platform team runs several microservices as containers on the same fleet of EC2 instances. Each microservice must access different AWS resources with least privilege. Which approach meets this requirement?"
+    choices:
+      - "Attach one role per microservice to each instance"
+      - "Assign an IAM task role to each ECS task definition"
+      - "Use a single instance role that holds the union of all permissions"
+      - "Give each container its own IAM user access keys"
+    answerIndex: 1
+    explanation: "ECS task roles give each task its own credentials, separate from the instance role, which gives least privilege per service. An instance profile can hold only one role, so per-microservice roles on the instance are impossible. A union role breaks least privilege, because every container gets every permission. Per-container IAM user keys are long-term credentials that must be distributed and rotated by hand."
+    relatedCards: [aws-006-c04]
+  - id: aws-006-q05
+    kind: free
+    prompt: "A developer says: 'I gave the user AmazonEC2FullAccess, so they should be able to launch an instance with the AdminRole attached.' Explain why the launch fails and why AWS designed it this way, and how you would grant this safely."
+    modelAnswer: "Attaching a role to an instance means passing the role to the EC2 service, and that requires the separate `iam:PassRole` permission on the role, which AmazonEC2FullAccess does not grant for arbitrary roles. AWS requires it because otherwise a user with limited rights could pass a powerful role to an instance they control, log in, and read that role's credentials from instance metadata. That would be privilege escalation. To grant it safely, allow `iam:PassRole` only on the specific role ARNs the user should hand out. You can also add the `iam:PassedToService` condition so that the role can only be passed to `ec2.amazonaws.com`. AdminRole should normally not be in that list at all."
+    rubric:
+      - "Identifies `iam:PassRole` on the role as the missing permission"
+      - "Explains the escalation risk: the user could use the passed role's credentials, which are more powerful than their own"
+      - "Scopes PassRole to specific role ARNs, not `*`"
+      - "Mentions the `iam:PassedToService` condition or limiting which service may receive the role"
+    relatedCards: [aws-006-c06]

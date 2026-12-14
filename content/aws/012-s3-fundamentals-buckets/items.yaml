@@ -1,0 +1,119 @@
+cards:
+  - id: aws-012-c01
+    kind: qa
+    front: "In S3, what actually happens when you \"rename a folder\" in the console?"
+    back: "S3 is a **flat key-value store**, so there is no folder to rename. It **copies every object to a new key and deletes the old ones**, which is not atomic."
+    extra: "A \"folder\" is a key prefix. The console draws folders by listing with prefix and delimiter `/`."
+  - id: aws-012-c02
+    kind: cloze
+    front: "In S3, a single `PutObject` request can upload an object of at most {{c1::5 GB}}. Anything larger needs multipart upload."
+    back: "5 GB. The S3 console can upload up to 160 GB, and multipart upload goes up to the maximum object size."
+  - id: aws-012-c03
+    kind: qa
+    front: "What is the maximum size of one S3 object, on the SAA-C03 exam and in current AWS docs?"
+    back: "**Exam era: 5 TB.** **As of 2026: 50 TB** (48.8 TiB), which is 10,000 multipart parts of up to 5 GiB each."
+    extra: "Expect practice questions to say 5 TB. Parts are 5 MiB–5 GiB, except the last part, which can be smaller."
+  - id: aws-012-c04
+    kind: qa
+    front: "Your S3 storage bill keeps growing, but the number of objects in the bucket doesn't. What is a likely cause, and what is the fix?"
+    back: "**Incomplete multipart uploads**: their parts are billed but don't appear in object listings. Fix it with a lifecycle rule using **`AbortIncompleteMultipartUpload`** after N days."
+    extra: "Parts are kept until the upload is completed or aborted."
+  - id: aws-012-c05
+    kind: cloze
+    front: "S3 supports at least {{c1::3,500}} PUT/COPY/POST/DELETE requests per second per partitioned prefix."
+    back: "3,500 writes/s per prefix. Reads: 5,500 GET/HEAD per second in exam-era material, 11,000 in the 2026 docs. Prefixes are unlimited, so you scale by spreading keys."
+  - id: aws-012-c06
+    kind: qa
+    front: "During a sudden traffic spike, an app gets `503 Slow Down` from S3. Is that a quota you must raise?"
+    back: "**No.** S3 is **repartitioning prefixes gradually** to the new rate, and the errors stop when scaling completes. Retry with backoff and spread keys across prefixes."
+  - id: aws-012-c07
+    kind: qa
+    front: "Two clients `PUT` different data to the same S3 key at the same moment. What does a later `GET` return?"
+    back: "One complete version, decided by **last writer wins** (latest timestamp). S3 has no locking, but a single-key update is atomic, so the result is never a mix."
+    extra: "To refuse an overwrite of an existing key, use a conditional write with the `If-None-Match` header."
+  - id: aws-012-c08
+    kind: qa
+    front: "Why should an S3 bucket name avoid periods, such as `my.bucket`?"
+    back: "The **wildcard TLS certificate** for virtual-hosted-style HTTPS URLs doesn't match names that contain a dot, and **Transfer Acceleration** rejects dotted names."
+  - id: aws-012-c09
+    kind: qa
+    front: "You delete an S3 bucket named `acme-invoices` in the shared global namespace. What is the security risk?"
+    back: "The name can be **re-created by another account**, which would then receive requests from clients still pointing at it. Empty the bucket and keep it, or use the **account regional namespace**."
+    extra: "Account regional namespace names end in the account ID, the Region and `-an`, and only your account can ever create them."
+  - id: aws-012-c10
+    kind: qa
+    front: "A team needs a filesystem mounted by many EC2 instances that edit files in place. Why is S3 the wrong answer?"
+    back: "S3 is **object storage** reached through an HTTP API, with no in-place partial writes, appends or POSIX mount semantics. Use **EFS** for shared files, or EBS for block storage."
+questions:
+  - id: aws-012-q01
+    kind: mcq
+    prompt: >-
+      A photo-sharing app stores every upload under the key prefix `uploads/` in one S3 bucket. After a marketing campaign, writes
+      reach 12,000 per second and the app receives many HTTP 503 Slow Down errors. Which change will MOST effectively remove the
+      errors?
+    choices:
+      - "Request an S3 service quota increase for PUT requests per second on the bucket."
+      - "Spread writes across many prefixes by adding a hash prefix to each key."
+      - "Enable S3 Transfer Acceleration and send uploads to the accelerate endpoint."
+      - "Switch the uploads to multipart upload with smaller part sizes."
+    answerIndex: 1
+    explanation: >-
+      Each partitioned prefix supports at least 3,500 writes per second, and the number of prefixes is unlimited, so spreading
+      keys across many prefixes lets S3 scale. There is no request-rate quota to raise; 503 Slow Down means S3 is still scaling.
+      Transfer Acceleration speeds up long-distance transfers but does not raise per-prefix request capacity. Multipart upload
+      sends more requests per object, which makes the request-rate problem worse.
+    relatedCards: [aws-012-c05, aws-012-c06]
+  - id: aws-012-q02
+    kind: mcq
+    prompt: >-
+      A research lab uploads 400 GB instrument files from its lab in South America to an S3 bucket in us-east-1. Uploads often fail
+      near the end and restart from zero, and throughput is low because of distance. Which combination meets these requirements
+      with the LEAST effort?
+    choices:
+      - "Use multipart upload and send the parts through an S3 Transfer Acceleration endpoint."
+      - "Use a single PutObject through the S3 console with versioning enabled."
+      - "Ship an AWS Snowball Edge device to AWS for every file."
+      - "Mount the bucket with an NFS client and copy files with rsync."
+    answerIndex: 0
+    explanation: >-
+      Multipart upload retries only the failed part instead of the whole file, and Transfer Acceleration routes the upload through
+      the nearest edge location onto the AWS backbone. A single PutObject is capped at 5 GB and the console at 160 GB, and
+      versioning does nothing for failed uploads. Shipping a device for each file is far more effort and slower for a recurring
+      workflow. S3 is not an NFS filesystem, and a mount client would still face the same distance and retry problems.
+    relatedCards: [aws-012-c02, aws-012-c03]
+  - id: aws-012-q03
+    kind: mcq
+    prompt: >-
+      A finance team notices that S3 storage costs for an ingest bucket rose 30% in three months, although the number of listed
+      objects stayed flat. Clients upload large files with multipart upload and sometimes crash mid-upload. Which solution is
+      the MOST cost-effective fix?
+    choices:
+      - "Enable S3 Intelligent-Tiering as the bucket's default storage class."
+      - "Turn on S3 Versioning and delete noncurrent versions every week."
+      - "Add a lifecycle rule that aborts incomplete multipart uploads 7 days after initiation."
+      - "Write a nightly Lambda function that lists all objects and deletes those older than 30 days."
+    answerIndex: 2
+    explanation: >-
+      Parts of uploads that were never completed are billed but not listed, which matches a rising bill with a flat object count.
+      The AbortIncompleteMultipartUpload lifecycle action removes them automatically at no extra cost. Intelligent-Tiering changes
+      tiers for listed objects and never touches orphaned parts. Versioning would add noncurrent versions rather than remove
+      orphaned parts. A Lambda that lists objects never sees incomplete parts and would delete real data.
+    relatedCards: [aws-012-c04]
+  - id: aws-012-q04
+    kind: free
+    prompt: >-
+      Explain how S3 multipart upload works step by step, and why it is both faster and more resilient than a single PUT for a
+      large object. Include the operational risk it introduces and how to control it.
+    modelAnswer: >-
+      The client calls CreateMultipartUpload and receives an UploadId. It then sends UploadPart requests, each with a part number,
+      in any order and in parallel, and S3 returns an ETag per part. Finally CompleteMultipartUpload with the list of part numbers
+      and ETags makes S3 assemble the object, which only then becomes visible. Throughput is higher because parts travel over
+      several connections at once, and resilience is better because a failed part is retried alone instead of restarting the
+      whole file. The risk is that uploads which are never completed or aborted leave parts that are billed but invisible in
+      listings. A lifecycle rule with AbortIncompleteMultipartUpload after N days removes them.
+    rubric:
+      - "Describes the three steps: initiate (UploadId), upload parts (part number, ETag), complete (object becomes visible)"
+      - "Explains speed from parallel parts over multiple connections"
+      - "Explains resilience: a failed part is retried alone"
+      - "Names the incomplete-upload cost risk and the AbortIncompleteMultipartUpload lifecycle fix"
+    relatedCards: [aws-012-c02, aws-012-c04]
