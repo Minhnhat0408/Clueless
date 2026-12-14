@@ -8,7 +8,7 @@ import type {
   TopicLink,
   TopicStatus,
 } from "../../core/types";
-import { cards, domains, topicProgress, topics, tracks } from "../db/schema";
+import { cards, domains, topicProgress, topics, tracks, userDomains } from "../db/schema";
 import { badRequest, notFound } from "./errors";
 
 type Db = ReturnType<typeof drizzle>;
@@ -47,7 +47,7 @@ export function backlinksQuery(orm: Db, topicId: string) {
 /** Every live track and domain (empty domains included, `topics: []`) and topic with this user's status, in one batch. */
 export async function getLibrary(db: D1Database, userId: number): Promise<LibraryResponse> {
   const orm = drizzle(db);
-  const [skeleton, rows, progress] = await orm.batch([
+  const [skeleton, rows, progress, disabled] = await orm.batch([
     orm
       .select({
         // Aliased: D1 rows come back keyed by column name, so the joined tables' `id`/`name` must not collide.
@@ -77,7 +77,12 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
       .select({ topicId: topicProgress.topicId, startedAt: topicProgress.startedAt, completedAt: topicProgress.completedAt })
       .from(topicProgress)
       .where(eq(topicProgress.userId, userId)),
+    orm
+      .select({ domainId: userDomains.domainId })
+      .from(userDomains)
+      .where(and(eq(userDomains.userId, userId), eq(userDomains.enabled, 0))),
   ]);
+  const disabledIds = new Set(disabled.map((r) => r.domainId));
   const progressByTopic = new Map(progress.map((p) => [p.topicId, p]));
 
   const out: LibraryResponse = { tracks: [] };
@@ -88,7 +93,7 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
       track = { id: r.trackId, name: r.trackName, domains: [] };
       out.tracks.push(track);
     }
-    const domain: LibraryDomain = { id: r.domainId, name: r.domainName, trackId: r.trackId, topics: [] };
+    const domain: LibraryDomain = { id: r.domainId, name: r.domainName, trackId: r.trackId, enabled: !disabledIds.has(r.domainId), topics: [] };
     track.domains.push(domain);
     domainById.set(domain.id, domain);
   }

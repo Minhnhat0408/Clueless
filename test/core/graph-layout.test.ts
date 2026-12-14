@@ -32,7 +32,7 @@ const topic = (
 });
 
 const lib = (domains: { id: string; topics: LibraryTopic[] }[]): LibraryResponse => ({
-  tracks: [{ id: "t", name: "Track", domains: domains.map((d) => ({ id: d.id, name: `Domain ${d.id}`, trackId: "t", topics: d.topics })) }],
+  tracks: [{ id: "t", name: "Track", domains: domains.map((d) => ({ id: d.id, name: `Domain ${d.id}`, trackId: "t", enabled: true, topics: d.topics })) }],
 });
 
 describe("buildGraph", () => {

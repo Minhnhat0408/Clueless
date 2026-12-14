@@ -2,7 +2,7 @@
  * Pure helpers for the Settings form (no DOM, no React): the node test project imports them.
  * Limits mirror the server's PUT /api/settings schema (integers, 0..max).
  */
-import type { Settings } from "../../core/types";
+import type { DomainSetting, DomainSettingInput, Settings } from "../../core/types";
 
 export interface SettingField {
   key: keyof Settings;
@@ -49,6 +49,51 @@ export function parseDraft(draft: SettingsDraft): Settings | null {
   for (const f of SETTING_FIELDS) {
     if (fieldError(draft[f.key], f.max) !== null) return null;
     out[f.key] = Number(draft[f.key].trim());
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// "What to study": per-domain on/off and new lessons per day (PUT /api/settings/domains, integers 0..10).
+
+export const DOMAIN_LESSONS_MAX = 10;
+
+export interface DomainDraft {
+  enabled: boolean;
+  /** Raw input text. */
+  lessonsPerDay: string;
+}
+export type DomainsDraft = Record<string, DomainDraft>;
+
+export function toDomainsDraft(domains: readonly DomainSetting[]): DomainsDraft {
+  return Object.fromEntries(domains.map((d) => [d.id, { enabled: d.enabled, lessonsPerDay: String(d.lessonsPerDay) }]));
+}
+
+/** The domains to PUT (in saved order), or null while any number is invalid. */
+export function parseDomainsDraft(draft: DomainsDraft): DomainSettingInput[] | null {
+  const out: DomainSettingInput[] = [];
+  for (const [id, d] of Object.entries(draft)) {
+    if (fieldError(d.lessonsPerDay, DOMAIN_LESSONS_MAX) !== null) return null;
+    out.push({ id, enabled: d.enabled, lessonsPerDay: Number(d.lessonsPerDay.trim()) });
+  }
+  return out;
+}
+
+/** True when the draft differs from what is saved (an unparseable number counts as a change). */
+export function domainsDirty(draft: DomainsDraft, saved: readonly DomainSetting[]): boolean {
+  return saved.some((s) => {
+    const d = draft[s.id];
+    return !d || d.enabled !== s.enabled || d.lessonsPerDay.trim() !== String(s.lessonsPerDay);
+  });
+}
+
+/** Domains grouped by track, in the order given (the API already sorts by track then domain). */
+export function groupByTrack(domains: readonly DomainSetting[]): { trackId: string; trackName: string; domains: DomainSetting[] }[] {
+  const out: { trackId: string; trackName: string; domains: DomainSetting[] }[] = [];
+  for (const d of domains) {
+    let g = out.find((x) => x.trackId === d.trackId);
+    if (!g) out.push((g = { trackId: d.trackId, trackName: d.trackName, domains: [] }));
+    g.domains.push(d);
   }
   return out;
 }

@@ -48,6 +48,24 @@ export interface DomainPref {
   lessonsPerDay: number;
 }
 
+/** GET /api/settings/domains row: one live domain with the user's resolved pref and the content default. */
+export interface DomainSetting {
+  id: string;
+  name: string;
+  trackId: string;
+  trackName: string;
+  enabled: boolean;
+  lessonsPerDay: number;
+  defaultLessonsPerDay: number;
+}
+
+/** PUT /api/settings/domains body entry. */
+export interface DomainSettingInput {
+  id: string;
+  enabled: boolean;
+  lessonsPerDay: number;
+}
+
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   newCardsPerDay: 15,
   maxReviewsPerDay: 150,
@@ -158,6 +176,8 @@ export interface LibraryDomain {
   id: string;
   name: string;
   trackId: string;
+  /** False when the user turned the domain off in Settings: still readable, just not studied. */
+  enabled: boolean;
   topics: LibraryTopic[];
 }
 

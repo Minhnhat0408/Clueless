@@ -68,7 +68,7 @@ async function progressCount(): Promise<number> {
 
 beforeEach(async () => {
   await env.DB.exec(
-    "DELETE FROM topic_progress; DELETE FROM card_state; DELETE FROM review_log; DELETE FROM users; DELETE FROM cards; DELETE FROM topics; DELETE FROM domains; DELETE FROM tracks; DELETE FROM questions",
+    "DELETE FROM user_domains; DELETE FROM topic_progress; DELETE FROM card_state; DELETE FROM review_log; DELETE FROM users; DELETE FROM cards; DELETE FROM topics; DELETE FROM domains; DELETE FROM tracks; DELETE FROM questions",
   );
   await seed(fixture(true), 1);
   await seed(fixture(false), 2); // tc is retired by the second seed
@@ -87,12 +87,14 @@ describe("GET /api/library", () => {
               id: "dbs",
               name: "Databases",
               trackId: "tech",
+              enabled: true,
               topics: [{ id: "tb", title: "Title tb", domainId: "dbs", order: 2, status: "new", section: null, links: [] }],
             },
             {
               id: "be",
               name: "Backend",
               trackId: "tech",
+              enabled: true,
               topics: [{ id: "ta", title: "Title ta", domainId: "be", order: 1, status: "new", section: null, links: ["tb"] }],
             },
           ],
@@ -113,11 +115,23 @@ describe("GET /api/library", () => {
       ["tech", [["dbs", 1], ["be", 1], ["sd", 0]]],
       ["jp", [["jp-biz", 0]]],
     ]);
-    expect(lib.tracks[0]!.domains[2]).toEqual({ id: "sd", name: "System Design", trackId: "tech", topics: [] });
+    expect(lib.tracks[0]!.domains[2]).toEqual({ id: "sd", name: "System Design", trackId: "tech", enabled: true, topics: [] });
 
     await seed(fixture(false), 4); // sd and jp-biz (and track jp) leave domains.yaml → retired
     lib = await getJson<LibraryResponse>("/api/library");
     expect(lib.tracks.map((t) => [t.id, t.domains.map((d) => d.id)])).toEqual([["tech", ["dbs", "be"]]]);
+  });
+
+  it("marks a domain the user turned off as enabled: false, still listing its topics", async () => {
+    const me = await getJson<{ userId: number }>("/api/me");
+    await env.DB.prepare("INSERT INTO user_domains (user_id, domain_id, enabled, lessons_per_day) VALUES (?, 'be', 0, 1)").bind(me.userId).run();
+    const lib = await getJson<LibraryResponse>("/api/library");
+    const byId = new Map(lib.tracks.flatMap((t) => t.domains).map((d) => [d.id, d]));
+    expect(byId.get("be")).toMatchObject({ enabled: false });
+    expect(byId.get("be")!.topics.map((t) => t.id)).toEqual(["ta"]);
+    expect(byId.get("dbs")).toMatchObject({ enabled: true });
+    // lessons still open
+    expect((await call("/api/library/topics/ta")).status).toBe(200);
   });
 
   it("drops links to retired topics and tracks status new → started → done", async () => {

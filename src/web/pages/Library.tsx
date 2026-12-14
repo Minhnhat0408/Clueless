@@ -203,10 +203,15 @@ function DomainBlock({ domain }: { domain: LibraryDomain }) {
   const groups = groupBySection(domain.topics);
   const sectioned = groups.some((g) => g.section !== null);
   return (
-    <section aria-labelledby={`domain-${domain.id}`}>
+    <section aria-labelledby={`domain-${domain.id}`} className={domain.enabled ? undefined : "opacity-60"}>
       <div className="mb-2.5 flex items-baseline justify-between gap-3">
         <h3 id={`domain-${domain.id}`} className="text-[15px] font-semibold text-done-text">
           {domain.name}
+          {!domain.enabled && (
+            <span className="ml-2 rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-muted shadow-[inset_0_0_0_1.5px_var(--line)]">
+              Off
+            </span>
+          )}
         </h3>
         {domain.topics.length > 0 && (
           <span className="shrink-0 text-[13px] tabular-nums text-muted">

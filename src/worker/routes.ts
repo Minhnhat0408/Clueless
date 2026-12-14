@@ -10,7 +10,7 @@ import { completeTopic, getTopic, startTopic } from "./services/lessons";
 import { getHeatmap, getMastery, getProgress } from "./services/progress";
 import { flagCard, getReviewQueue, submitReview } from "./services/review";
 import { deletePushSubscription, isAllowedPushEndpoint, savePushSubscription } from "./services/push";
-import { getSettings, updateSettings } from "./services/settings";
+import { getDomainSettings, getSettings, updateDomainSettings, updateSettings } from "./services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
 import { getToday, setBusy } from "./services/today";
 import { getWeather } from "./services/weather";
@@ -38,6 +38,12 @@ const SettingsPatch = z
     backlogPause: upTo(5000),
   })
   .partial();
+const DomainSettingsBody = z.strictObject({
+  domains: z
+    .array(z.strictObject({ id: z.string().min(1).max(100), enabled: z.boolean(), lessonsPerDay: upTo(10) }))
+    .max(200)
+    .refine((ds) => new Set(ds.map((d) => d.id)).size === ds.length, "duplicate domain id"),
+});
 const StartBody = z.strictObject({ preAnswers: z.array(UserText(5000)).max(10) });
 const QueueQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) });
 const ReviewBody = z.strictObject({
@@ -89,6 +95,13 @@ api.get("/settings", async (c) => c.json(await getSettings(c.env.DB, c.var.userI
 api.put("/settings", async (c) => {
   const patch = await parseBody(c, SettingsPatch);
   return c.json(await updateSettings(c.env.DB, c.var.userId, patch));
+});
+
+api.get("/settings/domains", async (c) => c.json(await getDomainSettings(c.env.DB, c.var.userId)));
+
+api.put("/settings/domains", async (c) => {
+  const { domains } = await parseBody(c, DomainSettingsBody);
+  return c.json(await updateDomainSettings(c.env.DB, c.var.userId, domains));
 });
 
 api.get("/today", async (c) => c.json(await getToday(c.env.DB, c.var.userId, new Date())));

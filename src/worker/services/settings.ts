@@ -1,7 +1,9 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq } from "drizzle-orm";
-import { DEFAULT_SETTINGS, type Settings } from "../../core/types";
-import { settings } from "../db/schema";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { resolveDomainPrefs } from "../../core/domain-prefs";
+import { DEFAULT_SETTINGS, type DomainSetting, type DomainSettingInput, type Settings } from "../../core/types";
+import { domains, settings, tracks, userDomains } from "../db/schema";
+import { badRequest } from "./errors";
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
 
@@ -50,4 +52,69 @@ export async function updateSettings(db: D1Database, userId: number, patch: Part
   const [first, ...rest] = stmts;
   if (first) await orm.batch([first, ...rest]);
   return getSettings(db, userId);
+}
+
+/** Live domains of live tracks (track order, then domain order) with this user's resolved on/off and lessons/day. */
+export async function getDomainSettings(db: D1Database, userId: number): Promise<{ domains: DomainSetting[] }> {
+  const orm = drizzle(db);
+  const [domainRows, userRows] = await orm.batch([
+    orm
+      .select({
+        id: domains.id,
+        name: domains.name,
+        trackId: domains.trackId,
+        // Aliased: D1 batch rows are keyed by column name, so tracks.name would collide with domains.name.
+        trackName: sql<string>`${tracks.name}`.as("track_name"),
+        lessonsPerDay: domains.lessonsPerDay,
+      })
+      .from(domains)
+      .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
+      .where(eq(domains.retired, 0))
+      .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
+    orm
+      .select({ domainId: userDomains.domainId, enabled: userDomains.enabled, lessonsPerDay: userDomains.lessonsPerDay })
+      .from(userDomains)
+      .where(eq(userDomains.userId, userId)),
+  ]);
+  const prefs = resolveDomainPrefs(domainRows, userRows);
+  return {
+    domains: domainRows.map((d) => {
+      const pref = prefs.get(d.id)!;
+      return {
+        id: d.id,
+        name: d.name,
+        trackId: d.trackId,
+        trackName: d.trackName,
+        enabled: pref.enabled,
+        lessonsPerDay: pref.lessonsPerDay,
+        defaultLessonsPerDay: d.lessonsPerDay,
+      };
+    }),
+  };
+}
+
+/**
+ * Upserts one user_domains row per given domain in one batch (the number is stored even when it equals the
+ * default). An unknown or retired id is a 400 and nothing is written. Returns the GET shape.
+ */
+export async function updateDomainSettings(
+  db: D1Database,
+  userId: number,
+  input: DomainSettingInput[],
+): Promise<{ domains: DomainSetting[] }> {
+  const orm = drizzle(db);
+  const live = new Set((await getDomainSettings(db, userId)).domains.map((d) => d.id));
+  const unknown = input.find((d) => !live.has(d.id));
+  if (unknown) throw badRequest(`unknown domain: ${unknown.id}`);
+  const [first, ...rest] = input.map((d) =>
+    orm
+      .insert(userDomains)
+      .values({ userId, domainId: d.id, enabled: d.enabled ? 1 : 0, lessonsPerDay: d.lessonsPerDay })
+      .onConflictDoUpdate({
+        target: [userDomains.userId, userDomains.domainId],
+        set: { enabled: d.enabled ? 1 : 0, lessonsPerDay: d.lessonsPerDay },
+      }),
+  );
+  if (first) await orm.batch([first, ...rest]);
+  return getDomainSettings(db, userId);
 }

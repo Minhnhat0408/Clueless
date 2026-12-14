@@ -84,6 +84,8 @@ const ALPHA_DECAY = 0.065;
 const BIG_GRAPH = 150;
 const BIG_PULL = 0.8;
 const BIG_ALPHA_DECAY = 0.13;
+/** Nodes of a domain the user turned off: present and clickable, visibly not studied. */
+const OFF_OPACITY = 0.4;
 /** Dimmed (not highlighted) nodes and edges. */
 const DIM = 0.15;
 /** A press that moves less than this (screen px) is a click, not a drag. */
@@ -150,6 +152,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const domainName = useMemo(
     () =>
       new Map(lib.tracks.flatMap((t) => t.domains).map((d) => [d.id, d.name])),
+    [lib],
+  );
+  const offDomains = useMemo(
+    () => new Set(lib.tracks.flatMap((t) => t.domains).filter((d) => !d.enabled).map((d) => d.id)),
     [lib],
   );
   /** One colour per domain (every section hub of a domain shares it), in library order. */
@@ -746,7 +752,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                     else nodeEls.current.delete(n.id);
                   }}
                   className={`cursor-pointer ${fade}`}
-                  style={{ opacity: isLit(n.id) ? 1 : DIM }}
+                  style={{ opacity: isLit(n.id) ? (offDomains.has(n.domainId) ? OFF_OPACITY : 1) : DIM }}
                   onPointerEnter={(e) =>
                     e.pointerType === "mouse" && setHovered(n.id)
                   }
@@ -807,7 +813,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                     tabIndex={planned ? -1 : 0}
                     aria-label={`${n.label}, ${STATUS_LABEL[status]}`}
                     className={`cursor-pointer outline-none ${fade}`}
-                    style={{ opacity: isLit(n.id) ? 1 : DIM }}
+                    style={{ opacity: isLit(n.id) ? (offDomains.has(n.domainId) ? OFF_OPACITY : 1) : DIM }}
                     onClick={() => onNodeClick(n.id, "topic")}
                     onKeyDown={(e) => onKey(e, n.id)}
                     onPointerEnter={(e) =>
