@@ -88,17 +88,46 @@ export const linkDegree = (g: Graph, id: string) =>
 export const TOPIC_R_MIN = 7;
 export const TOPIC_R_MAX = 17;
 export const nodeRadius = (degree: number) => Math.min(TOPIC_R_MAX, TOPIC_R_MIN + 3 * Math.sqrt(Math.max(0, degree)));
-/** Group hubs keep their own fixed size: a domain hub, or a smaller section hub (there are many). */
-export const DOMAIN_R = 15;
-export const SECTION_R = 10;
-export const hubRadius = (id: string) => (id.startsWith("section:") ? SECTION_R : DOMAIN_R);
 /** A planned (not yet written) topic is a small dot, whatever links to it. */
 export const PLANNED_R = 4;
 
-/** The graph without group hubs (section and domain) or their edges; link edges are kept as they are. */
-export function withoutDomains(g: Graph): Graph {
-  return { nodes: g.nodes.filter((n) => n.kind !== "domain"), edges: g.edges.filter((e) => e.kind === "link") };
+/** Lessons per hub (topic nodes by hubId, planned ones included). */
+export function hubLessonCount(g: Graph): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const n of g.nodes) if (n.kind === "topic" && n.hubId) out.set(n.hubId, (out.get(n.hubId) ?? 0) + 1);
+  return out;
 }
+
+/** Hub radius in screen pixels: grows with √(lesson count), so a big section reads bigger without dwarfing the rest. */
+export const HUB_R_MIN = 9;
+export const HUB_R_MAX = 26;
+export const hubSize = (count: number) => Math.min(HUB_R_MAX, HUB_R_MIN + 2.4 * Math.sqrt(Math.max(0, count)));
+
+/**
+ * What the collapsed graph draws: every hub (and the path between them), plus the lessons of expanded hubs (pinned,
+ * or the one under the pointer), or every lesson with `showAll`. Edges are kept only between drawn nodes. Positions
+ * are not touched: the layout runs on the whole graph, this only hides.
+ */
+export function visibleGraph(g: Graph, { pinned, hovered, showAll }: { pinned: ReadonlySet<string>; hovered?: string | null; showAll: boolean }): Graph {
+  const nodes = showAll
+    ? g.nodes
+    : g.nodes.filter((n) => n.kind === "domain" || (n.hubId !== undefined && (pinned.has(n.hubId) || n.hubId === hovered)));
+  const keep = new Set(nodes.map((n) => n.id));
+  return { nodes, edges: g.edges.filter((e) => keep.has(e.source) && keep.has(e.target)) };
+}
+
+/**
+ * With "All lessons" on, ~340 lesson titles would bury the graph: they appear only from this zoom up. Picked so a
+ * section's lessons (~80 graph units apart) have about a title's width between them at the default 20-char cut.
+ */
+export const ALL_LABEL_K = 1.6;
+
+/**
+ * Whether a lesson's title is drawn at zoom `k`: always when it is emphasised (selected, hovered or lit by a
+ * highlight, a search match) or its hub is expanded; otherwise (shown only by "All lessons") from ALL_LABEL_K up.
+ */
+export const showTopicLabel = (k: number, { emphasised, expanded }: { emphasised: boolean; expanded: boolean }) =>
+  emphasised || expanded || k >= ALL_LABEL_K;
 
 /** `id` plus its depth-1 neighbours, with only the edges among those nodes. Unknown id → empty graph. */
 export function localSubgraph(g: Graph, id: string): Graph {
@@ -161,13 +190,15 @@ export function makeSimulation(g: Graph, nodes: SimNode[], { width, height }: { 
     .force("center", forceCenter(cx, cy));
 }
 
-/** Simulation nodes for `g`: hubs fixed, planned topics small, written topics sized by link degree. */
-export const simNodes = (g: Graph): SimNode[] =>
-  g.nodes.map((n) => {
+/** Simulation nodes for `g`: hubs sized by lesson count, planned topics small, written topics sized by link degree. */
+export const simNodes = (g: Graph): SimNode[] => {
+  const counts = hubLessonCount(g);
+  return g.nodes.map((n) => {
     const planned = n.status === "planned";
-    const r = n.kind === "domain" ? hubRadius(n.id) : planned ? PLANNED_R : nodeRadius(linkDegree(g, n.id));
+    const r = n.kind === "domain" ? hubSize(counts.get(n.id) ?? 0) : planned ? PLANNED_R : nodeRadius(linkDegree(g, n.id));
     return { id: n.id, kind: n.kind, r, planned, domainId: n.domainId };
   });
+};
 
 /**
  * Runs the force simulation synchronously for at most `maxTicks` ticks (no timer, no animation) and returns each

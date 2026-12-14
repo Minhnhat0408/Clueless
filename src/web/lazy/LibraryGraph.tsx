@@ -17,15 +17,18 @@ import type { Simulation } from "d3-force";
 import type { LibraryResponse, TopicStatus } from "../../core/types";
 import { StatusChip } from "../components/StatusChip";
 import {
+  ALL_LABEL_K,
   buildGraph,
-  DOMAIN_R,
+  hubLessonCount,
+  HUB_R_MIN,
   layoutGraph,
   PLANNED_R,
   localSubgraph,
   makeSimulation,
   neighbors,
+  showTopicLabel,
   simNodes,
-  withoutDomains,
+  visibleGraph,
   type GraphEdge,
   type GraphNode,
   type SimNode,
@@ -56,8 +59,8 @@ const HIT_R = 22;
 const PLANNED_HIT_R = 12;
 /** A planned dot (and its title) at this opacity: present on the roadmap, clearly not written yet. */
 const PLANNED_OPACITY = 0.35;
-/** Planned titles appear only from this zoom up (or when highlighted): ~250 of them would bury the lessons. */
-const PLANNED_LABEL_K = 1.2;
+/** Leaving a hub (mouse) keeps its lessons out this long, so the pointer can cross the gap to one of them. */
+const PEEK_LINGER_MS = 220;
 /** Furthest zoom out (also the fit-to-view floor): a whole roadmap on a phone fits at about 0.3. */
 const MIN_K = 0.2;
 /** Fit-to-view never zooms in further than this, so a small library fills the panel without huge gaps. */
@@ -128,8 +131,13 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
-  const [hideDomains, setHideDomains] = useState(false);
-  /** Zoomed in far enough for planned titles; flips only when crossing PLANNED_LABEL_K, not on every zoom event. */
+  /** Hubs whose lessons stay out (click / tap / Enter toggles); several may be pinned at once. */
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
+  /** The hub under the mouse (or under one of its lessons): its lessons show while the pointer stays. */
+  const [peek, setPeek] = useState<string | null>(null);
+  const peekTimer = useRef<number | undefined>(undefined);
+  const [showAll, setShowAll] = useState(false);
+  /** Zoomed in far enough for "All lessons" titles; flips only when crossing ALL_LABEL_K, not on every zoom event. */
   const [near, setNear] = useState(false);
   const [local, setLocal] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -139,16 +147,23 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     [],
   );
   const graph = useMemo(() => buildGraph(lib), [lib]);
-  const view = useMemo(() => {
-    const base = hideDomains ? withoutDomains(graph) : graph;
-    return local ? localSubgraph(base, local) : base;
-  }, [graph, hideDomains, local]);
+  /** What the simulation runs on: every node (hidden ones too, so expanding a hub moves nothing). */
+  const base = useMemo(
+    () => (local ? localSubgraph(graph, local) : graph),
+    [graph, local],
+  );
+  /** What is drawn: hubs, plus the lessons of expanded hubs (all of them with "All lessons" or around a lesson). */
+  const view = useMemo(
+    () => visibleGraph(base, { pinned, hovered: peek, showAll: showAll || local !== null }),
+    [base, pinned, peek, showAll, local],
+  );
+  const lessonCount = useMemo(() => hubLessonCount(graph), [graph]);
   /** Radii come from the whole graph, so a node keeps its size in the filtered views. */
   const radius = useMemo(
     () => new Map(simNodes(graph).map((n) => [n.id, n.r])),
     [graph],
   );
-  const rOf = (id: string) => radius.get(id) ?? DOMAIN_R;
+  const rOf = (id: string) => radius.get(id) ?? HUB_R_MIN;
   const domainName = useMemo(
     () =>
       new Map(lib.tracks.flatMap((t) => t.domains).map((d) => [d.id, d.name])),
@@ -183,9 +198,11 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const edgeEls = useRef(new Map<string, SVGLineElement>());
   const labelEls = useRef(new Map<string, SVGTextElement>());
   const hubLabelEls = useRef(new Map<string, SVGTextElement>());
-  /** Measured title widths, re-measured when an element's text changes (a hub shows its full name when highlighted). */
+  /** Hub titles live in their own layer above every dot (so no lesson covers them); positioned by ticked(). */
+  const hubLabelGs = useRef(new Map<string, SVGGElement>());
+  /** Measured title sizes, re-measured when an element's text changes (a hub shows its full name when highlighted). */
   const labelWidth = useRef(
-    new WeakMap<SVGTextElement, { text: string; w: number }>(),
+    new WeakMap<SVGTextElement, { text: string; w: number; h: number }>(),
   );
   const viewGraphRef = useRef(view);
   viewGraphRef.current = view;
@@ -199,7 +216,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const lastPointer = useRef<string>("mouse");
 
   /**
-   * Hides titles that would overlap a title already shown, in priority order (data-prio: highlighted, lesson, hub,
+   * Hides titles that would overlap a title already shown, in priority order (data-prio: highlighted, hub, lesson,
    * planned), so a roadmap of ~40 hubs stays readable at overview zoom and fills in as you zoom. Screen-space boxes.
    * A written lesson's title (data-free) tries four places before it is hidden: away from its hub, towards it,
    * right, left. Hub and planned titles keep their one place.
@@ -218,13 +235,17 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       const n = byId.get(id);
       if (!n) return;
       const text = el.textContent ?? "";
+      const size = parseFloat(el.style.fontSize) || 12;
       let m = labelWidth.current.get(el);
       if (m?.text !== text) {
-        m = { text, w: el.getComputedTextLength() };
+        // A hub title is two lines (name, then its lesson count): its box is the whole block.
+        const b = el.dataset.block ? el.getBBox() : null;
+        m = b
+          ? { text, w: b.width, h: b.height }
+          : { text, w: el.getComputedTextLength(), h: size + 3 };
         labelWidth.current.set(el, m);
       }
-      const w = m.w;
-      const size = parseFloat(el.style.fontSize) || 12;
+      const { w, h } = m;
       const cx = tx + k * (n.x ?? 0);
       const cy = ty + k * (n.y ?? 0);
       const place = (x: number, y: number, anchor: Place["anchor"]): Place => {
@@ -241,7 +262,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
           x0: left - 2,
           x1: left + w + 2,
           y0: cy + y - size,
-          y1: cy + y + 3,
+          y1: cy + y - size + h,
         };
       };
       let places: Place[];
@@ -267,10 +288,11 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       list.some(
         (o) => a.x0 < o.x1 && o.x0 < a.x1 && a.y0 < o.y1 && o.y0 < a.y1,
       );
-    // Hub and lesson dots are obstacles (planned dots are too small to matter).
+    // Drawn hub and lesson dots are obstacles (planned dots are too small to matter).
     const dots: Box[] = [];
-    for (const n of byId.values()) {
-      if (n.planned) continue;
+    for (const id of nodeEls.current.keys()) {
+      const n = byId.get(id);
+      if (!n || n.planned) continue;
       const sx = tx + k * (n.x ?? 0);
       const sy = ty + k * (n.y ?? 0);
       dots.push({ x0: sx - n.r, x1: sx + n.r, y0: sy - n.r, y1: sy + n.r });
@@ -293,10 +315,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       if (el.getAttribute(name) !== v) el.setAttribute(name, v);
     };
     for (const it of items) {
-      // Highlighted and lesson titles may cross a dot (the halo keeps them readable), never another title;
-      // hub and planned titles also keep clear of dots.
+      // Highlighted, hub and lesson titles may cross a dot (the halo keeps them readable), never another title;
+      // planned titles also keep clear of dots.
       const ok = it.places.find(
-        (p) => !hit(p, kept) && !(it.prio > 1 && hit(p, dots)),
+        (p) => !hit(p, kept) && !(it.prio > 2 && hit(p, dots)),
       );
       set(it.el, "visibility", ok ? "visible" : "hidden");
       if (!ok) continue;
@@ -324,6 +346,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
         const y = String(labelY(n.r, !hub || (n.y ?? 0) > (hub.y ?? 0)));
         if (label.getAttribute("y") !== y) label.setAttribute("y", y);
       }
+    }
+    for (const [id, el] of hubLabelGs.current) {
+      const n = byId.get(id);
+      if (n) el.setAttribute("transform", `translate(${n.x ?? 0},${n.y ?? 0})`);
     }
     for (const e of viewGraphRef.current.edges) {
       const el = edgeEls.current.get(edgeKey(e));
@@ -360,15 +386,22 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     declutter();
   }, [declutter]);
 
-  /** Zooms so every node in the current view fits the panel. */
+  /**
+   * Zooms so the given nodes fit the panel (default: every drawn node). With `zoomInOnly`, a fit that would zoom out
+   * leaves the camera where it is.
+   */
   const fit = useCallback(
-    (animate: boolean) => {
+    (animate: boolean, ids?: string[], zoomInOnly = false) => {
       const svg = svgRef.current;
       const z = zoomRef.current;
-      // Fit to lessons and hubs: planned dots may spill past the edge, so a big roadmap opens at a zoom where
-      // lesson titles have room. A graph of planned topics only fits them all.
-      const all = [...nodesById.current.values()];
-      const core = all.filter((n) => !n.planned);
+      // Fit to what is drawn (just the hubs, collapsed): planned dots may spill past the edge, so a big roadmap
+      // opens at a zoom where titles have room. A graph of planned topics only fits them all. Given ids (one
+      // hub's lessons) all fit, planned ones too.
+      const all = (ids ?? viewGraphRef.current.nodes.map((g) => g.id)).flatMap((id) => {
+        const n = nodesById.current.get(id);
+        return n ? [n] : [];
+      });
+      const core = ids ? all : all.filter((n) => !n.planned);
       const nodes = core.length > 0 ? core : all;
       if (!svg || !z || !size || nodes.length === 0) return;
       // The panel can change size after mount (full screen, window resize): fit to what it is now.
@@ -389,6 +422,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
         (W - 2 * PAD_X) / Math.max(x1 - x0, 1),
         (H - PAD_TOP - bottom) / Math.max(y1 - y0, 1),
       );
+      if (zoomInOnly && k <= tRef.current.k) return;
       const t = zoomIdentity
         .translate(W / 2, PAD_TOP + (H - PAD_TOP - bottom) / 2)
         .scale(Math.max(k, MIN_K))
@@ -454,7 +488,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
           };
           v.setAttribute("transform", e.transform.toString());
           v.style.setProperty("--gk", String(e.transform.k));
-          setNear(e.transform.k >= PLANNED_LABEL_K);
+          setNear(e.transform.k >= ALL_LABEL_K);
           // Keeps the highlighted title inside the panel as the camera moves.
           if (activeRef.current) ticked();
           else declutter();
@@ -468,15 +502,16 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     };
   }, [layout, reduced, ticked, declutter]);
 
-  // The simulation: rebuilt whenever the visible graph changes, keeping every node where it was.
+  // The simulation runs on every node, drawn or not; rebuilt when "Around this lesson" changes the graph, keeping
+  // every node where it was.
   useLayoutEffect(() => {
     if (!layout || !size) return;
     const first = nodesById.current.size === 0;
-    const big = view.nodes.length > BIG_GRAPH;
+    const big = base.nodes.length > BIG_GRAPH;
     const prev = nodesById.current;
     const cx = size.w / 2;
     const cy = size.h / 2;
-    const nodes = simNodes(view).map((n) => {
+    const nodes = simNodes(base).map((n) => {
       n.r = radius.get(n.id) ?? n.r;
       const old = prev.get(n.id);
       const p = old ?? layout.get(n.id) ?? { x: cx, y: cy };
@@ -490,7 +525,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       });
     });
     nodesById.current = new Map(nodes.map((n) => [n.id, n]));
-    const sim = makeSimulation(view, nodes, {
+    const sim = makeSimulation(base, nodes, {
       width: size.w,
       height: size.h,
     }).alphaDecay(big ? BIG_ALPHA_DECAY : ALPHA_DECAY);
@@ -537,7 +572,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       document.removeEventListener("visibilitychange", onVis);
       sim.stop();
     };
-  }, [view, layout, size, reduced, radius, ticked, fit]);
+  }, [base, layout, size, reduced, radius, ticked, fit]);
 
   // Dragging a node: it follows the pointer (fx/fy) and the reheated simulation pulls its neighbours along.
   useEffect(() => {
@@ -605,20 +640,43 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
 
   const open = (id: string) =>
     void navigate(`/library/${encodeURIComponent(id)}`);
+  /** Pins a hub open, or folds it back (dropping the selection if it was one of its lessons). */
+  const togglePin = (hubId: string) => {
+    const next = new Set(pinned);
+    if (next.delete(hubId)) {
+      if (selected && nodeById.get(selected)?.hubId === hubId) setSelected(null);
+    } else {
+      next.add(hubId);
+      // At overview zoom a section's lessons are a knot around the hub: zoom in (never out) until they fit.
+      pendingFit.current = false;
+      fit(true, [hubId, ...base.nodes.filter((n) => n.hubId === hubId).map((n) => n.id)], true);
+    }
+    setPinned(next);
+  };
+  /** Mouse over a hub, or one of its lessons: show that hub's lessons until the pointer has been away a moment. */
+  const peekAt = (hubId: string | undefined) => {
+    window.clearTimeout(peekTimer.current);
+    if (hubId) setPeek(hubId);
+  };
+  const peekLeave = () => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(null), PEEK_LINGER_MS);
+  };
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
   const onNodeClick = (id: string, kind: GraphNode["kind"]) => {
     if (performance.now() < suppressClickUntil.current) return;
-    if (lastPointer.current === "touch" || lastPointer.current === "pen") {
-      // Touch: the first tap selects and shows the preview card ("Read" opens it).
-      if (kind === "topic") setSelected(id);
-      else setSelected(null);
-      return;
-    }
-    if (kind === "topic") open(id);
+    // A hub (mouse or touch) folds its lessons in or out.
+    if (kind === "domain") return togglePin(id);
+    // Touch: the first tap selects and shows the preview card ("Read" opens it).
+    if (lastPointer.current === "touch" || lastPointer.current === "pen")
+      setSelected(id);
+    else open(id);
   };
-  const onKey = (e: KeyboardEvent, id: string) => {
+  const onKey = (e: KeyboardEvent, id: string, kind: GraphNode["kind"]) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      open(id);
+      if (kind === "domain") togglePin(id);
+      else open(id);
     } else if (e.key === "Escape") {
       setSelected(null);
     }
@@ -629,10 +687,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   };
 
   const lit = activeId ? neighbors(view, activeId) : null;
-  // Search: matching titles stay lit (and show their titles) while nothing is hovered or selected.
+  // Search: every lesson, drawn or folded away; matching titles stay lit while nothing is hovered or selected.
   const q = foldTitle(query.trim());
   const matches = q
-    ? view.nodes.filter(
+    ? base.nodes.filter(
         (n) => n.kind === "topic" && foldTitle(n.label).includes(q),
       )
     : [];
@@ -643,12 +701,14 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
       : matchSet
         ? matchSet.has(id)
         : true;
-  /** Selects a node and pans/zooms so it sits in the middle of the panel. */
+  /** Pins the lesson's hub open, selects it and pans/zooms so it sits in the middle of the panel. */
   const goTo = (id: string) => {
     const n = nodesById.current.get(id);
     const svg = svgRef.current;
     const z = zoomRef.current;
     const box = wrapRef.current?.getBoundingClientRect();
+    const hubId = nodeById.get(id)?.hubId;
+    if (hubId && !pinned.has(hubId)) setPinned(new Set(pinned).add(hubId));
     setSelected(id);
     setQuery("");
     if (!n || !svg || !z || !box) return;
@@ -662,6 +722,9 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
     else sel.transition().duration(450).call(z.transform, t);
   };
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
+  /** A hub whose lessons are out: pinned, or peeked at with the mouse. */
+  const expanded = (hubId: string | undefined) =>
+    !!hubId && (pinned.has(hubId) || peek === hubId);
   const activeNode = activeId ? nodeById.get(activeId) : undefined;
   const selectedNode = selected ? nodeById.get(selected) : undefined;
   const domains = view.nodes.filter((n) => n.kind === "domain");
@@ -742,63 +805,83 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                   );
                 })}
 
-              {domains.map((n) => (
-                <g
-                  key={n.id}
-                  data-id={n.id}
-                  data-hub={n.id}
-                  ref={(el) => {
-                    if (el) nodeEls.current.set(n.id, el);
-                    else nodeEls.current.delete(n.id);
-                  }}
-                  className={`cursor-pointer ${fade}`}
-                  style={{ opacity: isLit(n.id) ? (offDomains.has(n.domainId) ? OFF_OPACITY : 1) : DIM }}
-                  onPointerEnter={(e) =>
-                    e.pointerType === "mouse" && setHovered(n.id)
-                  }
-                  onPointerLeave={() => setHovered(null)}
-                  onClick={() => onNodeClick(n.id, "domain")}
-                >
-                  <g style={unscale}>
-                    <circle
-                      r={Math.max(HIT_R, rOf(n.id) + 6)}
-                      style={{ fill: "transparent", pointerEvents: "all" }}
-                    />
-                    <circle
-                      r={rOf(n.id)}
-                      style={{
-                        fill: "var(--bg)",
-                        stroke: colourOf(n),
-                        strokeWidth: rOf(n.id) > 12 ? 3.5 : 3,
-                      }}
-                    />
-                    <circle r={rOf(n.id) * 0.5} style={{ fill: colourOf(n) }} />
-                    <text
-                      ref={(el) => {
-                        if (el) hubLabelEls.current.set(n.id, el);
-                        else hubLabelEls.current.delete(n.id);
-                      }}
-                      data-prio={activeId && isLit(n.id) ? 0 : 2}
-                      textAnchor="middle"
-                      y={rOf(n.id) + 17}
-                      style={labelStyle(13, 700)}
-                    >
-                      {activeId === n.id ? n.label : short(n.label)}
-                    </text>
+              {domains.map((n) => {
+                const r = rOf(n.id);
+                const count = lessonCount.get(n.id) ?? 0;
+                const isOpen = expanded(n.id);
+                return (
+                  <g
+                    key={n.id}
+                    data-id={n.id}
+                    data-hub={n.id}
+                    ref={(el) => {
+                      if (el) nodeEls.current.set(n.id, el);
+                      else nodeEls.current.delete(n.id);
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isOpen}
+                    aria-label={`${n.label}, ${count} ${count === 1 ? "lesson" : "lessons"}`}
+                    className={`cursor-pointer outline-none ${fade}`}
+                    style={{ opacity: isLit(n.id) ? (offDomains.has(n.domainId) ? OFF_OPACITY : 1) : DIM }}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== "mouse") return;
+                      setHovered(n.id);
+                      peekAt(n.id);
+                    }}
+                    onPointerLeave={() => {
+                      setHovered(null);
+                      peekLeave();
+                    }}
+                    onClick={() => onNodeClick(n.id, "domain")}
+                    onKeyDown={(e) => onKey(e, n.id, "domain")}
+                    onFocus={() => setFocused(n.id)}
+                    onBlur={() => setFocused(null)}
+                  >
+                    <g style={unscale}>
+                      <circle
+                        r={Math.max(HIT_R, r + 6)}
+                        style={{ fill: "transparent", pointerEvents: "all" }}
+                      />
+                      {focused === n.id && (
+                        <circle
+                          r={r + 6}
+                          style={{ fill: "none", stroke: "var(--focus)", strokeWidth: 2 }}
+                        />
+                      )}
+                      <circle
+                        r={r}
+                        style={{
+                          fill: "var(--bg)",
+                          stroke: colourOf(n),
+                          strokeWidth: r > 14 ? 3.5 : 3,
+                        }}
+                      />
+                      {/* Folded: a solid core. Open (pinned): a ring, the lessons are out around it. */}
+                      <circle
+                        r={r * 0.5}
+                        style={
+                          pinned.has(n.id)
+                            ? { fill: "none", stroke: colourOf(n), strokeWidth: 2 }
+                            : { fill: colourOf(n) }
+                        }
+                      />
+                    </g>
                   </g>
-                </g>
-              ))}
+                );
+              })}
 
               {topics.map((n) => {
                 const status = n.status ?? "new";
                 const planned = status === "planned";
                 const r = rOf(n.id);
-                // A planned title shows only zoomed in, or while it is lit by a highlight.
+                // Lessons of an open hub (or around a lesson) always have titles; with "All lessons", only zoomed in.
                 const showLabel =
                   activeId !== n.id &&
-                  (!planned ||
-                    near ||
-                    ((!!activeId || !!matchSet) && isLit(n.id)));
+                  showTopicLabel(near ? ALL_LABEL_K : 0, {
+                    emphasised: (!!activeId || !!matchSet) && isLit(n.id),
+                    expanded: local !== null || expanded(n.hubId),
+                  });
                 return (
                   <g
                     key={n.id}
@@ -815,11 +898,17 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                     className={`cursor-pointer outline-none ${fade}`}
                     style={{ opacity: isLit(n.id) ? (offDomains.has(n.domainId) ? OFF_OPACITY : 1) : DIM }}
                     onClick={() => onNodeClick(n.id, "topic")}
-                    onKeyDown={(e) => onKey(e, n.id)}
-                    onPointerEnter={(e) =>
-                      e.pointerType === "mouse" && setHovered(n.id)
-                    }
-                    onPointerLeave={() => setHovered(null)}
+                    onKeyDown={(e) => onKey(e, n.id, "topic")}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== "mouse") return;
+                      setHovered(n.id);
+                      // Keeps a peeked hub open while the pointer is on one of its lessons.
+                      if (peek === n.hubId) peekAt(n.hubId);
+                    }}
+                    onPointerLeave={() => {
+                      setHovered(null);
+                      if (peek === n.hubId) peekLeave();
+                    }}
                     onFocus={(e) => {
                       setFocused(n.id);
                       // Keyboard focus selects (so "Around this lesson" works without a mouse); a mouse press does not.
@@ -876,7 +965,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                               ? 0
                               : planned
                                 ? 3
-                                : 1
+                                : 2
                           }
                           data-free={planned ? undefined : "1"}
                           data-hub={n.hubId}
@@ -891,6 +980,49 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
                           {short(n.label)}
                         </text>
                       )}
+                    </g>
+                  </g>
+                );
+              })}
+
+              {/* Hub titles above every dot: the name, then its lesson count in a smaller line. */}
+              {domains.map((n) => {
+                const count = lessonCount.get(n.id) ?? 0;
+                return (
+                  <g
+                    key={n.id}
+                    ref={(el) => {
+                      if (el) hubLabelGs.current.set(n.id, el);
+                      else hubLabelGs.current.delete(n.id);
+                    }}
+                    aria-hidden="true"
+                    className={fade}
+                    style={{
+                      pointerEvents: "none",
+                      opacity: isLit(n.id) ? (offDomains.has(n.domainId) ? OFF_OPACITY : 1) : DIM,
+                    }}
+                  >
+                    <g style={unscale}>
+                      <text
+                        ref={(el) => {
+                          if (el) hubLabelEls.current.set(n.id, el);
+                          else hubLabelEls.current.delete(n.id);
+                        }}
+                        data-prio={activeId && isLit(n.id) ? 0 : 1}
+                        data-block="1"
+                        textAnchor="middle"
+                        y={rOf(n.id) + 17}
+                        style={labelStyle(13, 700)}
+                      >
+                        {activeId === n.id ? n.label : short(n.label)}
+                        <tspan
+                          x={0}
+                          dy="1.3em"
+                          style={{ fill: "var(--muted)", fontSize: 11, fontWeight: 500 }}
+                        >
+                          {count} {count === 1 ? "lesson" : "lessons"}
+                        </tspan>
+                      </text>
                     </g>
                   </g>
                 );
@@ -995,10 +1127,10 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
             <button
               type="button"
               className={`btn-quiet !min-h-9 px-3 text-[13px] ${PRESSED}`}
-              aria-pressed={hideDomains}
-              onClick={() => setHideDomains(!hideDomains)}
+              aria-pressed={showAll}
+              onClick={() => setShowAll(!showAll)}
             >
-              Hide groups
+              All lessons
             </button>
             <button
               type="button"
@@ -1007,7 +1139,7 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
               disabled={!local && !selected}
               onClick={toggleLocal}
             >
-            Around this lesson
+              Around this lesson
             </button>
           </div>
         </div>
@@ -1076,11 +1208,12 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
           </span>
         )}
         <span className="w-full">
-          Each group is one part of the roadmap. The more links a lesson has, the
-          bigger its dot; small faded dots are coming soon, zoom in to see their
-          names. Drag the background to pan, drag a lesson to pull its linked
-          lessons along, pinch or scroll to zoom. Click a lesson to read it; on a
-          phone, tap to preview.
+          Each circle is one part of the roadmap, sized by its lessons. Point at
+          one to see its lessons; click or tap it to keep them out. "All lessons"
+          shows every lesson, with names once you zoom in. The more links a lesson
+          has, the bigger its dot; small faded dots are coming soon. Drag the
+          background to pan, pinch or scroll to zoom. Click a lesson to read it;
+          on a phone, tap to preview.
         </span>
       </div>
     </div>

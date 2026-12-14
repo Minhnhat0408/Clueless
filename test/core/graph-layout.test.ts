@@ -8,7 +8,13 @@ import {
   nodeRadius,
   sectionHubId,
   simNodes,
-  withoutDomains,
+  hubLessonCount,
+  hubSize,
+  showTopicLabel,
+  visibleGraph,
+  ALL_LABEL_K,
+  HUB_R_MAX,
+  HUB_R_MIN,
   PLANNED_R,
   TOPIC_R_MAX,
   TOPIC_R_MIN,
@@ -113,8 +119,7 @@ describe("buildGraph", () => {
       { source: sectionHubId("be", "Internet"), target: sectionHubId("be", "Git"), kind: "path" },
       { source: sectionHubId("be", "Git"), target: sectionHubId("be", "APIs"), kind: "path" },
     ]);
-    // Topics never get path edges, and hiding the hubs drops the path with them.
-    expect(withoutDomains(g).edges).toEqual([]);
+    // Topics never get path edges.
     expect(linkDegree(g, sectionHubId("be", "Git"))).toBe(0);
   });
 
@@ -257,12 +262,6 @@ describe("graph helpers", () => {
     expect(r.get("a")).toMatchObject({ r: nodeRadius(1), planned: false });
   });
 
-  it("withoutDomains also drops section hubs", () => {
-    const sg = buildGraph(lib([{ id: "be", topics: [topic("a", "be", [], "new", "Internet"), topic("b", "be")] }]));
-    expect(ids(withoutDomains(sg))).toEqual(["a", "b"]);
-    expect(withoutDomains(sg).edges).toEqual([]);
-  });
-
   it("localSubgraph keeps the node and its depth-1 neighbours only", () => {
     const sub = localSubgraph(g, "a");
     expect(ids(sub)).toEqual(["a", "b", "domain:be"]);
@@ -272,9 +271,84 @@ describe("graph helpers", () => {
     expect(localSubgraph(g, "nope")).toEqual({ nodes: [], edges: [] });
   });
 
-  it("withoutDomains drops hubs and domain edges and keeps every link edge", () => {
-    const w = withoutDomains(g);
-    expect(ids(w)).toEqual(["a", "b", "c", "d"]);
-    expect(w.edges).toEqual(g.edges.filter((e) => e.kind === "link"));
+});
+
+describe("collapsed groups", () => {
+  // be: Internet {a, b (planned)} → Git {c}; c links a. jp: no sections {d}.
+  const g = buildGraph(
+    lib([
+      {
+        id: "be",
+        topics: [
+          topic("a", "be", [], "new", "Internet"),
+          topic("b", "be", [], "planned", "Internet"),
+          topic("c", "be", ["a"], "done", "Git"),
+        ],
+      },
+      { id: "jp", topics: [topic("d", "jp")] },
+    ]),
+  );
+  const net = sectionHubId("be", "Internet");
+  const git = sectionHubId("be", "Git");
+  const ids = (x: { nodes: { id: string }[] }) => x.nodes.map((n) => n.id).sort();
+  const kinds = (x: { edges: { kind: string }[] }) => x.edges.map((e) => e.kind).sort();
+
+  it("hubLessonCount counts every topic of a hub, planned ones included", () => {
+    const c = hubLessonCount(g);
+    expect(c.get(net)).toBe(2);
+    expect(c.get(git)).toBe(1);
+    expect(c.get("domain:jp")).toBe(1);
+    expect(c.has("a")).toBe(false);
+  });
+
+  it("hubSize grows with the square root of the lesson count, clamped", () => {
+    expect(hubSize(0)).toBe(HUB_R_MIN);
+    expect(hubSize(1)).toBeGreaterThanOrEqual(HUB_R_MIN);
+    expect(hubSize(16)).toBeGreaterThan(hubSize(4));
+    // √ scale: 4× the lessons is less than 4× the growth.
+    expect(hubSize(16) - hubSize(0)).toBeCloseTo(2 * (hubSize(4) - hubSize(0)), 5);
+    expect(hubSize(10_000)).toBe(HUB_R_MAX);
+    // simNodes uses it for hubs.
+    const r = new Map(simNodes(g).map((n) => [n.id, n.r]));
+    expect(r.get(net)).toBe(hubSize(2));
+  });
+
+  it("by default shows only the hubs and the path between them", () => {
+    const v = visibleGraph(g, { pinned: new Set(), showAll: false });
+    expect(ids(v)).toEqual([git, net, "domain:jp"].sort());
+    expect(kinds(v)).toEqual(["path"]);
+  });
+
+  it("a pinned hub shows its lessons, with edges only among visible nodes", () => {
+    const v = visibleGraph(g, { pinned: new Set([git]), showAll: false });
+    expect(ids(v)).toEqual(["c", git, net, "domain:jp"].sort());
+    // c–a is a link to a hidden lesson: dropped.
+    expect(kinds(v)).toEqual(["domain", "path"]);
+    const both = visibleGraph(g, { pinned: new Set([git, net]), showAll: false });
+    expect(ids(both)).toEqual(["a", "b", "c", git, net, "domain:jp"].sort());
+    expect(kinds(both)).toEqual(["domain", "domain", "domain", "link", "path"]);
+  });
+
+  it("a hovered hub shows its lessons too, on top of the pinned ones", () => {
+    const v = visibleGraph(g, { pinned: new Set([git]), hovered: "domain:jp", showAll: false });
+    expect(ids(v)).toEqual(["c", "d", git, net, "domain:jp"].sort());
+    // Hovering a lesson id (not a hub) expands nothing extra.
+    expect(ids(visibleGraph(g, { pinned: new Set(), hovered: "a", showAll: false }))).toEqual([git, net, "domain:jp"].sort());
+  });
+
+  it("showAll shows the whole graph", () => {
+    const v = visibleGraph(g, { pinned: new Set(), showAll: true });
+    expect(ids(v)).toEqual(ids(g));
+    expect(v.edges).toHaveLength(g.edges.length);
+  });
+
+  it("showTopicLabel: emphasised or expanded-group lessons always; All-lessons ones only from ALL_LABEL_K", () => {
+    expect(ALL_LABEL_K).toBeGreaterThan(1);
+    const plain = { emphasised: false, expanded: false };
+    expect(showTopicLabel(0.5, plain)).toBe(false);
+    expect(showTopicLabel(ALL_LABEL_K - 0.01, plain)).toBe(false);
+    expect(showTopicLabel(ALL_LABEL_K, plain)).toBe(true);
+    expect(showTopicLabel(0.3, { emphasised: true, expanded: false })).toBe(true);
+    expect(showTopicLabel(0.3, { emphasised: false, expanded: true })).toBe(true);
   });
 });
