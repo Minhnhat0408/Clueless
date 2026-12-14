@@ -6,6 +6,7 @@ import { prefersReducedMotion } from "../ambient";
 import { api } from "../api";
 import { FlagDialog } from "../components/FlagDialog";
 import { GlossList } from "../components/GlossList";
+import { LessonSheet } from "../components/LessonSheet";
 import { BackLink } from "../components/BackLink";
 import { FlagIcon, Frog, PencilIcon } from "../components/icons";
 import { Markdown } from "../components/Markdown";
@@ -173,6 +174,8 @@ export function Review() {
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<Rating | null>(null);
   const [flagCardId, setFlagCardId] = useState<string | null>(null);
+  /** The card's lesson open in a sheet over the review (the card underneath stays exactly as it is). */
+  const [lesson, setLesson] = useState<{ id: string; title: string } | null>(null);
   const [typeOpen, setTypeOpen] = useState(readTypePref);
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -182,6 +185,9 @@ export function Review() {
   stateRef.current = state;
   const flagOpenRef = useRef(false);
   flagOpenRef.current = flagCardId !== null;
+  const lessonOpenRef = useRef(false);
+  lessonOpenRef.current = lesson !== null;
+  const lessonButtonRef = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
   /** Presentations whose rating landed (or were skipped): a queued key press must not rate them again. */
   const settled = useRef(new Set<string>());
@@ -424,7 +430,7 @@ export function Review() {
   // Keyboard: Space/Enter reveal, 1–4 rate after reveal. Typing in the answer box is never hijacked.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.defaultPrevented || flagOpenRef.current) return;
+      if (e.defaultPrevented || flagOpenRef.current || lessonOpenRef.current) return;
       const t = e.target instanceof HTMLElement ? e.target : null;
       if (t?.closest("dialog")) return;
       if (t && isTextEntry(t)) {
@@ -506,7 +512,7 @@ export function Review() {
 
   // Swipe after reveal (touch/pen only: a mouse drag keeps selecting text).
   function onPointerDown(e: PointerEvent<HTMLElement>) {
-    if (!stateRef.current.revealed || inFlight.current || e.pointerType === "mouse" || !e.isPrimary) return;
+    if (!stateRef.current.revealed || inFlight.current || lessonOpenRef.current || e.pointerType === "mouse" || !e.isPrimary) return;
     if ((e.target as Element).closest("textarea, input, button, a, pre, table, .mermaid-svg")) return;
     drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, axis: null };
   }
@@ -701,12 +707,15 @@ export function Review() {
               </div>
               <GlossList sources={[card.front, card.back]} className="mt-4" />
               {card.extra && <Markdown source={card.extra} render={markdownToHtml} className="card-face-small mt-4" />}
-              <Link
-                to={`/library/${encodeURIComponent(card.topicId)}`}
+              <button
+                type="button"
+                ref={lessonButtonRef}
+                aria-haspopup="dialog"
+                onClick={() => setLesson({ id: card.topicId, title: card.topicTitle })}
                 className="-mb-2 mt-3 inline-flex min-h-11 items-center text-[13px] font-medium text-muted underline underline-offset-[0.2em] hover:text-ink"
               >
                 Open the lesson
-              </Link>
+              </button>
             </div>
           )}
 
@@ -751,6 +760,16 @@ export function Review() {
       </div>
 
       <FlagDialog cardId={flagCardId} onClose={() => setFlagCardId(null)} />
+      {/* Outside the card: React events bubble through the component tree, so a scroll in the sheet must not reach the
+          card's swipe handlers. */}
+      <LessonSheet
+        topicId={lesson?.id ?? null}
+        title={lesson?.title ?? ""}
+        onClose={() => {
+          setLesson(null);
+          lessonButtonRef.current?.focus({ preventScroll: true });
+        }}
+      />
     </Shell>
   );
 }
