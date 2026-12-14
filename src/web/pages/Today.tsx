@@ -58,7 +58,7 @@ export function Today() {
 }
 
 // ---------------------------------------------------------------------------
-// Steps: stones on the well wall, bottom → top in the real order (reviews, test, one per track lesson).
+// Steps: stones on the well wall, bottom → top in the real order (reviews, test, one per domain lesson).
 // ---------------------------------------------------------------------------
 
 type StepState = "done" | "current" | "open" | "blocked";
@@ -101,30 +101,34 @@ function buildSteps(plan: TodayPlan): Step[] {
   // A busy day skips the test: nothing was done, the frog just climbs past it.
   states.push(plan.test.remaining > 0 ? "todo" : plan.busy ? "blocked" : "done");
 
+  // The track is only worth naming when it splits into several domains (e.g. Tech: Backend, System Design).
+  const domainsPerTrack = new Map<string, number>();
+  for (const l of plan.lessons) domainsPerTrack.set(l.trackId, (domainsPerTrack.get(l.trackId) ?? 0) + 1);
+
   for (const l of plan.lessons) {
-    const label = `Bài mới: ${l.trackName}`;
+    const label = `Bài mới: ${l.domainName}${(domainsPerTrack.get(l.trackId) ?? 0) > 1 ? ` · ${l.trackName}` : ""}`;
+    const key = `lesson:${l.domainId}`;
     if (l.doneForToday) {
-      steps.push({ key: l.trackId, label, title: "Xong bài hôm nay" });
+      steps.push({ key, label, title: "Xong bài hôm nay" });
       states.push("done");
     } else if (l.topic) {
       steps.push({
-        key: l.trackId,
+        key,
         label,
         to: `/topic/${encodeURIComponent(l.topic.id)}`,
         title: l.topic.title,
-        sub: l.topic.domainName,
       });
       states.push("todo");
     } else {
       steps.push({
-        key: l.trackId,
+        key,
         label,
         title: plan.pausedNewLessons
           ? `Tạm dừng bài mới${plan.pauseReason ? `: ${PAUSE_REASON[plan.pauseReason]}` : ""}`
           : "Hết bài",
         sub: plan.pausedNewLessons ? undefined : "Bảo Claude soạn đợt mới",
       });
-      // Nothing to do today on this track: the frog climbs past it.
+      // Nothing to do today in this domain: the frog climbs past it.
       states.push("blocked");
     }
   }
@@ -172,7 +176,7 @@ function useWorkedToday(plan: TodayPlan, allClear: boolean): boolean | undefined
 
 function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<void> }) {
   const steps = buildSteps(plan);
-  const trackName = (id: string) => plan.lessons.find((l) => l.trackId === id)?.trackName ?? id;
+  const domainName = (id: string) => plan.lessons.find((l) => l.domainId === id)?.domainName ?? id;
   const completed = steps.filter((s) => s.state === "done" || s.state === "blocked").length;
   const allClear = completed === steps.length;
   const worked = useWorkedToday(plan, allClear);
@@ -206,8 +210,8 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
           {plan.lowRunway.length > 0 && (
             <div role="status" className="slab mb-4 px-4 py-3 text-sm">
               {plan.lowRunway.map((r) => (
-                <p key={r.trackId}>
-                  <span className="font-semibold text-warn">Sắp hết bài {trackName(r.trackId)}</span>: còn{" "}
+                <p key={r.domainId}>
+                  <span className="font-semibold text-warn">Sắp hết bài {domainName(r.domainId)}</span>: còn{" "}
                   {r.remainingTopics}, bảo Claude soạn đợt mới.
                 </p>
               ))}

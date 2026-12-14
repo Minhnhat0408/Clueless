@@ -22,7 +22,7 @@ export function isWeekendDay(day: string): boolean {
  * The notification to send, or null to stay silent.
  *
  * - Weekends: always silent (weekdays-only study, FR6).
- * - morning: "Hôm nay: N thẻ · M câu test · bài: <titles>" (+ the runway warning when a track runs low).
+ * - morning: "Hôm nay: N thẻ · M câu test · bài: <titles>" (+ the runway warning when a domain runs low).
  *   N = reviews actually allowed today (due, capped). Silent when there is nothing at all to say.
  * - evening: a nudge only if nothing was reviewed today (`reviewsDoneToday`, which TodayPlan lacks) and the
  *   day is not marked busy, and something is still waiting.

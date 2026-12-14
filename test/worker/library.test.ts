@@ -265,7 +265,7 @@ describe("GET /api/library/topics/:id", () => {
 
     expect(await progressCount()).toBe(0);
     const plan = await getJson<TodayPlan>("/api/today");
-    expect(plan.lessons[0]!.topic).toEqual({ id: "ta", title: "Title ta", domainName: "Backend" });
+    expect(plan.lessons.find((l) => l.domainId === "be")!.topic).toEqual({ id: "ta", title: "Title ta", domainName: "Backend" });
   });
 
   it("reports the user's status and hides retired cards", async () => {

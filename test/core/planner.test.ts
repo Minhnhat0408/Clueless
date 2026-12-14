@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { planToday } from "../../src/core/planner";
-import { DEFAULT_SETTINGS, type PlanInput, type TrackPlanInput } from "../../src/core/types";
+import { DEFAULT_SETTINGS, type PlanInput, type DomainPlanInput } from "../../src/core/types";
 
 const topic = (id: string) => ({ id, title: `Title ${id}`, domainName: "Backend" });
 
-const track = (over: Partial<TrackPlanInput> = {}): TrackPlanInput => ({
-  id: "tech",
-  name: "Kỹ thuật",
+const domain = (over: Partial<DomainPlanInput> = {}): DomainPlanInput => ({
+  id: "be",
+  name: "Backend",
+  trackId: "tech",
+  trackName: "Kỹ thuật",
   lessonsPerDay: 1,
   completedToday: 0,
   next: topic("t1"),
@@ -21,22 +23,22 @@ const input = (over: Partial<PlanInput> = {}): PlanInput => ({
   pendingNewCards: 0,
   busy: false,
   reviewsDoneToday: 0,
-  tracks: [track(), track({ id: "jp", name: "Tiếng Nhật", next: topic("j1") })],
+  domains: [domain(), domain({ id: "biz", name: "Business JP", trackId: "jp", trackName: "Tiếng Nhật", next: topic("j1") })],
   testRemaining: 8,
   streak: 3,
   ...over,
 });
 
 describe("planToday", () => {
-  it("normal day: reviews, test, one lesson per track", () => {
+  it("normal day: reviews, test, one lesson per domain", () => {
     const plan = planToday(input());
     expect(plan).toEqual({
       studyDay: "2026-12-11",
       reviews: { due: 30, remainingCap: 150 },
       test: { remaining: 8 },
       lessons: [
-        { trackId: "tech", trackName: "Kỹ thuật", topic: topic("t1"), doneForToday: false },
-        { trackId: "jp", trackName: "Tiếng Nhật", topic: topic("j1"), doneForToday: false },
+        { domainId: "be", domainName: "Backend", trackId: "tech", trackName: "Kỹ thuật", topic: topic("t1"), doneForToday: false },
+        { domainId: "biz", domainName: "Business JP", trackId: "jp", trackName: "Tiếng Nhật", topic: topic("j1"), doneForToday: false },
       ],
       pausedNewLessons: false,
       pauseReason: null,
@@ -100,53 +102,67 @@ describe("planToday", () => {
   it("low runway: < 5 remaining topics is listed, 5 is not", () => {
     const plan = planToday(
       input({
-        tracks: [
-          track({ id: "tech", remainingTopics: 4 }),
-          track({ id: "jp", remainingTopics: 5 }),
-          track({ id: "empty", remainingTopics: 0, next: null }),
+        domains: [
+          domain({ id: "be", remainingTopics: 4 }),
+          domain({ id: "sd", remainingTopics: 5 }),
+          domain({ id: "aws", remainingTopics: 0, next: null }),
         ],
       }),
     );
     expect(plan.lowRunway).toEqual([
-      { trackId: "tech", remainingTopics: 4 },
-      { trackId: "empty", remainingTopics: 0 },
+      { domainId: "be", remainingTopics: 4 },
+      { domainId: "aws", remainingTopics: 0 },
     ]);
   });
 
-  it("track that met lessonsPerDay is done for today", () => {
+  it("domain that met lessonsPerDay is done for today", () => {
     const plan = planToday(
       input({
-        tracks: [
-          track({ id: "tech", completedToday: 1, lessonsPerDay: 1 }),
-          track({ id: "jp", completedToday: 1, lessonsPerDay: 2, next: topic("j2") }),
+        domains: [
+          domain({ id: "be", completedToday: 1, lessonsPerDay: 1 }),
+          domain({ id: "aws", completedToday: 1, lessonsPerDay: 2, next: topic("a2") }),
         ],
       }),
     );
-    expect(plan.lessons[0]).toMatchObject({ trackId: "tech", doneForToday: true, topic: null });
-    expect(plan.lessons[1]).toMatchObject({ trackId: "jp", doneForToday: false, topic: topic("j2") });
+    expect(plan.lessons[0]).toMatchObject({ domainId: "be", doneForToday: true, topic: null });
+    expect(plan.lessons[1]).toMatchObject({ domainId: "aws", doneForToday: false, topic: topic("a2") });
+  });
+
+  it("lessonsPerDay 0 → no topic, doneForToday true", () => {
+    const plan = planToday(input({ domains: [domain({ id: "be", lessonsPerDay: 0, completedToday: 0 })] }));
+    expect(plan.lessons).toEqual([
+      { domainId: "be", domainName: "Backend", trackId: "tech", trackName: "Kỹ thuật", topic: null, doneForToday: true },
+    ]);
   });
 
   it("doneForToday is still reported while paused", () => {
-    const plan = planToday(input({ dueCount: 999, tracks: [track({ completedToday: 1 })] }));
+    const plan = planToday(input({ dueCount: 999, domains: [domain({ completedToday: 1 })] }));
     expect(plan.lessons[0]).toMatchObject({ doneForToday: true, topic: null });
   });
 
-  it("track without a next topic gets topic null but is not done", () => {
-    const plan = planToday(input({ tracks: [track({ next: null, remainingTopics: 0 })] }));
+  it("domain without a next topic gets topic null but is not done", () => {
+    const plan = planToday(input({ domains: [domain({ next: null, remainingTopics: 0 })] }));
     expect(plan.lessons[0]).toMatchObject({ topic: null, doneForToday: false });
   });
 
-  it("is data-driven: a 3rd track appears in the output, in input order", () => {
+  it("is data-driven: a 3rd domain appears in the output, in input order", () => {
     const plan = planToday(
       input({
-        tracks: [
-          track(),
-          track({ id: "jp", name: "Tiếng Nhật", next: topic("j1") }),
-          track({ id: "guitar", name: "Guitar", next: topic("g1") }),
+        domains: [
+          domain(),
+          domain({ id: "biz", name: "Business JP", trackId: "jp", trackName: "Tiếng Nhật", next: topic("j1") }),
+          domain({ id: "chords", name: "Chords", trackId: "guitar", trackName: "Guitar", next: topic("g1") }),
         ],
       }),
     );
-    expect(plan.lessons.map((l) => l.trackId)).toEqual(["tech", "jp", "guitar"]);
-    expect(plan.lessons[2]).toEqual({ trackId: "guitar", trackName: "Guitar", topic: topic("g1"), doneForToday: false });
+    expect(plan.lessons.map((l) => l.domainId)).toEqual(["be", "biz", "chords"]);
+    expect(plan.lessons[2]).toEqual({
+      domainId: "chords",
+      domainName: "Chords",
+      trackId: "guitar",
+      trackName: "Guitar",
+      topic: topic("g1"),
+      doneForToday: false,
+    });
   });
 });

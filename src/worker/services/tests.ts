@@ -7,6 +7,7 @@ import { isDueForTest, pickTestQuestions } from "../../core/test-picker";
 import type { AnswerResult, Rating, Score, Settings, TestQuestion } from "../../core/types";
 import { cardState, domains, questions, questionState, testAttempts, topicProgress, topics } from "../db/schema";
 import { isBusy } from "./days";
+import { domainEnabled } from "./domain-filter";
 import { badRequest, conflict, isUniqueViolation, notFound } from "./errors";
 import { getSettings } from "./settings";
 
@@ -32,8 +33,12 @@ export interface GradeInput {
 
 type Db = ReturnType<typeof drizzle>;
 
-/** Live = question and its topic are not retired (same rule as cards). */
-const liveQuestion = and(eq(questions.retired, 0), eq(topics.retired, 0));
+/**
+ * Live = question and its topic are not retired (same rule as cards); with `userId`, also not in a domain the
+ * user disabled. The picker passes it; answering does not, so a question already served stays answerable.
+ */
+const liveQuestion = (userId?: number) =>
+  and(eq(questions.retired, 0), eq(topics.retired, 0), userId === undefined ? undefined : domainEnabled(userId));
 
 const questionFields = {
   id: questions.id,
@@ -101,7 +106,7 @@ export function testCandidatesQuery(orm: Db, userId: number) {
       )
       // user_id in the ON clause: another user's state must neither hide nor reschedule this user's questions.
       .leftJoin(questionState, and(eq(questionState.questionId, questions.id), eq(questionState.userId, userId)))
-      .where(liveQuestion)
+      .where(liveQuestion(userId))
   );
 }
 
@@ -219,7 +224,7 @@ async function loadAnswerable(
       ),
     )
     .leftJoin(questionState, and(eq(questionState.questionId, questions.id), eq(questionState.userId, userId)))
-    .where(and(eq(questions.id, questionId), liveQuestion));
+    .where(and(eq(questions.id, questionId), liveQuestion()));
   if (!row) throw notFound("question");
   return { ...row, topicCompletedDay: row.topicCompletedDay! };
 }

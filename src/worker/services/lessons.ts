@@ -4,6 +4,7 @@ import { studyDay } from "../../core/day";
 import { newState, serializeCard } from "../../core/fsrs";
 import type { CompleteResult, TopicDetail, TopicProgress } from "../../core/types";
 import { cards, cardState, domains, topicProgress, topics, tracks } from "../db/schema";
+import { domainEnabled } from "./domain-filter";
 import { badRequest, notFound } from "./errors";
 import { isBusy } from "./days";
 import { backlinksQuery } from "./library";
@@ -125,8 +126,14 @@ export async function completeTopic(
 const completedJoin = (userId: number) =>
   and(eq(topicProgress.topicId, cards.topicId), eq(topicProgress.userId, userId), isNotNull(topicProgress.completedAt));
 const stateJoin = (userId: number) => and(eq(cardState.cardId, cards.id), eq(cardState.userId, userId));
-const pendingWhere = (topicId?: string) =>
-  and(isNull(cardState.cardId), eq(cards.retired, 0), topicId === undefined ? undefined : eq(cards.topicId, topicId));
+// Cards of a domain the user disabled are neither pending nor introduced (they wait until it is re-enabled).
+const pendingWhere = (userId: number, topicId?: string) =>
+  and(
+    isNull(cardState.cardId),
+    eq(cards.retired, 0),
+    domainEnabled(userId),
+    topicId === undefined ? undefined : eq(cards.topicId, topicId),
+  );
 
 type Db = ReturnType<typeof drizzle>;
 
@@ -135,9 +142,10 @@ export function pendingNewCardsQuery(orm: Db, userId: number, topicId?: string) 
   return orm
     .select({ n: count() })
     .from(cards)
+    .innerJoin(topics, eq(topics.id, cards.topicId))
     .innerJoin(topicProgress, completedJoin(userId))
     .leftJoin(cardState, stateJoin(userId))
-    .where(pendingWhere(topicId));
+    .where(pendingWhere(userId, topicId));
 }
 
 /** Cards introduced on study day `day` (unexecuted `{ n }` count query). */
@@ -177,9 +185,10 @@ export async function introduceNewCards(db: D1Database, userId: number, now: Dat
   const pending = await orm
     .select({ id: cards.id })
     .from(cards)
+    .innerJoin(topics, eq(topics.id, cards.topicId))
     .innerJoin(topicProgress, completedJoin(userId))
     .leftJoin(cardState, stateJoin(userId))
-    .where(pendingWhere())
+    .where(pendingWhere(userId))
     .orderBy(asc(topicProgress.completedAt), asc(cards.topicId), asc(cards.id))
     .limit(cap);
   if (pending.length === 0) return 0;

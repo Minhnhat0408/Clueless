@@ -41,7 +41,7 @@ function fixture(): ContentBundle {
     ],
     domains: [
       { id: "be", track: "tech", name: "Backend", order: 1, lessonsPerDay: 1 },
-      { id: "dbs", track: "tech", name: "Databases", order: 2, lessonsPerDay: 0 },
+      { id: "dbs", track: "tech", name: "Databases", order: 2, lessonsPerDay: 1 },
       { id: "jlpt", track: "jp", name: "JLPT N3", order: 1, lessonsPerDay: 1 },
     ],
     topics: [
@@ -394,7 +394,7 @@ describe("lessons", () => {
 // ---------------------------------------------------------------------------
 
 describe("today", () => {
-  it("GET /api/today returns a plan with one lesson per track", async () => {
+  it("GET /api/today returns a plan with one lesson per domain", async () => {
     const before = studyDay(new Date());
     const res = await call("/api/today");
     const after = studyDay(new Date());
@@ -404,14 +404,37 @@ describe("today", () => {
     expect(plan.reviews).toEqual({ due: 0, remainingCap: 150 });
     expect(plan.test).toEqual({ remaining: 0 });
     expect(plan.lessons).toEqual([
-      { trackId: "tech", trackName: "Kỹ thuật", topic: { id: "ta", title: "Title ta", domainName: "Backend" }, doneForToday: false },
-      { trackId: "jp", trackName: "Tiếng Nhật", topic: { id: "ja", title: "Title ja", domainName: "JLPT N3" }, doneForToday: false },
+      {
+        domainId: "be",
+        domainName: "Backend",
+        trackId: "tech",
+        trackName: "Kỹ thuật",
+        topic: { id: "ta", title: "Title ta", domainName: "Backend" },
+        doneForToday: false,
+      },
+      {
+        domainId: "dbs",
+        domainName: "Databases",
+        trackId: "tech",
+        trackName: "Kỹ thuật",
+        topic: { id: "da", title: "Title da", domainName: "Databases" },
+        doneForToday: false,
+      },
+      {
+        domainId: "jlpt",
+        domainName: "JLPT N3",
+        trackId: "jp",
+        trackName: "Tiếng Nhật",
+        topic: { id: "ja", title: "Title ja", domainName: "JLPT N3" },
+        doneForToday: false,
+      },
     ]);
     expect(plan.pausedNewLessons).toBe(false);
     expect(plan.busy).toBe(false);
     expect(plan.lowRunway).toEqual([
-      { trackId: "tech", remainingTopics: 4 },
-      { trackId: "jp", remainingTopics: 1 },
+      { domainId: "be", remainingTopics: 3 },
+      { domainId: "dbs", remainingTopics: 1 },
+      { domainId: "jlpt", remainingTopics: 1 },
     ]);
     expect(plan.streak).toBe(0);
   });
@@ -431,7 +454,7 @@ describe("today", () => {
     }
   });
 
-  it("next topic: lowest order across domains (tie → domain order), skips completed/retired, started wins", async () => {
+  it("next topic per domain: lowest order, skips completed/retired topics and retired domains, started wins", async () => {
     const uid = await userId(A);
     // a retired topic and a topic in a retired domain with lower orders must never be picked
     await env.DB.batch([
@@ -446,17 +469,21 @@ describe("today", () => {
 
     const day1 = new Date("2026-12-12T10:00:00Z");
     let plan = await getToday(env.DB, uid, day1);
+    expect(plan.lessons.map((l) => l.domainId)).toEqual(["be", "dbs", "jlpt"]);
     expect(plan.lessons[0].topic?.id).toBe("ta");
 
     await learn(uid, "ta", "2026-12-12T10:00:00Z");
     plan = await getToday(env.DB, uid, day1);
     expect(plan.lessons[0]).toMatchObject({ doneForToday: true, topic: null });
 
-    // next day: da (order 1, domain 2) beats tb (order 2, domain 1)
+    // completing a be lesson does not use up dbs's lesson
+    expect(plan.lessons[1]).toMatchObject({ domainId: "dbs", doneForToday: false, topic: { id: "da", domainName: "Databases" } });
+
+    // next day: be moves on to tb (order 2)
     const day2 = new Date("2026-12-13T10:00:00Z");
     plan = await getToday(env.DB, uid, day2);
-    expect(plan.lessons[0]).toMatchObject({ doneForToday: false, topic: { id: "da", domainName: "Databases" } });
-    expect(plan.lowRunway).toContainEqual({ trackId: "tech", remainingTopics: 3 });
+    expect(plan.lessons[0]).toMatchObject({ doneForToday: false, topic: { id: "tb", domainName: "Backend" } });
+    expect(plan.lowRunway).toContainEqual({ domainId: "be", remainingTopics: 2 });
 
     // a started-but-incomplete topic wins over the lowest order
     await startTopic(env.DB, uid, "tc", ANSWERS, day2);
@@ -474,17 +501,18 @@ describe("today", () => {
 
     const day1 = new Date("2026-12-12T10:00:00Z");
     let plan = await getToday(env.DB, uid, day1);
-    expect(plan.lessons.map((l) => l.topic?.id ?? null)).toEqual(["ta", "ja"]);
+    expect(plan.lessons.map((l) => l.topic?.id ?? null)).toEqual(["ta", "da", "ja"]);
     expect(plan.lowRunway).toEqual([
-      { trackId: "tech", remainingTopics: 4 },
-      { trackId: "jp", remainingTopics: 1 },
+      { domainId: "be", remainingTopics: 3 },
+      { domainId: "dbs", remainingTopics: 1 },
+      { domainId: "jlpt", remainingTopics: 1 },
     ]);
 
     // jp: only planned topics left → no lesson proposed, runway counts 0 real topics
     await learn(uid, "ja", "2026-12-12T10:00:00Z");
     plan = await getToday(env.DB, uid, new Date("2026-12-13T10:00:00Z"));
-    expect(plan.lessons[1]).toMatchObject({ trackId: "jp", topic: null, doneForToday: false });
-    expect(plan.lowRunway).toContainEqual({ trackId: "jp", remainingTopics: 0 });
+    expect(plan.lessons[2]).toMatchObject({ domainId: "jlpt", topic: null, doneForToday: false });
+    expect(plan.lowRunway).toContainEqual({ domainId: "jlpt", remainingTopics: 0 });
   });
 
   it("planned → real keeps the topic id and the user's progress", async () => {

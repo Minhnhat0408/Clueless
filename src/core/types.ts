@@ -57,7 +57,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
 
 /** Busy mode (FR14): the whole day's review queue is capped at this many reviews. */
 export const BUSY_REVIEW_CAP = 10;
-/** Content runway warning (FR13): a track with fewer unlearned topics than this is flagged. */
+/** Content runway warning (FR13): a domain with fewer unlearned topics than this is flagged. */
 export const LOW_RUNWAY_BELOW = 5;
 
 export interface TopicSummary {
@@ -66,9 +66,12 @@ export interface TopicSummary {
   domainName: string;
 }
 
-export interface TrackPlanInput {
+/** One enabled domain's inputs to the Today plan (lessonsPerDay already resolved from the user's prefs). */
+export interface DomainPlanInput {
   id: string;
   name: string;
+  trackId: string;
+  trackName: string;
   lessonsPerDay: number;
   completedToday: number;
   next: TopicSummary | null;
@@ -82,7 +85,7 @@ export interface PlanInput {
   pendingNewCards: number;
   busy: boolean;
   reviewsDoneToday: number;
-  tracks: TrackPlanInput[];
+  domains: DomainPlanInput[];
   testRemaining: number;
   streak: number;
 }
@@ -94,11 +97,19 @@ export interface TodayPlan {
   /** `due` = raw due count; `remainingCap` = reviews still allowed today. */
   reviews: { due: number; remainingCap: number };
   test: { remaining: number };
-  lessons: { trackId: string; trackName: string; topic: TopicSummary | null; doneForToday: boolean }[];
+  /** One entry per enabled domain, in track order then domain order. */
+  lessons: {
+    domainId: string;
+    domainName: string;
+    trackId: string;
+    trackName: string;
+    topic: TopicSummary | null;
+    doneForToday: boolean;
+  }[];
   pausedNewLessons: boolean;
   pauseReason: PauseReason | null;
   busy: boolean;
-  lowRunway: { trackId: string; remainingTopics: number }[];
+  lowRunway: { domainId: string; remainingTopics: number }[];
   streak: number;
 }
 

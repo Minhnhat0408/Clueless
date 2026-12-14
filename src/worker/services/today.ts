@@ -3,9 +3,11 @@ import { and, asc, count, countDistinct, eq, isNull, lte, sql } from "drizzle-or
 import { studyDay } from "../../core/day";
 import { planToday } from "../../core/planner";
 import { computeStreak } from "../../core/streak";
-import type { TodayPlan, TopicSummary, TrackPlanInput } from "../../core/types";
-import { cards, cardState, dayFlags, domains, reviewLog, topicProgress, topics, tracks } from "../db/schema";
+import { resolveDomainPrefs } from "../../core/domain-prefs";
+import type { DomainPlanInput, TodayPlan, TopicSummary } from "../../core/types";
+import { cards, cardState, dayFlags, domains, reviewLog, topicProgress, topics, tracks, userDomains } from "../db/schema";
 import { busyFromRows, busyQuery, isBusy } from "./days";
+import { domainEnabled } from "./domain-filter";
 import { countPendingNewCards, introduceNewCards, introducedOnQuery, pendingNewCardsQuery } from "./lessons";
 import { getSettings, settingsFromRows, settingsQuery } from "./settings";
 import { answeredOnQuery, countTestRemaining, pickFromRows, testCandidatesQuery } from "./tests";
@@ -19,14 +21,14 @@ const n = (rows: { n: number }[]): number => rows[0]?.n ?? 0;
 export async function getToday(db: D1Database, userId: number, now: Date): Promise<TodayPlan> {
   await introduceNewCards(db, userId, now);
   const today = studyDay(now);
-  const [settings, dueCount, pendingNewCards, busy, reviewsDoneToday, trackPlans, testRemaining, streak] =
+  const [settings, dueCount, pendingNewCards, busy, reviewsDoneToday, domainPlans, testRemaining, streak] =
     await Promise.all([
       getSettings(db, userId),
       countDue(db, userId, now),
       countPendingNewCards(db, userId),
       isBusy(db, userId, today),
       countReviewsOn(db, userId, today),
-      loadTracks(db, userId, today),
+      loadDomains(db, userId, today),
       countTestRemaining(db, userId, now),
       loadStreak(db, userId, today),
     ]);
@@ -37,7 +39,7 @@ export async function getToday(db: D1Database, userId: number, now: Date): Promi
     pendingNewCards,
     busy,
     reviewsDoneToday,
-    tracks: trackPlans,
+    domains: domainPlans,
     testRemaining,
     streak,
   });
@@ -58,8 +60,8 @@ export interface ReminderPlan {
 export async function getReminderPlan(db: D1Database, userId: number, now: Date): Promise<ReminderPlan> {
   const today = studyDay(now);
   const orm = drizzle(db);
-  const [trackQ, openQ, doneQ] = trackQueries(orm, userId, today);
-  const [settingsRows, busyRows, dueRows, pendingRows, introducedRows, reviewRows, trackRows, openTopics, doneToday, candidates, answeredRows] =
+  const [domainQ, openQ, doneQ, userDomainsQ] = domainQueries(orm, userId, today);
+  const [settingsRows, busyRows, dueRows, pendingRows, introducedRows, reviewRows, domainRows, openTopics, doneToday, userDomainRows, candidates, answeredRows] =
     await orm.batch([
       settingsQuery(orm, userId),
       busyQuery(orm, userId, today),
@@ -67,9 +69,10 @@ export async function getReminderPlan(db: D1Database, userId: number, now: Date)
       pendingNewCardsQuery(orm, userId),
       introducedOnQuery(orm, userId, today),
       reviewsOnQuery(orm, userId, today),
-      trackQ,
+      domainQ,
       openQ,
       doneQ,
+      userDomainsQ,
       testCandidatesQuery(orm, userId),
       answeredOnQuery(orm, userId, today),
     ]);
@@ -85,7 +88,7 @@ export async function getReminderPlan(db: D1Database, userId: number, now: Date)
     pendingNewCards: pending - projected,
     busy,
     reviewsDoneToday,
-    tracks: buildTrackPlans(trackRows, openTopics, doneToday),
+    domains: buildDomainPlans(domainRows, openTopics, doneToday, userDomainRows),
     testRemaining: pickFromRows({ settings, busy, candidates, answeredRows, now }).length,
     streak: 0,
   });
@@ -100,7 +103,7 @@ export async function setBusy(db: D1Database, userId: number, now: Date): Promis
     .onConflictDoUpdate({ target: [dayFlags.userId, dayFlags.studyDay], set: { busy: 1 } });
 }
 
-/** Due now, not suspended (leech), card and its topic not retired (same rule as the review queue). Unexecuted. */
+/** Due now, not suspended (leech), card and its topic not retired, domain not disabled (same rule as the review queue). Unexecuted. */
 export function dueCountQuery(orm: Db, userId: number, now: Date) {
   return orm
     .select({ n: count() })
@@ -114,6 +117,7 @@ export function dueCountQuery(orm: Db, userId: number, now: Date) {
         lte(cardState.dueAt, now.toISOString()),
         eq(cards.retired, 0),
         eq(topics.retired, 0),
+        domainEnabled(userId),
       ),
     );
 }
@@ -155,84 +159,107 @@ export async function loadStreak(db: D1Database, userId: number, today: string):
   );
 }
 
-/** The three unexecuted queries behind the per-track plan (see buildTrackPlans). */
-function trackQueries(orm: Db, userId: number, today: string) {
+/** The four unexecuted queries behind the per-domain plan (see buildDomainPlans). */
+function domainQueries(orm: Db, userId: number, today: string) {
   return [
+    // Live domains of live tracks, in track order then domain order.
     orm
-      .select({ id: tracks.id, name: tracks.name, lessonsPerDay: tracks.lessonsPerDay })
-      .from(tracks)
-      .where(eq(tracks.retired, 0))
-      .orderBy(asc(tracks.orderIndex), asc(tracks.id)),
+      .select({
+        id: domains.id,
+        name: domains.name,
+        trackId: domains.trackId,
+        // Aliased: D1 batch rows are keyed by column name, so tracks.name would collide with domains.name.
+        trackName: sql<string>`${tracks.name}`.as("track_name"),
+        lessonsPerDay: domains.lessonsPerDay,
+      })
+      .from(domains)
+      .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
+      .where(eq(domains.retired, 0))
+      .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
     orm
       .select({
         id: topics.id,
         title: topics.title,
         order: topics.orderIndex,
+        domainId: topics.domainId,
         domainName: domains.name,
-        // Aliased: a second bare "order_index" column would collide with topics.order_index when this query
-        // runs inside a batch (drizzle maps D1 batch rows from objects keyed by column name).
-        domainOrder: sql<number>`${domains.orderIndex}`.mapWith(Number).as("domain_order"),
-        trackId: domains.trackId,
         startedAt: topicProgress.startedAt,
       })
       .from(topics)
       .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
       .leftJoin(topicProgress, and(eq(topicProgress.topicId, topics.id), eq(topicProgress.userId, userId)))
       // Planned topics (not written yet) are never a new lesson and never count toward the runway.
-      .where(and(eq(topics.retired, 0), eq(topics.planned, 0), isNull(topicProgress.completedAt))),
+      .where(and(eq(topics.retired, 0), eq(topics.planned, 0), isNull(topicProgress.completedAt), domainEnabled(userId))),
     orm
-      .select({ trackId: domains.trackId, n: countDistinct(topicProgress.topicId) })
+      .select({ domainId: domains.id, n: countDistinct(topicProgress.topicId) })
       .from(topicProgress)
       .innerJoin(topics, eq(topics.id, topicProgress.topicId))
       .innerJoin(domains, eq(domains.id, topics.domainId))
-      .where(and(eq(topicProgress.userId, userId), eq(topicProgress.completedDay, today)))
-      .groupBy(domains.trackId),
+      .where(and(eq(topicProgress.userId, userId), eq(topicProgress.completedDay, today), domainEnabled(userId)))
+      .groupBy(domains.id),
+    userDomainsQuery(orm, userId),
   ] as const;
 }
 
-type TrackRow = { id: string; name: string; lessonsPerDay: number };
+/** This user's per-domain overrides (unexecuted). */
+function userDomainsQuery(orm: Db, userId: number) {
+  return orm
+    .select({ domainId: userDomains.domainId, enabled: userDomains.enabled, lessonsPerDay: userDomains.lessonsPerDay })
+    .from(userDomains)
+    .where(eq(userDomains.userId, userId));
+}
+
+type DomainRow = { id: string; name: string; trackId: string; trackName: string; lessonsPerDay: number };
 type OpenTopicRow = {
   id: string;
   title: string;
   order: number;
+  domainId: string;
   domainName: string;
-  domainOrder: number;
-  trackId: string;
   startedAt: string | null;
 };
+type UserDomainRow = { domainId: string; enabled: number; lessonsPerDay: number | null };
 
 /**
- * Per live track: lessons completed today, unlearned topic count and the next topic.
- * Next = the oldest started-but-incomplete topic; otherwise the lowest topic order across the
- * track's live domains (tie-break: domain order, then topic id).
+ * Per enabled live domain (rows arrive in track order, then domain order): lessons completed today, unlearned
+ * topic count and the next topic, with lessonsPerDay resolved from the user's prefs. Disabled domains are dropped.
+ * Next = the oldest started-but-incomplete topic; otherwise the lowest topic order (tie-break: topic id).
  */
-function buildTrackPlans(
-  trackRows: TrackRow[],
+function buildDomainPlans(
+  domainRows: DomainRow[],
   openTopics: OpenTopicRow[],
-  doneToday: { trackId: string; n: number }[],
-): TrackPlanInput[] {
-  const doneByTrack = new Map(doneToday.map((r) => [r.trackId, r.n]));
-  return trackRows.map((t) => {
-    const open = openTopics.filter((o) => o.trackId === t.id);
+  doneToday: { domainId: string; n: number }[],
+  userDomainRows: UserDomainRow[],
+): DomainPlanInput[] {
+  const prefs = resolveDomainPrefs(domainRows, userDomainRows);
+  const doneByDomain = new Map(doneToday.map((r) => [r.domainId, r.n]));
+  return domainRows.flatMap((d) => {
+    const pref = prefs.get(d.id)!;
+    if (!pref.enabled) return [];
+    const open = openTopics.filter((o) => o.domainId === d.id);
     const started = open
       .filter((o) => o.startedAt != null)
       .sort((a, b) => a.startedAt!.localeCompare(b.startedAt!) || a.id.localeCompare(b.id));
-    const byOrder = [...open].sort((a, b) => a.order - b.order || a.domainOrder - b.domainOrder || a.id.localeCompare(b.id));
+    const byOrder = [...open].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
     const pick = started[0] ?? byOrder[0];
     const next: TopicSummary | null = pick ? { id: pick.id, title: pick.title, domainName: pick.domainName } : null;
-    return {
-      id: t.id,
-      name: t.name,
-      lessonsPerDay: t.lessonsPerDay,
-      completedToday: doneByTrack.get(t.id) ?? 0,
-      next,
-      remainingTopics: open.length,
-    };
+    return [
+      {
+        id: d.id,
+        name: d.name,
+        trackId: d.trackId,
+        trackName: d.trackName,
+        lessonsPerDay: pref.lessonsPerDay,
+        completedToday: doneByDomain.get(d.id) ?? 0,
+        next,
+        remainingTopics: open.length,
+      },
+    ];
   });
 }
 
-async function loadTracks(db: D1Database, userId: number, today: string): Promise<TrackPlanInput[]> {
-  const [a, b, c] = trackQueries(drizzle(db), userId, today);
-  const [trackRows, openTopics, doneToday] = await Promise.all([a, b, c]);
-  return buildTrackPlans(trackRows, openTopics, doneToday);
+async function loadDomains(db: D1Database, userId: number, today: string): Promise<DomainPlanInput[]> {
+  const [a, b, c, d] = domainQueries(drizzle(db), userId, today);
+  const [domainRows, openTopics, doneToday, userDomainRows] = await Promise.all([a, b, c, d]);
+  return buildDomainPlans(domainRows, openTopics, doneToday, userDomainRows);
 }

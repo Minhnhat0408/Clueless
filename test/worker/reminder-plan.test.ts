@@ -76,7 +76,7 @@ async function expectParity(now = NOW) {
 
 beforeEach(async () => {
   const tables = ["tracks", "domains", "topics", "cards", "questions", "users", "topic_progress", "card_state", "review_log",
-    "question_state", "test_attempts", "settings", "day_flags", "push_subscriptions", "notification_log"];
+    "question_state", "test_attempts", "settings", "day_flags", "push_subscriptions", "notification_log", "user_domains"];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.batch(toSeedSql(BUNDLE, 1).map((s) => env.DB.prepare(s)));
   await p("INSERT INTO users (id, email, created_at) VALUES (?, 'a@x', '2026-12-01T00:00:00.000Z')", UID).run();
@@ -126,6 +126,25 @@ describe("getReminderPlan", () => {
     expect(reminder.plan.pauseReason).toBe("backlog");
     // Second call: everything already introduced, still identical.
     await expectParity();
+  });
+
+  it("disabled domain excluded (lessons, projected new cards, test), still one D1 round trip", async () => {
+    await env.DB.batch([
+      complete("ta", "2026-12-14"),
+      complete("ja", "2026-12-15"),
+      setting("newCardsPerDay", 30),
+      p("INSERT INTO user_domains (user_id, domain_id, enabled, lessons_per_day) VALUES (?, 'biz', 0, NULL)", UID),
+    ]);
+    const calls = countD1Calls();
+    await getReminderPlan(env.DB, UID, NOW);
+    expect(calls()).toBe(1);
+    vi.restoreAllMocks();
+    while (restores.length) restores.pop()!();
+
+    const { reminder } = await expectParity();
+    expect(reminder.plan.lessons.map((l) => l.domainId)).toEqual(["be"]);
+    expect(reminder.plan.reviews.due).toBe(20); // ta's 20 cards only, ja's 4 stay hidden
+    expect(reminder.plan.test.remaining).toBe(2); // ta-m1, ta-m2; not ja-m1
   });
 
   it("is one D1 round trip", async () => {

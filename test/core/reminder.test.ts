@@ -10,8 +10,8 @@ const plan = (over: Partial<TodayPlan> = {}): TodayPlan => ({
   reviews: { due: 23, remainingCap: 150 },
   test: { remaining: 8 },
   lessons: [
-    { trackId: "tech", trackName: "Kỹ thuật", topic: topic("t1", "HTTP caching"), doneForToday: false },
-    { trackId: "jp", trackName: "Tiếng Nhật", topic: topic("j1", "Kính ngữ"), doneForToday: false },
+    { domainId: "be", domainName: "Backend", trackId: "tech", trackName: "Kỹ thuật", topic: topic("t1", "HTTP caching"), doneForToday: false },
+    { domainId: "biz", domainName: "Business JP", trackId: "jp", trackName: "Tiếng Nhật", topic: topic("j1", "Kính ngữ"), doneForToday: false },
   ],
   pausedNewLessons: false,
   pauseReason: null,
@@ -41,8 +41,8 @@ describe("buildReminder: morning", () => {
       "morning",
       plan({
         lessons: [
-          { trackId: "tech", trackName: "Kỹ thuật", topic: null, doneForToday: false },
-          { trackId: "jp", trackName: "Tiếng Nhật", topic: topic("j1", "Kính ngữ"), doneForToday: true },
+          { domainId: "be", domainName: "Backend", trackId: "tech", trackName: "Kỹ thuật", topic: null, doneForToday: false },
+          { domainId: "biz", domainName: "Business JP", trackId: "jp", trackName: "Tiếng Nhật", topic: topic("j1", "Kính ngữ"), doneForToday: true },
         ],
       }),
       false,
@@ -52,7 +52,7 @@ describe("buildReminder: morning", () => {
   });
 
   it("adds the runway warning when a track is running out of topics (FR13)", () => {
-    const r = buildReminder("morning", plan({ lowRunway: [{ trackId: "tech", remainingTopics: 3 }] }), false, 0);
+    const r = buildReminder("morning", plan({ lowRunway: [{ domainId: "be", remainingTopics: 3 }] }), false, 0);
     expect(r!.body).toContain("Hôm nay: 23 thẻ · 8 câu test · bài: HTTP caching, Kính ngữ");
     expect(r!.body).toContain("Sắp hết bài");
   });
@@ -64,7 +64,7 @@ describe("buildReminder: morning", () => {
   it("is silent when there is nothing to do and no runway warning", () => {
     const empty = plan({ reviews: { due: 0, remainingCap: 150 }, test: { remaining: 0 }, lessons: [] });
     expect(buildReminder("morning", empty, false, 0)).toBeNull();
-    expect(buildReminder("morning", { ...empty, lowRunway: [{ trackId: "jp", remainingTopics: 0 }] }, false, 0)).not.toBeNull();
+    expect(buildReminder("morning", { ...empty, lowRunway: [{ domainId: "biz", remainingTopics: 0 }] }, false, 0)).not.toBeNull();
   });
 });
 
