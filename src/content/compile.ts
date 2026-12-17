@@ -259,10 +259,15 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
   }
 
   const topicIds = new Set(topics.map((t) => t.id));
+  const ownerOnlyTopics = new Set(topics.filter((t) => ownerOnlyIds.has(t.domain)).map((t) => t.id));
   for (const t of topics) {
     for (const id of t.links) {
       if (id === t.id) throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: links to itself: ${id}`);
       if (!topicIds.has(id)) throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: links to a topic that doesn't exist: ${id}`);
+      // The link's id and label sit in this lesson's markdown, which every user may read.
+      if (ownerOnlyTopics.has(id) && !ownerOnlyTopics.has(t.id)) {
+        throw new ContentError(lessonFiles.get(t.id)!, `${t.id}: links to an owner-only topic: ${id}`);
+      }
     }
   }
 

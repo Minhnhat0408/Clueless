@@ -407,6 +407,17 @@ describe("loadContent", () => {
     const root = await tree({ "domains.yaml": ownerOnly, "be/assets/diagram.svg": "<svg/>" });
     await expectContentError(root, join("be", "assets"), /owner-only domain "be" may not have assets\//);
   });
+
+  it("rejects a link from a shared topic to an owner-only one", async () => {
+    const twoDomains = `${DOMAINS_YAML}  - { id: jp, track: tech, name: JP, order: 2, lessonsPerDay: 1, ownerOnly: true }\n`;
+    const root = await tree({
+      "domains.yaml": twoDomains,
+      "jp/01-j/lesson.md": lesson("j", "jp"),
+      "jp/01-j/items.yaml": "cards: []\nquestions: []\n",
+      "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[j]]."),
+    });
+    await expectContentError(root, join("be", "01-a", "lesson.md"), /a: links to an owner-only topic: j/);
+  });
 });
 
 // ---------------------------------------------------------------------------
