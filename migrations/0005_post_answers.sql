@@ -1,0 +1,1 @@
+ALTER TABLE `topic_progress` ADD `post_answers_json` text;

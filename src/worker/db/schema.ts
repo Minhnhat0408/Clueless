@@ -129,6 +129,8 @@ export const topicProgress = sqliteTable(
     completedAt: text("completed_at"),
     completedDay: text("completed_day"),
     preAnswersJson: text("pre_answers_json"),
+    /** Answers to the same pre-questions written after reading; editable, null until first saved. */
+    postAnswersJson: text("post_answers_json"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.topicId] })],
 );

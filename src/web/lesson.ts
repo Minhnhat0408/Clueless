@@ -149,6 +149,11 @@ export function draftKey(topicId: string): string {
   return `clueless:pre-answers:${topicId}`;
 }
 
+/** localStorage key for unsaved answers typed in "Answer again" after reading. */
+export function reanswerDraftKey(topicId: string): string {
+  return `clueless:re-answers:${topicId}`;
+}
+
 /** Parse a stored draft; anything malformed yields empty answers of the right length. */
 export function parseDraft(raw: string | null, count: number): string[] {
   const empty = Array.from({ length: count }, () => "");

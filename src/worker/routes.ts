@@ -6,7 +6,7 @@ import { accessAuth } from "./auth";
 import { type AppEnv, isConfigured } from "./env";
 import { ApiError, badRequest } from "./services/errors";
 import { getLibrary, getLibraryTopic, searchLibrary } from "./services/library";
-import { completeTopic, getTopic, startTopic } from "./services/lessons";
+import { completeTopic, getTopic, saveReanswers, startTopic } from "./services/lessons";
 import { getHeatmap, getMastery, getProgress } from "./services/progress";
 import { flagCard, getReviewQueue, submitReview } from "./services/review";
 import { deletePushSubscription, isAllowedPushEndpoint, savePushSubscription } from "./services/push";
@@ -45,6 +45,7 @@ const DomainSettingsBody = z.strictObject({
     .refine((ds) => new Set(ds.map((d) => d.id)).size === ds.length, "duplicate domain id"),
 });
 const StartBody = z.strictObject({ preAnswers: z.array(UserText(5000)).max(10) });
+const ReanswerBody = z.strictObject({ answers: z.array(UserText(5000)).max(10) });
 const QueueQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) });
 const ReviewBody = z.strictObject({
   clientReviewId: z.string().min(8).max(64),
@@ -130,6 +131,11 @@ api.get("/library/topics/:id", async (c) =>
 api.post("/topics/:id/start", async (c) => {
   const { preAnswers } = await parseBody(c, StartBody);
   return c.json(await startTopic(c.env.DB, c.var.userId, c.req.param("id"), preAnswers, new Date()));
+});
+
+api.put("/topics/:id/reanswer", async (c) => {
+  const { answers } = await parseBody(c, ReanswerBody);
+  return c.json(await saveReanswers(c.env.DB, c.var.userId, c.req.param("id"), answers));
 });
 
 api.post("/topics/:id/complete", async (c) =>

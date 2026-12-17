@@ -42,6 +42,7 @@ async function loadProgress(db: D1Database, userId: number, topicId: string): Pr
     completedAt: row.completedAt,
     completedDay: row.completedDay,
     preAnswers: row.preAnswersJson == null ? null : (JSON.parse(row.preAnswersJson) as string[]),
+    postAnswers: row.postAnswersJson == null ? null : (JSON.parse(row.postAnswersJson) as string[]),
   };
 }
 
@@ -94,6 +95,25 @@ export async function startTopic(
         preAnswersJson: sql`coalesce(${topicProgress.preAnswersJson}, excluded.pre_answers_json)`,
       },
     });
+  return getTopic(db, userId, topicId);
+}
+
+/**
+ * Saves the pre-questions answered again after reading (overwrites any earlier save). The lesson must be started
+ * (400 `lesson not started`); one answer per pre-question, at least one non-empty (else 400 `answers_required`).
+ * The first answers are never touched.
+ */
+export async function saveReanswers(db: D1Database, userId: number, topicId: string, answers: string[]): Promise<TopicDetail> {
+  const t = await loadTopic(db, userId, topicId);
+  const progress = await loadProgress(db, userId, topicId);
+  if (!progress?.startedAt) throw badRequest("lesson not started");
+  const count = (JSON.parse(t.preQuestionsJson) as string[]).length;
+  const trimmed = answers.map((a) => a.trim());
+  if (trimmed.length !== count || trimmed.every((a) => a === "")) throw badRequest("answers_required");
+  await drizzle(db)
+    .update(topicProgress)
+    .set({ postAnswersJson: JSON.stringify(trimmed) })
+    .where(and(eq(topicProgress.userId, userId), eq(topicProgress.topicId, topicId)));
   return getTopic(db, userId, topicId);
 }
 

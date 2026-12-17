@@ -10,7 +10,7 @@ import { CheckIcon } from "../components/icons";
 import { Backlinks } from "../components/Backlinks";
 import { Markdown } from "../components/Markdown";
 import { notifyError } from "../errors";
-import { completeMessage, draftKey, parseDraft, preAnswersComplete } from "../lesson";
+import { completeMessage, draftKey, parseDraft, preAnswersComplete, reanswerDraftKey } from "../lesson";
 import { useLessonRender } from "../useLessonRender";
 
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
@@ -80,7 +80,7 @@ export function Lesson() {
         </header>
 
         {started ? (
-          <Reading detail={detail} />
+          <Reading detail={detail} onSaved={(d) => setLoad({ state: "ok", detail: d })} />
         ) : (
           <PreQuestions key={detail.topic.id} detail={detail} onStarted={(d) => setLoad({ state: "ok", detail: d })} />
         )}
@@ -216,7 +216,7 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
 // Phase 2: reading + complete
 // ---------------------------------------------------------------------------
 
-function Reading({ detail }: { detail: TopicDetail }) {
+function Reading({ detail, onSaved }: { detail: TopicDetail; onSaved: (d: TopicDetail) => void }) {
   const completed = !!detail.progress?.completedAt;
   const answers = detail.progress?.preAnswers ?? [];
   const render = useLessonRender();
@@ -251,6 +251,8 @@ function Reading({ detail }: { detail: TopicDetail }) {
 
       <Backlinks links={detail.backlinks} />
 
+      {detail.preQuestions.length > 0 && <AnswerAgain key={detail.topic.id} detail={detail} onSaved={onSaved} />}
+
       <div className="mt-10 border-t border-line pt-6">
         {completed ? (
           <div role="status" className="btn-done min-h-12 w-full">
@@ -262,6 +264,100 @@ function Reading({ detail }: { detail: TopicDetail }) {
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * The pre-questions again, after reading: each shows the first answer (never changed) above a box for a new one.
+ * Optional and editable; saved answers come back on the next visit. Unsaved typing is kept as a local draft.
+ */
+function AnswerAgain({ detail, onSaved }: { detail: TopicDetail; onSaved: (d: TopicDetail) => void }) {
+  const topicId = detail.topic.id;
+  const count = detail.preQuestions.length;
+  const key = reanswerDraftKey(topicId);
+  const saved = detail.progress?.postAnswers ?? null;
+  const before = detail.progress?.preAnswers ?? [];
+  const [answers, setAnswers] = useState<string[]>(() => {
+    try {
+      const draft = localStorage.getItem(key);
+      if (draft) return parseDraft(draft, count);
+    } catch {
+      // storage unavailable: start from the saved answers
+    }
+    return parseDraft(saved ? JSON.stringify(saved) : null, count);
+  });
+  const [pending, setPending] = useState(false);
+  const dirty = answers.some((a, i) => a.trim() !== (saved?.[i] ?? ""));
+  const canSave = dirty && answers.some((a) => a.trim() !== "");
+
+  function update(i: number, value: string) {
+    const next = answers.map((a, j) => (j === i ? value : a));
+    setAnswers(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // drafts are a convenience only
+    }
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!canSave || pending) return;
+    setPending(true);
+    try {
+      const d = await api<TopicDetail>(`/api/topics/${encodeURIComponent(topicId)}/reanswer`, {
+        method: "PUT",
+        json: { answers: answers.map((a) => a.trim()) },
+      });
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // ignore
+      }
+      setAnswers(parseDraft(JSON.stringify(d.progress?.postAnswers ?? []), count));
+      onSaved(d);
+      toast.success("Answers saved");
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void save(e)} noValidate className="slab-recess mt-10 px-4 py-5">
+      <h2 className="text-base font-bold">Answer again</h2>
+      <p className="mt-1 text-sm text-muted">
+        Now that you've read it, answer the same questions again and compare with what you wrote before.
+      </p>
+      <ol className="mt-5 flex flex-col gap-6">
+        {detail.preQuestions.map((q, i) => {
+          const fieldId = `re-answer-${i}`;
+          return (
+            <li key={i} className="text-sm">
+              <label htmlFor={fieldId} className="font-medium [overflow-wrap:anywhere]">
+                {i + 1}. {stripGlosses(q)}
+              </label>
+              <p className="mt-2 text-xs font-semibold text-muted">Before reading</p>
+              <p className="mt-1 whitespace-pre-wrap border-l-2 border-line pl-3 leading-relaxed text-muted [overflow-wrap:anywhere]">
+                {before[i] ?? "—"}
+              </p>
+              <textarea
+                id={fieldId}
+                value={answers[i] ?? ""}
+                onChange={(e) => update(i, e.target.value)}
+                rows={3}
+                placeholder="Your answer now…"
+                className="field mt-3 min-h-24 resize-y px-3.5 py-3 text-base leading-relaxed"
+              />
+            </li>
+          );
+        })}
+      </ol>
+      <button type="submit" disabled={!canSave || pending} className="btn-primary mt-5 min-h-11 w-full">
+        {pending ? "Saving…" : saved && !dirty ? "Answers saved" : "Save answers"}
+      </button>
+    </form>
   );
 }
 

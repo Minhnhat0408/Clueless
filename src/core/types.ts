@@ -136,6 +136,8 @@ export interface TopicProgress {
   completedAt: string | null;
   completedDay: string | null;
   preAnswers: string[] | null;
+  /** The same questions answered again after reading (editable), null until saved. */
+  postAnswers: string[] | null;
 }
 
 /** GET /api/topics/:id. `lessonMd` stays null until the lesson was started (answer-first, FR3). */
