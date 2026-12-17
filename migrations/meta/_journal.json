@@ -29,6 +29,13 @@
       "when": 1797212146536,
       "tag": "0003_domain_lessons_per_day",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797483688538,
+      "tag": "0004_owner_only",
+      "breakpoints": true
     }
   ]
 }

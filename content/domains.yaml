@@ -12,5 +12,6 @@ domains:
   - { id: be, track: tech, name: "Backend", order: 1, lessonsPerDay: 1 }
   - { id: sd, track: tech, name: "System Design", order: 2, lessonsPerDay: 1 }
   - { id: aws, track: aws, name: "AWS SAA-C03", order: 1, lessonsPerDay: 2 }
-  - { id: jp-biz, track: jp, name: "JP Business", order: 1, lessonsPerDay: 1 }
-  - { id: jp-daily, track: jp, name: "JP Daily", order: 2, lessonsPerDay: 1 }
+  # ownerOnly: built from the owner's own mail/chat phrasing; never shown to any other user.
+  - { id: jp-biz, track: jp, name: "JP Business", order: 1, lessonsPerDay: 1, ownerOnly: true }
+  - { id: jp-daily, track: jp, name: "JP Daily", order: 2, lessonsPerDay: 1, ownerOnly: true }

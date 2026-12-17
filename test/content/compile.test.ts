@@ -399,6 +399,14 @@ describe("loadContent", () => {
     const b = await loadContent(root);
     expect(b.topics).toHaveLength(2);
   });
+
+  it("rejects assets/ in an owner-only domain (static files cannot be hidden from other users)", async () => {
+    const ownerOnly = DOMAINS_YAML.replace("lessonsPerDay: 1 }", "lessonsPerDay: 1, ownerOnly: true }");
+    const ok = await loadContent(await tree({ "domains.yaml": ownerOnly }));
+    expect(ok.domains[0]?.ownerOnly).toBe(true);
+    const root = await tree({ "domains.yaml": ownerOnly, "be/assets/diagram.svg": "<svg/>" });
+    await expectContentError(root, join("be", "assets"), /owner-only domain "be" may not have assets\//);
+  });
 });
 
 // ---------------------------------------------------------------------------

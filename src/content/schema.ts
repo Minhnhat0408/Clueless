@@ -26,6 +26,12 @@ export const DomainInput = z.strictObject({
   order: z.int(),
   /** Default new lessons per day for this domain (the user can override it per domain). */
   lessonsPerDay: z.int().min(0),
+  /**
+   * Only the app owner (users.is_owner) may see this domain: every API query hides it from other users.
+   * For content built from the owner's private material (e.g. the JP domains). Such a domain may not ship
+   * assets/ (static files are served without the worker, so they could not be hidden).
+   */
+  ownerOnly: z.boolean().optional(),
 });
 
 export const DomainsFile = z.strictObject({

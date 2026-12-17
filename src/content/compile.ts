@@ -189,6 +189,8 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
     domainIds.add(d.id);
   }
 
+  const ownerOnlyIds = new Set(df.domains.filter((d) => d.ownerOnly).map((d) => d.id));
+
   const topics: Topic[] = [];
   const cards: Card[] = [];
   const questions: Question[] = [];
@@ -197,7 +199,13 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
 
   for (const domainDir of await subdirs(rootDir)) {
     for (const topicDir of await subdirs(join(rootDir, domainDir))) {
-      if (topicDir === "assets") continue;
+      if (topicDir === "assets") {
+        // Static assets are served without the worker, so they could not be hidden from other users.
+        if (ownerOnlyIds.has(domainDir)) {
+          throw new ContentError(join(rootDir, domainDir, "assets"), `owner-only domain "${domainDir}" may not have assets/`);
+        }
+        continue;
+      }
       const dir = join(rootDir, domainDir, topicDir);
       const lessonPath = join(dir, "lesson.md");
       const itemsPath = join(dir, "items.yaml");

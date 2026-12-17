@@ -33,6 +33,8 @@ export const domains = sqliteTable(
     name: text("name").notNull(),
     orderIndex: integer("order_index").notNull(),
     lessonsPerDay: integer("lessons_per_day").notNull().default(1),
+    /** 1 = only users with is_owner = 1 see this domain (and its topics, cards, questions). */
+    ownerOnly: integer("owner_only").notNull().default(0),
     retired: retired(),
     seedRev: seedRev(),
   },
@@ -114,6 +116,8 @@ export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   email: text("email").notNull().unique(),
   createdAt: text("created_at").notNull(),
+  /** 1 = the app owner: the only user who sees owner-only domains. Set by migration 0004, never by the app. */
+  isOwner: integer("is_owner").notNull().default(0),
 });
 
 export const topicProgress = sqliteTable(

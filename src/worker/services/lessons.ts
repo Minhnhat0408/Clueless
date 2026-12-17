@@ -4,14 +4,14 @@ import { studyDay } from "../../core/day";
 import { newState, serializeCard } from "../../core/fsrs";
 import type { CompleteResult, TopicDetail, TopicProgress } from "../../core/types";
 import { cards, cardState, domains, topicProgress, topics, tracks } from "../db/schema";
-import { domainEnabled } from "./domain-filter";
+import { domainEnabled, domainRowVisible } from "./domain-filter";
 import { badRequest, notFound } from "./errors";
 import { isBusy } from "./days";
 import { backlinksQuery } from "./library";
 import { getSettings } from "./settings";
 
-/** A live (non-retired, in a live domain and track), written (not planned) topic, or 404. */
-async function loadTopic(db: D1Database, topicId: string) {
+/** A live (non-retired, in a live domain and track visible to the user), written (not planned) topic, or 404. */
+async function loadTopic(db: D1Database, userId: number, topicId: string) {
   const [row] = await drizzle(db)
     .select({
       id: topics.id,
@@ -26,7 +26,7 @@ async function loadTopic(db: D1Database, topicId: string) {
     .from(topics)
     .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
     .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-    .where(and(eq(topics.id, topicId), eq(topics.retired, 0), eq(topics.planned, 0)));
+    .where(and(eq(topics.id, topicId), eq(topics.retired, 0), eq(topics.planned, 0), domainRowVisible(userId)));
   if (!row) throw notFound("topic");
   return row;
 }
@@ -47,10 +47,10 @@ async function loadProgress(db: D1Database, userId: number, topicId: string): Pr
 
 /** Lesson body is withheld until the user has answered the pre-questions (FR3, anti-peek). */
 export async function getTopic(db: D1Database, userId: number, topicId: string): Promise<TopicDetail> {
-  const t = await loadTopic(db, topicId);
+  const t = await loadTopic(db, userId, topicId);
   const [progress, backlinks] = await Promise.all([
     loadProgress(db, userId, topicId),
-    backlinksQuery(drizzle(db), topicId),
+    backlinksQuery(drizzle(db), userId, topicId),
   ]);
   return {
     topic: {
@@ -80,7 +80,7 @@ export async function startTopic(
   preAnswers: string[],
   now: Date,
 ): Promise<TopicDetail> {
-  const t = await loadTopic(db, topicId);
+  const t = await loadTopic(db, userId, topicId);
   const questions = JSON.parse(t.preQuestionsJson) as string[];
   const answers = preAnswers.map((a) => a.trim());
   if (answers.length !== questions.length || answers.some((a) => a === "")) throw badRequest("pre_answers_required");
@@ -107,7 +107,7 @@ export async function completeTopic(
   topicId: string,
   now: Date,
 ): Promise<CompleteResult> {
-  await loadTopic(db, topicId);
+  await loadTopic(db, userId, topicId);
   const progress = await loadProgress(db, userId, topicId);
   if (!progress?.startedAt) throw badRequest("lesson not started");
 

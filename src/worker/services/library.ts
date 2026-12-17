@@ -10,6 +10,7 @@ import type {
 } from "../../core/types";
 import { stripGlosses } from "../../core/gloss";
 import { cards, domains, topicProgress, topics, tracks, userDomains } from "../db/schema";
+import { domainRowVisible } from "./domain-filter";
 import { badRequest, notFound } from "./errors";
 
 type Db = ReturnType<typeof drizzle>;
@@ -29,8 +30,8 @@ function statusOf(p: { startedAt: string | null; completedAt: string | null } | 
   return p?.startedAt ? "started" : "new";
 }
 
-/** Live topics whose `links_json` lists `topicId`, by order_index (unexecuted: await it or batch it). */
-export function backlinksQuery(orm: Db, topicId: string) {
+/** Live topics visible to the user whose `links_json` lists `topicId`, by order_index (unexecuted: await it or batch it). */
+export function backlinksQuery(orm: Db, userId: number, topicId: string) {
   return orm
     .select({ id: topics.id, title: topics.title })
     .from(topics)
@@ -39,6 +40,7 @@ export function backlinksQuery(orm: Db, topicId: string) {
     .where(
       and(
         eq(topics.retired, 0),
+        domainRowVisible(userId),
         sql`exists (select 1 from json_each(${topics.linksJson}) where json_each.value = ${topicId})`,
       ),
     )
@@ -59,7 +61,8 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
       })
       .from(domains)
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      .where(eq(domains.retired, 0))
+      // Owner-only domains are left out for other users, so their topics drop out below too.
+      .where(and(eq(domains.retired, 0), domainRowVisible(userId)))
       .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
     orm
       .select({
@@ -187,7 +190,7 @@ export async function searchLibrary(db: D1Database, userId: number, rawQuery: st
     .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
     .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
     .leftJoin(topicProgress, and(eq(topicProgress.topicId, topics.id), eq(topicProgress.userId, userId)))
-    .where(eq(topics.retired, 0))
+    .where(and(eq(topics.retired, 0), domainRowVisible(userId)))
     .orderBy(asc(tracks.orderIndex), asc(domains.orderIndex), asc(topics.orderIndex), asc(topics.id));
 
   const byTitle = rows.filter((r) => fold(r.title).includes(needle));
@@ -226,7 +229,7 @@ export async function getLibraryTopic(db: D1Database, userId: number, topicId: s
       .from(topics)
       .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      .where(and(eq(topics.id, topicId), eq(topics.retired, 0))),
+      .where(and(eq(topics.id, topicId), eq(topics.retired, 0), domainRowVisible(userId))),
     orm
       .select({ startedAt: topicProgress.startedAt, completedAt: topicProgress.completedAt })
       .from(topicProgress)
@@ -236,7 +239,7 @@ export async function getLibraryTopic(db: D1Database, userId: number, topicId: s
       .from(cards)
       .where(and(eq(cards.topicId, topicId), eq(cards.retired, 0)))
       .orderBy(asc(cards.id)),
-    backlinksQuery(orm, topicId),
+    backlinksQuery(orm, userId, topicId),
   ]);
   const t = topicRows[0];
   if (!t) throw notFound("topic");

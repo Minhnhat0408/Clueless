@@ -7,7 +7,7 @@ import { resolveDomainPrefs } from "../../core/domain-prefs";
 import type { DomainPlanInput, TodayPlan, TopicSummary } from "../../core/types";
 import { cards, cardState, dayFlags, domains, reviewLog, topicProgress, topics, tracks, userDomains } from "../db/schema";
 import { busyFromRows, busyQuery, isBusy } from "./days";
-import { domainEnabled } from "./domain-filter";
+import { domainEnabled, domainRowVisible } from "./domain-filter";
 import { countPendingNewCards, introduceNewCards, introducedOnQuery, pendingNewCardsQuery } from "./lessons";
 import { getSettings, settingsFromRows, settingsQuery } from "./settings";
 import { answeredOnQuery, countTestRemaining, pickFromRows, testCandidatesQuery } from "./tests";
@@ -182,7 +182,7 @@ function domainQueries(orm: Db, userId: number, today: string) {
       })
       .from(domains)
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      .where(eq(domains.retired, 0))
+      .where(and(eq(domains.retired, 0), domainRowVisible(userId)))
       .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
     orm
       .select({

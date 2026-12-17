@@ -5,7 +5,7 @@ import { applyReview, previewIntervals, reviveCard, serializeCard, storedDueAt }
 import { remainingReviewCap } from "../../core/planner";
 import type { Rating, ReviewCard } from "../../core/types";
 import { cardFlags, cards, cardState, domains, reviewLog, topics } from "../db/schema";
-import { domainEnabled } from "./domain-filter";
+import { domainEnabled, domainVisible } from "./domain-filter";
 import { conflict, isUniqueViolation, notFound } from "./errors";
 import { getSettings } from "./settings";
 import { countReviewsOn, isBusy } from "./today";
@@ -27,12 +27,12 @@ export interface ReviewResult {
 }
 
 /**
- * Live = card and its topic are not retired; with `userId`, also not in a domain the user disabled. The queue
- * passes it; submit/flag do not, so a card already served (or queued offline) before a domain was turned off
- * can still be answered or flagged.
+ * Live = card and its topic are not retired and its domain is visible to the user (owner-only domains are not,
+ * for anyone but the owner). The queue also drops domains the user disabled (`enabledOnly`); submit/flag do not,
+ * so a card already served (or queued offline) before a domain was turned off can still be answered or flagged.
  */
-const liveCard = (userId?: number) =>
-  and(eq(cards.retired, 0), eq(topics.retired, 0), userId === undefined ? undefined : domainEnabled(userId));
+const liveCard = (userId: number, enabledOnly = false) =>
+  and(eq(cards.retired, 0), eq(topics.retired, 0), enabledOnly ? domainEnabled(userId) : domainVisible(userId));
 
 /**
  * GET /api/review/queue: due, non-suspended, live cards of this user, oldest due first, limited by
@@ -69,7 +69,7 @@ export async function getReviewQueue(db: D1Database, userId: number, now: Date, 
         eq(cardState.userId, userId),
         eq(cardState.suspended, 0),
         lte(cardState.dueAt, now.toISOString()),
-        liveCard(userId),
+        liveCard(userId, true),
       ),
     )
     .orderBy(asc(cardState.dueAt), asc(cardState.cardId))
@@ -118,7 +118,7 @@ export async function submitReview(
     .from(cardState)
     .innerJoin(cards, eq(cards.id, cardState.cardId))
     .innerJoin(topics, eq(topics.id, cards.topicId))
-    .where(and(eq(cardState.userId, userId), eq(cardState.cardId, input.cardId), liveCard()));
+    .where(and(eq(cardState.userId, userId), eq(cardState.cardId, input.cardId), liveCard(userId)));
   if (!state) throw notFound("card");
   if (state.suspended) throw conflict("suspended");
 
@@ -164,7 +164,7 @@ export async function flagCard(db: D1Database, userId: number, cardId: string, r
     .select({ id: cards.id })
     .from(cards)
     .innerJoin(topics, eq(topics.id, cards.topicId))
-    .where(and(eq(cards.id, cardId), liveCard()));
+    .where(and(eq(cards.id, cardId), liveCard(userId)));
   if (!card) throw notFound("card");
   await orm.insert(cardFlags).values({ userId, cardId, reason, createdAt: now.toISOString() });
 }

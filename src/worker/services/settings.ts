@@ -3,6 +3,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { resolveDomainPrefs } from "../../core/domain-prefs";
 import { DEFAULT_SETTINGS, type DomainSetting, type DomainSettingInput, type Settings } from "../../core/types";
 import { domains, settings, tracks, userDomains } from "../db/schema";
+import { domainRowVisible } from "./domain-filter";
 import { badRequest } from "./errors";
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
@@ -69,7 +70,8 @@ export async function getDomainSettings(db: D1Database, userId: number): Promise
       })
       .from(domains)
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      .where(eq(domains.retired, 0))
+      // An owner-only domain is absent for anyone else: not listed, and updating it is a 400 "unknown domain".
+      .where(and(eq(domains.retired, 0), domainRowVisible(userId)))
       .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
     orm
       .select({ domainId: userDomains.domainId, enabled: userDomains.enabled, lessonsPerDay: userDomains.lessonsPerDay })

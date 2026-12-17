@@ -59,7 +59,14 @@ export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {
     out.push(
       upsert(
         "domains",
-        { id: d.id, track_id: d.track, name: d.name, order_index: d.order, lessons_per_day: d.lessonsPerDay },
+        {
+          id: d.id,
+          track_id: d.track,
+          name: d.name,
+          order_index: d.order,
+          lessons_per_day: d.lessonsPerDay,
+          owner_only: d.ownerOnly ? 1 : 0,
+        },
         seedRev,
       ),
     );

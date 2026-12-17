@@ -4,6 +4,7 @@ import { addDays, studyDay } from "../../core/day";
 import { masteryFromAttempts, scoresByTopic } from "../../core/mastery";
 import type { HeatmapDay, ProgressSummary, TopicMastery } from "../../core/types";
 import { domains, questions, reviewLog, testAttempts, topicProgress, topics, tracks } from "../db/schema";
+import { domainRowVisible } from "./domain-filter";
 import { loadStreak } from "./today";
 
 const RETENTION_WINDOW_DAYS = 30;
@@ -34,7 +35,7 @@ export async function getProgress(db: D1Database, userId: number, now: Date): Pr
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
       .leftJoin(topics, and(eq(topics.domainId, domains.id), eq(topics.retired, 0)))
       .leftJoin(topicProgress, and(eq(topicProgress.topicId, topics.id), eq(topicProgress.userId, userId)))
-      .where(eq(domains.retired, 0))
+      .where(and(eq(domains.retired, 0), domainRowVisible(userId)))
       .groupBy(domains.id)
       .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
     orm
@@ -118,7 +119,7 @@ export async function getMastery(db: D1Database, userId: number): Promise<{ topi
       .from(topics)
       .innerJoin(domains, and(eq(domains.id, topics.domainId), eq(domains.retired, 0)))
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      .where(and(eq(topics.retired, 0), eq(topics.planned, 0)))
+      .where(and(eq(topics.retired, 0), eq(topics.planned, 0), domainRowVisible(userId)))
       .orderBy(asc(tracks.orderIndex), asc(domains.orderIndex), asc(topics.orderIndex), asc(topics.id)),
     orm
       .select({ topicId: questions.topicId, score: testAttempts.score })
