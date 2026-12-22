@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { BUSY_REVIEW_CAP, type Rating, type ReviewCard, type TodayPlan } from "../../core/types";
 import { prefersReducedMotion } from "../ambient";
-import { api } from "../api";
+import { api, ApiError, AuthExpiredError } from "../api";
 import { FlagDialog } from "../components/FlagDialog";
 import { GlossList } from "../components/GlossList";
 import { LessonSheet } from "../components/LessonSheet";
@@ -19,14 +19,17 @@ import {
   capDuration,
   classifyReviewError,
   dropUnreturned,
+  isUndoKey,
   keyRating,
   lockAxis,
   minutesUntil,
   newSession,
+  RATINGS,
   nextWake,
   REFILL_BELOW,
   SWIPE_RATE_PX,
   swipeRating,
+  unrate,
 } from "../lib/review";
 
 const QUEUE_LIMIT = 50;
@@ -76,7 +79,9 @@ type Action =
   | { type: "refill" }
   | { type: "refilled"; cards: ReviewCard[]; pres: Presentation; wakeAt: number | null }
   | { type: "refillFailed" }
-  | { type: "finish" };
+  | { type: "finish" }
+  /** An undone rating: `cards` is the queue with that card back in front (`removed`: a queued copy was dropped). */
+  | { type: "restore"; cards: ReviewCard[]; removed: boolean; pres: Presentation };
 
 const INITIAL: State = {
   status: "loading",
@@ -137,6 +142,18 @@ function reducer(s: State, a: Action): State {
       return { ...s, refilling: false, refillFailed: true };
     case "finish":
       return { ...s, finished: true };
+    case "restore":
+      return {
+        ...s,
+        cards: a.cards,
+        pres: a.pres,
+        revealed: false,
+        typed: "",
+        total: s.total - (a.removed ? 1 : 0),
+        done: Math.max(0, s.done - 1),
+        reviewed: Math.max(0, s.reviewed - 1),
+        finished: false,
+      };
   }
 }
 
@@ -173,6 +190,11 @@ export function Review() {
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<Rating | null>(null);
+  /** The last rating saved this session, until it is undone or the next one replaces it. */
+  const [lastRated, setLastRated] = useState<{ card: ReviewCard; clientReviewId: string; rating: Rating } | null>(null);
+  const lastRatedRef = useRef(lastRated);
+  lastRatedRef.current = lastRated;
+  const [undoing, setUndoing] = useState(false);
   const [flagCardId, setFlagCardId] = useState<string | null>(null);
   /** The card's lesson open in a sheet over the review (the card underneath stays exactly as it is). */
   const [lesson, setLesson] = useState<{ id: string; title: string } | null>(null);
@@ -376,6 +398,7 @@ export function Review() {
         session.current.rated.set(card.cardId, Number.isFinite(due) ? due : Infinity);
         settled.current.add(pres.id);
         toast.dismiss(RETRY_TOAST);
+        setLastRated({ card, clientReviewId: pres.id, rating });
         advance(true);
       } catch (e) {
         switch (classifyReviewError(e)) {
@@ -427,7 +450,33 @@ export function Review() {
   const rateRef = useRef(rate);
   rateRef.current = rate;
 
-  // Keyboard: Space/Enter reveal, 1–4 rate after reveal. Typing in the answer box is never hijacked.
+  /** Take back the last rating: the server restores the card, which comes back in front, answer hidden. */
+  const undo = useCallback(async (): Promise<void> => {
+    const last = lastRatedRef.current;
+    if (!last || inFlight.current) return;
+    inFlight.current = true;
+    setUndoing(true);
+    try {
+      await api("/api/review/undo", { method: "POST", json: { clientReviewId: last.clientReviewId } });
+      setLastRated(null);
+      const { cards, removed } = unrate(session.current, last.card, stateRef.current.cards);
+      dispatch({ type: "restore", cards, removed, pres: present() });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setLastRated(null);
+        toast.error("Can't undo: this card was rated again since");
+      } else if (!(e instanceof AuthExpiredError)) {
+        notifyError(e);
+      }
+    } finally {
+      inFlight.current = false;
+      setUndoing(false);
+    }
+  }, []);
+  const undoRef = useRef(undo);
+  undoRef.current = undo;
+
+  // Keyboard: Space/Enter reveal, 1–4 rate after reveal, U undo the last rating. Typing in the answer box is never hijacked.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented || flagOpenRef.current || lessonOpenRef.current) return;
@@ -441,6 +490,13 @@ export function Review() {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isUndoKey(e.key)) {
+        if (!e.repeat && lastRatedRef.current) {
+          e.preventDefault();
+          void undoRef.current();
+        }
+        return;
+      }
       if (!stateRef.current.revealed) {
         if (flipping.current) {
           // Mid-flip: finish it now and apply the rating once the answer is on screen.
@@ -550,6 +606,10 @@ export function Review() {
 
   // ---------------------------------------------------------------------------
 
+  const undoAction = lastRated ? (
+    <UndoButton rating={lastRated.rating} busy={undoing} onClick={() => void undo()} />
+  ) : null;
+
   if (state.status === "loading") return <Skeleton />;
   if (state.status === "error") {
     return (
@@ -563,10 +623,10 @@ export function Review() {
 
   const card = state.cards[0];
   if (!card) {
-    if (state.finished) return <EndScreen reviewed={state.reviewed} arrivedEmpty={state.total === 0} />;
+    if (state.finished) return <EndScreen reviewed={state.reviewed} arrivedEmpty={state.total === 0} action={undoAction} />;
     if (waiting && wakeAt !== null && !state.refillFailed) {
       return (
-        <Shell progress={progress(state)}>
+        <Shell progress={progress(state)} action={undoAction}>
           <div role="status" className="slab px-5 py-8 text-center">
             <p className="font-display text-lg font-bold">Relearning cards come back in about {minutesUntil(wakeAt, now)} min</p>
             <p className="mt-1 text-sm text-muted">Keep this page open and they'll show up on their own.</p>
@@ -579,21 +639,21 @@ export function Review() {
     }
     if (state.refilling) {
       return (
-        <Shell progress={progress(state)}>
+        <Shell progress={progress(state)} action={undoAction}>
           <Panel title="Loading more cards…" />
         </Shell>
       );
     }
     if (state.refillFailed) {
       return (
-        <Shell progress={progress(state)}>
+        <Shell progress={progress(state)} action={undoAction}>
           <Panel title="Couldn't load more cards.">
             <PrimaryButton onClick={() => void refill()}>Try again</PrimaryButton>
           </Panel>
         </Shell>
       );
     }
-    return <EndScreen reviewed={state.reviewed} arrivedEmpty={state.total === 0} />;
+    return <EndScreen reviewed={state.reviewed} arrivedEmpty={state.total === 0} action={undoAction} />;
   }
 
   const { revealed } = state;
@@ -602,7 +662,7 @@ export function Review() {
   const swipeLabel = dx < 0 ? "Again" : "Good";
 
   return (
-    <Shell progress={progress(state)}>
+    <Shell progress={progress(state)} action={undoAction}>
       <div ref={flipRef} className="[transform-origin:50%_40%]">
         <article
           ref={cardRef}
@@ -784,7 +844,7 @@ interface HeatmapDayCount {
   reviews: number;
 }
 
-function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty: boolean }) {
+function EndScreen({ reviewed, arrivedEmpty, action }: { reviewed: number; arrivedEmpty: boolean; action?: ReactNode }) {
   const [plan, setPlan] = useState<TodayPlan>();
   const [serverDone, setServerDone] = useState<number>();
 
@@ -814,7 +874,7 @@ function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty:
     : null;
 
   return (
-    <Shell>
+    <Shell action={action}>
       <div role="status" className="slab px-5 pb-8 pt-6 text-center">
         <Frog className="mx-auto" width={64} height={56} />
         {arrivedEmpty ? (
@@ -840,20 +900,32 @@ function EndScreen({ reviewed, arrivedEmpty }: { reviewed: number; arrivedEmpty:
   );
 }
 
-function Shell({ progress, children }: { progress?: { at: number; total: number }; children: ReactNode }) {
+function Shell({
+  progress,
+  action,
+  children,
+}: {
+  progress?: { at: number; total: number };
+  /** Shown beside the title (the Undo button). */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section>
       <BackLink />
       <header className="mb-4">
         <div className="flex items-baseline justify-between gap-3">
           <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Review</h1>
-          {progress && progress.total > 0 && (
-            <p className="font-display text-base font-bold tabular-nums text-muted">
-              <span className="sr-only">Card </span>
-              {progress.at}
-              <span className="font-medium"> / {progress.total}</span>
-            </p>
-          )}
+          <div className="flex items-center gap-3">
+            {action}
+            {progress && progress.total > 0 && (
+              <p className="font-display text-base font-bold tabular-nums text-muted">
+                <span className="sr-only">Card </span>
+                {progress.at}
+                <span className="font-medium"> / {progress.total}</span>
+              </p>
+            )}
+          </div>
         </div>
         {progress && progress.total > 0 && (
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
@@ -866,6 +938,23 @@ function Shell({ progress, children }: { progress?: { at: number; total: number 
       </header>
       {children}
     </section>
+  );
+}
+
+/** Takes back the last rating (also: U). Names the rating so it is clear what will be undone. */
+function UndoButton({ rating, busy, onClick }: { rating: Rating; busy: boolean; onClick: () => void }) {
+  const label = RATINGS.find((r) => r.rating === rating)?.label ?? "";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      aria-keyshortcuts="U"
+      title={`Undo "${label}" (U)`}
+      className="btn-quiet min-h-9! px-3! text-sm"
+    >
+      <span aria-hidden="true">↶</span> Undo {label}
+    </button>
   );
 }
 

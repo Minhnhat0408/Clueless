@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/d1";
-import { and, asc, eq, lte } from "drizzle-orm";
+import { and, asc, eq, gt, lte, sql } from "drizzle-orm";
 import { studyDay } from "../../core/day";
-import { applyReview, previewIntervals, reviveCard, serializeCard, storedDueAt } from "../../core/fsrs";
+import { applyReview, previewIntervals, reviveCard, rollbackReview, serializeCard, storedDueAt } from "../../core/fsrs";
 import { remainingReviewCap } from "../../core/planner";
 import type { Rating, ReviewCard } from "../../core/types";
 import { cardFlags, cards, cardState, domains, reviewLog, topics } from "../db/schema";
@@ -114,7 +114,7 @@ export async function submitReview(
 
   const orm = drizzle(db);
   const [state] = await orm
-    .select({ fsrsJson: cardState.fsrsJson, suspended: cardState.suspended })
+    .select({ fsrsJson: cardState.fsrsJson, dueAt: cardState.dueAt, suspended: cardState.suspended })
     .from(cardState)
     .innerJoin(cards, eq(cards.id, cardState.cardId))
     .innerJoin(topics, eq(topics.id, cards.topicId))
@@ -136,8 +136,9 @@ export async function submitReview(
         reviewedAt: now.toISOString(),
         studyDay: studyDay(now),
         durationMs: input.durationMs,
-        // nextDueAt is kept so a replay can return the original answer after later reviews.
-        revlogJson: JSON.stringify({ ...(revlog as Record<string, unknown>), nextDueAt }),
+        // nextDueAt is kept so a replay can return the original answer after later reviews; prevDueAt (the
+        // due_at column before, which a weakness push may have moved off the FSRS due) so an undo restores it.
+        revlogJson: JSON.stringify({ ...(revlog as Record<string, unknown>), nextDueAt, prevDueAt: state.dueAt }),
       }),
       orm
         .update(cardState)
@@ -155,6 +156,60 @@ export async function submitReview(
     throw conflict("conflict");
   }
   return { nextDueAt };
+}
+
+/**
+ * POST /api/review/undo: take back one rating. Only the card's latest review can be undone (an older one → 409
+ * stale): the card goes back to its FSRS state before that review (ts-fsrs rollback of the stored revlog), its
+ * due_at to the column value it had then (`prevDueAt`; reviews from before that field fall back to the
+ * rolled-back FSRS due), unsuspended (a suspended card cannot be rated, so it was not suspended before), and
+ * the log row is deleted, which also gives back the day's cap and stats. A weakness push that moved due_at
+ * after the review is kept: the earlier due wins. Idempotent: an id this user has no review for (already
+ * undone, never sent, or another user's) answers ok and changes nothing.
+ */
+export async function undoReview(db: D1Database, userId: number, clientReviewId: string): Promise<{ ok: true }> {
+  const orm = drizzle(db);
+  const [log] = await orm
+    .select({ id: reviewLog.id, cardId: reviewLog.cardId, revlogJson: reviewLog.revlogJson })
+    .from(reviewLog)
+    .where(and(eq(reviewLog.userId, userId), eq(reviewLog.clientReviewId, clientReviewId)));
+  if (!log) return { ok: true };
+
+  const [later] = await orm
+    .select({ id: reviewLog.id })
+    .from(reviewLog)
+    .where(and(eq(reviewLog.userId, userId), eq(reviewLog.cardId, log.cardId), gt(reviewLog.id, log.id)))
+    .limit(1);
+  if (later) throw conflict("stale");
+
+  const [state] = await orm
+    .select({ fsrsJson: cardState.fsrsJson, dueAt: cardState.dueAt })
+    .from(cardState)
+    .where(and(eq(cardState.userId, userId), eq(cardState.cardId, log.cardId)));
+  if (!state || log.revlogJson == null) throw conflict("stale");
+
+  const { nextDueAt, prevDueAt } = JSON.parse(log.revlogJson) as { nextDueAt?: unknown; prevDueAt?: unknown };
+  const card = await rollbackReview(reviveCard(state.fsrsJson), log.revlogJson);
+  const restored = typeof prevDueAt === "string" ? prevDueAt : storedDueAt(card);
+  // Moved since the review (weakness push): keep whichever due comes first.
+  const dueAt = state.dueAt === nextDueAt || restored < state.dueAt ? restored : state.dueAt;
+
+  // Both statements only apply while the card is unchanged since it was read (one transaction): a review or
+  // undo racing this one is neither overwritten nor left without its log row.
+  const unchanged = and(eq(cardState.userId, userId), eq(cardState.cardId, log.cardId), eq(cardState.fsrsJson, state.fsrsJson));
+  const [deleted] = await orm.batch([
+    orm
+      .delete(reviewLog)
+      .where(and(eq(reviewLog.id, log.id), sql`exists (select 1 from ${cardState} where ${unchanged})`))
+      .returning({ id: reviewLog.id }),
+    orm.update(cardState).set({ fsrsJson: serializeCard(card), dueAt, suspended: 0 }).where(unchanged),
+  ]);
+  if (deleted.length === 0) {
+    // Lost a race: fine if the other side was this same undo, else the card moved on.
+    const [still] = await orm.select({ id: reviewLog.id }).from(reviewLog).where(eq(reviewLog.id, log.id));
+    if (still) throw conflict("stale");
+  }
+  return { ok: true };
 }
 
 /** POST /api/cards/:id/flag (FR12). Any live card can be flagged, introduced or not. */

@@ -76,6 +76,22 @@ export function acceptFetched(cards: ReviewCard[], s: SessionCards, now: number)
   return fresh;
 }
 
+/**
+ * An undone rating: the card goes back to the front of the local queue (any copy a refill brought back, e.g. of
+ * an Again card, is dropped) and is queued again, so later fetches do not add it twice.
+ */
+export function unrate(s: SessionCards, card: ReviewCard, queue: readonly ReviewCard[]): { cards: ReviewCard[]; removed: boolean } {
+  s.rated.delete(card.cardId);
+  s.queued.add(card.cardId);
+  const rest = queue.filter((c) => c.cardId !== card.cardId);
+  return { cards: [card, ...rest], removed: rest.length < queue.length };
+}
+
+/** Keyboard: U (any case) undoes the last rating. Never while typing in the answer box (the page checks that). */
+export function isUndoKey(key: string): boolean {
+  return key === "u" || key === "U";
+}
+
 /** A wait for a rated card further out than this ends the session instead (e.g. Hard → 14h). */
 export const WAIT_HORIZON_MS = 30 * 60_000;
 /** Refetch this long after the earliest due time (server/client clocks differ a little). */

@@ -374,6 +374,140 @@ describe("POST /api/review", () => {
 // Flags
 // ---------------------------------------------------------------------------
 
+describe("POST /api/review/undo", () => {
+  const undo = (clientReviewId: string, email = A) => post("/api/review/undo", { clientReviewId }, email);
+
+  /** Same card state, ignoring key order of the stored JSON. */
+  const sameCard = (a: string, b: string) => expect(reviveCard(a)).toEqual(reviveCard(b));
+
+  it("puts the card back exactly as before the rating, deletes the log, and the card is due again", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    const before = await stateOf(uid, "ta-c01");
+    expect((await review("ta-c01", 3, "undo-good-1")).status).toBe(200);
+
+    const res = await undo("undo-good-1");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    const after = await stateOf(uid, "ta-c01");
+    sameCard(after.fsrs_json, before.fsrs_json);
+    expect(after.due_at).toBe(before.due_at);
+    expect(after.suspended).toBe(0);
+    expect(await count("SELECT COUNT(*) AS n FROM review_log WHERE user_id = ?", uid)).toBe(0);
+    expect((await queue()).map((c) => c.cardId)).toContain("ta-c01");
+  });
+
+  it("is idempotent: a second undo (or an unknown id) answers ok and changes nothing", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    await review("ta-c01", 3, "undo-twice-1");
+    expect((await undo("undo-twice-1")).status).toBe(200);
+    const once = await stateOf(uid, "ta-c01");
+    expect((await undo("undo-twice-1")).status).toBe(200);
+    expect((await undo("never-rated-1")).status).toBe(200);
+    expect(await stateOf(uid, "ta-c01")).toEqual(once);
+  });
+
+  it("concurrent identical undos → both ok, the review is undone once", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    const before = await stateOf(uid, "ta-c06");
+    await review("ta-c06", 3, "undo-race-01");
+    const [r1, r2] = await Promise.all([undo("undo-race-01"), undo("undo-race-01")]);
+    expect([r1.status, r2.status]).toEqual([200, 200]);
+    sameCard((await stateOf(uid, "ta-c06")).fsrs_json, before.fsrs_json);
+    expect(await count("SELECT COUNT(*) AS n FROM review_log WHERE user_id = ?", uid)).toBe(0);
+  });
+
+  it("only the card's latest review can be undone: an older one → 409 stale, nothing changes", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    await review("ta-c01", 1, "undo-old-01");
+    const mid = await stateOf(uid, "ta-c01");
+    await review("ta-c01", 3, "undo-new-01");
+    const latest = await stateOf(uid, "ta-c01");
+
+    const res = await undo("undo-old-01");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "stale" });
+    expect(await stateOf(uid, "ta-c01")).toEqual(latest);
+    expect(await count("SELECT COUNT(*) AS n FROM review_log WHERE user_id = ?", uid)).toBe(2);
+
+    // Undoing the latest steps back one review; then the older one is the latest and can go too.
+    expect((await undo("undo-new-01")).status).toBe(200);
+    sameCard((await stateOf(uid, "ta-c01")).fsrs_json, mid.fsrs_json);
+    expect((await undo("undo-old-01")).status).toBe(200);
+    expect(await count("SELECT COUNT(*) AS n FROM review_log WHERE user_id = ?", uid)).toBe(0);
+  });
+
+  it("undoing the Again that made a leech unsuspends the card and gives the lapse back", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    await makeMature(uid, "ta-c05", 5);
+    await review("ta-c05", 1, "undo-leech-1");
+    expect((await stateOf(uid, "ta-c05")).suspended).toBe(1);
+
+    expect((await undo("undo-leech-1")).status).toBe(200);
+    const st = await stateOf(uid, "ta-c05");
+    expect(st.suspended).toBe(0);
+    expect(reviveCard(st.fsrs_json).lapses).toBe(5);
+    expect((await queue()).map((c) => c.cardId)).toContain("ta-c05");
+  });
+
+  it("restores the due_at column the card had (e.g. a weakness push), not the FSRS due", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    const pushed = "2020-01-01T00:00:00.000Z";
+    await env.DB.prepare("UPDATE card_state SET due_at = ? WHERE user_id = ? AND card_id = ?").bind(pushed, uid, "ta-c02").run();
+    await review("ta-c02", 3, "undo-push-01");
+    expect((await undo("undo-push-01")).status).toBe(200);
+    expect((await stateOf(uid, "ta-c02")).due_at).toBe(pushed);
+  });
+
+  it("keeps a weakness push that happened after the review (the card stays due)", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    const before = await stateOf(uid, "ta-c03");
+    await review("ta-c03", 4, "undo-late-01");
+    const pushedAt = "2020-06-01T00:00:00.000Z"; // earlier than the pre-review due
+    await env.DB.prepare("UPDATE card_state SET due_at = ? WHERE user_id = ? AND card_id = ?").bind(pushedAt, uid, "ta-c03").run();
+    expect((await undo("undo-late-01")).status).toBe(200);
+    const st = await stateOf(uid, "ta-c03");
+    sameCard(st.fsrs_json, before.fsrs_json);
+    expect(st.due_at).toBe(pushedAt);
+  });
+
+  it("a review that predates prevDueAt falls back to the rolled-back FSRS due", async () => {
+    await learn("ta");
+    const uid = await userId(A);
+    await review("ta-c04", 3, "undo-legacy1");
+    const row = await env.DB.prepare("SELECT revlog_json FROM review_log WHERE client_review_id = ?").bind("undo-legacy1").first<{ revlog_json: string }>();
+    const { prevDueAt: _drop, ...legacy } = JSON.parse(row!.revlog_json) as Record<string, unknown>;
+    await env.DB.prepare("UPDATE review_log SET revlog_json = ? WHERE client_review_id = ?").bind(JSON.stringify(legacy), "undo-legacy1").run();
+
+    expect((await undo("undo-legacy1")).status).toBe(200);
+    const st = await stateOf(uid, "ta-c04");
+    expect(st.due_at).toBe(reviveCard(st.fsrs_json).dueAt.toISOString());
+  });
+
+  it("another user's clientReviewId is not theirs to undo: ok, and the owner's review stays", async () => {
+    await learn("ta");
+    await learn("ta", B);
+    const uid = await userId(A);
+    await review("ta-c01", 3, "undo-owner-1");
+    const st = await stateOf(uid, "ta-c01");
+    expect((await undo("undo-owner-1", B)).status).toBe(200);
+    expect(await stateOf(uid, "ta-c01")).toEqual(st);
+    expect(await count("SELECT COUNT(*) AS n FROM review_log WHERE user_id = ?", uid)).toBe(1);
+  });
+
+  it("400 for a bad body", async () => {
+    for (const body of [{}, { clientReviewId: "short" }, { clientReviewId: "undo-extra-1", x: 1 }]) {
+      expect((await post("/api/review/undo", body)).status, JSON.stringify(body)).toBe(400);
+    }
+  });
+});
+
 describe("POST /api/cards/:id/flag", () => {
   it("inserts a card_flags row with the trimmed reason", async () => {
     const res = await post("/api/cards/ta-c01/flag", { reason: "  back is wrong  " });

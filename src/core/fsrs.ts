@@ -71,6 +71,22 @@ export function reviveCard(json: string): FsrsCard {
   } as FsrsCard;
 }
 
+/** Date fields of a stored ts-fsrs revlog (JSON keeps them as strings; rollback rejects strings). */
+const REVLOG_DATES = ["dueAt", "lastReviewAt", "reviewTime"] as const;
+
+/**
+ * Undo one review: the card as it was before the review that produced `card`, rebuilt from that review's
+ * stored `revlog_json` (the review service adds `nextDueAt` / `prevDueAt` to it; those are not ts-fsrs fields).
+ */
+export async function rollbackReview(card: FsrsCard, revlogJson: string): Promise<FsrsCard> {
+  const { nextDueAt: _next, prevDueAt: _prev, ...revlog } = JSON.parse(revlogJson) as Record<string, unknown>;
+  for (const k of REVLOG_DATES) {
+    if (typeof revlog[k] === "string") revlog[k] = new Date(revlog[k]);
+  }
+  const s = await getScheduler();
+  return s.rollback({ card: card as never, revlog: revlog as never }) as unknown as FsrsCard;
+}
+
 export function scoreToRating(score: Score): Rating {
   return (score + 1) as Rating;
 }

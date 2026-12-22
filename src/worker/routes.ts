@@ -8,7 +8,7 @@ import { ApiError, badRequest } from "./services/errors";
 import { getLibrary, getLibraryTopic, searchLibrary } from "./services/library";
 import { completeTopic, getTopic, saveReanswers, startTopic } from "./services/lessons";
 import { getHeatmap, getMastery, getProgress } from "./services/progress";
-import { flagCard, getReviewQueue, submitReview } from "./services/review";
+import { flagCard, getReviewQueue, submitReview, undoReview } from "./services/review";
 import { deletePushSubscription, isAllowedPushEndpoint, savePushSubscription } from "./services/push";
 import { getDomainSettings, getSettings, updateDomainSettings, updateSettings } from "./services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
@@ -53,6 +53,7 @@ const ReviewBody = z.strictObject({
   rating: z.literal([1, 2, 3, 4]),
   durationMs: z.int().min(0).max(3_600_000),
 });
+const UndoReviewBody = z.strictObject({ clientReviewId: z.string().min(8).max(64) });
 const HeatmapQuery = z.object({ weeks: z.coerce.number().int().min(1).max(104).default(26) });
 const FlagBody = z.strictObject({ reason: z.string().trim().min(1).max(500).refine(...NO_CONTROL) });
 const AnswerBody = z.strictObject({
@@ -151,6 +152,11 @@ api.get("/review/queue", async (c) => {
 api.post("/review", async (c) => {
   const body = await parseBody(c, ReviewBody);
   return c.json(await submitReview(c.env.DB, c.var.userId, body, new Date()));
+});
+
+api.post("/review/undo", async (c) => {
+  const { clientReviewId } = await parseBody(c, UndoReviewBody);
+  return c.json(await undoReview(c.env.DB, c.var.userId, clientReviewId));
 });
 
 api.post("/cards/:id/flag", async (c) => {

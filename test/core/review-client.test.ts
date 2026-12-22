@@ -7,12 +7,14 @@ import {
   classifyReviewError,
   DROP_GRACE_MS,
   dropUnreturned,
+  isUndoKey,
   keyRating,
   lockAxis,
   minutesUntil,
   newSession,
   nextWake,
   swipeRating,
+  unrate,
   WAIT_HORIZON_MS,
   WAKE_BUFFER_MS,
   WAKE_MIN_MS,
@@ -139,5 +141,38 @@ describe("classifyReviewError", () => {
     expect(classifyReviewError(new ApiError(503, "x"))).toBe("retry");
     expect(classifyReviewError(new TypeError("bad json"))).toBe("retry");
     expect(classifyReviewError(new ApiError(400, "invalid body"))).toBe("error");
+  });
+});
+
+describe("undo (unrate / isUndoKey)", () => {
+  it("puts the card back first, queued again, its rated entry forgotten", () => {
+    const s = newSession();
+    acceptFetched([card("a"), card("b"), card("c")], s, 0);
+    s.queued.delete("a");
+    s.rated.set("a", 5_000);
+    const { cards, removed } = unrate(s, card("a"), [card("b"), card("c")]);
+    expect(cards.map((c) => c.cardId)).toEqual(["a", "b", "c"]);
+    expect(removed).toBe(false);
+    expect(s.queued.has("a")).toBe(true);
+    expect(s.rated.has("a")).toBe(false);
+  });
+
+  it("drops a copy of the card that a refill already brought back (an Again card)", () => {
+    const s = newSession();
+    const { cards, removed } = unrate(s, card("a"), [card("b"), card("a"), card("c")]);
+    expect(cards.map((c) => c.cardId)).toEqual(["a", "b", "c"]);
+    expect(removed).toBe(true);
+  });
+
+  it("a later fetch does not add the restored card twice", () => {
+    const s = newSession();
+    unrate(s, card("a"), []);
+    expect(acceptFetched([card("a"), card("b")], s, 0).map((c) => c.cardId)).toEqual(["b"]);
+  });
+
+  it("U undoes, with or without shift; other keys do not", () => {
+    expect(isUndoKey("u")).toBe(true);
+    expect(isUndoKey("U")).toBe(true);
+    for (const k of ["z", "1", " ", "Enter"]) expect(isUndoKey(k)).toBe(false);
   });
 });

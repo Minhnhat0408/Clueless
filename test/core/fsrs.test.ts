@@ -5,6 +5,7 @@ import {
   newState,
   previewIntervals,
   reviveCard,
+  rollbackReview,
   scoreToRating,
   serializeCard,
   storedDueAt,
@@ -159,5 +160,46 @@ describe("storedDueAt (due_at column vs exact FSRS due)", () => {
     expect(good.scheduledDays).toBeGreaterThanOrEqual(1);
     expect(storedDueAt(good)).toBe(dayStartUtc(studyDay(good.dueAt)).toISOString());
     expect(storedDueAt(good)).toMatch(/T19:00:00\.000Z$/);
+  });
+});
+
+describe("rollbackReview (undo)", () => {
+  /** A stored review: fsrs_json + revlog_json exactly as the review service writes them. */
+  async function stored(card: FsrsCard, rating: 1 | 2 | 3 | 4, at: Date) {
+    const { card: next, revlog } = await applyReview(card, rating, at);
+    return {
+      fsrsJson: serializeCard(next),
+      revlogJson: JSON.stringify({ ...(revlog as Record<string, unknown>), nextDueAt: "x", prevDueAt: "y" }),
+    };
+  }
+
+  it("restores the exact pre-review state from the stored JSON, for every state and rating", async () => {
+    let card = await newState("c1", now);
+    let at = now;
+    for (const rating of [1, 1, 3, 3, 4, 1, 2, 1, 3] as const) {
+      at = new Date(Math.max(at.getTime() + 60_000, card.dueAt.getTime()));
+      const s = await stored(card, rating, at);
+      const back = await rollbackReview(reviveCard(s.fsrsJson), s.revlogJson);
+      expect(back, `rating ${rating} from state ${card.state}`).toEqual(card);
+      card = reviveCard(s.fsrsJson);
+    }
+  });
+
+  it("gives back lapses taken by an Again on a mature card", async () => {
+    const mature: FsrsCard = {
+      ...(await newState("c1", now)),
+      state: 2,
+      scheduleStatus: "review",
+      stability: 10,
+      stabilityFast: 8,
+      difficulty: 5,
+      reps: 10,
+      lapses: 5,
+      lastReviewAt: new Date(now.getTime() - 10 * 86_400_000),
+      scheduledDays: 10,
+    };
+    const s = await stored(mature, 1, now);
+    expect(reviveCard(s.fsrsJson).lapses).toBe(6);
+    expect((await rollbackReview(reviveCard(s.fsrsJson), s.revlogJson)).lapses).toBe(5);
   });
 });
