@@ -242,10 +242,10 @@ void main() {
     col = mix(col, mix(uCloud * 0.97, uCloud * 0.55, uDark), a * mix(0.88, 0.55, uDark));
   }
   // Text sits straight on the scene: keep it lighter than dark ink needs, or darker than light ink needs. Everywhere on
-  // reading pages, only behind the date on Today.
+  // reading pages, only behind the date on Today (and the closing line under it once the day is done).
   float lum = dot(col * col, vec3(0.2126, 0.7152, 0.0722)); // gamma 2 is close enough
-  float calm = max(uCalm, smoothstep(0.42, 0.62, uv.y));
-  float far = mix(max(0.62 - lum, 0.0) / max(1.0 - lum, 0.01), 1.0 - sqrt(0.075 * (1.0 - exp(-lum / 0.075)) / max(lum, 0.0001)), uDark);
+  float calm = max(uCalm, smoothstep(mix(0.42, 0.20, uEsc), mix(0.62, 0.34, uEsc), uv.y));
+  float far = mix(max(0.655 - lum, 0.0) / max(1.0 - lum, 0.01), 1.0 - sqrt(0.075 * (1.0 - exp(-lum / 0.075)) / max(lum, 0.0001)), uDark);
   col = mix(col, mix(vec3(1.0), vec3(0.0), uDark), clamp(far, 0.0, 1.0) * mix(0.25, 1.0, calm));
   if (uSky.y > 0.0) for (int i = 0; i < 3; i++) {
     float fi = float(i), sc = 15.0 + fi * 11.0;

@@ -70,7 +70,7 @@
   --line: #c3d3d0;
   --accent-text: #8a5608;
   --accent-soft: #f6e6c6;
-  --done-text: #3d6b33;
+  --done-text: #2b5123;
   --done-soft: #ddebd5;
   --warn: #7a5a06;
   --warn-soft: #f3e8c4;
@@ -1128,14 +1128,14 @@ a.stone:active {
   position: absolute;
   left: 8%;
   right: 12%;
-  top: -4px;
-  height: 9px;
+  top: -5px;
+  height: 6px;
   background:
-    radial-gradient(9% 62% at 6% 50%, var(--done) 64%, transparent 72%),
-    radial-gradient(20% 62% at 30% 50%, var(--done) 64%, transparent 72%),
-    radial-gradient(7% 62% at 52% 50%, var(--done) 64%, transparent 72%),
-    radial-gradient(16% 62% at 70% 50%, var(--done) 64%, transparent 72%),
-    radial-gradient(6% 62% at 92% 50%, var(--done) 64%, transparent 72%);
+    radial-gradient(9% 70% at 6% 100%, var(--done) 92%, transparent),
+    radial-gradient(20% 95% at 30% 100%, var(--done) 92%, transparent),
+    radial-gradient(7% 60% at 52% 100%, var(--done) 92%, transparent),
+    radial-gradient(16% 80% at 70% 100%, var(--done) 92%, transparent),
+    radial-gradient(6% 50% at 92% 100%, var(--done) 92%, transparent);
   opacity: 0.75;
   pointer-events: none;
 }
