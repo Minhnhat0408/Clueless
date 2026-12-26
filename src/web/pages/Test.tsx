@@ -1,9 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { studyDay } from "../../core/day";
 import type { AnswerResult, FreeAnswerResult, GradeInput, McqAnswerResult, Me, Score, TestQuestion } from "../../core/types";
 import { api } from "../api";
+import { FrogFinish, CountUp } from "../components/FrogFinish";
+import { FrogProgress } from "../components/FrogProgress";
 import { CheckIcon, LilyPad } from "../components/icons";
 import { InlineMarkdown, Markdown } from "../components/Markdown";
 import { markdownToHtml } from "../lesson";
@@ -18,6 +20,7 @@ import {
 } from "../lib/pending";
 import { gradeChoice, MAX_ANSWER, pastePreview, shuffledOrder, testErrorAction } from "../lib/test";
 import { MicControls, useDictation } from "../components/MicButton";
+import { ripple } from "../ripple";
 import { useApiQuery } from "../useApi";
 
 /**
@@ -101,7 +104,17 @@ function Runner({ items, email }: { items: Item[]; email: string | null }) {
   const [done, setDone] = useState(0);
 
   if (index >= items.length) {
-    return <EndScreen title="Test done for today" note={`Answered ${done}/${items.length}.`} />;
+    return (
+      <EndScreen
+        happy={done > 0}
+        title="Test done for today"
+        note={
+          <>
+            Answered <CountUp value={done} />/{items.length}.
+          </>
+        }
+      />
+    );
   }
   const item = items[index]!;
   const topicTitle = item.type === "pending" ? item.pending.topicTitle : item.q.topicTitle;
@@ -121,24 +134,22 @@ function Runner({ items, email }: { items: Item[]; email: string | null }) {
             <span className="font-medium text-muted"> / {items.length}</span>
           </span>
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-          <div className="h-full rounded-full bg-done transition-[width]" style={{ width: `${(index / items.length) * 100}%` }} />
-        </div>
+        <FrogProgress done={index} total={items.length} />
       </div>
       {/* key: a fresh presentation (shuffle + attempt id) per item */}
       {item.type === "pending" ? (
-        <PendingView key={itemKey(item)} pending={item.pending} onNext={onNext} />
+        <PendingView key={itemKey(item)} pending={item.pending} rise={index > 0} onNext={onNext} />
       ) : (
-        <QuestionView key={itemKey(item)} q={item.q} email={email} last={last} onNext={onNext} />
+        <QuestionView key={itemKey(item)} q={item.q} email={email} last={last} rise={index > 0} onNext={onNext} />
       )}
     </>
   );
 }
 
-function EndScreen({ title, note }: { title: string; note?: string }) {
+function EndScreen({ title, note, happy = false }: { title: string; note?: ReactNode; happy?: boolean }) {
   return (
     <div className="slab px-5 py-8 text-center">
-      <LilyPad flower width={56} height={56} className="bloom mx-auto" />
+      <FrogFinish happy={happy} flower />
       <p className="mt-3 font-display text-xl font-bold">{title}</p>
       {note && <p className="mt-1 text-sm text-muted">{note}</p>}
       <Link to="/" className="btn-primary mt-5 px-6">
@@ -174,9 +185,9 @@ function handleError(e: unknown): boolean {
 }
 
 /** A free answer submitted earlier (before a reload): only the grading step is left. */
-function PendingView({ pending, onNext }: { pending: PendingGrade; onNext: (answered: boolean) => void }) {
+function PendingView({ pending, rise, onNext }: { pending: PendingGrade; rise: boolean; onNext: (answered: boolean) => void }) {
   return (
-    <article className="slab grain px-4 py-5 md:px-7 md:py-6">
+    <article className={`slab grain px-4 py-5 md:px-7 md:py-6 ${rise ? "question-rise" : ""}`}>
       <p className="relative text-[13px] font-semibold text-done-text">Written answer, not graded</p>
       <Markdown source={pending.prompt} render={markdownToHtml} className="card-face relative mt-1" />
       <p className="relative mt-2 text-sm text-muted">You submitted this but didn't save a score. It only counts once graded.</p>
@@ -191,8 +202,15 @@ function PendingView({ pending, onNext }: { pending: PendingGrade; onNext: (answ
   );
 }
 
-function QuestionView(props: { q: TestQuestion; email: string | null; last: boolean; onNext: (answered: boolean) => void }) {
-  const { q, email, last, onNext } = props;
+function QuestionView(props: {
+  q: TestQuestion;
+  email: string | null;
+  last: boolean;
+  /** Not the first of the session: comes up like the next review card. */
+  rise: boolean;
+  onNext: (answered: boolean) => void;
+}) {
+  const { q, email, last, rise, onNext } = props;
   // One attempt id per presentation, reused on retry so a lost response replays instead of double-answering.
   const [clientAttemptId] = useState(() => crypto.randomUUID());
   const { busy, run } = useLock();
@@ -227,7 +245,7 @@ function QuestionView(props: { q: TestQuestion; email: string | null; last: bool
   }
 
   return (
-    <article className="slab grain px-4 py-5 md:px-7 md:py-6">
+    <article className={`slab grain px-4 py-5 md:px-7 md:py-6 ${rise ? "question-rise" : ""}`}>
       <p className="relative text-[13px] font-semibold text-done-text">{q.kind === "mcq" ? "Multiple choice" : "Written answer"}</p>
       <Markdown source={q.prompt} render={markdownToHtml} className="card-face relative mt-1" />
       {q.kind === "mcq" ? (
@@ -274,10 +292,16 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
   const choices = q.choices ?? [];
   const [order] = useState(() => shuffledOrder(choices.length));
   const [chosen, setChosen] = useState<number | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+
+  // The answer lands in the water like a review rating: a big ring when right, a small plop when wrong.
+  useEffect(() => {
+    if (result) ripple(list.current?.querySelector<HTMLElement>('[aria-pressed="true"] > span'), result.correct ? 3 : 1, 96);
+  }, [result]);
 
   return (
     <>
-      <ul className="relative mt-4 flex flex-col gap-2" aria-label="Choices">
+      <ul ref={list} className="relative mt-4 flex flex-col gap-2" aria-label="Choices">
         {order.map((original, pos) => {
           const isAnswer = result !== null && original === result.answerIndex;
           const isWrongPick = result !== null && original === chosen && !result.correct;

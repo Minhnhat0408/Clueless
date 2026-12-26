@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { studyDay } from "../../core/day";
-import { BUSY_REVIEW_CAP, type PauseReason, type StreakRevival, type TodayPlan } from "../../core/types";
-import { prefersReducedMotion } from "../ambient";
+import { BUSY_REVIEW_CAP, type HeatmapDay, type PauseReason, type StreakRevival, type TodayPlan } from "../../core/types";
+import { prefersReducedMotion, weatherStore } from "../ambient";
 import { api } from "../api";
-import { CheckIcon, ChevronIcon, Frog } from "../components/icons";
-import { StreakShow } from "../components/StreakShow";
+import { CheckIcon, ChevronIcon, Frog, OrbWeather } from "../components/icons";
+import { EscapeShow, StreakShow } from "../components/StreakShow";
 import { notifyError } from "../errors";
+import { escapeSummary } from "../lib/escape";
+import { playTrick } from "../lib/frogTap";
+import { weatherLine } from "../lib/skyLine";
+import { nextTrick, TRICK_SAYS, type Trick } from "../lib/tricks";
+import { setClimb, splash } from "../scene";
 import { useApiQuery } from "../useApi";
 
 /** Rough pace for the review estimate (~20 s per card). */
@@ -36,11 +41,12 @@ const CJK = /[぀-ヿ㐀-鿿]/;
 
 export function Today() {
   const { data, error, loading, reload } = useApiQuery<TodayPlan>("/api/today");
+  const touched = useTouched();
 
   return (
     <section>
       {data ? (
-        <TodayBody plan={data} reload={reload} />
+        <TodayBody plan={data} reload={reload} touched={touched} />
       ) : loading ? (
         <Skeleton />
       ) : error ? (
@@ -56,6 +62,22 @@ export function Today() {
       ) : null}
     </section>
   );
+}
+
+/** Turns true at the learner's first scroll, press or key on this page: from then on the page stops moving by itself. */
+function useTouched(): RefObject<boolean> {
+  const touched = useRef(false);
+  useEffect(() => {
+    const set = () => {
+      touched.current = true;
+    };
+    const events = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+    for (const e of events) window.addEventListener(e, set, { passive: true });
+    return () => {
+      for (const e of events) window.removeEventListener(e, set);
+    };
+  }, []);
+  return touched;
 }
 
 // ---------------------------------------------------------------------------
@@ -141,12 +163,7 @@ function buildSteps(plan: TodayPlan): Step[] {
   }));
 }
 
-/** GET /api/progress/heatmap item (only the fields used here). */
-interface DayActivity {
-  day: string;
-  reviews: number;
-  tests: number;
-}
+const getWeek = () => api<{ days: HeatmapDay[] }>("/api/progress/heatmap?weeks=1");
 
 /**
  * Every stone passed: was anything actually done today, or was there simply nothing to do? A lesson finished today
@@ -159,7 +176,7 @@ function useWorkedToday(plan: TodayPlan, allClear: boolean): boolean | undefined
   useEffect(() => {
     if (!needsCheck) return;
     let stale = false;
-    api<{ days: DayActivity[] }>("/api/progress/heatmap?weeks=1").then(
+    getWeek().then(
       (r) => {
         const d = r.days.find((x) => x.day === plan.studyDay);
         if (!stale) setWorked(!!d && d.reviews + d.tests > 0);
@@ -197,6 +214,55 @@ function useStreakShow(revivedDay: string | null) {
   return { show, open: () => setShow("streak"), close };
 }
 
+const ESCAPED_KEY = "clueless:escaped";
+/** The frog gets a moment beside the streak before the show takes over. */
+const ESCAPE_DELAY_MS = 1600;
+
+function escapeSeen(day: string): boolean {
+  try {
+    return localStorage.getItem(ESCAPED_KEY) === day;
+  } catch {
+    // storage unavailable: better never than on every visit
+    return true;
+  }
+}
+
+/** The escape show: by itself once per study day after the frog got out, and again on request. */
+function useEscapeShow(day: string, out: boolean, otherShow: boolean) {
+  const [summary, setSummary] = useState<string | null>(null);
+  const latest = useRef(escapeSummary([], day));
+
+  useEffect(() => {
+    if (!out) return;
+    let stale = false;
+    getWeek().then(
+      (r) => {
+        if (!stale) latest.current = escapeSummary(r.days, day);
+      },
+      () => {}, // the plain line stays
+    );
+    return () => {
+      stale = true;
+    };
+  }, [out, day]);
+
+  useEffect(() => {
+    if (!out || otherShow || escapeSeen(day)) return;
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(ESCAPED_KEY, day);
+      } catch {
+        // storage unavailable
+      }
+      setSummary(latest.current);
+    }, ESCAPE_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [out, otherShow, day]);
+
+  const close = useCallback(() => setSummary(null), []);
+  return { summary, open: () => setSummary(latest.current), close };
+}
+
 function RevivalCard({ revival, today }: { revival: StreakRevival; today: string }) {
   const { cardsLeft, missedDay, lastDay, streak } = revival;
   return (
@@ -218,7 +284,7 @@ function RevivalCard({ revival, today }: { revival: StreakRevival; today: string
   );
 }
 
-function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<void> }) {
+function TodayBody({ plan, reload, touched }: { plan: TodayPlan; reload: () => Promise<void>; touched: RefObject<boolean> }) {
   const steps = buildSteps(plan);
   const domainName = (id: string) => plan.lessons.find((l) => l.domainId === id)?.domainName ?? id;
   const completed = steps.filter((s) => s.state === "done" || s.state === "blocked").length;
@@ -251,6 +317,8 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
       day={plan.studyDay}
       streak={plan.streak}
       onStreak={streakShow.open}
+      streakShowOpen={streakShow.show !== null}
+      touched={touched}
       revival={plan.revival}
       steps={shown}
       completed={completed}
@@ -347,6 +415,8 @@ function Well(props: {
   day: string;
   streak: number;
   onStreak: () => void;
+  streakShowOpen: boolean;
+  touched: RefObject<boolean>;
   /** A missed day that can still be made up: the frog sleeps until then. */
   revival: StreakRevival | null;
   steps: Step[];
@@ -357,7 +427,7 @@ function Well(props: {
   notes: ReactNode;
   footer: ReactNode;
 }) {
-  const { day, streak, onStreak, revival, steps, completed, pos, restDay, notes, footer } = props;
+  const { day, streak, onStreak, streakShowOpen, touched, revival, steps, completed, pos, restDay, notes, footer } = props;
   const n = steps.length;
   const allDone = pos >= n;
   const wellRef = useRef<HTMLDivElement>(null);
@@ -369,6 +439,7 @@ function Well(props: {
   if (seenRef.current === undefined) seenRef.current = readSeen();
   const [rest, setRest] = useState<Point | null>(null);
   const [arrived, setArrived] = useState(false);
+  const rising = useRising();
 
   /** Where the frog sits for position `p`: the free end of stone p, or beside the streak at the top. */
   const point = useCallback(
@@ -462,6 +533,12 @@ function Well(props: {
   }, [day, completed, pos, n, point, restDay]);
 
   const bright = allDone && arrived;
+  const escape = useEscapeShow(day, bright, streakShowOpen);
+  const share = restDay ? 0 : completed / n;
+  useEffect(() => setClimb(day, share, bright), [day, share, bright]);
+  useGlide(stoneRefs, revival ? -1 : steps.findIndex((s) => s.state === "current"), touched);
+  const tap = useFrogTap(frogRef, revival !== null);
+
   useEffect(() => {
     const root = document.documentElement;
     if (bright) root.dataset.sky = "bright";
@@ -472,9 +549,11 @@ function Well(props: {
   }, [bright]);
 
   return (
-    <div ref={wellRef} className="well" data-sky={bright ? "bright" : undefined}>
+    <>
+    {escape.summary !== null && <EscapeShow summary={escape.summary} onClose={escape.close} />}
+    <div ref={wellRef} className="well" data-rising={rising ? "" : undefined} data-sky={bright ? "bright" : undefined}>
       <div className="well-head">
-      <SkyHeader day={day} streak={streak} onStreak={onStreak} streakRef={topRef} moon={restDay ? 0 : n ? completed / n : 0} />
+      <SkyHeader day={day} streak={streak} onStreak={onStreak} streakRef={topRef} moon={share} />
 
       {revival && <RevivalCard revival={revival} today={day} />}
 
@@ -487,14 +566,18 @@ function Well(props: {
         </p>
       )}
       {allDone && (
-        <p
-          aria-hidden="true"
-          className={`mt-4 text-center text-sm font-semibold text-ink transition-opacity duration-700 lg:text-left ${
-            bright ? "opacity-100" : "opacity-0"
+        <div
+          className={`mt-4 flex flex-wrap items-center justify-center gap-x-1 text-sm transition-opacity duration-700 lg:justify-start ${
+            bright ? "opacity-100" : "invisible opacity-0"
           }`}
         >
-          Out of the well. See you tomorrow.
-        </p>
+          <p aria-hidden="true" className="font-semibold text-ink">
+            Out of the well. See you tomorrow.
+          </p>
+          <button type="button" onClick={escape.open} className="again">
+            Watch again
+          </button>
+        </div>
       )}
       </div>
 
@@ -504,6 +587,7 @@ function Well(props: {
             key={s.key}
             step={s}
             n={i + 1}
+            order={Math.min(i, 6)}
             ref={(el) => {
               stoneRefs.current[i] = el;
             }}
@@ -515,20 +599,85 @@ function Well(props: {
         ref={frogRef}
         className="frog"
         data-asleep={revival ? "" : undefined}
-        style={rest ? { transform: at(rest) } : { visibility: "hidden" }}
+        onClick={tap.play}
+        style={rest ? ({ transform: at(rest), "--i": Math.min(Math.max(pos, 0), 6) } as CSSProperties) : { visibility: "hidden" }}
       />
+      {tap.said && rest && (
+        <span
+          key={tap.said.id}
+          aria-hidden="true"
+          className="frog-says"
+          // towards the middle of the climb; beside the streak there is only room on the right
+          data-side={!allDone && pos % 2 === 0 ? "left" : "right"}
+          style={{ left: rest.x, top: rest.y }}
+          onAnimationEnd={tap.hush}
+        >
+          {tap.said.text}
+        </span>
+      )}
 
       <div className="well-notes mt-10 lg:mt-8">
         {notes}
         {footer}
       </div>
     </div>
+    </>
   );
 }
 
-function StoneRow({ step, n, ref }: { step: Step; n: number; ref: (el: HTMLElement | null) => void }) {
+/** True while the stones rise into place, once per visit: a stone that changes later must not rise again. */
+function useRising(): boolean {
+  const [rising, setRising] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setRising(false), 1000);
+    return () => clearTimeout(t);
+  }, []);
+  return rising;
+}
+
+/**
+ * On a phone the climb starts below the fold: glide down to the current stone, once per visit, unless the learner already
+ * moved (-1 = nowhere, e.g. the streak card on top must be seen first). The visible area is the stone's scroll-margin (today.css: tab bar, room for the frog); a native smooth scroll
+ * gives way to a finger or a wheel by itself.
+ */
+function useGlide(stones: RefObject<(HTMLElement | null)[]>, current: number, touched: RefObject<boolean>): void {
+  const target = useRef(current);
+  useEffect(() => {
+    const from = window.scrollY;
+    const t = setTimeout(() => {
+      const li = stones.current[target.current];
+      if (!li || touched.current || Math.abs(window.scrollY - from) > 2) return;
+      const hiddenBelow = parseFloat(getComputedStyle(li).scrollMarginBottom) || 0;
+      if (li.getBoundingClientRect().bottom <= window.innerHeight - hiddenBelow) return;
+      li.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "instant" : "smooth" });
+    }, prefersReducedMotion() ? 0 : 500);
+    return () => clearTimeout(t);
+  }, [stones, touched]);
+}
+
+/** A tap on the frog: a trick and a word, never the same twice in a row. Asleep, it only mumbles. */
+function useFrogTap(frog: RefObject<SVGSVGElement | null>, asleep: boolean) {
+  const last = useRef<Trick | null>(null);
+  const [said, setSaid] = useState<{ id: number; text: string } | null>(null);
+  const say = (text: string) => setSaid((s) => ({ id: (s?.id ?? 0) + 1, text }));
+  const play = () => {
+    if (asleep) return say("5 more minutes");
+    const trick = (last.current = nextTrick(last.current));
+    say(TRICK_SAYS[trick]);
+    const svg = frog.current;
+    if (!svg || prefersReducedMotion()) return;
+    playTrick(svg, trick, () => {
+      const r = svg.getBoundingClientRect();
+      splash(r.left + r.width / 2, 0.6);
+    });
+  };
+  return { play, said, hush: () => setSaid(null) };
+}
+
+function StoneRow({ step, n, order, ref }: { step: Step; n: number; order: number; ref: (el: HTMLElement | null) => void }) {
   const { label, title, sub, to, state } = step;
   const ja = CJK.test(title);
+  const style = { "--i": order } as CSSProperties;
   const inner: ReactNode = (
     <>
       <span aria-hidden="true" className="stone-num">
@@ -553,11 +702,11 @@ function StoneRow({ step, n, ref }: { step: Step; n: number; ref: (el: HTMLEleme
   return (
     <li ref={ref} className="stone-slot">
       {to ? (
-        <Link to={to} className="stone grain" data-state={state}>
+        <Link to={to} className="stone grain" data-state={state} style={style}>
           {inner}
         </Link>
       ) : (
-        <div className="stone grain" data-state={state}>
+        <div className="stone grain" data-state={state} style={style}>
           {inner}
         </div>
       )}
@@ -697,6 +846,8 @@ function Sun({ fraction }: { fraction: number }) {
   );
 }
 
+const useWeather = () => useSyncExternalStore(weatherStore.subscribe, weatherStore.get);
+
 /** Follows <html data-phase> (set by ambient.ts) so the header orb matches the sky. */
 function useSkyPhase(): string | undefined {
   const read = () => document.documentElement.dataset.phase;
@@ -725,10 +876,17 @@ function SkyHeader({
   moon?: number;
 }) {
   const phase = useSkyPhase();
+  const weather = weatherLine(useWeather());
   return (
     <header className="sky-header">
-      {phase === "night" ? <Moon fraction={moon} /> : <Sun fraction={moon} />}
-      <h1 className="mt-3 text-[15px] font-semibold leading-none text-muted lg:mt-7 lg:text-[17px]">Today</h1>
+      <div className="orb">
+        {phase === "night" ? <Moon fraction={moon} /> : <Sun fraction={moon} />}
+        <OrbWeather />
+      </div>
+      <div className="sky-line">
+        <h1 className="font-semibold">Today</h1>
+        <p>{weather}</p>
+      </div>
       <p className="mt-1.5 font-display text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em] md:text-[38px] lg:mt-2 lg:text-[64px] lg:leading-[0.98] lg:tracking-[-0.035em]">
         {formatStudyDay(day)}
       </p>

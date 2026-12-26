@@ -1,0 +1,278 @@
+/* Review, Test and Progress motion. The card's own animations are in pages/Review.tsx (Web Animations API). */
+
+/* ---------------------------------------------------------------------------------------------------------
+ * FrogProgress: the waterline the frog crosses
+ * ------------------------------------------------------------------------------------------------------ */
+.crossing {
+  --crossing-move: 460ms cubic-bezier(0.35, 0.1, 0.3, 1);
+  position: relative;
+  height: 25px;
+  margin-top: 0.25rem;
+}
+.crossing-ahead,
+.crossing-behind {
+  position: absolute;
+  inset: auto 0 0;
+  overflow: hidden;
+}
+.crossing-ahead {
+  height: 7px;
+}
+.crossing-behind {
+  bottom: 1px;
+  height: 4px;
+  border-radius: 4px;
+}
+.crossing-ahead > span,
+.crossing-behind > span {
+  display: block;
+  height: 100%;
+  transition: translate var(--crossing-move);
+}
+.crossing-ahead > span {
+  background: var(--muted);
+  opacity: 0.55;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='7'%3E%3Cpath d='M0 4Q7 .5 14 4T28 4' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 100% / 28px 7px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='7'%3E%3Cpath d='M0 4Q7 .5 14 4T28 4' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") 0 100% / 28px 7px repeat-x;
+}
+.crossing-behind > span {
+  border-radius: inherit;
+  background: var(--done);
+}
+/* The far side: a pad seen from the water's edge. */
+.crossing-goal {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--done);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--done-ink) 28%, transparent);
+}
+/* As wide as the frog's travel, so its translate is a share of the lane. The frog rides its right end: hanging out on
+ * the left it never widens the page. */
+.crossing-frog {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(59px - 100%);
+  width: calc(100% - 30px);
+  pointer-events: none;
+  transition: translate var(--crossing-move);
+}
+.crossing-hop {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  transform-origin: 50% 100%;
+}
+.crossing-ring {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 34px;
+  height: 9px;
+  border: 1.5px solid var(--done);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * End screens
+ * ------------------------------------------------------------------------------------------------------ */
+.frog-finish {
+  position: relative;
+  width: 120px;
+  height: 76px;
+  margin-inline: auto;
+}
+.frog-finish-pad,
+.frog-finish-ring {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 120px;
+  height: 26px;
+}
+.frog-finish-pad {
+  overflow: visible;
+}
+.frog-finish-frog {
+  position: absolute;
+  left: 28px;
+  bottom: 11px;
+  transform-origin: 50% 100%;
+}
+.frog-finish-ring {
+  border: 2px solid var(--done);
+  border-radius: 50%;
+  opacity: 0;
+}
+.frog-finish[data-happy] .frog-finish-frog {
+  animation: frog-happy 1100ms 150ms backwards;
+}
+.frog-finish[data-happy] .frog-finish-pad {
+  animation: pad-dip 1100ms 150ms backwards;
+}
+.frog-finish[data-happy] .frog-finish-ring {
+  animation: pad-ring 900ms 640ms ease-out backwards;
+}
+.frog-finish[data-happy] .frog-finish-ring + .frog-finish-ring {
+  animation-delay: 1060ms;
+}
+@keyframes frog-happy {
+  0% {
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  12% {
+    transform: scale(1.14, 0.78);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  28% {
+    transform: translateY(-30px) rotate(-7deg) scale(0.92, 1.1);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  45% {
+    transform: scale(1.18, 0.76);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  64% {
+    transform: translateY(-13px) rotate(5deg) scale(0.96, 1.05);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  83% {
+    transform: scale(1.1, 0.86);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pad-dip {
+  0%,
+  42%,
+  62%,
+  78%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(3px);
+  }
+  86% {
+    transform: translateY(1.5px);
+  }
+}
+@keyframes pad-ring {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Cards
+ * ------------------------------------------------------------------------------------------------------ */
+/* The answered card on its way out: a copy above the next card, under the rating bar and the navigation. */
+.card-ghost {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+}
+/* Test: the next question comes up the way the next review card does. */
+.question-rise {
+  animation: question-rise 280ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+@keyframes question-rise {
+  from {
+    transform: translateY(36px) scale(0.975);
+    opacity: 0;
+  }
+}
+
+/* The mic while it listens: a slow ring of breath. */
+.mic {
+  position: relative;
+}
+.mic[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--danger);
+  pointer-events: none;
+  animation: mic-pulse 1.8s ease-out infinite;
+}
+.mic[aria-pressed="true"] svg {
+  animation: mic-breathe 1.8s ease-in-out infinite;
+}
+@keyframes mic-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  70%,
+  to {
+    transform: scale(1.16, 1.42);
+    opacity: 0;
+  }
+}
+@keyframes mic-breathe {
+  50% {
+    transform: scale(1.14);
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Progress: the pads surface in a diagonal wave, today's keeps breathing
+ * ------------------------------------------------------------------------------------------------------ */
+.heat-pad,
+.heat-today {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.heat-pad {
+  animation: heat-pad 420ms calc(var(--wave) * 20ms) cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+.heat-today {
+  animation: heat-today 3.4s ease-in-out infinite;
+}
+@keyframes heat-pad {
+  from {
+    transform: scale(0) rotate(-50deg);
+    opacity: 0;
+  }
+}
+@keyframes heat-today {
+  50% {
+    transform: scale(0.78);
+  }
+}
+:root[data-hidden] :is(.heat-today, .mic svg, .mic::after) {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crossing-ahead > span,
+  .crossing-behind > span,
+  .crossing-frog {
+    transition: none;
+  }
+  .frog-finish[data-happy] > *,
+  .question-rise,
+  .mic[aria-pressed="true"] svg,
+  .mic[aria-pressed="true"]::after,
+  .heat-pad,
+  .heat-today {
+    animation: none;
+  }
+}

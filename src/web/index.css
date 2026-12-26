@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @import "./fonts.css";
+@import "./styles/nav.css";
+@import "./styles/today.css";
+@import "./styles/review.css";
+@import "./styles/show.css";
 
 /* ===========================================================================================================
  * "The bottom of the well": the app seen from the bottom of a well (井の中の蛙). Still water below, the real sky above: weather
@@ -243,10 +247,10 @@
 }
 :root[data-weather="snow"][data-phase="day"],
 :root[data-weather="snow"][data-phase="dawn"] {
-  --sky-top: #a9bccb;
-  --sky-mid: #c2cfd9;
-  --sky-low: #d5dee5;
-  --sky-bottom: #e6ecf0;
+  --sky-top: #9db6cc;
+  --sky-mid: #b1c5d6;
+  --sky-low: #bfd0dd;
+  --sky-bottom: #d9e4ec;
   --cloud-color: 245, 248, 250;
   --snow-color: 255, 255, 255;
   --water-top: #bdd0d4;
@@ -356,6 +360,20 @@ h3,
     radial-gradient(120% 70% at 50% -10%, var(--sky-mid), transparent 70%),
     linear-gradient(180deg, var(--sky-top) 0%, var(--sky-low) 55%, var(--sky-bottom) 100%);
   transition: background 1.2s ease;
+}
+.ambient-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+.ambient[data-gl] > * {
+  display: none !important;
+}
+.ambient[data-gl] > .ambient-scene {
+  display: block !important;
+  visibility: visible;
 }
 .ambient-milky {
   position: absolute;
@@ -1110,14 +1128,14 @@ a.stone:active {
   position: absolute;
   left: 8%;
   right: 12%;
-  top: -3px;
-  height: 8px;
+  top: -4px;
+  height: 9px;
   background:
-    radial-gradient(9% 70% at 6% 80%, var(--done) 50%, transparent 70%),
-    radial-gradient(20% 60% at 30% 85%, var(--done) 50%, transparent 70%),
-    radial-gradient(7% 90% at 52% 70%, var(--done) 50%, transparent 70%),
-    radial-gradient(16% 50% at 70% 90%, var(--done) 50%, transparent 70%),
-    radial-gradient(6% 60% at 92% 85%, var(--done) 50%, transparent 70%);
+    radial-gradient(9% 62% at 6% 50%, var(--done) 64%, transparent 72%),
+    radial-gradient(20% 62% at 30% 50%, var(--done) 64%, transparent 72%),
+    radial-gradient(7% 62% at 52% 50%, var(--done) 64%, transparent 72%),
+    radial-gradient(16% 62% at 70% 50%, var(--done) 64%, transparent 72%),
+    radial-gradient(6% 62% at 92% 50%, var(--done) 64%, transparent 72%);
   opacity: 0.75;
   pointer-events: none;
 }

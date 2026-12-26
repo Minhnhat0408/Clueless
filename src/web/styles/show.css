@@ -1,0 +1,62 @@
+/* The escape show (StreakShow.tsx, lazy/escapeScene.ts). It shares .streak-show (index.css), whose rules come later in the
+   cascade: hence the doubled class names. */
+.streak-show.escape-show {
+  /* Over the well's dark stones whatever the sky, so the light tone's focus ring would vanish. */
+  --focus: #f4ecd0;
+}
+.streak-show.escape-show .streak-show-foot {
+  padding-top: 2.5rem;
+  background: linear-gradient(transparent, rgba(9, 13, 30, 0.62) 42%, rgba(9, 13, 30, 0.86));
+}
+.streak-show.escape-show .streak-show-foot h2 {
+  font-size: 1.75rem;
+}
+.streak-show.escape-show .streak-show-foot p {
+  color: #dfe4f5;
+}
+/* The words arrive with the frog. */
+.streak-show.escape-show .streak-show-foot[data-state="on"] :is(h2, p) {
+  animation: escape-words 600ms 4.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+.streak-show.escape-show .streak-show-foot[data-state="on"] p {
+  animation-delay: 4.75s;
+}
+@keyframes escape-words {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+/* No 3D: the open sky over a hill, and the frog on top of it. */
+.escape-show-plain {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(95% 48% at 45% 100%, #2f6b4c, #24543f 99%, transparent 99.4%),
+    radial-gradient(90% 56% at 95% 100%, #3d7a68 99%, transparent 99.4%),
+    linear-gradient(var(--sky-top), var(--sky-mid) 35%, var(--sky-bottom) 60%);
+}
+.escape-show-plain svg {
+  width: 9rem;
+  height: auto;
+  translate: 0 -8%;
+}
+/* A phone on its side: no room under the frog, so the words stand to its left. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .streak-show.escape-show .streak-show-foot {
+    inset: 0 auto 0 0;
+    width: 50%;
+    align-content: end;
+    justify-items: start;
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    text-align: left;
+    background: radial-gradient(100% 125% at 0 100%, rgba(9, 13, 30, 0.86) 68%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .streak-show.escape-show .streak-show-foot[data-state="on"] :is(h2, p) {
+    animation: none;
+  }
+}

@@ -9,10 +9,17 @@ export interface WeatherNow {
   condition: Condition;
   sunrise: number | null;
   sunset: number | null;
+  /** How much of it, 0..1: a drizzle vs a downpour, a few clouds vs overcast. */
+  amount: number;
+  /** Whole °C and km/h, null when unknown. */
+  temp: number | null;
+  wind: number | null;
+  /** City name from the request's IP location, null when unknown. */
+  place: string | null;
 }
 
 /** Fallback: no location or the weather service failed. Clear sky, phase from the local clock. */
-export const CLEAR_SKY: WeatherNow = { condition: "clear", sunrise: null, sunset: null };
+export const CLEAR_SKY: WeatherNow = { condition: "clear", sunrise: null, sunset: null, amount: 0, temp: null, wind: null, place: null };
 
 /** WMO weather interpretation code (Open-Meteo `weather_code`) → the sky we draw. Unknown codes → clear. */
 export function conditionFromWmo(code: number): Condition {
@@ -23,6 +30,36 @@ export function conditionFromWmo(code: number): Condition {
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
   if (code >= 95 && code <= 99) return "storm";
   return "clear";
+}
+
+/** Strength of the condition, 0..1, from the same WMO code. */
+export function amountFromWmo(code: number): number {
+  if ([51, 56, 61, 66, 71, 80, 85].includes(code)) return 0.35;
+  if ([53, 63, 73, 77, 81].includes(code)) return 0.65;
+  if ([55, 57, 65, 67, 75, 82, 86, 95, 96, 99].includes(code)) return 1;
+  if (code === 1) return 0.2;
+  if (code === 2) return 0.5;
+  if (code === 3 || code === 45 || code === 48) return 1;
+  return 0;
+}
+
+/** What the sky is doing, in words. */
+export function weatherLabel(w: Pick<WeatherNow, "condition" | "amount">): string {
+  const some = (word: string) => (w.amount < 0.5 ? `Light ${word}` : w.amount < 0.9 ? word[0]!.toUpperCase() + word.slice(1) : `Heavy ${word}`);
+  switch (w.condition) {
+    case "clear":
+      return "Clear sky";
+    case "cloudy":
+      return w.amount < 0.9 ? "Some clouds" : "Overcast";
+    case "fog":
+      return "Fog";
+    case "rain":
+      return some("rain");
+    case "snow":
+      return some("snow");
+    case "storm":
+      return "Thunderstorm";
+  }
 }
 
 const MIN = 60_000;

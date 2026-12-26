@@ -208,10 +208,17 @@ function TestOnlyMark({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   );
 }
 
+/** The pads surface in a wave once per visit to the app, not every time the page opens. */
+let waved = false;
+
 function Heatmap({ days }: { days: HeatmapDay[] }) {
   const today = studyDay(new Date());
   const grid: HeatGrid = useMemo(() => buildHeatGrid(days, today), [days, today]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [wave] = useState(!waved);
+  useEffect(() => {
+    waved = true;
+  }, []);
   const width = LEFT + grid.weeks * PITCH - GAP;
   const height = TOP + 7 * PITCH - GAP;
   const sel = selected === null ? null : grid.cells[selected];
@@ -230,7 +237,7 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
     <div className="pond px-3 pb-4 pt-4 sm:px-5">
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="relative block h-auto w-full max-w-[560px] rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--frog-eye)]"
+        className="relative block h-auto w-full max-w-[560px] overflow-visible rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--frog-eye)]"
         role="group"
         aria-label={`Study calendar, ${grid.weeks} weeks: ${grid.activeDays} ${grid.activeDays === 1 ? "day" : "days"} with study. Use the arrow keys to go through the days.`}
         tabIndex={0}
@@ -256,7 +263,11 @@ function Heatmap({ days }: { days: HeatmapDay[] }) {
               <title>{describeCell(c)}</title>
               {/* hit area covers the gap too */}
               <rect x={x - GAP / 2} y={y - GAP / 2} width={PITCH} height={PITCH} style={{ fill: "transparent" }} />
-              <Mark c={c} x={x} y={y} seed={i} />
+              <g className={wave ? "heat-pad" : undefined} style={{ "--wave": c.col + c.row } as CSSProperties}>
+                <g className={c.isToday ? "heat-today" : undefined}>
+                  <Mark c={c} x={x} y={y} seed={i} />
+                </g>
+              </g>
               {(isSel || c.isToday) && (
                 <circle
                   cx={x + CELL / 2}

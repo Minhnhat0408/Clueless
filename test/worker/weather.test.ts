@@ -22,13 +22,17 @@ describe("getWeather", () => {
 
   it("maps the weather code and returns UTC sun times", async () => {
     const w = await getWeather(
-      TOKYO,
-      ok({ current: { weather_code: 63 }, daily: { sunrise: ["2026-12-12T21:40"], sunset: ["2026-12-13T07:30"] } }),
+      { ...TOKYO, city: "Tokyo" },
+      ok({ current: { weather_code: 63, temperature_2m: 7.6, wind_speed_10m: 12.2 }, daily: { sunrise: ["2026-12-12T21:40"], sunset: ["2026-12-13T07:30"] } }),
     );
     expect(w).toEqual({
       condition: "rain",
       sunrise: Date.UTC(2026, 11, 12, 21, 40),
       sunset: Date.UTC(2026, 11, 13, 7, 30),
+      amount: 0.65,
+      temp: 8,
+      wind: 12,
+      place: "Tokyo",
     });
   });
 
@@ -48,7 +52,7 @@ describe("getWeather", () => {
 
   it("drops sun times that are missing or malformed, keeps the condition", async () => {
     const w = await getWeather(TOKYO, ok({ current: { weather_code: 3 }, daily: { sunrise: ["x"], sunset: ["2026-12-13T07:30"] } }));
-    expect(w).toEqual({ condition: "cloudy", sunrise: null, sunset: null });
+    expect(w).toEqual({ condition: "cloudy", sunrise: null, sunset: null, amount: 1, temp: null, wind: null, place: null });
   });
 
   it("builds the URL without extra parameters", () => {

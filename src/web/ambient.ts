@@ -27,7 +27,17 @@ function parseWeather(v: unknown): WeatherNow | null {
   if (!v || typeof v !== "object") return null;
   const w = v as Partial<WeatherNow>;
   if (!CONDITIONS.includes(w.condition as Condition) || !isTime(w.sunrise) || !isTime(w.sunset)) return null;
-  return { condition: w.condition as Condition, sunrise: w.sunrise, sunset: w.sunset };
+  // The rest was added later: a cached entry without it is still a valid sky.
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  return {
+    condition: w.condition as Condition,
+    sunrise: w.sunrise,
+    sunset: w.sunset,
+    amount: num(w.amount) ?? 0.6,
+    temp: num(w.temp),
+    wind: num(w.wind),
+    place: typeof w.place === "string" ? w.place : null,
+  };
 }
 
 function readCache(): Cached | null {
@@ -66,19 +76,40 @@ function readPreview(): { condition: Condition; phase?: Phase } | null {
   }
 }
 
+let current: WeatherNow = CLEAR_SKY;
+/** False until a real answer arrived: the fallback sky must not be announced as the weather. */
+let known = false;
+const listeners = new Set<() => void>();
+
+/** For useSyncExternalStore: the current weather, or null while it is only a guess. */
+export const weatherStore = {
+  subscribe(cb: () => void): () => void {
+    listeners.add(cb);
+    return () => listeners.delete(cb);
+  },
+  get: (): WeatherNow | null => (known ? current : null),
+};
+
+/** Same, but always a sky to draw. */
+export const currentWeather = (): WeatherNow => current;
+
 export function startAmbient(): void {
   const root = document.documentElement;
   const preview = readPreview();
   let cached = readCache();
 
   const apply = () => {
-    const weather = preview ? { ...CLEAR_SKY, condition: preview.condition } : (cached?.weather ?? CLEAR_SKY);
+    const weather = preview ? { ...CLEAR_SKY, condition: preview.condition, amount: 0.8, temp: 9, wind: 14, place: "Preview" } : (cached?.weather ?? CLEAR_SKY);
+    // Open-Meteo always has a temperature: without one this is the fallback sky.
+    known = weather.temp !== null;
+    if (JSON.stringify(weather) !== JSON.stringify(current)) current = weather;
     const phase = preview?.phase ?? phaseAt(Date.now(), weather);
     root.dataset.phase = phase;
     root.dataset.weather = weather.condition;
     root.dataset.tone = isDarkScene(phase, weather.condition) ? "dark" : "light";
     const top = getComputedStyle(root).getPropertyValue("--sky-top").trim();
     if (top) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", top);
+    for (const l of listeners) l();
   };
 
   const refresh = async () => {

@@ -1,0 +1,40 @@
+/* Navigation: one amber marker per bar, moved to the current tab by components/Layout.tsx. */
+.nav-marker {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  transition:
+    translate 380ms cubic-bezier(0.3, 1.25, 0.4, 1),
+    opacity 180ms ease;
+}
+.nav-marker[data-off] {
+  opacity: 0;
+}
+.nav-marker > span {
+  display: block;
+  background: var(--accent);
+}
+/* Desktop: the frog's eye under the word. Phone: a tongue hanging off the top edge of the bar. */
+.nav-marker-dot > span {
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 999px;
+}
+.nav-marker-dot {
+  bottom: -4px;
+}
+.nav-marker-tab > span {
+  width: 32px;
+  height: 4px;
+  margin-left: -16px;
+  border-radius: 0 0 999px 999px;
+}
+.nav-marker-tab {
+  top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-marker {
+    transition: none;
+  }
+}

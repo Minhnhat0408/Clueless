@@ -1,0 +1,340 @@
+/* Today (pages/Today.tsx): the weather around the sun / moon, the frog's clothes and tricks, the stones' entrance.
+ * Imported unlayered, so it wins over the .frog / .moon / .stone basics in index.css. Looping parts carry .ambient-anim,
+ * which index.css pauses in a hidden tab and stops under reduced motion. */
+
+/* ---- header: weather in words, one reserved line so nothing moves when it arrives ---- */
+.sky-line {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.sky-line p {
+  min-height: 1.35em;
+  font-size: 0.875rem;
+}
+@media (min-width: 1024px) {
+  .sky-line {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.9rem;
+    margin-top: 1.5rem;
+    font-size: 1.0625rem;
+  }
+  .sky-line p {
+    font-size: 1rem;
+  }
+}
+
+/* room for the frog's leaf between the date and the streak */
+@media (max-width: 1023px) {
+  .sky-header .streak {
+    margin-top: 1.15rem;
+  }
+}
+
+/* ---- the orb ---- */
+.orb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+}
+@media (min-width: 1024px) {
+  .orb {
+    width: 104px;
+    height: 104px;
+    margin: 0;
+  }
+}
+.orb .moon {
+  margin: 0;
+  transition:
+    filter 1.2s ease,
+    opacity 1.2s ease;
+}
+:root[data-weather="fog"] .orb .moon {
+  opacity: 0.6;
+}
+:root[data-weather="storm"] .orb .moon {
+  opacity: 0.5;
+}
+.orb-weather {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.orb-weather > :not(defs) {
+  display: none;
+}
+:root[data-weather="cloudy"] :is(.orb-front, .orb-back),
+:root[data-weather="rain"] :is(.orb-front, .orb-back, .orb-drops),
+:root[data-weather="storm"] :is(.orb-front, .orb-back, .orb-drops, .orb-bolt),
+:root[data-weather="snow"] :is(.orb-cap, .orb-flakes),
+:root[data-weather="fog"] .orb-mist {
+  display: block;
+}
+.orb-front {
+  animation: orb-drift 13s ease-in-out infinite alternate;
+}
+.orb-back {
+  animation: orb-drift 19s ease-in-out infinite alternate-reverse;
+}
+@keyframes orb-drift {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(11px);
+  }
+}
+.orb-drops {
+  stroke: rgb(var(--rain-color, 180, 200, 230));
+}
+.orb-drops path,
+.orb-flakes circle {
+  animation: orb-fall 1.1s linear infinite;
+}
+.orb-flakes circle {
+  animation-duration: 3.4s;
+}
+.orb-weather :is(path, circle):nth-child(2) {
+  animation-delay: -0.45s;
+}
+.orb-weather :is(path, circle):nth-child(3) {
+  animation-delay: -0.8s;
+}
+.orb-flakes circle:nth-child(2) {
+  animation-delay: -1.3s;
+}
+.orb-flakes circle:nth-child(3) {
+  animation-delay: -2.4s;
+}
+@keyframes orb-fall {
+  from {
+    transform: translate(2px, -8px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-3px, 14px);
+    opacity: 0;
+  }
+}
+/* in step with nothing on purpose: a real storm does not keep time */
+.orb-bolt {
+  animation: orb-bolt 7s linear infinite;
+}
+@keyframes orb-bolt {
+  0%,
+  70%,
+  73%,
+  84%,
+  100% {
+    opacity: 0;
+  }
+  71%,
+  74%,
+  80% {
+    opacity: 1;
+  }
+}
+/* the cap is drawn for the sun's disc; the moon's is larger */
+:root[data-phase="night"] .orb-cap {
+  transform: scale(1.667);
+  transform-origin: 50px 50px;
+}
+.orb-mist path {
+  animation: orb-drift 9s ease-in-out infinite alternate;
+}
+
+/* ---- the stones come up out of the water, bottom first; the frog rides its own ---- */
+.well-stones .stone-slot {
+  scroll-margin: 6rem 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 1.25rem);
+}
+@media (min-width: 768px) {
+  .well-stones .stone-slot {
+    scroll-margin-bottom: 1.5rem;
+  }
+}
+.well[data-rising] :is(.stone, .frog) {
+  /* `translate`, not `transform`: hover and the frog's climb own that one */
+  animation: stone-rise 300ms calc(var(--i, 0) * 28ms) cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+@keyframes stone-rise {
+  from {
+    translate: 0 26px;
+    opacity: 0;
+  }
+}
+.well-stones .stone[data-state="done"] .stone-num path {
+  stroke-dasharray: 21;
+  animation: tick-draw 380ms calc(var(--i, 0) * 28ms + 260ms) ease-out backwards;
+}
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 21;
+  }
+}
+
+/* ---- the frog ---- */
+.frog-svg {
+  overflow: visible;
+}
+.frog-hop {
+  transform-origin: 23px 38px;
+}
+.frog-ring {
+  transform-origin: 23px 37.5px;
+}
+.frog-tongue {
+  transform-origin: 20px 25px;
+}
+/* only the body takes the tap: the stone under it stays a link */
+.frog .frog-body {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:root[data-weather="clear"][data-phase="day"] .frog-svg:not([data-asleep]) [data-wear="shades"],
+:root[data-weather="snow"] [data-wear="scarf"],
+:root:is([data-weather="rain"], [data-weather="storm"]) [data-wear="leaf"],
+.frog-svg[data-asleep] .frog-zzz {
+  display: inline;
+}
+.frog-drips path {
+  animation: frog-drip 1.9s ease-in infinite;
+}
+.frog-drips path + path {
+  animation-delay: -0.8s;
+}
+@keyframes frog-drip {
+  0% {
+    transform: translateY(-2px);
+    opacity: 0;
+  }
+  35% {
+    transform: none;
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(22px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+.frog-zzz path {
+  opacity: 0.8;
+  animation: frog-z 3.6s ease-in-out infinite;
+}
+.frog-zzz path:nth-child(2) {
+  animation-delay: 0.5s;
+}
+.frog-zzz path:nth-child(3) {
+  animation-delay: 1s;
+}
+@keyframes frog-z {
+  0% {
+    transform: translate(-3px, 5px);
+    opacity: 0;
+  }
+  25%,
+  55% {
+    opacity: 0.85;
+  }
+  85%,
+  100% {
+    transform: translate(2px, -5px);
+    opacity: 0;
+  }
+}
+.frog-says {
+  position: absolute;
+  z-index: 4;
+  margin: 2px 0 0 52px;
+  padding: 0.2rem 0.65rem 0.25rem;
+  border-radius: 13px 15px 14px 4px;
+  background: var(--ink);
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: 0 100%;
+  animation: frog-says 1.5s ease both;
+}
+.frog-says[data-side="left"] {
+  margin-left: -6px;
+  translate: -100% 0;
+  border-radius: 15px 13px 4px 14px;
+  transform-origin: 100% 100%;
+}
+@keyframes frog-says {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  12% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+  20%,
+  80% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+
+/* ---- out of the well ---- */
+.again {
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border-radius: 10px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.again:hover {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .well[data-rising] :is(.stone, .frog),
+  .well-stones .stone[data-state="done"] .stone-num path {
+    animation: none;
+  }
+  .orb .moon {
+    transition: none;
+  }
+  .orb-bolt {
+    opacity: 1;
+  }
+  .frog-says {
+    animation-name: frog-says-still;
+  }
+}
+@keyframes frog-says-still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
+}
