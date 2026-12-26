@@ -217,6 +217,8 @@ export const dayFlags = sqliteTable(
     userId: integer("user_id").notNull(),
     studyDay: text("study_day").notNull(),
     busy: integer("busy").notNull().default(0),
+    /** 1 = a missed day whose streak was revived by catching up (today.ts reviveStreak). */
+    repaired: integer("repaired").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.userId, t.studyDay] })],
 );

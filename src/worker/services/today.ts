@@ -1,10 +1,10 @@
 import { drizzle } from "drizzle-orm/d1";
 import { and, asc, count, countDistinct, eq, isNull, lte, sql } from "drizzle-orm";
-import { studyDay } from "../../core/day";
-import { planToday } from "../../core/planner";
-import { computeStreak } from "../../core/streak";
+import { addDays, dayStartUtc, studyDay } from "../../core/day";
+import { planToday, remainingReviewCap } from "../../core/planner";
+import { computeStreak, lastWeekday, revivalOf } from "../../core/streak";
 import { resolveDomainPrefs } from "../../core/domain-prefs";
-import type { DomainPlanInput, TodayPlan, TopicSummary } from "../../core/types";
+import type { DomainPlanInput, StreakRevival, TodayPlan, TopicSummary } from "../../core/types";
 import { cards, cardState, dayFlags, domains, reviewLog, topicProgress, topics, tracks, userDomains } from "../db/schema";
 import { busyFromRows, busyQuery, isBusy } from "./days";
 import { domainEnabled, domainRowVisible } from "./domain-filter";
@@ -21,7 +21,9 @@ const n = (rows: { n: number }[]): number => rows[0]?.n ?? 0;
 export async function getToday(db: D1Database, userId: number, now: Date): Promise<TodayPlan> {
   await introduceNewCards(db, userId, now);
   const today = studyDay(now);
-  const [settings, dueCount, pendingNewCards, busy, reviewsDoneToday, domainPlans, testRemaining, streak] =
+  // Before loadStreak: a test or a lesson may just have completed the catch-up.
+  const revival = await reviveStreak(db, userId, now);
+  const [settings, dueCount, pendingNewCards, busy, reviewsDoneToday, domainPlans, testRemaining, streak, revivedDay] =
     await Promise.all([
       getSettings(db, userId),
       countDue(db, userId, now),
@@ -31,6 +33,7 @@ export async function getToday(db: D1Database, userId: number, now: Date): Promi
       loadDomains(db, userId, today),
       countTestRemaining(db, userId, now),
       loadStreak(db, userId, today),
+      latestRevivedDay(db, userId, today),
     ]);
   return planToday({
     studyDay: today,
@@ -42,6 +45,8 @@ export async function getToday(db: D1Database, userId: number, now: Date): Promi
     domains: domainPlans,
     testRemaining,
     streak,
+    revival,
+    revivedDay,
   });
 }
 
@@ -148,23 +153,86 @@ export async function countReviewsOn(db: D1Database, userId: number, day: string
 
 /**
  * Active study days for the streak (FR10, FR14): any day with a review, a test attempt, a completed lesson,
- * or busy mode on. One UNION over all of the user's days (no lookback cap; a few hundred rows at most).
+ * busy mode on, or a revived day. One UNION over all of the user's days (no lookback cap; a few hundred rows at most).
  */
 export const STREAK_DAYS_SQL = `
   SELECT study_day AS day FROM review_log WHERE user_id = ?
   UNION SELECT study_day FROM test_attempts WHERE user_id = ?
   UNION SELECT completed_day FROM topic_progress WHERE user_id = ? AND completed_day IS NOT NULL
-  UNION SELECT study_day FROM day_flags WHERE user_id = ? AND busy = 1`;
+  UNION SELECT study_day FROM day_flags WHERE user_id = ? AND (busy = 1 OR repaired = 1)`;
 
-export async function loadStreak(db: D1Database, userId: number, today: string): Promise<number> {
+async function loadStreakDays(db: D1Database, userId: number): Promise<string[]> {
   const { results } = await db
     .prepare(STREAK_DAYS_SQL)
     .bind(userId, userId, userId, userId)
     .all<{ day: string }>();
-  return computeStreak(
-    results.map((r) => r.day),
-    today,
-  );
+  return results.map((r) => r.day);
+}
+
+export async function loadStreak(db: D1Database, userId: number, today: string): Promise<number> {
+  return computeStreak(await loadStreakDays(db, userId), today);
+}
+
+/** Any review, test attempt or completed lesson on a study day ≥ `from` and ≤ `to`. Busy mode is not study. */
+async function studiedBetween(db: D1Database, userId: number, from: string, to: string): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM review_log WHERE user_id = ?1 AND study_day BETWEEN ?2 AND ?3)
+         OR EXISTS (SELECT 1 FROM test_attempts WHERE user_id = ?1 AND study_day BETWEEN ?2 AND ?3)
+         OR EXISTS (SELECT 1 FROM topic_progress WHERE user_id = ?1 AND completed_day BETWEEN ?2 AND ?3) AS ok`,
+    )
+    .bind(userId, from, to)
+    .first<{ ok: number }>();
+  return row?.ok === 1;
+}
+
+/**
+ * Streak revival: a missed weekday counts again once the cards left over from it are reviewed, on the next
+ * weekday at the latest (revivalOf). Marks the day (day_flags.repaired) as soon as that is true and returns null;
+ * otherwise returns what is left to do, or null when there is nothing to revive. Done = something was studied
+ * since the missed day AND no card due by its end is still due (or today's review cap is used up, so the rest
+ * cannot be done today). Idempotent; runs whenever
+ * Today is loaded and (reviveAfterStudy) after every review, test answer and completed lesson.
+ */
+export async function reviveStreak(db: D1Database, userId: number, now: Date): Promise<StreakRevival | null> {
+  const today = studyDay(now);
+  const candidate = lastWeekday(today);
+  // The usual case, answered without reading the whole history.
+  if (await studiedBetween(db, userId, candidate, candidate)) return null;
+  const gap = revivalOf(await loadStreakDays(db, userId), today);
+  if (!gap) return null;
+
+  const dayAfter = addDays(gap.missedDay, 1);
+  const [cardsLeft, studied, settings, reviewsToday] = await Promise.all([
+    countDue(db, userId, new Date(dayStartUtc(dayAfter).getTime() - 1)),
+    studiedBetween(db, userId, dayAfter, today),
+    getSettings(db, userId),
+    countReviewsOn(db, userId, today),
+  ]);
+  // The normal cap, not busy mode's low one: switching busy on must not finish the catch-up.
+  const capUsed = reviewsToday > 0 && remainingReviewCap(settings, false, reviewsToday) === 0;
+  if (!studied || (cardsLeft > 0 && !capUsed)) return { ...gap, cardsLeft };
+
+  await drizzle(db)
+    .insert(dayFlags)
+    .values({ userId, studyDay: gap.missedDay, repaired: 1 })
+    .onConflictDoUpdate({ target: [dayFlags.userId, dayFlags.studyDay], set: { repaired: 1 } });
+  return null;
+}
+
+/** reviveStreak after something was studied and stored: a failure here must not fail that request. */
+export async function reviveAfterStudy(db: D1Database, userId: number, now: Date): Promise<void> {
+  await reviveStreak(db, userId, now).catch((err) => console.error("reviveStreak", err));
+}
+
+/** Older revivals are no longer celebrated (a new device would replay them). */
+const REVIVED_LOOKBACK_DAYS = 14;
+
+async function latestRevivedDay(db: D1Database, userId: number, today: string): Promise<string | null> {
+  return db
+    .prepare("SELECT MAX(study_day) AS day FROM day_flags WHERE user_id = ? AND repaired = 1 AND study_day >= ?")
+    .bind(userId, addDays(today, -REVIVED_LOOKBACK_DAYS))
+    .first<string | null>("day");
 }
 
 /** The four unexecuted queries behind the per-domain plan (see buildDomainPlans). */

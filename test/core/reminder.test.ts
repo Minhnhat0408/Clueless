@@ -18,6 +18,8 @@ const plan = (over: Partial<TodayPlan> = {}): TodayPlan => ({
   busy: false,
   lowRunway: [],
   streak: 4,
+  revival: null,
+  revivedDay: null,
   ...over,
 });
 

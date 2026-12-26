@@ -2,10 +2,11 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { studyDay } from "../../core/day";
-import { BUSY_REVIEW_CAP, type PauseReason, type TodayPlan } from "../../core/types";
+import { BUSY_REVIEW_CAP, type PauseReason, type StreakRevival, type TodayPlan } from "../../core/types";
 import { prefersReducedMotion } from "../ambient";
 import { api } from "../api";
 import { CheckIcon, ChevronIcon, Frog } from "../components/icons";
+import { StreakShow } from "../components/StreakShow";
 import { notifyError } from "../errors";
 import { useApiQuery } from "../useApi";
 
@@ -174,12 +175,56 @@ function useWorkedToday(plan: TodayPlan, allClear: boolean): boolean | undefined
   return needsCheck ? worked : allClear;
 }
 
+const REVIVED_KEY = "clueless:revived-seen";
+
+/** The streak show: opens by itself once per revived day, and from the streak chip at any time. */
+function useStreakShow(revivedDay: string | null) {
+  const [show, setShow] = useState<"revived" | "streak" | null>(() => {
+    try {
+      return revivedDay && localStorage.getItem(REVIVED_KEY) !== revivedDay ? "revived" : null;
+    } catch {
+      return null;
+    }
+  });
+  const close = useCallback(() => {
+    setShow(null);
+    try {
+      if (revivedDay) localStorage.setItem(REVIVED_KEY, revivedDay);
+    } catch {
+      // storage unavailable: it will play again next time
+    }
+  }, [revivedDay]);
+  return { show, open: () => setShow("streak"), close };
+}
+
+function RevivalCard({ revival, today }: { revival: StreakRevival; today: string }) {
+  const { cardsLeft, missedDay, lastDay, streak } = revival;
+  return (
+    <div className="slab mt-4 px-4 py-3 text-left text-sm">
+      <p className="font-semibold">Your {streak}-day streak fell asleep</p>
+      <p className="mt-0.5 text-muted">
+        You missed {formatStudyDay(missedDay)}.{" "}
+        {cardsLeft > 0
+          ? `Review the ${cardsLeft === 1 ? "card" : `${cardsLeft} cards`} left from that day`
+          : "Do any review, test or lesson"}{" "}
+        {lastDay === today ? "today" : `by the end of ${formatStudyDay(lastDay)}`} to wake it up.
+      </p>
+      {cardsLeft > 0 && (
+        <Link to="/review" className="btn-primary mt-3 px-4">
+          Wake it up
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<void> }) {
   const steps = buildSteps(plan);
   const domainName = (id: string) => plan.lessons.find((l) => l.domainId === id)?.domainName ?? id;
   const completed = steps.filter((s) => s.state === "done" || s.state === "blocked").length;
   const allClear = completed === steps.length;
   const worked = useWorkedToday(plan, allClear);
+  const streakShow = useStreakShow(plan.revivedDay);
   if (allClear && worked === undefined) return <Skeleton />;
   // Nothing to do today: no climb, no celebration; the frog rests on the first stone.
   const restDay = allClear && worked === false;
@@ -198,9 +243,15 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
     : steps;
 
   return (
+    <>
+    {streakShow.show && (
+      <StreakShow streak={plan.streak} revived={streakShow.show === "revived"} onClose={streakShow.close} />
+    )}
     <Well
       day={plan.studyDay}
       streak={plan.streak}
+      onStreak={streakShow.open}
+      revival={plan.revival}
       steps={shown}
       completed={completed}
       pos={pos}
@@ -222,6 +273,7 @@ function TodayBody({ plan, reload }: { plan: TodayPlan; reload: () => Promise<vo
       }
       footer={!plan.busy && <BusyButton reload={reload} />}
     />
+    </>
   );
 }
 
@@ -294,6 +346,9 @@ function hopFrames(path: Point[]): Keyframe[] {
 function Well(props: {
   day: string;
   streak: number;
+  onStreak: () => void;
+  /** A missed day that can still be made up: the frog sleeps until then. */
+  revival: StreakRevival | null;
   steps: Step[];
   completed: number;
   pos: number;
@@ -302,12 +357,12 @@ function Well(props: {
   notes: ReactNode;
   footer: ReactNode;
 }) {
-  const { day, streak, steps, completed, pos, restDay, notes, footer } = props;
+  const { day, streak, onStreak, revival, steps, completed, pos, restDay, notes, footer } = props;
   const n = steps.length;
   const allDone = pos >= n;
   const wellRef = useRef<HTMLDivElement>(null);
   /** The top: the streak chip in the sky, where the frog ends the day. */
-  const topRef = useRef<HTMLParagraphElement>(null);
+  const topRef = useRef<HTMLButtonElement>(null);
   const stoneRefs = useRef<(HTMLElement | null)[]>([]);
   const frogRef = useRef<SVGSVGElement>(null);
   const seenRef = useRef<FrogSeen | null | undefined>(undefined);
@@ -419,7 +474,9 @@ function Well(props: {
   return (
     <div ref={wellRef} className="well" data-sky={bright ? "bright" : undefined}>
       <div className="well-head">
-      <SkyHeader day={day} streak={streak} streakRef={topRef} moon={restDay ? 0 : n ? completed / n : 0} />
+      <SkyHeader day={day} streak={streak} onStreak={onStreak} streakRef={topRef} moon={restDay ? 0 : n ? completed / n : 0} />
+
+      {revival && <RevivalCard revival={revival} today={day} />}
 
       <p className="sr-only" role="status">
         {restDay ? "" : allDone ? "All of today's steps are done" : `${completed} of ${n} steps done`}
@@ -457,6 +514,7 @@ function Well(props: {
       <Frog
         ref={frogRef}
         className="frog"
+        data-asleep={revival ? "" : undefined}
         style={rest ? { transform: at(rest) } : { visibility: "hidden" }}
       />
 
@@ -655,12 +713,14 @@ function useSkyPhase(): string | undefined {
 function SkyHeader({
   day,
   streak,
+  onStreak,
   streakRef,
   moon = 0,
 }: {
   day: string;
   streak?: number;
-  streakRef?: Ref<HTMLParagraphElement>;
+  onStreak?: () => void;
+  streakRef?: Ref<HTMLButtonElement>;
   /** Share of today's steps done, for the moon. */
   moon?: number;
 }) {
@@ -678,11 +738,17 @@ function SkyHeader({
           <span>day streak</span>
         </p>
       ) : (
-        <p ref={streakRef} className="streak mt-3 lg:mt-5" title="Days studied in a row">
+        <button
+          ref={streakRef}
+          type="button"
+          onClick={onStreak}
+          className="streak streak-btn mt-3 lg:mt-5"
+          title="Days studied in a row. Tap to see it light up"
+        >
           <b aria-hidden="true">{streak}</b>
           <span aria-hidden="true">day streak</span>
-          <span className="sr-only">{streak}-day study streak</span>
-        </p>
+          <span className="sr-only">{streak}-day study streak: watch it light up</span>
+        </button>
       )}
     </header>
   );

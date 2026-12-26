@@ -12,7 +12,7 @@ import { flagCard, getReviewQueue, submitReview, undoReview } from "./services/r
 import { deletePushSubscription, isAllowedPushEndpoint, savePushSubscription } from "./services/push";
 import { getDomainSettings, getSettings, updateDomainSettings, updateSettings } from "./services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "./services/tests";
-import { clearBusy, getToday, setBusy } from "./services/today";
+import { clearBusy, getToday, reviveAfterStudy, setBusy } from "./services/today";
 import { getWeather } from "./services/weather";
 
 /** Authenticated API, mounted at /api. Guarded here (exactly once) so every route below requires Access. */
@@ -139,9 +139,12 @@ api.put("/topics/:id/reanswer", async (c) => {
   return c.json(await saveReanswers(c.env.DB, c.var.userId, c.req.param("id"), answers));
 });
 
-api.post("/topics/:id/complete", async (c) =>
-  c.json(await completeTopic(c.env.DB, c.var.userId, c.req.param("id"), new Date())),
-);
+api.post("/topics/:id/complete", async (c) => {
+  const now = new Date();
+  const result = await completeTopic(c.env.DB, c.var.userId, c.req.param("id"), now);
+  await reviveAfterStudy(c.env.DB, c.var.userId, now);
+  return c.json(result);
+});
 
 api.get("/review/queue", async (c) => {
   const parsed = QueueQuery.safeParse(c.req.query());
@@ -169,7 +172,10 @@ api.get("/test/today", async (c) => c.json(await getTestToday(c.env.DB, c.var.us
 
 api.post("/test/answer", async (c) => {
   const body = await parseBody(c, AnswerBody);
-  return c.json(await submitAnswer(c.env.DB, c.var.userId, body, new Date()));
+  const now = new Date();
+  const result = await submitAnswer(c.env.DB, c.var.userId, body, now);
+  await reviveAfterStudy(c.env.DB, c.var.userId, now);
+  return c.json(result);
 });
 
 api.post("/test/grade", async (c) => {

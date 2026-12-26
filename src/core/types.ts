@@ -106,6 +106,20 @@ export interface PlanInput {
   domains: DomainPlanInput[];
   testRemaining: number;
   streak: number;
+  /** Left out by the reminder cron, which never shows them. */
+  revival?: StreakRevival | null;
+  revivedDay?: string | null;
+}
+
+/** A missed weekday that can still be revived (core/streak.ts revivalOf). */
+export interface StreakRevival {
+  missedDay: string;
+  /** The streak before the missed day. */
+  streak: number;
+  /** Last study day to do it. */
+  lastDay: string;
+  /** Cards that were due by the end of the missed day and still are. 0 = any study today revives it. */
+  cardsLeft: number;
 }
 
 export type PauseReason = "backlog" | "pending" | "busy";
@@ -129,6 +143,9 @@ export interface TodayPlan {
   busy: boolean;
   lowRunway: { domainId: string; remainingTopics: number }[];
   streak: number;
+  revival: StreakRevival | null;
+  /** The latest recently revived day (the client celebrates it once), or null. */
+  revivedDay: string | null;
 }
 
 export interface TopicProgress {

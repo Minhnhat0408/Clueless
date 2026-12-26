@@ -8,7 +8,7 @@ import { cardFlags, cards, cardState, domains, reviewLog, topics } from "../db/s
 import { domainEnabled, domainVisible } from "./domain-filter";
 import { conflict, isUniqueViolation, notFound } from "./errors";
 import { getSettings } from "./settings";
-import { countReviewsOn, isBusy } from "./today";
+import { countReviewsOn, isBusy, reviveAfterStudy } from "./today";
 
 /** FR12: a card whose lapses reach this count is suspended (leech) until its content is rewritten. */
 export const LEECH_LAPSES = 6;
@@ -155,6 +155,8 @@ export async function submitReview(
     if (raced) return raced;
     throw conflict("conflict");
   }
+  // This may have been the last card left over from a missed day. The rating is stored either way.
+  await reviveAfterStudy(db, userId, now);
   return { nextDueAt };
 }
 

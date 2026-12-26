@@ -45,6 +45,8 @@ describe("planToday", () => {
       busy: false,
       lowRunway: [],
       streak: 3,
+      revival: null,
+      revivedDay: null,
     });
   });
 

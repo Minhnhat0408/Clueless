@@ -1,0 +1,1 @@
+ALTER TABLE `day_flags` ADD `repaired` integer DEFAULT 0 NOT NULL;

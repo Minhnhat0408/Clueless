@@ -45,5 +45,7 @@ export function planToday(input: PlanInput): TodayPlan {
       .filter((d) => d.remainingTopics < LOW_RUNWAY_BELOW)
       .map((d) => ({ domainId: d.id, remainingTopics: d.remainingTopics })),
     streak: input.streak,
+    revival: input.revival ?? null,
+    revivedDay: input.revivedDay ?? null,
   };
 }

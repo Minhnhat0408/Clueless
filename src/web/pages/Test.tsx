@@ -17,6 +17,7 @@ import {
   type PendingGrade,
 } from "../lib/pending";
 import { gradeChoice, MAX_ANSWER, pastePreview, shuffledOrder, testErrorAction } from "../lib/test";
+import { MicControls, useDictation } from "../components/MicButton";
 import { useApiQuery } from "../useApi";
 
 /**
@@ -350,26 +351,36 @@ function Mcq(props: { q: TestQuestion; busy: boolean; result: McqAnswerResult | 
 function FreeAnswer({ busy, onSubmit }: { busy: boolean; onSubmit: (answer: string) => void }) {
   const [answer, setAnswer] = useState("");
   const blank = !answer.trim();
+  const dictation = useDictation(answer, (text) => setAnswer(text.slice(0, MAX_ANSWER)));
   return (
     <form
       className="relative mt-4"
       onSubmit={(e) => {
         e.preventDefault();
+        dictation.stop();
         if (!blank) onSubmit(answer);
       }}
     >
-      <label htmlFor="free-answer" className="text-sm font-medium">
-        Your answer
-      </label>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="free-answer" className="text-sm font-medium">
+          Your answer
+        </label>
+        <MicControls dictation={dictation} disabled={busy} />
+      </div>
       <textarea
         id="free-answer"
         value={answer}
         maxLength={MAX_ANSWER}
         rows={6}
-        onChange={(e) => setAnswer(e.target.value)}
+        onChange={(e) => {
+          // Typing takes over: the next transcript would overwrite the edit.
+          dictation.stop();
+          setAnswer(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !blank) {
             e.preventDefault();
+            dictation.stop();
             onSubmit(answer);
           }
         }}
