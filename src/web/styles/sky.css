@@ -1,0 +1,87 @@
+/* Settings: the sky picker (components/SkyPicker.tsx). */
+.sky-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.sky-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.3rem;
+  min-height: 4.5rem;
+  padding: 0.5rem 0.25rem;
+  border-radius: 16px 13px 17px 12px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  transition: transform 160ms ease;
+}
+.sky-tile:nth-child(even) {
+  border-radius: 12px 17px 13px 16px;
+}
+.sky-tile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sky-tile:active {
+  transform: scale(0.95);
+}
+.sky-tile:has(:checked) {
+  color: var(--ink);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.sky-tile:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sky-tile:has(:checked) :is(svg, .sky-swatch) {
+  animation: sky-pick 380ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+@keyframes sky-pick {
+  from {
+    transform: translateY(5px) scale(0.8);
+  }
+}
+.sky-swatch {
+  width: 2.4rem;
+  height: 1.65rem;
+  border-radius: 9px 7px 10px 8px;
+}
+.sky-swatch[data-swatch="live"] {
+  background: linear-gradient(90deg, #e9b9a6, #7fc0ea 38%, #b4567c 70%, #1a2358);
+}
+.sky-swatch[data-swatch="dawn"] {
+  background: linear-gradient(#8fa3dc, #f0bfae 70%, #ffe0b0);
+}
+.sky-swatch[data-swatch="day"] {
+  background: linear-gradient(#4a9edb, #cfeaf5);
+}
+.sky-swatch[data-swatch="dusk"] {
+  background: linear-gradient(#33236a, #b4567c 60%, #ffa45e);
+}
+.sky-swatch[data-swatch="night"] {
+  background: radial-gradient(circle at 70% 35%, #f6eccb 0 12%, transparent 14%), linear-gradient(#0a0e2c, #26357c);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-tile {
+    transition: none;
+  }
+  .sky-tile:has(:checked) :is(svg, .sky-swatch) {
+    animation: none;
+  }
+}
+.sky-tiles:has(.sky-swatch) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 27rem;
+}

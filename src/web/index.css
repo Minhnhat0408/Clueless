@@ -4,6 +4,7 @@
 @import "./styles/today.css";
 @import "./styles/review.css";
 @import "./styles/show.css";
+@import "./styles/sky.css";
 
 /* ===========================================================================================================
  * "The bottom of the well": the app seen from the bottom of a well (井の中の蛙). Still water below, the real sky above: weather

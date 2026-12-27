@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { DomainSetting, Me, Settings as SettingsData } from "../../core/types";
 import { api } from "../api";
 import { PushToggle } from "../components/PushToggle";
+import { SkyPicker } from "../components/SkyPicker";
 import { notifyError } from "../errors";
 import {
   DOMAIN_LESSONS_MAX,
@@ -54,6 +55,8 @@ export function Settings() {
           </button>
         </div>
       )}
+
+      <SkyPicker />
 
       <PushToggle />
 

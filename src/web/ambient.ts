@@ -5,16 +5,17 @@
  * - data-tone: dark | light, which token set the scene needs for readable text
  * - data-hidden: present while the tab is hidden, pausing the ambient loops
  * Without weather data the sky is clear and the phase comes from the local clock (sunny by day).
+ * Settings can pin the weather and/or the time of day on this device (lib/skyChoice.ts); "live" follows the real ones.
  * Preview any scene with ?sky=<weather>[:<phase>], e.g. ?sky=rain:night (kept for the tab's session).
  */
 import { CLEAR_SKY, isDarkScene, phaseAt, type Condition, type Phase, type WeatherNow } from "../core/weather";
+import { CONDITIONS, LIVE_SKY, parseSkyChoice, PHASES, pinnedWeather, type SkyChoice } from "./lib/skyChoice";
 
 const CACHE_KEY = "clueless:weather";
 const PREVIEW_KEY = "clueless:sky-preview";
-const REFETCH_MS = 30 * 60_000;
+const CHOICE_KEY = "clueless:sky";
+const REFETCH_MS = 15 * 60_000;
 const TICK_MS = 5 * 60_000;
-const CONDITIONS: readonly Condition[] = ["clear", "cloudy", "fog", "rain", "storm", "snow"];
-const PHASES: readonly Phase[] = ["dawn", "day", "dusk", "night"];
 
 interface Cached {
   at: number;
@@ -76,6 +77,38 @@ function readPreview(): { condition: Condition; phase?: Phase } | null {
   }
 }
 
+function readChoice(): SkyChoice {
+  try {
+    return parseSkyChoice(localStorage.getItem(CHOICE_KEY));
+  } catch {
+    return LIVE_SKY;
+  }
+}
+
+let choice = readChoice();
+/** Repaints and, if due, asks for the weather again; set once the ambient runs. */
+let repaint: () => void = () => {};
+
+/** What Settings picked. A new choice shows at once and ends a ?sky= preview. */
+export const skyChoiceStore = {
+  subscribe: (cb: () => void) => weatherStore.subscribe(cb),
+  get: (): SkyChoice => choice,
+  set(next: SkyChoice): void {
+    choice = next;
+    try {
+      sessionStorage.removeItem(PREVIEW_KEY);
+      localStorage.setItem(CHOICE_KEY, JSON.stringify(next));
+    } catch {
+      // storage unavailable: it lasts until the app is closed
+    }
+    repaint();
+  },
+};
+
+let live: WeatherNow | null = null;
+/** The real weather whatever is pinned, or null while unknown. */
+export const liveWeather = (): WeatherNow | null => live;
+
 let current: WeatherNow = CLEAR_SKY;
 /** False until a real answer arrived: the fallback sky must not be announced as the weather. */
 let known = false;
@@ -95,15 +128,16 @@ export const currentWeather = (): WeatherNow => current;
 
 export function startAmbient(): void {
   const root = document.documentElement;
-  const preview = readPreview();
+  let preview = readPreview();
   let cached = readCache();
 
   const apply = () => {
-    const weather = preview ? { ...CLEAR_SKY, condition: preview.condition, amount: 0.8, temp: 9, wind: 14, place: "Preview" } : (cached?.weather ?? CLEAR_SKY);
+    const weather = preview ? { ...CLEAR_SKY, condition: preview.condition, amount: 0.8, temp: 9, wind: 14, place: "Preview" } : pinnedWeather(choice, cached?.weather ?? CLEAR_SKY);
     // Open-Meteo always has a temperature: without one this is the fallback sky.
-    known = weather.temp !== null;
+    live = cached && cached.weather.temp !== null ? cached.weather : null;
+    known = weather.temp !== null || choice.weather !== "live";
     if (JSON.stringify(weather) !== JSON.stringify(current)) current = weather;
-    const phase = preview?.phase ?? phaseAt(Date.now(), weather);
+    const phase = preview?.phase ?? (choice.phase === "live" ? phaseAt(Date.now(), weather) : choice.phase);
     root.dataset.phase = phase;
     root.dataset.weather = weather.condition;
     root.dataset.tone = isDarkScene(phase, weather.condition) ? "dark" : "light";
@@ -132,6 +166,11 @@ export function startAmbient(): void {
     else delete root.dataset.hidden;
   };
 
+  repaint = () => {
+    preview = null;
+    apply();
+    void refresh();
+  };
   apply();
   setHidden();
   void refresh();
