@@ -477,18 +477,33 @@ export default function LibraryGraph({ lib }: { lib: LibraryResponse }) {
   const canFullscreen =
     typeof document !== "undefined" && document.fullscreenEnabled === true;
   const [fullscreen, setFullscreen] = useState(false);
+  // The whole page goes full screen, not the panel alone: only so does the live sky (Layout's Ambient) stay behind it.
+  // [data-graph-full] in index.css then spreads the panel over the page and hides the rest.
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void wrapRef.current?.requestFullscreen().catch(() => undefined);
+    else void document.documentElement.requestFullscreen().catch(() => undefined);
   }, []);
   useEffect(() => {
+    const root = document.documentElement;
     const onChange = () => {
-      setFullscreen(document.fullscreenElement === wrapRef.current);
+      const on = document.fullscreenElement === root;
+      root.toggleAttribute("data-graph-full", on);
+      setFullscreen(on);
       requestAnimationFrame(() => fit(true));
     };
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, [fit]);
+  // Leaving the graph (a lesson opened, Back) leaves full screen too.
+  useEffect(
+    () => () => {
+      const root = document.documentElement;
+      if (!root.hasAttribute("data-graph-full")) return;
+      root.removeAttribute("data-graph-full");
+      if (document.fullscreenElement === root) void document.exitFullscreen().catch(() => undefined);
+    },
+    [],
+  );
 
   // Measured once at mount: the starting layout is computed in pixel space for this panel.
   useLayoutEffect(() => {

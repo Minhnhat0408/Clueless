@@ -1710,9 +1710,20 @@ a.stone:active {
     0 18px 28px -22px var(--stone-shadow);
 }
 
-/* Library graph in full-screen mode: fills the screen with the current sky behind it. */
-.lib-graph:fullscreen {
-  width: 100vw;
-  height: 100vh;
-  background: linear-gradient(to bottom, var(--sky-top), var(--sky-mid) 45%, var(--sky-low) 75%, var(--sky-bottom));
+/* Library graph in full-screen mode: over the page's own live sky and well, everything else on the page hidden. */
+:root[data-graph-full] {
+  overflow: hidden;
+}
+:root[data-graph-full] :is(.topbar, main, nav) {
+  visibility: hidden;
+}
+:root[data-graph-full] :is(.lib-graph, dialog[open]) {
+  visibility: visible;
+}
+:root[data-graph-full] .lib-graph {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  height: 100%;
+  max-height: none;
 }
