@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { AUTHORED_TRACK_ID } from "../../core/authoring";
 import { domainCounts, groupBySection } from "../../core/library-sections";
 import type { LibraryDomain, LibraryResponse, LibraryTopic, SearchHit } from "../../core/types";
@@ -185,6 +185,13 @@ const hasNoCourses = (lib: LibraryResponse) => lib.tracks.every((t) => t.domains
 
 function TopicList() {
   const { data, error, loading, reload } = useApiQuery<LibraryResponse>("/api/library");
+  // /library#domain-aws (from Your courses). Kept from the first render: the search box's URL sync drops the hash.
+  const { hash } = useLocation();
+  const [target] = useState(() => (hash.startsWith("#domain-") ? decodeURIComponent(hash.slice(1)) : null));
+  const ready = Boolean(data);
+  useEffect(() => {
+    if (ready && target) document.getElementById(target)?.scrollIntoView();
+  }, [ready, target]);
   if (!data) {
     if (error && !loading) return <LoadError text="Couldn't load the library." onRetry={reload} />;
     return <ListSkeleton rows={5} />;
@@ -222,7 +229,7 @@ function DomainBlock({ domain, authored }: { domain: LibraryDomain; authored: bo
   return (
     <section aria-labelledby={`domain-${domain.id}`} className={domain.enabled ? undefined : "opacity-60"}>
       <div className="mb-2.5 flex items-baseline justify-between gap-3">
-        <h3 id={`domain-${domain.id}`} className="text-[15px] font-semibold text-done-text">
+        <h3 id={`domain-${domain.id}`} className="scroll-mt-24 text-[15px] font-semibold text-done-text">
           {domain.name}
           {!domain.enabled && (
             <span className="ml-2 rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-muted shadow-[inset_0_0_0_1.5px_var(--line)]">

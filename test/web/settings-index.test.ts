@@ -22,6 +22,8 @@ describe("settings index values", () => {
     expect(coursesValue(o())).toBe("None yet");
     expect(coursesValue(o(["draft", "edited", "live"]))).toBe("1 course, 2 drafts waiting");
     expect(coursesValue(o(["live"], []))).toBe("2 courses, nothing waiting");
+    const seed = { id: "be", name: "Backend", visibility: "public" as const, slug: "be", lessons: 2, planned: 1, learners: 0 };
+    expect(coursesValue({ ...o(["draft"]), seed: [seed] })).toBe("2 courses, 1 draft waiting");
   });
   it("names the sky", () => {
     expect(skyValue({ weather: "live", phase: "live" })).toBe("Live weather, live time");

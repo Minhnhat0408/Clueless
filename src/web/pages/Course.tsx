@@ -185,7 +185,7 @@ function Sheet({ course, path, reload }: { course: CatalogDetail; path: string; 
   );
 }
 
-/** Your own course: the way to its sharing settings, when it is one of the courses listed there (seed ones are not). */
+/** Your own course: the way to its sharing settings, unless it comes from the content files (a seed course). */
 function Own({ domainId }: { domainId: string }) {
   const { data } = useApiQuery<AuthoringOverview>("/api/authoring");
   const listed = data?.courses.some((c) => c.id === domainId);

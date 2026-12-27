@@ -8,6 +8,7 @@ import {
   type CourseReport,
   type CourseVisibility,
 } from "../../core/catalog";
+import type { SeedCourse } from "../../core/authoring";
 import { cleanText, isAppOwner } from "./account";
 import { badRequest, notFound } from "./errors";
 import { fold } from "./library";
@@ -61,6 +62,24 @@ const toCard = (r: CardRow): CatalogCourse => ({
   joined: r.joined === 1,
   mine: r.mine === 1,
 });
+
+/** The seed courses of user ?1, for "Your courses". They are the app owner's work; anyone else gets none. */
+export async function getSeedCourses(db: D1Database, userId: number): Promise<SeedCourse[]> {
+  const res = await db
+    .prepare(
+      `SELECT d.id AS id, d.name AS name, d.visibility AS visibility, d.share_slug AS slug,
+         (SELECT COUNT(*) ${LIVE_LESSONS} AND t.planned = 0) AS lessons,
+         (SELECT COUNT(*) ${LIVE_LESSONS} AND t.planned = 1) AS planned,
+         (SELECT COUNT(*) FROM user_domains l
+          WHERE l.domain_id = d.id AND l.joined = 1 AND l.user_id <> ?1 AND d.owner_only = 0) AS learners
+       FROM domains d JOIN tracks tr ON tr.id = d.track_id
+       WHERE d.author_id IS NULL AND d.retired = 0 AND d.taken_down_at IS NULL AND ${AUTHOR} IS ?1
+       ORDER BY tr.order_index, d.order_index, d.id`,
+    )
+    .bind(userId)
+    .all<SeedCourse>();
+  return res.results;
+}
 
 /** Search ignores case and Latin accents. Only U+0300-036F is stripped: Japanese voicing marks tell words apart. */
 const searchKey = (s: string) => fold(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u0111/g, "d");

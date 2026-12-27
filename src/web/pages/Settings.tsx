@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigationType } from "react-router";
 import { toast } from "sonner";
-import type { AuthoringOverview } from "../../core/authoring";
+import type { YourCourses } from "../../core/authoring";
 import { COURSE_INFO_LIMITS, type CourseReport } from "../../core/catalog";
 import type { DomainSetting, Me, Settings as SettingsData } from "../../core/types";
 import { api } from "../api";
@@ -29,7 +29,7 @@ export function Settings() {
 function Index() {
   const settings = useApiQuery<SettingsData>("/api/settings");
   const domains = useApiQuery<{ domains: DomainSetting[] }>("/api/settings/domains");
-  const authoring = useApiQuery<AuthoringOverview>("/api/authoring");
+  const authoring = useApiQuery<YourCourses>("/api/authoring");
   const me = useApiQuery<Me>("/api/me");
   const sky = useSyncExternalStore(skyChoiceStore.subscribe, skyChoiceStore.get);
   const reminders = useRemindersValue();

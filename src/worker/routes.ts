@@ -1,3 +1,4 @@
+import type { YourCourses } from "../core/authoring";
 import { Hono, type Context } from "hono";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
@@ -15,6 +16,7 @@ import {
 import { getMe, setDisplayName } from "./services/account";
 import {
   getCatalogCourse,
+  getSeedCourses,
   joinCourse,
   leaveCourse,
   listReports,
@@ -289,7 +291,10 @@ api.delete("/push/subscribe", async (c) => {
 });
 
 // Lessons written over MCP: reading them, and the actions only the user may take (never MCP tools).
-api.get("/authoring", async (c) => c.json(await getAuthoring(c.env.DB, c.var.userId)));
+api.get("/authoring", async (c) => {
+  const [mine, seed] = await Promise.all([getAuthoring(c.env.DB, c.var.userId), getSeedCourses(c.env.DB, c.var.userId)]);
+  return c.json({ ...mine, seed } satisfies YourCourses);
+});
 
 api.get("/authoring/lessons/:id", async (c) => c.json(await getAuthoredLesson(c.env.DB, c.var.userId, c.req.param("id"))));
 

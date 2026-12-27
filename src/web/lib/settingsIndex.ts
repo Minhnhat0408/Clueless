@@ -2,7 +2,7 @@
  * The second line of each row on the Settings index, and which tab stays lit on the pages below a tab.
  * Pure (no DOM, no React): the node test project imports it.
  */
-import type { AuthoringOverview } from "../../core/authoring";
+import type { YourCourses } from "../../core/authoring";
 import type { DomainSetting, Settings } from "../../core/types";
 import { plural } from "./catalog";
 import { draftsWaiting } from "./courses";
@@ -20,8 +20,8 @@ export function studyValue(domains: readonly DomainSetting[]): string {
 export const limitsValue = (s: Settings) =>
   `${plural(s.newCardsPerDay, "card")}, ${plural(s.maxReviewsPerDay, "review")}, ${plural(s.testSize, "question")}`;
 
-export function coursesValue(overview: AuthoringOverview): string {
-  const n = overview.courses.length;
+export function coursesValue(overview: YourCourses): string {
+  const n = overview.courses.length + (overview.seed?.length ?? 0);
   if (n === 0) return "None yet";
   const waiting = draftsWaiting(overview);
   return `${plural(n, "course")}, ${waiting === 0 ? "nothing waiting" : `${plural(waiting, "draft")} waiting`}`;

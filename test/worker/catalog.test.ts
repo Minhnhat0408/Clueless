@@ -17,6 +17,7 @@ import {
 } from "../../src/worker/services/authoring";
 import {
   getCatalogCourse,
+  getSeedCourses,
   joinCourse,
   leaveCourse,
   listReports,
@@ -455,5 +456,23 @@ describe("display names", () => {
   it("cannot be taken by two people at once", async () => {
     const results = await Promise.allSettled([setDisplayName(db, MEMBER, "Émile"), setDisplayName(db, STRANGER, "émile")]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+});
+
+describe("the app owner's own seed courses in Your courses", () => {
+  it("lists them for the owner, owner-only ones too, without counting the owner as a learner", async () => {
+    await p("UPDATE topics SET planned = 1 WHERE id = 'be-2'").run();
+    await joinCourse(db, MEMBER, "be", NOW);
+    const [{ n }] = (await all<{ n: number }>("SELECT COUNT(*) AS n FROM user_domains WHERE domain_id = 'be' AND joined = 1 AND user_id <> ?", OWNER)) as [{ n: number }];
+    expect(n).toBeGreaterThan(0);
+    expect(await getSeedCourses(db, OWNER)).toEqual([
+      { id: "be", name: "Backend", visibility: "public", slug: "be", lessons: 1, planned: 1, learners: n },
+      { id: "secret", name: "Secret seed", visibility: "private", slug: null, lessons: 1, planned: 0, learners: 0 },
+    ]);
+  });
+  it("lists nothing for anyone else, a member included", async () => {
+    await joinCourse(db, MEMBER, "be", NOW);
+    expect(await getSeedCourses(db, MEMBER)).toEqual([]);
+    expect(await getSeedCourses(db, STRANGER)).toEqual([]);
   });
 });

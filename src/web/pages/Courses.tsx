@@ -1,9 +1,9 @@
 import { Link } from "react-router";
-import type { AuthoredCourse, AuthoringOverview } from "../../core/authoring";
+import type { AuthoredCourse, SeedCourse, YourCourses } from "../../core/authoring";
 import { HistoryBackLink } from "../components/BackLink";
 import { LoadError, Skeletons } from "../components/CourseBits";
 import { ChevronIcon } from "../components/icons";
-import { learnersText, SHARED_AS } from "../lib/catalog";
+import { learnersText, plural, SHARED_AS } from "../lib/catalog";
 import { publishableIds } from "../lib/courses";
 import "../styles/courses.css";
 import { useScrollTop } from "../useScrollTop";
@@ -17,9 +17,12 @@ export function courseSummary(course: AuthoredCourse): string {
   return [live > 0 && `${live} live`, waiting > 0 && `${waiting} waiting to publish`].filter(Boolean).join(", ");
 }
 
-/** Every course the learner's AI wrote; each opens its own page. */
+/** "46 lessons, 71 planned". */
+export const seedSummary = (c: SeedCourse) => `${plural(c.lessons, "lesson")}${c.planned > 0 ? `, ${c.planned} planned` : ""}`;
+
+/** Every course of this user: the ones their AI wrote open for editing, the owner's seed ones open to read. */
 export function Courses() {
-  const { data, loading, reload } = useApiQuery<AuthoringOverview>("/api/authoring");
+  const { data, loading, reload } = useApiQuery<YourCourses>("/api/authoring");
   useScrollTop();
 
   return (
@@ -28,7 +31,7 @@ export function Courses() {
       <h1 className="mb-4 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Your courses</h1>
       {!data ? (
         loading ? <Skeletons rows={3} /> : <LoadError text="Couldn't load your courses." onRetry={reload} />
-      ) : data.courses.length === 0 ? (
+      ) : data.courses.length + (data.seed?.length ?? 0) === 0 ? (
         <Empty />
       ) : (
         <ul className="lib-stones flex flex-col gap-3">
@@ -41,6 +44,23 @@ export function Courses() {
                   <span className="block text-[13px] text-muted">
                     {SHARED_AS[c.visibility]}
                     {(c.visibility !== "private" || c.learners > 0) && `, ${learnersText(c.learners)}`}
+                  </span>
+                </span>
+                <ChevronIcon className="shrink-0 text-muted" />
+              </Link>
+            </li>
+          ))}
+          {data.seed?.map((c) => (
+            <li key={c.id}>
+              <Link
+                to={c.slug ? `/c/${encodeURIComponent(c.slug)}` : `/library#domain-${encodeURIComponent(c.id)}`}
+                className="stone lib-stone"
+              >
+                <span className="min-w-0 flex-1 leading-snug">
+                  <span className="block text-[16px] font-semibold [overflow-wrap:anywhere]">{c.name}</span>
+                  <span className="mt-0.5 block text-[13px] text-muted">{seedSummary(c)}</span>
+                  <span className="block text-[13px] text-muted">
+                    {c.visibility === "private" ? "Only you" : `${SHARED_AS[c.visibility]}, ${learnersText(c.learners)}`}
                   </span>
                 </span>
                 <ChevronIcon className="shrink-0 text-muted" />

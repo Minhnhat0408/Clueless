@@ -1,6 +1,6 @@
 // Lessons a user writes with their own AI over MCP: shared types and limits (worker, MCP tools and web).
 
-import type { CourseSettings } from "./catalog";
+import type { CourseSettings, CourseVisibility } from "./catalog";
 
 /** The seeded track (content/domains.yaml) that holds every authored course. */
 export const AUTHORED_TRACK_ID = "mine";
@@ -64,8 +64,22 @@ export type AuthoredCourse = CourseSettings & {
   learners: number;
   lessons: AuthoredLesson[];
 };
-/** GET /api/authoring */
+/** What the MCP tool list_courses returns: only courses that can be edited over MCP. */
 export type AuthoringOverview = { courses: AuthoredCourse[] };
+
+/** A course of the app owner that comes from the content files, so it can't be edited in the app or over MCP. */
+export type SeedCourse = {
+  id: string;
+  name: string;
+  visibility: CourseVisibility;
+  /** Its page is /c/:slug; null when it isn't shared. */
+  slug: string | null;
+  lessons: number;
+  planned: number;
+  learners: number;
+};
+/** GET /api/authoring. `seed` is empty for everyone but the app owner. */
+export type YourCourses = AuthoringOverview & { seed?: SeedCourse[] };
 
 /** GET /api/authoring/lessons/:id : the draft when there is one, else the live version. */
 export type AuthoredLessonDetail = {
