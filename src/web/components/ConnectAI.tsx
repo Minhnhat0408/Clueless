@@ -65,7 +65,7 @@ export function ConnectAI() {
         </div>
         <div>
           <dt className="font-semibold">Other AI apps</dt>
-          <dd className="text-muted">Any app that supports remote MCP servers: add the same address.</dd>
+          <dd className="text-muted">Any app that supports remote MCP servers: add the same address. If its sign-in is refused, ask whoever invited you to Clueless to allow that app.</dd>
         </div>
       </dl>
 

@@ -6,7 +6,7 @@ import { ApiError } from "../api";
 export type LessonProblems = { lessonId: string; problems: string[] };
 
 /** The server publishes at most this many in one go (services/authoring.ts). */
-export const MAX_PUBLISH = 50;
+export const MAX_PUBLISH = 20;
 
 /** Drafts and pending edits: everything a Publish would make live. */
 export function publishableIds(course: AuthoredCourse): string[] {

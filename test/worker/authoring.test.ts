@@ -301,9 +301,9 @@ describe("publishing", () => {
   it("handles the largest publish set in one go", async () => {
     const course = await createCourse(db, USER, "Databases");
     const ids: string[] = [];
-    for (let i = 0; i < 50; i++) ids.push(await save(course.id));
+    for (let i = 0; i < 20; i++) ids.push(await save(course.id));
     expect((await publishDrafts(db, USER, await seen(ids))).ok).toBe(true);
-    expect(await all("SELECT COUNT(*) AS n FROM cards WHERE author_id = ?", USER)).toEqual([{ n: 100 }]);
+    expect(await all("SELECT COUNT(*) AS n FROM cards WHERE author_id = ?", USER)).toEqual([{ n: 40 }]);
     await expect(publishDrafts(db, USER, await seen([...ids, "one-more"]))).rejects.toEqual(status(400));
   });
 

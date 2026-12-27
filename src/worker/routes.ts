@@ -88,7 +88,7 @@ const SubscribeBody = z.object({
 });
 const UnsubscribeBody = z.object({ endpoint: z.string().min(1).max(1000) });
 const PublishBody = z.strictObject({
-  lessons: z.array(z.strictObject({ id: z.string().min(1).max(100), version: z.string().min(1).max(40) })).min(1).max(50),
+  lessons: z.array(z.strictObject({ id: z.string().min(1).max(100), version: z.string().min(1).max(40) })).min(1).max(20),
 });
 
 async function parseBody<T extends z.ZodType>(c: Context<AppEnv>, schema: T): Promise<z.infer<T>> {

@@ -18,7 +18,7 @@ import { badRequest, notFound } from "./errors";
 
 /** Every function is scoped to rows whose author_id is `userId`: another user's or a seed row is a 404. */
 
-const MAX_PUBLISH = 50;
+const MAX_PUBLISH = 20;
 /** C0 controls (tab and newlines included) and DEL: a course name is one line of plain text. */
 const NAME_CONTROL = /[\u0000-\u001F\u007F]/;
 
@@ -428,21 +428,19 @@ export async function publishDrafts(db: D1Database, userId: number, lessons: Pub
   const failed: { lessonId: string; problems: string[] }[] = [];
   const expected = ids.map((id) => {
     const draft = drafts.get(id)!;
-    const checked = checkLesson(JSON.parse(draft.payloadJson));
+    // Not run through checkLesson again: saveDraft, the only writer of this table, stored what checkLesson returned,
+    // and at about 2 ms a lesson a second pass would not fit the Workers Free CPU limit (10 ms a request).
+    const lesson = JSON.parse(draft.payloadJson) as LessonPayload;
+    const links = extractWikilinks(lesson.body);
     const problems: string[] = [];
-    let links: string[] = [];
     if (draft.updatedAt !== seen.get(id)) problems.push("this draft changed after you opened it: read the new version, then publish");
     if (removed.has(id)) problems.push("this lesson was removed: discard the draft");
-    if (!checked.ok) problems.push(...checked.problems);
-    else {
-      links = extractWikilinks(checked.lesson.body);
-      problems.push(
-        ...links
-          .filter((l) => l === id || !linkable.has(l))
-          .map((l) => `[[${l}]] is not published: publish it together with this lesson, or remove the link`),
-        ...refProblems(id, checked.lesson, cards.filter((c) => c.topicId === id), questions.filter((q) => q.topicId === id)),
-      );
-    }
+    problems.push(
+      ...links
+        .filter((l) => l === id || !linkable.has(l))
+        .map((l) => `[[${l}]] is not published: publish it together with this lesson, or remove the link`),
+      ...refProblems(id, lesson, cards.filter((c) => c.topicId === id), questions.filter((q) => q.topicId === id)),
+    );
     if (problems.length > 0) failed.push({ lessonId: id, problems });
     return { id, u: draft.updatedAt, links };
   });
