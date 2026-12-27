@@ -126,8 +126,8 @@ export type PauseReason = "backlog" | "pending" | "busy";
 
 export interface TodayPlan {
   studyDay: string;
-  /** `due` = raw due count; `remainingCap` = reviews still allowed today. */
-  reviews: { due: number; remainingCap: number };
+  /** `due` = raw due count; `remainingCap` = reviews still allowed today; `done` = reviews made today. */
+  reviews: { due: number; remainingCap: number; done: number };
   test: { remaining: number };
   /** One entry per enabled domain, in track order then domain order. */
   lessons: {

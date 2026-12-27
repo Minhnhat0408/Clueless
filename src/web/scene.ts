@@ -46,6 +46,11 @@ export function setClimb(day: string, climb: number, escaped: boolean): void {
   wake();
 }
 
+/** A little up (or down, for an undo) between two visits to Today, which then sets the exact height. */
+export function moveClimb(by: number): void {
+  if (by !== 0 && !target.escaped) setClimb(target.day, Math.min(0.97, Math.max(0, target.climb + by)), false);
+}
+
 /** A new study day starts at the bottom again (called with today's study day on every page). */
 export function startClimbDay(day: string): void {
   if (target.day !== day) setClimb(day, 0, false);

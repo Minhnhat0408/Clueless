@@ -8,7 +8,7 @@ import { api } from "../api";
 import { CheckIcon, ChevronIcon, Frog, OrbWeather } from "../components/icons";
 import { EscapeShow, StreakShow } from "../components/StreakShow";
 import { notifyError } from "../errors";
-import { escapeSummary } from "../lib/escape";
+import { escapeSummary, wayOut, type WayOut } from "../lib/escape";
 import { playTrick } from "../lib/frogTap";
 import { weatherLine } from "../lib/skyLine";
 import { nextTrick, TRICK_SAYS, type Trick } from "../lib/tricks";
@@ -128,8 +128,9 @@ function buildSteps(plan: TodayPlan): Step[] {
   const domainsPerTrack = new Map<string, number>();
   for (const l of plan.lessons) domainsPerTrack.set(l.trackId, (domainsPerTrack.get(l.trackId) ?? 0) + 1);
 
+  const oneDone = plan.lessons.some((l) => l.doneForToday);
   for (const l of plan.lessons) {
-    const label = `New lesson: ${l.domainName}${(domainsPerTrack.get(l.trackId) ?? 0) > 1 ? ` · ${l.trackName}` : ""}`;
+    const label = `${oneDone && !l.doneForToday && l.topic ? "Extra lesson" : "New lesson"}: ${l.domainName}${(domainsPerTrack.get(l.trackId) ?? 0) > 1 ? ` · ${l.trackName}` : ""}`;
     const key = `lesson:${l.domainId}`;
     if (l.doneForToday) {
       steps.push({ key, label, title: "Lesson done for today" });
@@ -156,7 +157,8 @@ function buildSteps(plan: TodayPlan): Step[] {
     }
   }
 
-  const current = states.findIndex((s) => s === "todo");
+  // One lesson is enough to get out: with the rest done, the others are open but nothing waits for them.
+  const current = wayOut(plan).out ? -1 : states.findIndex((s) => s === "todo");
   return steps.map((s, i) => ({
     ...s,
     state: states[i] === "todo" ? (i === current ? "current" : "open") : (states[i] as "done" | "blocked"),
@@ -294,7 +296,8 @@ function TodayBody({ plan, reload, touched }: { plan: TodayPlan; reload: () => P
   if (allClear && worked === undefined) return <Skeleton />;
   // Nothing to do today: no climb, no celebration; the frog rests on the first stone.
   const restDay = allClear && worked === false;
-  const pos = allClear ? (restDay ? 0 : steps.length) : steps.findIndex((s) => s.state === "current" || s.state === "open");
+  const way = wayOut(plan);
+  const pos = way.out ? (restDay ? 0 : steps.length) : steps.findIndex((s) => s.state === "current" || s.state === "open");
   // On a rest day nothing was "done": show the empty steps as such (no ticks).
   const shown = restDay
     ? steps.map((s) =>
@@ -324,6 +327,7 @@ function TodayBody({ plan, reload, touched }: { plan: TodayPlan; reload: () => P
       completed={completed}
       pos={pos}
       restDay={restDay}
+      way={way}
       notes={
         <>
           {plan.lowRunway.length > 0 && (
@@ -346,8 +350,8 @@ function TodayBody({ plan, reload, touched }: { plan: TodayPlan; reload: () => P
 }
 
 // ---------------------------------------------------------------------------
-// The climb + the frog. The frog sits on the lowest unfinished stone (out in the sky beside the streak when all
-// are done) and hops up when the finished count grew since it was last seen (persisted per study day), e.g. on return from a review.
+// The climb + the frog. The frog sits on the lowest unfinished stone (out in the sky beside the streak once lib/escape.ts
+// wayOut says so) and hops up when the finished count grew since it was last seen (persisted per study day), e.g. on return from a review.
 // ---------------------------------------------------------------------------
 
 const FROG_KEY = "clueless:frog";
@@ -424,12 +428,14 @@ function Well(props: {
   pos: number;
   /** Every stone passed without anything to do: no hop, no bright sky. */
   restDay: boolean;
+  way: WayOut;
   notes: ReactNode;
   footer: ReactNode;
 }) {
-  const { day, streak, onStreak, streakShowOpen, touched, revival, steps, completed, pos, restDay, notes, footer } = props;
+  const { day, streak, onStreak, streakShowOpen, touched, revival, steps, completed, pos, restDay, way, notes, footer } = props;
   const n = steps.length;
-  const allDone = pos >= n;
+  const out = pos >= n;
+  const allDone = completed >= n;
   const wellRef = useRef<HTMLDivElement>(null);
   /** The top: the streak chip in the sky, where the frog ends the day. */
   const topRef = useRef<HTMLButtonElement>(null);
@@ -515,7 +521,8 @@ function Well(props: {
     seenRef.current = next;
     writeSeen(next);
     if (anim) {
-      setArrived(false);
+      // Already up there: a hop for an extra lesson must not drop the scene back into the well.
+      setArrived((prev?.pos ?? 0) >= n && out);
       anim.finished.then(
         () => setArrived(true),
         () => {},
@@ -530,12 +537,13 @@ function Well(props: {
         writeSeen(prev);
       }
     };
-  }, [day, completed, pos, n, point, restDay]);
+  }, [day, completed, pos, n, out, point, restDay]);
 
-  const bright = allDone && arrived;
+  const bright = out && arrived;
   const escape = useEscapeShow(day, bright, streakShowOpen);
   const share = restDay ? 0 : completed / n;
-  useEffect(() => setClimb(day, share, bright), [day, share, bright]);
+  const climb = restDay ? 0 : way.climb;
+  useEffect(() => setClimb(day, climb, bright), [day, climb, bright]);
   useGlide(stoneRefs, revival ? -1 : steps.findIndex((s) => s.state === "current"), touched);
   const tap = useFrogTap(frogRef, revival !== null);
 
@@ -558,21 +566,24 @@ function Well(props: {
       {revival && <RevivalCard revival={revival} today={day} />}
 
       <p className="sr-only" role="status">
-        {restDay ? "" : allDone ? "All of today's steps are done" : `${completed} of ${n} steps done`}
+        {restDay ? "" : allDone ? "All of today's steps are done" : `${completed} of ${n} steps done${out ? ", out of the well" : ""}`}
       </p>
       {restDay && (
         <p className="mt-4 text-center text-sm font-medium text-muted lg:text-left">
           Nothing to do today. Rest, or ask Claude to write new lessons.
         </p>
       )}
-      {allDone && (
+      {!out && !restDay && !revival && (
+        <p className="mt-4 text-center text-sm font-medium text-muted lg:text-left">To get out: {way.left}</p>
+      )}
+      {out && (
         <div
           className={`mt-4 flex flex-wrap items-center justify-center gap-x-1 text-sm transition-opacity duration-700 lg:justify-start ${
             bright ? "opacity-100" : "invisible opacity-0"
           }`}
         >
-          <p aria-hidden="true" className="font-semibold text-ink">
-            Out of the well. See you tomorrow.
+          <p className="font-semibold text-ink">
+            {allDone ? "Out of the well. See you tomorrow." : `Out of the well. ${way.extra} more ${way.extra === 1 ? "lesson" : "lessons"} if you like.`}
           </p>
           <button type="button" onClick={escape.open} className="again">
             Watch again
@@ -608,7 +619,7 @@ function Well(props: {
           aria-hidden="true"
           className="frog-says"
           // towards the middle of the climb; beside the streak there is only room on the right
-          data-side={!allDone && pos % 2 === 0 ? "left" : "right"}
+          data-side={!out && pos % 2 === 0 ? "left" : "right"}
           style={{ left: rest.x, top: rest.y }}
           onAnimationEnd={tap.hush}
         >

@@ -25,7 +25,7 @@ export function planToday(input: PlanInput): TodayPlan {
 
   return {
     studyDay: input.studyDay,
-    reviews: { due: input.dueCount, remainingCap: remainingReviewCap(settings, busy, input.reviewsDoneToday) },
+    reviews: { due: input.dueCount, remainingCap: remainingReviewCap(settings, busy, input.reviewsDoneToday), done: input.reviewsDoneToday },
     test: { remaining: busy ? 0 : input.testRemaining },
     lessons: lessonDomains.map((d) => {
       const doneForToday = d.completedToday >= d.lessonsPerDay;

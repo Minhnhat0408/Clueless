@@ -401,7 +401,7 @@ describe("today", () => {
     expect(res.status).toBe(200);
     const plan = (await res.json()) as TodayPlan;
     expect([before, after]).toContain(plan.studyDay);
-    expect(plan.reviews).toEqual({ due: 0, remainingCap: 150 });
+    expect(plan.reviews).toEqual({ due: 0, remainingCap: 150, done: 0 });
     expect(plan.test).toEqual({ remaining: 0 });
     expect(plan.lessons).toEqual([
       {
@@ -573,7 +573,7 @@ describe("today", () => {
       log("r4", "2026-12-16"),
     ]);
     const plan = await getToday(env.DB, uid, now);
-    expect(plan.reviews).toEqual({ due: 2, remainingCap: 148 });
+    expect(plan.reviews).toEqual({ due: 2, remainingCap: 148, done: 2 });
     expect(plan.streak).toBe(3);
   });
 

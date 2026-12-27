@@ -7,7 +7,7 @@ const topic = (id: string, title: string) => ({ id, title, domainName: "Backend"
 
 const plan = (over: Partial<TodayPlan> = {}): TodayPlan => ({
   studyDay: "2026-12-11",
-  reviews: { due: 23, remainingCap: 150 },
+  reviews: { due: 23, remainingCap: 150, done: 0 },
   test: { remaining: 8 },
   lessons: [
     { domainId: "be", domainName: "Backend", trackId: "tech", trackName: "Kỹ thuật", topic: topic("t1", "HTTP caching"), doneForToday: false },
@@ -34,7 +34,7 @@ describe("buildReminder: morning", () => {
   });
 
   it("counts only the reviews allowed today when the backlog exceeds the cap", () => {
-    const r = buildReminder("morning", plan({ reviews: { due: 400, remainingCap: 150 } }), false, 0);
+    const r = buildReminder("morning", plan({ reviews: { due: 400, remainingCap: 150, done: 0 } }), false, 0);
     expect(r!.body).toContain("150 cards");
   });
 
@@ -64,7 +64,7 @@ describe("buildReminder: morning", () => {
   });
 
   it("is silent when there is nothing to do, even when a track is running low on lessons", () => {
-    const empty = plan({ reviews: { due: 0, remainingCap: 150 }, test: { remaining: 0 }, lessons: [] });
+    const empty = plan({ reviews: { due: 0, remainingCap: 150, done: 0 }, test: { remaining: 0 }, lessons: [] });
     expect(buildReminder("morning", empty, false, 0)).toBeNull();
     expect(buildReminder("morning", { ...empty, lowRunway: [{ domainId: "biz", remainingTopics: 0 }] }, false, 0)).toBeNull();
   });
@@ -91,12 +91,12 @@ describe("buildReminder: evening", () => {
   });
 
   it("is silent when there is nothing left to do", () => {
-    const empty = plan({ reviews: { due: 0, remainingCap: 150 }, test: { remaining: 0 }, lessons: [] });
+    const empty = plan({ reviews: { due: 0, remainingCap: 150, done: 0 }, test: { remaining: 0 }, lessons: [] });
     expect(buildReminder("evening", empty, false, 0)).toBeNull();
   });
 
   it("links to Today when only a lesson or test is pending", () => {
-    const r = buildReminder("evening", plan({ reviews: { due: 0, remainingCap: 150 } }), false, 0);
+    const r = buildReminder("evening", plan({ reviews: { due: 0, remainingCap: 150, done: 0 } }), false, 0);
     expect(r!.url).toBe("/");
   });
 });

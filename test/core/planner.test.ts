@@ -34,7 +34,7 @@ describe("planToday", () => {
     const plan = planToday(input());
     expect(plan).toEqual({
       studyDay: "2026-12-11",
-      reviews: { due: 30, remainingCap: 150 },
+      reviews: { due: 30, remainingCap: 150, done: 0 },
       test: { remaining: 8 },
       lessons: [
         { domainId: "be", domainName: "Backend", trackId: "tech", trackName: "Kỹ thuật", topic: topic("t1"), doneForToday: false },

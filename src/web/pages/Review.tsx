@@ -13,6 +13,8 @@ import { FrogProgress } from "../components/FrogProgress";
 import { FlagIcon, PencilIcon } from "../components/icons";
 import { Markdown } from "../components/Markdown";
 import { DictateField } from "../components/MicButton";
+import { moveClimb } from "../scene";
+import { REVIEW_SHARE } from "../lib/escape";
 import { RatingBar } from "../components/RatingBar";
 import { notifyError } from "../errors";
 import { markdownToHtml } from "../lesson";
@@ -519,6 +521,13 @@ export function Review() {
       setUndoing(false);
     }
   }, [swapCards]);
+  // The view climbs the well with every card.
+  const climbed = useRef(state.done);
+  useEffect(() => {
+    if (state.total > 0) moveClimb(((state.done - climbed.current) / state.total) * REVIEW_SHARE);
+    climbed.current = state.done;
+  }, [state.done, state.total]);
+
   const undoRef = useRef(undo);
   undoRef.current = undo;
 
