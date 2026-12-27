@@ -128,9 +128,3 @@ curl -si -H "X-GitHub-Api-Version: 2022-11-28" https://api.github.com/zen \
 ```
 
 Output (illustrative, run on 2026-12-12): both return `HTTP/2 200` and `x-github-api-version-selected: 2022-11-28`, because without the header GitHub uses the default version.
-
-## Roadmap.sh
-
-> API (Application Programming Interface) defines rules and protocols for software applications to communicate. Provides standardized access to functionalities without understanding internal workings. Includes endpoints, request methods (GET, POST, PUT), and data formats (JSON, XML).
-
-— roadmap.sh, Backend roadmap.

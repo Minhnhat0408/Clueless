@@ -26,5 +26,4 @@ sources:
   - https://overcast.blog/ai-code-documentation-generators-a-guide-b6cd72cd0ec4
   - https://www.youtube.com/watch?v=QYchuz6nBR8
   - https://www.youtube.com/watch?v=1529XqH50Xs
-roadmapSummary: AI-assisted coding involves using artificial intelligence tools to help developers write code more efficiently and effectively. These tools can provide real-time suggestions, automate repetitive tasks, identify potential errors, and even generate code snippets based on natural language descriptions, ultimately speeding up development and improving code quality.
 ---

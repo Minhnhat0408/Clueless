@@ -141,9 +141,3 @@ Not every second factor is equal:
 - Store passwords with a slow, salted hash: Argon2id first, bcrypt for legacy systems; never bare SHA-256.
 - Keep login error messages generic; don't impose character rules or periodic changes.
 - MFA stops most account takeovers; passkeys/security keys resist phishing better than OTP.
-
-## Roadmap.sh
-
-> API authentication verifies client identity to ensure only authorized access to resources. Common methods include API keys, OAuth 2.0, JWT, and basic auth. It protects data, prevents unauthorized access, enables usage tracking, and provides granular control over API resources.
-
-— roadmap.sh, Backend Developer Roadmap. Links: [Session-based authentication](https://roadmap.sh/guides/session-based-authentication), [Token authentication](https://roadmap.sh/guides/token-authentication)

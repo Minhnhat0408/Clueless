@@ -40,7 +40,7 @@ flowchart TD
 ```
 
 1. **DNS**: turn `shop.example.com` into an IP address (details in [[be-005-dns|DNS]]). MDN notes that every **distinct hostname** the page references (image CDN, API, fonts, analytics) needs its own DNS lookup.
-2. **TCP handshake**: SYN, SYN-ACK, ACK, costing 1 RTT (mechanism in [[sd-007-tcp-udp|TCP & UDP]]).
+2. **TCP handshake**: SYN, SYN-ACK, ACK, costing 1 RTT (mechanism in TCP & UDP).
 3. **TLS handshake** for HTTPS: per MDN, a full TLS 1.3 handshake costs **1 round trip** and TLS 1.2 costs **2**. Added up, a new connection needs **2 RTTs (TLS 1.3) or 3 RTTs (TLS 1.2)** before the browser may send the request. At an RTT of 100 ms, that's 200–300 ms of doing nothing useful.
 4. **HTTP request/response** (see [[be-003-what-is-http|HTTP]]): the server processes it and sends the first byte. That moment is called **TTFB** (time to first byte).
 
@@ -116,11 +116,3 @@ Per the curl man page, every timestamp is measured **from the start**, so you ha
 - HTML → DOM, CSS → CSSOM; CSS blocks rendering, plain scripts block the parser; use `defer`/`async`.
 - Style → Layout → Paint → Composite, all competing for one main thread.
 - The backend decides: cache headers, payload size, number of hostnames, TTFB.
-
-## Roadmap.sh
-
-> Web browsers interpret HTML, CSS, and JavaScript to render web pages. Modern browsers use rendering engines (Blink, Gecko, WebKit) and JavaScript engines, offering features like tabs, bookmarks, extensions, and security through sandboxing and HTTPS enforcement.
->
-> — roadmap.sh, Backend: Browsers and how they work?
-
-Node links: [MDN: How browsers work](https://developer.mozilla.org/en-US/docs/Web/Performance/How_browsers_work), [Ramotion: What is a web browser](https://www.ramotion.com/blog/what-is-web-browser/), [Video](https://www.youtube.com/watch?v=5rLFYtXHo9s).

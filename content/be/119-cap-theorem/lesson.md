@@ -15,5 +15,4 @@ sources:
   - http://ksat.me/a-plain-english-introduction-to-cap-theorem
   - https://www.youtube.com/watch?v=k-Yaq8AHlFA
   - https://systemblocks.dev/learn/cap-theorem
-roadmapSummary: "CAP Theorem states distributed systems can only guarantee two of three properties: Consistency (same data across nodes), Availability (system responds to requests), and Partition tolerance (operates despite network failures). Guides distributed system design decisions and database selection."
 ---

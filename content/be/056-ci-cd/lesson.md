@@ -11,5 +11,4 @@ sources:
   - https://thenewstack.io/a-primer-continuous-integration-and-continuous-delivery-ci-cd/
   - https://www.youtube.com/watch?v=scEDHsr3APg
   - https://www.youtube.com/watch?v=nyKZTKQS_EQ
-roadmapSummary: CI/CD automates building, testing, and deploying code changes. Continuous Integration merges code frequently with automated builds/tests. Continuous Delivery/Deployment extends this to staging/production. Improves software quality and development efficiency through early issue detection.
 ---

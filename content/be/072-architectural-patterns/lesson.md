@@ -11,5 +11,4 @@ sources:
   - https://towardsdatascience.com/10-common-software-architectural-patterns-in-a-nutshell-a0b47a1e9013
   - https://www.oreilly.com/library/view/software-architecture-patterns/9781491971437/
   - https://www.youtube.com/watch?v=BrT3AO8bVQY
-roadmapSummary: Architectural patterns are reusable solutions to common software architecture problems. They address issues like performance limitations, high availability, and business risk minimization, providing proven templates for system design and structure.
 ---

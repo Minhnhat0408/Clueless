@@ -168,9 +168,3 @@ SQLite runs inside the same process, so there's no network: here you only see th
 - Not every lazy load is a bug: fetching **one** object and touching one association is just 2 queries, with no N.
 
 To be sure you've fixed it, **measure again**: count queries in the log before and after, or write a test asserting the query count (Django has `assertNumQueries`).
-
-## Roadmap.sh
-
-> The N+1 problem occurs when an application retrieves a list then performs additional queries for each item's related data. Results in inefficient query multiplication (1 + N queries instead of optimized joins). Severely impacts performance with larger datasets. Solved through query optimization, joins, or batching techniques.
-
-— roadmap.sh, Backend roadmap.

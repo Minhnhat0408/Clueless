@@ -66,7 +66,7 @@ The roadmap goes from the foundations outward, each part building on the one bef
 4. **APIs**: [[be-015-apis|API design]], REST, gRPC, GraphQL, OpenAPI.
 5. **Authentication**: [[be-020-authentication|authentication]], JWT, OAuth, cookies, OpenID.
 6. **Caching, web servers, web security**: HTTP caching, HTTPS, OWASP, CORS.
-7. **Architecture and distributed systems**: monolith vs microservices, message brokers, [[sd-069-background-jobs|background jobs]], scaling, observability, design patterns.
+7. **Architecture and distributed systems**: monolith vs microservices, message brokers, background jobs, scaling, observability, design patterns.
 
 Each later lesson digs into the mechanism of one piece. When you feel lost, come back to the "Place order" diagram above and ask: which step does this piece belong to?
 
@@ -76,11 +76,3 @@ Each later lesson digs into the mechanism of one piece. When you feel lost, come
 - A request goes: network → API → auth → logic → database → (queue/job) → response.
 - Slow or retryable work moves to background jobs; the user doesn't wait for it.
 - Cross-cutting: security, performance, reliability, operations.
-
-## Roadmap.sh
-
-> Backend development focuses on the server-side logic of a web application, handling data storage, processing, and security. It involves building and maintaining the infrastructure that powers the user-facing frontend, ensuring seamless communication between the client and the database. This includes tasks like creating APIs, managing databases, and implementing authentication and authorization mechanisms.
->
-> — roadmap.sh, Backend: What is Backend Development?
-
-Node links: [Alokai: What is backend](https://alokai.com/blog/what-is-backend), [Codecademy: What is back-end architecture](https://www.codecademy.com/article/what-is-back-end-architecture).

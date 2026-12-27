@@ -11,5 +11,4 @@ sources:
   - https://roadmap.sh/network-engineer/websocket-vs-http
   - https://www.tutorialspoint.com/websockets/index.htm
   - https://www.youtube.com/watch?v=8ARodQ4Wlf4
-roadmapSummary: WebSockets enable full-duplex, real-time communication over a single persistent connection between client and server. Unlike HTTP's request-response cycles, allows continuous bidirectional data exchange. Ideal for live chat, gaming, and real-time updates with low-latency communication.
 ---

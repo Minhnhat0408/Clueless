@@ -21,5 +21,4 @@ sources:
   - https://www.rabbitmq.com/
   - https://aws.amazon.com/sqs/
   - https://kafka.apache.org/
-roadmapSummary: "Message brokers facilitate communication between distributed systems by routing and delivering messages. Enable asynchronous messaging, decoupling producers from consumers. Include features like queuing, load balancing, persistence, and acknowledgment. Popular examples: Kafka, RabbitMQ, ActiveMQ."
 ---

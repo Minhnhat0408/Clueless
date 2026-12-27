@@ -57,6 +57,13 @@
       "when": 1798381137569,
       "tag": "0007_authored_content",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798383318431,
+      "tag": "0008_course_catalog",
+      "breakpoints": true
     }
   ]
 }

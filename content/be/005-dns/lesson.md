@@ -133,7 +133,7 @@ Two common stumbling blocks:
 
 - "It works on my machine but not yours": different resolvers or different caches. Compare `dig @8.8.8.8 name` with `dig @1.1.1.1 name`.
 - You deployed to a new IP but still see the old version: wait out the TTL, or check `/etc/hosts`.
-- DNS is also a traffic distribution tool: one name returning several IPs (like `example.com` above), or a CDN returning an IP close to the user (or using anycast: the same IP everywhere), see [[sd-032-cdn|CDN]].
+- DNS is also a traffic distribution tool: one name returning several IPs (like `example.com` above), or a CDN returning an IP close to the user (or using anycast: the same IP everywhere), see CDN.
 
 Only once it has an IP does the browser open a connection and send the request, see [[be-003-what-is-http|HTTP]].
 
@@ -143,9 +143,3 @@ Only once it has an IP does the browser open a connection and send the request, 
 - The stub asks a recursive resolver; the resolver asks the root, TLD and authoritative server (getting referrals at the first two hops), then caches.
 - TTL is in seconds and decides how long a DNS change takes to reach everyone; "doesn't exist" answers are cached too.
 - A/AAAA return IPs, CNAME is an alias (not at the apex), MX lower number wins, NS is delegation.
-
-## Roadmap.sh
-
-> DNS (Domain Name System) translates human-readable domain names into IP addresses. Uses hierarchical structure with root servers, TLD servers (.com, .org), authoritative servers, and local DNS servers. Essential for internet functionality, enabling memorable names instead of IP addresses.
->
-> — roadmap.sh, Backend Developer roadmap

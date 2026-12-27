@@ -14,5 +14,4 @@ sources:
   - https://en.wikipedia.org/wiki/Transport_Layer_Security
   - https://www.cloudflare.com/learning/ssl/what-is-ssl/
   - https://www.youtube.com/watch?v=j9QmMEWmcfo
-roadmapSummary: HTTPS (Hypertext Transfer Protocol Secure) extends HTTP with SSL/TLS encryption for secure data transmission. Ensures confidentiality, integrity, and authenticity, protecting against interception and tampering. Essential standard for web applications handling sensitive user data.
 ---

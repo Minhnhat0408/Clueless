@@ -105,9 +105,3 @@ The second pre-question: a 50× gap between quiet hours and peak is exactly wher
 - Deploy = upload the artifact, run a process listening on a port, open a path for traffic, point DNS at it.
 - Shared → VPS → dedicated: increasing control and responsibility. A VPS is isolated by a hypervisor but shares hardware.
 - Cloud adds self-service, elasticity and pay-per-use; PaaS takes only your app; serverless takes only a function, at the cost of cold starts and run-time limits.
-
-## Roadmap.sh
-
-> Hosting provides server space and resources for storing and delivering websites over the internet. Types include shared hosting, VPS, dedicated hosting, and cloud hosting with scalable resources. Services include infrastructure, domain registration, security, and technical support for reliable website availability.
->
-> — roadmap.sh, Backend Developer roadmap

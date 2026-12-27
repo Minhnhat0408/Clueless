@@ -11,5 +11,4 @@ sources:
   - https://rbika.com/blog/understanding-cors
   - https://www.youtube.com/watch?v=4KHiSt0oLJ0
   - https://www.youtube.com/watch?v=PNtFSVU-YTI
-roadmapSummary: CORS (Cross-Origin Resource Sharing) is a browser security mechanism controlling cross-domain resource access. Uses HTTP headers and preflight requests to determine allowed origins. Extends Same-Origin Policy while preventing unauthorized access to sensitive data.
 ---

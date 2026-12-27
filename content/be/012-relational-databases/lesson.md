@@ -142,9 +142,3 @@ Binh  12
 Chi
 ... FOREIGN KEY constraint failed   <- there is no customer 99
 ```
-
-## Roadmap.sh
-
-> Relational databases organize data into structured tables with rows and columns, using SQL for querying. Enforce data integrity through keys and constraints, handle complex queries and transactions efficiently. Examples: MySQL, PostgreSQL, Oracle. Used for structured data storage and strong consistency.
-
-— roadmap.sh, Backend roadmap.

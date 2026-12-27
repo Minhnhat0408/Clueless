@@ -12,5 +12,4 @@ sources:
   - https://www.youtube.com/watch?v=XP98YCr-iXQ
   - http://highscalability.com/blog/2009/8/6/an-unorthodox-approach-to-database-design-the-coming-of-the.html
   - https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding
-roadmapSummary: Sharding splits large datasets into smaller chunks (logical shards) distributed across different machines/database nodes to distribute traffic load. Improves application scalability. Supported by many but not all databases.
 ---

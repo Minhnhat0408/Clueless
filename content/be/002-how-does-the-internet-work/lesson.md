@@ -68,7 +68,7 @@ Most routers have a **default route** entry `0.0.0.0/0` (matches every address, 
 
 No router knows the whole path. Each **hop** is just a local decision, and the packet reaches its destination through a chain of such decisions.
 
-**IP is "best effort"**: RFC 791 says plainly that IP has *no* reliability mechanism. Packets can be lost, duplicated, or reordered. Detecting loss and resending is the job of **TCP** at the two ends (sequence numbers, ACKs, retransmission), not of the routers. Details in [[sd-007-tcp-udp|TCP & UDP]].
+**IP is "best effort"**: RFC 791 says plainly that IP has *no* reliability mechanism. Packets can be lost, duplicated, or reordered. Detecting loss and resending is the job of **TCP** at the two ends (sequence numbers, ACKs, retransmission), not of the routers. Details in TCP & UDP.
 
 ## Leaving home: private IPs, NAT and the ISP
 
@@ -129,9 +129,3 @@ A `*` line does not mean the network is broken: many routers are configured not 
 - A router reads only the destination IP, looks up the longest matching prefix in its routing table, decrements the TTL and forwards to the next hop.
 - IP is best effort; TCP at the two ends handles reliability.
 - Private IP + NAT to reach the ISP; between ASes, BGP exchanges prefixes and AS paths.
-
-## Roadmap.sh
-
-> The Internet is a global network of interconnected computers using TCP/IP protocols. Requests travel through ISPs to DNS servers for domain-to-IP translation, then are routed across networks via routers to destination servers. Enables dynamic, decentralized global communication.
->
-> — roadmap.sh, Backend Developer roadmap

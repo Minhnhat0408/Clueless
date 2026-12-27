@@ -21,5 +21,4 @@ sources:
   - https://www.promptingguide.ai/applications/function_calling
   - https://medium.com/@rushing_andrei/function-calling-with-open-source-llms-594aa5b3a304
   - https://www.youtube.com/watch?v=gMeTK6zzaO4
-roadmapSummary: Integration patterns are reusable solutions to commonly occurring problems when connecting different software systems or applications. They provide a structured approach for ensuring data is correctly exchanged, services are seamlessly accessed, and overall system behavior is predictable and reliable when integrating AI-powered functionalities. This allows developers to handle complexities like data transformations, error handling, security, and message routing in a standardized way.
 ---

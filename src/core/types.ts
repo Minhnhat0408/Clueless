@@ -57,6 +57,10 @@ export interface DomainSetting {
   enabled: boolean;
   lessonsPerDay: number;
   defaultLessonsPerDay: number;
+  /** Someone else's (or a seed) course the user joined, so it can be left; false for own and owner-only domains. */
+  canLeave: boolean;
+  /** The course page /c/<slug>, when it has one. */
+  slug: string | null;
 }
 
 /** PUT /api/settings/domains body entry. */
@@ -339,4 +343,7 @@ export interface TopicMastery {
 export interface Me {
   userId: number;
   email: string;
+  /** Shown as the author of shared courses; null until picked. */
+  displayName: string | null;
+  isOwner: boolean;
 }

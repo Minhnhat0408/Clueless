@@ -18,5 +18,4 @@ sources:
   - https://github.com/kelektiv/node.bcrypt.js
   - https://auth0.com/blog/hashing-in-action-understanding-bcrypt/
   - https://www.youtube.com/watch?v=AzA_LTDoFqY
-roadmapSummary: MD5 (Message-Digest Algorithm 5) produces 128-bit hash values as 32-character hexadecimal strings. Once popular for data integrity and passwords, now considered cryptographically broken due to collision vulnerabilities. Largely replaced by secure alternatives like SHA-256.
 ---

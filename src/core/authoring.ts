@@ -1,5 +1,7 @@
 // Lessons a user writes with their own AI over MCP: shared types and limits (worker, MCP tools and web).
 
+import type { CourseSettings } from "./catalog";
+
 /** The seeded track (content/domains.yaml) that holds every authored course. */
 export const AUTHORED_TRACK_ID = "mine";
 
@@ -54,7 +56,14 @@ export type AuthoredLesson = {
   /** ISO time of the draft's last save; null when live. */
   draftUpdatedAt: string | null;
 };
-export type AuthoredCourse = { id: string; name: string; lessons: AuthoredLesson[] };
+export type AuthoredCourse = CourseSettings & {
+  id: string;
+  /** Path part of the share link /c/<slug>; null until first shared. */
+  slug: string | null;
+  /** People studying it, the author not counted. */
+  learners: number;
+  lessons: AuthoredLesson[];
+};
 /** GET /api/authoring */
 export type AuthoringOverview = { courses: AuthoredCourse[] };
 

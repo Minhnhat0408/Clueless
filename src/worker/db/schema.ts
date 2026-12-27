@@ -43,6 +43,17 @@ export const domains = sqliteTable(
     authorId: authorId(),
     /** Authored courses only: when the author removed it (retired = 1 and no longer listed anywhere). A new course is retired = 1, removed_at NULL until its first lesson is published. */
     removedAt: text("removed_at"),
+    /** Who can find and join it (core/catalog.ts). Always 'private' for owner-only domains. */
+    visibility: text("visibility", { enum: ["private", "link", "public"] }).notNull().default("private"),
+    /** Random, unguessable part of the course page's URL (/c/<slug>); null until first shared. Seed domains use their id. */
+    shareSlug: text("share_slug").unique(),
+    /** One line for lists; `description` is the course page's plain text (blank line = paragraph). */
+    summary: text("summary").notNull().default(""),
+    description: text("description").notNull().default(""),
+    /** The language the lessons are written in, as a reader would say it ("English"). */
+    language: text("language").notNull().default(""),
+    /** The app owner took it down: hidden from everyone, its author included. */
+    takenDownAt: text("taken_down_at"),
     retired: retired(),
     seedRev: seedRev(),
   },
@@ -149,7 +160,23 @@ export const users = sqliteTable("users", {
   createdAt: text("created_at").notNull(),
   /** 1 = the app owner: the only user who sees owner-only domains. Set by migration 0004, never by the app. */
   isOwner: integer("is_owner").notNull().default(0),
+  /** Shown as the author of shared courses; the email never is. Null until the user picks one. */
+  displayName: text("display_name"),
 });
+
+/** A learner's report about a course, for the app owner. */
+export const courseReports = sqliteTable(
+  "course_reports",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    domainId: text("domain_id").notNull(),
+    userId: integer("user_id").notNull(),
+    reason: text("reason").notNull(),
+    createdAt: text("created_at").notNull(),
+    resolvedAt: text("resolved_at"),
+  },
+  (t) => [index("course_reports_domain_idx").on(t.domainId)],
+);
 
 export const topicProgress = sqliteTable(
   "topic_progress",
@@ -283,6 +310,9 @@ export const userDomains = sqliteTable(
     domainId: text("domain_id").notNull(),
     enabled: integer("enabled").notNull().default(1),
     lessonsPerDay: integer("lessons_per_day"),
+    /** 1 = the user joined this course (services/catalog.ts). Own courses and the owner's private domains need no membership. */
+    joined: integer("joined").notNull().default(0),
+    joinedAt: text("joined_at"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.domainId] })],
 );
@@ -301,4 +331,5 @@ export const PROGRESS_TABLES = [
   "notification_log",
   "user_domains",
   "lesson_drafts",
+  "course_reports",
 ] as const;

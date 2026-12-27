@@ -11,5 +11,4 @@ sources:
   - https://linuxcontainers.org/lxc/introduction/
   - https://www.youtube.com/watch?v=aIwgPKkVj8s
   - https://youtu.be/CWmkSj_B-wo
-roadmapSummary: LXC (Linux Containers) runs multiple Linux systems virtually on a single Linux kernel. Provides userspace interface for kernel containment features with powerful API and simple tools for creating and managing system or application containers.
 ---

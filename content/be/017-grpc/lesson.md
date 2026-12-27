@@ -149,9 +149,3 @@ grpcurl -plaintext -d '{"id": 150}' localhost:50051 UserService/GetUser
 - One gRPC call = one HTTP/2 stream, a POST to `/Service/Method`, with the status in the trailers.
 - 4 types: unary, server streaming, client streaming, bidirectional.
 - No default deadline: always set one yourself. Browsers need gRPC-Web + a proxy.
-
-## Roadmap.sh
-
-> gRPC is a high-performance, open-source RPC (Remote Procedure Call) framework. Allows programs to execute procedures on remote computers like local functions. Developers don't need to handle remote interaction details, and client/server can use different programming languages.
-
-— roadmap.sh, Backend Developer Roadmap. Links: [grpc.io](https://grpc.io/), [system-design-primer: RPC](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc)

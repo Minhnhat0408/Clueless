@@ -124,9 +124,3 @@ HTTP/2 404
 ```
 
 `cache-control` + `etag` + `304` is the **cache** constraint in action; `content-type` is a **self-descriptive message**; `x-ratelimit-limit` warns you of the limit before you hit a 429. HTTP background: [[be-003-what-is-http|the HTTP lesson]].
-
-## Roadmap.sh
-
-> REST API is an architectural style using standard HTTP methods (GET, POST, PUT, DELETE) to interact with URI-represented resources. It's stateless, requiring complete request information, uses HTTP status codes, and typically communicates via JSON/XML. Popular for simplicity and scalability.
-
-— roadmap.sh, Backend roadmap.

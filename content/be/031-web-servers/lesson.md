@@ -23,5 +23,4 @@ sources:
   - https://www.iis.net/
   - https://www.youtube.com/watch?v=1VdxPWwtISA
   - https://www.youtube.com/watch?v=hPWSqEXOjQY
-roadmapSummary: Web servers handle client requests and serve web content like HTML pages and images. Process HTTP/HTTPS requests, interact with databases, and send responses. Popular servers include Apache, Nginx, and IIS. Essential for hosting websites, managing traffic, and providing SSL/TLS security.
 ---

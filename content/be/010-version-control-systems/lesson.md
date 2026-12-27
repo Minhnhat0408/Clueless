@@ -163,11 +163,3 @@ git merge feature             # CONFLICT: both changed line 2 of a.txt
 - Conflict = both sides changed the same region differently relative to the common ancestor.
 
 Next step: putting the repo on a server and working as a team through pull requests, see [[be-011-repo-hosting-services|Repo hosting]].
-
-## Roadmap.sh
-
-> Version Control Systems (VCS) manage and track code changes over time, enabling efficient collaboration. Record file changes, allow reverting to previous versions, and maintain modification history. Can be centralized (Subversion) or distributed (Git, Mercurial) for collaboration and code integrity.
->
-> — roadmap.sh/backend, node "Version Control Systems"
-
-Links: https://roadmap.sh/git-github · https://www.atlassian.com/git/tutorials/what-is-version-control

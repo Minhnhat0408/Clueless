@@ -12,5 +12,4 @@ sources:
   - https://github.com/OWASP/ASVS
   - https://cheatsheetseries.owasp.org/IndexTopTen.html
   - https://cheatsheetseries.owasp.org/cheatsheets/AJAX_Security_Cheat_Sheet.html
-roadmapSummary: OWASP (Open Web Application Security Project) is an online community producing freely-available articles, methodologies, documentation, tools, and technologies for web application security.
 ---

@@ -165,9 +165,3 @@ Illustrative response (one field failed; many servers return 200, the 2026 spec 
 - A resolver sees only one parent object ⇒ N+1; fix it with DataLoader (batching + per-request cache).
 - URL-based HTTP caching is hard ⇒ GET + persisted queries, client-side cache by `id`.
 - Field errors return 2xx (200, or 294 per the 2026 spec) with errors in `errors`; you need depth/complexity limits.
-
-## Roadmap.sh
-
-> GraphQL is Facebook's query language for APIs, allowing clients to request exactly the data they need. Uses a single endpoint with schema-defined data structure, reducing over-fetching and under-fetching. More flexible than REST for complex applications with diverse platform needs. Most servers expose it over HTTP, and the GraphQL over HTTP specification now standardizes the methods, media types and status codes for doing so.
-
-— roadmap.sh, Backend Developer Roadmap. Links: [graphql.org](https://graphql.org/), [How to GraphQL](https://www.howtographql.com/basics/3-big-picture/)

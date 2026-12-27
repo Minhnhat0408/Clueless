@@ -24,5 +24,4 @@ sources:
   - https://www.timescale.com/
   - https://www.youtube.com/watch?v=69Tzh_0lHJ8
   - https://www.youtube.com/watch?v=Se5ipte9DMY
-roadmapSummary: "NoSQL databases handle unstructured, semi-structured, or rapidly changing data with flexible schemas. Four types: Document stores (MongoDB, CouchDB), Key-value stores (Redis, Riak), Column-family (Cassandra, HBase), and Graph databases (Neo4j, Neptune). Used for high scalability, flexibility, and performance applications."
 ---

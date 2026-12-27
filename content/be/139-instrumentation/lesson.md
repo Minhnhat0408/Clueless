@@ -15,5 +15,4 @@ sources:
   - https://www.techtarget.com/whatis/definition/telemetry
   - https://learn.microsoft.com/en-us/azure/architecture/best-practices/monitoring#instrumenting-an-application
   - https://opentelemetry.io/docs/concepts/what-is-opentelemetry
-roadmapSummary: Instrumentation embeds code to capture metrics, logs, and traces. Monitoring observes real-time metrics for anomalies and performance issues using dashboards and alerts. Telemetry automates data collection from distributed systems. Together they provide system health insights and proactive issue resolution.
 ---

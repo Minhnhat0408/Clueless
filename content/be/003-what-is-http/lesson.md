@@ -136,9 +136,3 @@ In the output of `curl -v https://example.com` (without forcing a version) you'l
 - Safe = read-only; idempotent = resending doesn't change the effect. Only auto-retry idempotent requests.
 - Status codes: 2xx OK, 3xx one more step, 4xx client error, 5xx server error. 401 not authenticated, 403 not allowed, 502 upstream sent a broken response or none at all, 504 upstream too slow.
 - HTTP/2 multiplexes many streams over one TCP connection; HTTP/3 uses QUIC over UDP so a lost packet doesn't block every stream.
-
-## Roadmap.sh
-
-> HTTP (Hypertext Transfer Protocol) transmits hypertext over the web using a request-response model. Defines message formatting and server-browser communication. Stateless protocol where each request is independent. Forms the foundation of web communication, often used with HTTPS for encryption.
->
-> — roadmap.sh, Backend Developer roadmap

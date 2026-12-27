@@ -91,11 +91,3 @@ http.createServer((req, res) => {
 `curl localhost:3000/ok` sent right after `/slow` also waits until `/slow` finishes.
 
 In short, ask three questions. How does the runtime execute code? While waiting on I/O, what does it use to serve other requests? Where are your ecosystem and team strong? The rest of the roadmap (Git in [[be-010-version-control-systems|the next lesson]]) applies to every language.
-
-## Roadmap.sh
-
-> Web development divides into Frontend (HTML, CSS, JavaScript) and Backend Development. Backend uses server-side languages like Python, Java, or Node.js, complemented by databases, frameworks, and web servers for website functionality. Choose a language based on project needs and preferences.
->
-> — roadmap.sh/backend, node "Pick a Backend Language"
-
-Links: https://roadmap.sh/golang · https://roadmap.sh/python · https://roadmap.sh/java · https://roadmap.sh/javascript · https://roadmap.sh/rust · https://roadmap.sh/php · https://roadmap.sh/ruby

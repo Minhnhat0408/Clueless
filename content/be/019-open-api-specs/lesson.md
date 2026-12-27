@@ -138,9 +138,3 @@ sequenceDiagram
 - `openapi` and `info` are required; the main content is in `paths` (endpoints + operations) and `components` (schemas reused via `$ref`).
 - Design-first: agree on the file first, then code; always keep one source of truth.
 - Codegen turns contract changes into compile errors; contract tests turn them into red tests in CI.
-
-## Roadmap.sh
-
-> OpenAPI Specification (OAS), formerly Swagger, is a standard for defining and documenting RESTful APIs in YAML/JSON format. Describes endpoints, formats, authentication, and metadata. Enables client generation, automated documentation, testing, and promotes API design consistency.
-
-— roadmap.sh, Backend Developer Roadmap. Links: [swagger.io/specification](https://swagger.io/specification/), [Swagger Editor](https://swagger.io/tools/swagger-editor/)
