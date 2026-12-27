@@ -7,6 +7,9 @@ tracks:
     name: "AWS"
   - id: jp
     name: "Japanese"
+  # Holds the courses users write with their own AI (author_id set in D1, never in this file). No domains here.
+  - id: mine
+    name: "My courses"
 
 domains:
   - { id: be, track: tech, name: "Backend", order: 1, lessonsPerDay: 1 }

@@ -15,6 +15,11 @@ import {
 
 const retired = () => integer("retired").notNull().default(0);
 const seedRev = () => integer("seed_rev");
+/**
+ * NULL = seed content. Otherwise the user who wrote it with their own AI (services/authoring.ts): only that user
+ * ever sees it, and the seed never upserts or retires it. Not to be confused with users.is_owner / domains.owner_only.
+ */
+const authorId = () => integer("author_id");
 
 export const tracks = sqliteTable("tracks", {
   id: text("id").primaryKey(),
@@ -35,10 +40,13 @@ export const domains = sqliteTable(
     lessonsPerDay: integer("lessons_per_day").notNull().default(1),
     /** 1 = only users with is_owner = 1 see this domain (and its topics, cards, questions). */
     ownerOnly: integer("owner_only").notNull().default(0),
+    authorId: authorId(),
+    /** Authored courses only: when the author removed it (retired = 1 and no longer listed anywhere). A new course is retired = 1, removed_at NULL until its first lesson is published. */
+    removedAt: text("removed_at"),
     retired: retired(),
     seedRev: seedRev(),
   },
-  (t) => [index("domains_track_id_idx").on(t.trackId)],
+  (t) => [index("domains_track_id_idx").on(t.trackId), index("domains_author_id_idx").on(t.authorId)],
 );
 
 export const topics = sqliteTable(
@@ -59,6 +67,7 @@ export const topics = sqliteTable(
     section: text("section"),
     /** Quoted roadmap.sh description, shown on a planned topic's summary page. */
     roadmapSummary: text("roadmap_summary"),
+    authorId: authorId(),
     retired: retired(),
     seedRev: seedRev(),
   },
@@ -74,6 +83,7 @@ export const cards = sqliteTable(
     front: text("front").notNull(),
     back: text("back").notNull(),
     extra: text("extra"),
+    authorId: authorId(),
     retired: retired(),
     seedRev: seedRev(),
   },
@@ -93,10 +103,31 @@ export const questions = sqliteTable(
     modelAnswer: text("model_answer"),
     rubricJson: text("rubric_json"),
     relatedCardIdsJson: text("related_card_ids_json"),
+    authorId: authorId(),
     retired: retired(),
     seedRev: seedRev(),
   },
   (t) => [index("questions_topic_id_idx").on(t.topicId)],
+);
+
+/**
+ * Lessons written over MCP and not published yet: a new lesson, or a new version of a live one (same id).
+ * Nothing outside services/authoring.ts reads this table, so a draft can never reach Today, Review or Test.
+ */
+export const lessonDrafts = sqliteTable(
+  "lesson_drafts",
+  {
+    /** The topic id the lesson has (or gets) once published. */
+    topicId: text("topic_id").primaryKey(),
+    userId: integer("user_id").notNull(),
+    domainId: text("domain_id").notNull(),
+    orderIndex: integer("order_index").notNull(),
+    /** LessonPayload (core/authoring.ts) as JSON. */
+    payloadJson: text("payload_json").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [index("lesson_drafts_user_idx").on(t.userId, t.domainId)],
 );
 
 export const CONTENT_TABLES = [
@@ -269,4 +300,5 @@ export const PROGRESS_TABLES = [
   "push_subscriptions",
   "notification_log",
   "user_domains",
+  "lesson_drafts",
 ] as const;
