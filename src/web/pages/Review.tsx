@@ -12,6 +12,7 @@ import { CountUp, FrogFinish } from "../components/FrogFinish";
 import { FrogProgress } from "../components/FrogProgress";
 import { FlagIcon, PencilIcon } from "../components/icons";
 import { Markdown } from "../components/Markdown";
+import { DictateField } from "../components/MicButton";
 import { RatingBar } from "../components/RatingBar";
 import { notifyError } from "../errors";
 import { markdownToHtml } from "../lesson";
@@ -781,7 +782,10 @@ export function Review() {
                     placeholder="Type what you remember…"
                     className="field min-h-24 resize-y px-3.5 py-3 text-base leading-relaxed"
                   />
-                  <p className="mt-1 hidden text-xs text-muted pointer-fine:block">⌘/Ctrl + Enter to show the answer</p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <DictateField key={card.cardId} value={state.typed} onText={(value) => dispatch({ type: "typed", value })} />
+                    <p className="hidden text-xs text-muted pointer-fine:block">⌘/Ctrl + Enter to show the answer</p>
+                  </div>
                 </div>
               ) : (
                 <button

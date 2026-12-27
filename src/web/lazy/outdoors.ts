@@ -33,12 +33,13 @@ export interface Palette {
   burst: THREE.Color;
   dark: boolean;
   fall: "rain" | "snow" | null;
+  storm: boolean;
 }
 
 const c = (hex: number) => new THREE.Color(hex);
 
 function base(phase: Phase): Palette {
-  const common = { cover: 0.42, mist: 1, fall: null };
+  const common = { cover: 0.42, mist: 1, fall: null, storm: false };
   switch (phase) {
     case "night":
       return {
@@ -109,11 +110,12 @@ export function outdoorPalette(phase: Phase, weather: Condition): Palette {
     p.sheen.copy(white);
     p.ridges.forEach((r) => r.lerp(white, 0.65));
   }
+  p.storm = weather === "storm";
   p.fall = weather === "snow" ? "snow" : weather === "rain" || weather === "storm" ? "rain" : null;
   return p;
 }
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
   float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -191,6 +193,45 @@ export function groundY(x: number, z: number): number {
   const out = r - 10;
   const roll = Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09) + 0.5 * Math.sin(x * 0.23 + z * 0.17);
   return 11.5 - smooth(out / 13) * 0.7 + smooth((out - 6) / 48) * (13 * side * side + 1.5 + roll * 1.7);
+}
+
+/** Rain or snow: one set of drops that wraps around the camera's box. */
+export function buildFall(p: Palette, time: THREE.IUniform<number>, rand: () => number): THREE.Mesh {
+  const snow = p.fall === "snow";
+  const n = snow ? 1100 : 1300;
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute("aSeed", new THREE.InstancedBufferAttribute(new Float32Array(n * 4).map(() => rand()), 4));
+  g.instanceCount = n;
+  const uniforms = { uTime: time, uColor: { value: snow ? c(0xffffff) : p.sky[3].clone().lerp(c(0xffffff), 0.5) }, uAlpha: { value: snow ? 0.9 : p.storm ? 0.62 : 0.5 } };
+  const fall = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `attribute vec4 aSeed; uniform float uTime; varying vec2 vUv;
+      void main() {
+        vUv = position.xy;
+        vec3 box = vec3(24.0, 13.0, 20.0), p = aSeed.xyz * box;
+        ${snow ? "p.y -= uTime * (0.9 + aSeed.w * 0.9); p.x += sin(uTime * (0.6 + aSeed.w) + aSeed.x * 30.0) * 0.7 + uTime * 0.5;" : "p.y -= uTime * (15.0 + aSeed.w * 5.0); p.x += uTime * 1.6;"}
+        vec3 o = cameraPosition + vec3(-12.0, -6.5, -20.5);
+        p = o + mod(p - o, box);
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        mv.xy += ${snow ? "position.xy * (0.022 + aSeed.w * 0.04)" : "vec2(position.x * 0.012 + position.y * 0.035, position.y * 0.36)"};
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;
+      void main() { gl_FragColor = vec4(uColor, uAlpha * ${snow ? "smoothstep(1.0, 0.35, length(vUv))" : "(1.0 - abs(vUv.y))"}); \n#include <colorspace_fragment>\n }`,
+    uniforms,
+  }));
+  fall.frustumCulled = false;
+  fall.renderOrder = 5;
+  return fall;
+}
+
+/** Lightning, 0..1: one strike every few seconds, never a flicker. */
+export function lightning(t: number): number {
+  const since = (t % 6.5) - 3;
+  return since < 0 ? 0 : Math.exp(-since * 5);
 }
 
 export interface Outdoors {
@@ -428,39 +469,7 @@ export function buildOutdoors(p: Palette, blades: number): Outdoors {
   house.rotation.y = 0.35;
   group.add(house);
 
-  // Rain or snow: one set of drops that wraps around the camera's box.
-  let fallU: Record<string, THREE.IUniform> | undefined;
-  if (p.fall) {
-    const snow = p.fall === "snow";
-    const n = snow ? 1100 : 700;
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute("aSeed", new THREE.InstancedBufferAttribute(new Float32Array(n * 4).map(() => rand()), 4));
-    g.instanceCount = n;
-    fallU = { uTime: time, uColor: { value: snow ? c(0xffffff) : p.sky[3].clone().lerp(c(0xffffff), 0.5) }, uAlpha: { value: snow ? 0.9 : 0.34 } };
-    const fall = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexShader: /* glsl */ `attribute vec4 aSeed; uniform float uTime; varying vec2 vUv;
-        void main() {
-          vUv = position.xy;
-          vec3 box = vec3(24.0, 13.0, 20.0), p = aSeed.xyz * box;
-          ${snow ? "p.y -= uTime * (0.9 + aSeed.w * 0.9); p.x += sin(uTime * (0.6 + aSeed.w) + aSeed.x * 30.0) * 0.7 + uTime * 0.5;" : "p.y -= uTime * (15.0 + aSeed.w * 5.0); p.x += uTime * 1.6;"}
-          vec3 o = cameraPosition + vec3(-12.0, -6.5, -20.5);
-          p = o + mod(p - o, box);
-          vec4 mv = viewMatrix * vec4(p, 1.0);
-          mv.xy += ${snow ? "position.xy * (0.022 + aSeed.w * 0.04)" : "vec2(position.x * 0.009 + position.y * 0.035, position.y * 0.36)"};
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;
-        void main() { gl_FragColor = vec4(uColor, uAlpha * ${snow ? "smoothstep(1.0, 0.35, length(vUv))" : "(1.0 - abs(vUv.y))"}); \n#include <colorspace_fragment>\n }`,
-      uniforms: fallU,
-    }));
-    fall.frustumCulled = false;
-    fall.renderOrder = 5;
-    group.add(fall);
-  }
+  if (p.fall) group.add(buildFall(p, time, rand));
 
   let next = 0;
   return {

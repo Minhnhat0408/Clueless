@@ -5,14 +5,19 @@
  * scatters and comes back.
  */
 import * as THREE from "three";
+import type { Condition, Phase } from "../../core/weather";
+import { buildFall, lightning, NOISE, outdoorPalette, type Palette } from "./outdoors";
 import {
-  AMBER, buildFrog, buildLotus, buildPad, buildWall, buildWater, clamp01, disposeScene, FROG_MID, glowTexture, mirrorWall, NIGHT, NUMBER_Y, RIM_Y,
+  AMBER, buildFrog, buildLotus, buildPad, buildWall, buildWater, clamp01, disposeScene, dressFrog, FROG_MID, glowTexture, mirrorWall, NIGHT, NUMBER_Y, RIM_Y,
   rng, smooth, WELL_R, type FrogRig,
 } from "./wellKit";
 
 export interface StreakSceneOptions {
   canvas: HTMLCanvasElement;
   streak: number;
+  /** The learner's own sky. The well stays dim even at noon, so the fireflies can be read. */
+  phase: Phase;
+  weather: Condition;
   /** No intro and no camera drift: the settled scene, drawn once. */
   still: boolean;
 }
@@ -60,28 +65,73 @@ function textPoints(text: string, count: number, height: number, maxWidth: numbe
   });
 }
 
-/** Night over the well mouth: a moon and a few hundred stars, seen while the camera is still looking up. */
-function buildSky(glow: THREE.Texture): THREE.Group {
+/** The sky over the well mouth, seen while the camera is still looking up. */
+function buildSky(glow: THREE.Texture, p: Palette): THREE.Group {
   const rand = rng(5);
   const g = new THREE.Group();
-  const pos: number[] = [];
-  for (let i = 0; i < 420; i++) pos.push((rand() - 0.5) * 70, 9 + rand() * 32, -26 - rand() * 6);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.add(new THREE.Points(geo, new THREE.PointsMaterial({ map: glow, color: 0xdfe6ff, size: 0.75, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(1.75, 64), new THREE.MeshBasicMaterial({ color: 0xf6eccb, fog: false, toneMapped: false }));
-  moon.position.set(2.6, 22, -25);
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xf0e2b0, opacity: 0.55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-  halo.scale.setScalar(15);
-  halo.position.copy(moon.position).setZ(-27);
-  const crater = new THREE.MeshBasicMaterial({ color: 0xdccfa4, fog: false, toneMapped: false });
-  for (const [x, y, r] of [[-0.55, 0.4, 0.32], [0.5, -0.45, 0.46], [0.6, 0.65, 0.2]] as const) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), crater);
-    m.position.set(x, y, 0.02);
-    moon.add(m);
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(170, 100),
+    new THREE.ShaderMaterial({
+      depthWrite: false,
+      uniforms: { uSky: { value: p.sky }, uCloud: { value: p.cloud }, uShade: { value: p.cloudShade }, uCover: { value: p.cover } },
+      vertexShader: `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `uniform vec3 uSky[4], uCloud, uShade; uniform float uCover; varying vec2 vP;
+        ${NOISE}
+        void main() {
+          float h = clamp((vP.y + 47.0) / 40.0, 0.0, 1.0);
+          vec3 col = mix(mix(uSky[3], uSky[2], smoothstep(0.0, 0.3, h)), mix(uSky[1], uSky[0], smoothstep(0.55, 1.0, h)), smoothstep(0.2, 0.65, h));
+          vec2 q = vP * vec2(0.07, 0.16); float n = 0.0, a = 0.5;
+          for (int i = 0; i < 5; i++) { n += a * noise(q); q = q * 2.03 + 7.1; a *= 0.5; }
+          float e = mix(0.62, 0.2, uCover);
+          col = mix(col, mix(uShade, uCloud, smoothstep(e, e + 0.4, n)), smoothstep(e, e + 0.22, n) * 0.85);
+          gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  back.position.set(0, 50, -33);
+  back.renderOrder = -2;
+  g.add(back);
+  if (p.stars > 0) {
+    const pos: number[] = [];
+    for (let i = 0; i < 420; i++) pos.push((rand() - 0.5) * 70, 9 + rand() * 32, -26 - rand() * 6);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.add(new THREE.Points(geo, new THREE.PointsMaterial({ map: glow, color: 0xdfe6ff, size: 0.75, opacity: p.stars, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
   }
-  g.add(halo, moon);
+  if (!p.disc) return g;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.75, 64), new THREE.MeshBasicMaterial({ color: p.discColor, fog: false, toneMapped: false }));
+  disc.position.set(2.6, 22, -25);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: p.discColor, opacity: 0.55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  halo.scale.setScalar(p.disc === "sun" ? 22 : 15);
+  halo.position.copy(disc.position).setZ(-27);
+  if (p.disc === "moon") {
+    const crater = new THREE.MeshBasicMaterial({ color: 0xdccfa4, fog: false, toneMapped: false });
+    for (const [x, y, r] of [[-0.55, 0.4, 0.32], [0.5, -0.45, 0.46], [0.6, 0.65, 0.2]] as const) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32), crater);
+      m.position.set(x, y, 0.02);
+      disc.add(m);
+    }
+  }
+  g.add(halo, disc);
   return g;
+}
+
+/** Daylight falling in through the well mouth. */
+function buildShaft(p: Palette): THREE.Mesh {
+  const shaft = new THREE.Mesh(
+    new THREE.PlaneGeometry(13, 15),
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uColor: { value: p.back }, uAlpha: { value: p.disc ? 0.17 : 0.08 } },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uAlpha; varying vec2 vUv;
+        void main() { float x = abs(vUv.x - 0.5 - (vUv.y - 0.5) * 0.22) * 2.0;
+          gl_FragColor = vec4(uColor, uAlpha * smoothstep(0.62, 0.1, x) * smoothstep(0.0, 0.7, vUv.y) * smoothstep(0.8, 0.6, vUv.y)); }`,
+    }),
+  );
+  shaft.position.set(0, 7.4, -3.4);
+  return shaft;
 }
 
 const SWARM_VERT = /* glsl */ `
@@ -119,18 +169,20 @@ const SWARM_FRAG = /* glsl */ `
     gl_FragColor = vec4(c, (halo * 0.55 + core) * vGlow * uAlpha);
   }`;
 
-export function createStreakScene({ canvas, streak, still }: StreakSceneOptions): StreakScene {
+export function createStreakScene({ canvas, streak, phase, weather, still }: StreakSceneOptions): StreakScene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.25;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(NIGHT);
-  scene.fog = new THREE.Fog(NIGHT, 14, 40);
+  const pal = outdoorPalette(phase, weather);
+  const air = new THREE.Color(NIGHT).lerp(pal.sky[2], phase === "night" ? 0 : pal.dark ? 0.16 : 0.3);
+  scene.background = air;
+  scene.fog = new THREE.Fog(air, weather === "fog" ? 6 : 14, weather === "fog" ? 30 : 40);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
 
-  scene.add(new THREE.HemisphereLight(0x8fa6e8, 0x24382f, 1.0));
-  const moonLight = new THREE.DirectionalLight(0xc9d6ff, 2.1);
+  scene.add(new THREE.HemisphereLight(pal.fill, 0x24382f, pal.dark ? 1.1 : 1.35));
+  const moonLight = new THREE.DirectionalLight(pal.key, pal.keyPower * 1.1);
   moonLight.position.set(3, 10, 8);
   scene.add(moonLight);
   // The swarm's own light on the frog and the stones.
@@ -145,7 +197,8 @@ export function createStreakScene({ canvas, streak, still }: StreakSceneOptions)
     return s;
   };
 
-  scene.add(buildSky(glow));
+  scene.add(buildSky(glow, pal));
+  if (!pal.dark) scene.add(buildShaft(pal));
   // A soft bloom behind the digits, and its reflection.
   const bloom = sprite(0xff9a2e, 1, 0);
   bloom.position.set(0, NUMBER_Y, -1.6);
@@ -164,6 +217,7 @@ export function createStreakScene({ canvas, streak, still }: StreakSceneOptions)
   const makeStage = () => {
     const stage = new THREE.Group();
     const frog = buildFrog();
+    dressFrog(frog, phase, weather);
     frog.root.position.set(0, 0.1, 0.9);
     frog.root.scale.setScalar(1.1);
     const pad = buildPad();
@@ -187,6 +241,11 @@ export function createStreakScene({ canvas, streak, still }: StreakSceneOptions)
   scene.add(water.mesh);
   const waterU = water.uniforms;
   const addRipple = water.ripple;
+  waterU.uGlint!.value = pal.disc ? 1 : 0.12;
+  if (!pal.dark) {
+    waterU.uDeep!.value.set(0.02, 0.07, 0.085);
+    waterU.uFar!.value.setFromColor(pal.sky[2]).multiplyScalar(0.5);
+  }
 
   // Swarm: more fireflies for more digits, so strokes stay equally dense.
   const rand = rng(4242);
@@ -216,6 +275,7 @@ export function createStreakScene({ canvas, streak, still }: StreakSceneOptions)
     scene.add(pts);
     return pts;
   };
+  if (pal.fall) scene.add(buildFall(pal, shared.uTime, rng(31)));
   makeSwarm(1);
   makeSwarm(-1);
   const layoutDigits = (maxWidth: number) => {
@@ -253,6 +313,7 @@ export function createStreakScene({ canvas, streak, still }: StreakSceneOptions)
   let jumpAt = still ? -100 : T_JUMP;
   let jumpKind = 0;
   let landed = still;
+  let nextDrop = 0;
   const pose = (rig: FrogRig, t: number, awake: number) => {
     const j = (t - jumpAt) / JUMP_S;
     const air = j > 0.16 && j < 0.86 ? (j - 0.16) / 0.7 : -1;
@@ -316,6 +377,12 @@ export function createStreakScene({ canvas, streak, still }: StreakSceneOptions)
       addRipple(0, 0.9, t);
       addRipple(0, 0.9, t + 0.25);
     }
+
+    if (pal.fall === "rain" && !still && t > nextDrop) {
+      nextDrop = t + 0.4 + Math.random() * 0.5;
+      addRipple((Math.random() - 0.5) * 9, Math.random() * 5 - 1, t);
+    }
+    if (pal.storm && !still) moonLight.intensity = pal.keyPower * 1.1 + lightning(t) * 6;
 
     path(t, messenger.position);
     const fade = still ? 0 : 1 - smooth((t - T_JUMP) / 0.6);

@@ -9,6 +9,7 @@ import { BackLink } from "../components/BackLink";
 import { CheckIcon } from "../components/icons";
 import { Backlinks } from "../components/Backlinks";
 import { Markdown } from "../components/Markdown";
+import { DictateField } from "../components/MicButton";
 import { notifyError } from "../errors";
 import { completeMessage, draftKey, parseDraft, preAnswersComplete, reanswerDraftKey } from "../lesson";
 import { useLessonRender } from "../useLessonRender";
@@ -187,6 +188,9 @@ function PreQuestions({ detail, onStarted }: { detail: TopicDetail; onStarted: (
                 aria-invalid={rejected && !(answers[i] ?? "").trim() ? true : undefined}
                 className="field min-h-28 resize-y px-3.5 py-3 text-base leading-relaxed"
               />
+              <div className="mt-2">
+                <DictateField value={answers[i] ?? ""} onText={(text) => update(i, text)} disabled={pending} />
+              </div>
             </li>
           );
         })}
@@ -350,6 +354,9 @@ function AnswerAgain({ detail, onSaved }: { detail: TopicDetail; onSaved: (d: To
                 placeholder="Your answer now…"
                 className="field mt-3 min-h-24 resize-y px-3.5 py-3 text-base leading-relaxed"
               />
+              <div className="mt-2">
+                <DictateField value={answers[i] ?? ""} onText={(text) => update(i, text)} disabled={pending} />
+              </div>
             </li>
           );
         })}

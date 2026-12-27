@@ -72,6 +72,12 @@ function Show({ load, plain, className = "", title, text, onClose }: ShowProps) 
   );
 }
 
+/** The learner's sky, set on <html> by ambient.ts before the first render. */
+function sky(): { phase: Phase; weather: Condition } {
+  const { phase = "night", weather = "clear" } = document.documentElement.dataset;
+  return { phase: phase as Phase, weather: weather as Condition };
+}
+
 /** The streak spelled by fireflies (lazy/streakScene.ts). `revived`: the title says the streak was brought back. */
 export function StreakShow({ streak, revived, onClose }: { streak: number; revived: boolean; onClose: () => void }) {
   const days = `${streak} ${streak === 1 ? "day" : "days"} in a row`;
@@ -80,7 +86,7 @@ export function StreakShow({ streak, revived, onClose }: { streak: number; reviv
       key={streak}
       load={() =>
         import("../lazy/streakScene").then(
-          (m) => (canvas) => m.createStreakScene({ canvas, streak, still: prefersReducedMotion() }),
+          (m) => (canvas) => m.createStreakScene({ canvas, streak, ...sky(), still: prefersReducedMotion() }),
         )
       }
       plain={
@@ -102,9 +108,7 @@ export function EscapeShow({ summary, onClose }: { summary: string; onClose: () 
       className="escape-show"
       load={() =>
         import("../lazy/escapeScene").then((m) => (canvas) => {
-          // Set by ambient.ts before the first render.
-          const { phase = "night", weather = "clear" } = document.documentElement.dataset;
-          return m.createEscapeScene({ canvas, phase: phase as Phase, weather: weather as Condition, still: prefersReducedMotion() });
+          return m.createEscapeScene({ canvas, ...sky(), still: prefersReducedMotion() });
         })
       }
       plain={

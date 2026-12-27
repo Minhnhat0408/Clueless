@@ -154,6 +154,34 @@ export function useDictation(value: string, onText: (text: string) => void): Dic
   };
 }
 
+/** Ends the dictation running in another field: one microphone, one text. */
+let stopOther: (() => void) | null = null;
+
+/**
+ * Mic for a field whose text lives elsewhere. Any change it did not write itself (typing, a new card) ends the
+ * dictation, because the next transcript would overwrite it; so does unmounting.
+ */
+export function DictateField({ value, onText, disabled }: { value: string; onText: (text: string) => void; disabled?: boolean }) {
+  const written = useRef(value);
+  const dictation = useDictation(value, (text) => {
+    written.current = text;
+    onText(text);
+  });
+  const { listening, stop, toggle } = dictation;
+  useEffect(() => {
+    if (value !== written.current || disabled) stop();
+    written.current = value;
+  }, [value, disabled, stop]);
+  const start = () => {
+    if (!listening) {
+      stopOther?.();
+      stopOther = stop;
+    }
+    toggle();
+  };
+  return <MicControls dictation={{ ...dictation, toggle: start }} disabled={disabled} />;
+}
+
 /** Language picker + mic. Renders nothing where the browser has no speech recognition. */
 export function MicControls({ dictation, disabled }: { dictation: Dictation; disabled?: boolean }) {
   const { supported, listening, lang, setLang, toggle } = dictation;

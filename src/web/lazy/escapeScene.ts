@@ -7,9 +7,9 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Condition, Phase } from "../../core/weather";
-import { buildOutdoors, outdoorPalette } from "./outdoors";
+import { buildOutdoors, lightning, outdoorPalette } from "./outdoors";
 import {
-  buildFrog, buildLotus, buildPad, buildWall, buildWater, clamp01, disposeScene, FROG_MID, glowTexture, mirrorWall, rng, smooth, WELL_R,
+  buildFrog, buildLotus, buildPad, buildWall, buildWater, clamp01, disposeScene, dressFrog, FROG_MID, glowTexture, mirrorWall, rng, smooth, WELL_R,
   type FrogRig,
 } from "./wellKit";
 
@@ -255,8 +255,10 @@ export function createEscapeScene({ canvas, phase, weather, still }: EscapeScene
 
   // --- the frog ------------------------------------------------------------------------------------------------
   const frog = buildFrog();
+  dressFrog(frog, phase, weather);
   frog.root.scale.setScalar(FROG_SCALE);
   const twin = buildFrog();
+  dressFrog(twin, phase, weather);
   twin.root.scale.setScalar(FROG_SCALE);
   const underwater = new THREE.Group();
   underwater.scale.y = -1;
@@ -542,7 +544,7 @@ export function createEscapeScene({ canvas, phase, weather, still }: EscapeScene
     hemi.color.copy(deep).lerp(pal.fill, up);
     hemi.intensity = THREE.MathUtils.lerp(1.9, pal.fillPower, up);
     key.color.copy(deep).lerp(pal.key, 0.25 + up * 0.75);
-    key.intensity = THREE.MathUtils.lerp(1.7, pal.keyPower, up) + thump * 0.4;
+    key.intensity = THREE.MathUtils.lerp(1.7, pal.keyPower, up) + thump * 0.4 + (pal.storm && !still ? lightning(t) * 5 : 0);
     back.intensity = pal.backPower * (0.15 + up * 0.85) + thump * 3;
     (shaft.material as THREE.ShaderMaterial).uniforms.uAlpha!.value = (pal.dark ? 0.42 : 0.55) * (1 - smooth((t - 2.6) / 0.7));
     shaft.visible = t < 3.4;

@@ -1,5 +1,6 @@
 /** What the two shows share: the frog, the well (wall, water, pad, lotus) and small helpers. All procedural. */
 import * as THREE from "three";
+import type { Condition, Phase } from "../../core/weather";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export const NIGHT = 0x0a0e28;
@@ -116,6 +117,56 @@ export function buildFrog(): FrogRig {
   return { root, spin, body, lids, throat, legs, arms };
 }
 
+/** Dressed for the weather like the small frog (components/icons.tsx): leaf umbrella, scarf or sunglasses. */
+export function dressFrog(rig: FrogRig, phase: Phase, weather: Condition): void {
+  const mat = (color: number, roughness: number, extra: THREE.MeshPhysicalMaterialParameters = {}) => new THREE.MeshPhysicalMaterial({ color, roughness, ...extra });
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
+    const o = new THREE.Mesh(geo, m);
+    o.position.set(x, y, z);
+    rig.body.add(o);
+    return o;
+  };
+  if (weather === "rain" || weather === "storm") {
+    const leaf = mat(0x4f9a4e, 0.5, { side: THREE.DoubleSide, clearcoat: 0.6, clearcoatRoughness: 0.3 });
+    const rib = mat(0x86c07a, 0.6);
+    const umbrella = new THREE.Group();
+    umbrella.position.set(0.1, 1.62, 0.12);
+    umbrella.rotation.set(0.1, 0, -0.1);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.5, 48, 16, 0, Math.PI * 2, 0, 0.92), leaf);
+    dome.position.y = -0.9;
+    umbrella.add(dome);
+    for (let i = 0; i < 9; i++) {
+      const vein = new THREE.Mesh(new THREE.TorusGeometry(1.505, 0.014, 6, 24, 0.9), rib);
+      vein.position.y = -0.9;
+      vein.rotation.set(0, (i / 9) * Math.PI * 2, Math.PI / 2, "YXZ");
+      umbrella.add(vein);
+    }
+    rig.body.add(umbrella);
+    const stem = add(new THREE.CylinderGeometry(0.035, 0.045, 1.85, 10), rib, 0.62, 1.2, 0.62);
+    stem.rotation.set(-0.22, 0, 0.3);
+  } else if (weather === "snow") {
+    const wool = [mat(0xc8453f, 0.95), mat(0xf3e6cf, 0.95)];
+    for (let i = 0; i < 14; i++) {
+      const arc = add(new THREE.TorusGeometry(0.8, 0.115, 12, 10, (Math.PI * 2) / 14 + 0.01), wool[i % 2]!, 0, 0.6, 0.06);
+      arc.rotation.set(Math.PI / 2, 0, (i / 14) * Math.PI * 2);
+      arc.scale.set(1.08, 1.02, 1.1);
+    }
+    for (let i = 0; i < 4; i++) {
+      const bit = add(new THREE.CapsuleGeometry(0.115, 0.05, 6, 12), wool[i % 2]!, 0.36 + i * 0.03, 0.52 - i * 0.12, 0.9 + i * 0.035);
+      bit.rotation.z = Math.PI / 2;
+      bit.scale.z = 0.55;
+    }
+  } else if (weather === "clear" && phase === "day") {
+    const lens = mat(0x14181c, 0.12, { clearcoat: 1, clearcoatRoughness: 0.04 });
+    for (const side of [-1, 1]) {
+      const l = add(new THREE.CylinderGeometry(0.25, 0.23, 0.07, 40), lens, side * 0.42, 1.18, 0.56);
+      l.rotation.set(Math.PI / 2, 0, -side * 0.16);
+      l.scale.set(1.12, 1, 0.82);
+    }
+    add(new THREE.CapsuleGeometry(0.035, 0.34, 4, 10), lens, 0, 1.24, 0.6).rotation.z = Math.PI / 2;
+  }
+}
+
 export function buildPad(): THREE.Group {
   const g = new THREE.Group();
   const notch = 0.5;
@@ -198,7 +249,7 @@ const WATER_VERT = /* glsl */ `
   varying vec3 vW;
   void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const WATER_FRAG = /* glsl */ `
-  uniform float uTime, uGlow; uniform vec3 uRipples[${MAX_RIPPLES}];
+  uniform float uTime, uGlow, uGlint; uniform vec3 uDeep, uFar; uniform vec3 uRipples[${MAX_RIPPLES}];
   varying vec3 vW;
   vec2 slope(vec2 p) {
     vec2 s = vec2(cos(p.x * 2.1 + uTime * 0.9) + cos((p.x + p.y) * 3.3 - uTime * 1.2), cos(p.y * 2.6 - uTime * 0.8) + cos((p.x + p.y) * 3.3 - uTime * 1.2)) * 0.022;
@@ -220,10 +271,10 @@ const WATER_FRAG = /* glsl */ `
     vec3 refl = reflect(-v, n);
     float moon = pow(max(dot(refl, normalize(vec3(0.12, 0.72, -0.68))), 0.0), 90.0);
     float amber = pow(max(dot(refl, normalize(vec3(-vW.x, ${NUMBER_Y.toFixed(2)}, -0.6 - vW.z))), 0.0), 26.0);
-    vec3 c = mix(vec3(0.012, 0.035, 0.075), vec3(0.09, 0.15, 0.30), fres);
-    c += vec3(0.75, 0.82, 1.0) * moon * 0.9 + vec3(1.0, 0.58, 0.18) * amber * uGlow * 0.55;
+    vec3 c = mix(uDeep, uFar, fres);
+    c += vec3(0.75, 0.82, 1.0) * moon * 0.9 * uGlint + vec3(1.0, 0.58, 0.18) * amber * uGlow * 0.55;
     c += vec3(0.35, 0.45, 0.7) * clamp(dot(s, vec2(0.6, 0.8)), 0.0, 1.0) * 0.6;
-    gl_FragColor = vec4(c, clamp(0.60 + fres * 0.25 + moon, 0.0, 1.0));
+    gl_FragColor = vec4(c, clamp(0.60 + fres * 0.25 + moon * uGlint, 0.0, 1.0));
     #include <colorspace_fragment>
   }`;
 
@@ -237,6 +288,9 @@ export function buildWater() {
     uniforms: {
       uTime: { value: 0 },
       uGlow: { value: 0 },
+      uGlint: { value: 1 },
+      uDeep: { value: new THREE.Vector3(0.012, 0.035, 0.075) },
+      uFar: { value: new THREE.Vector3(0.09, 0.15, 0.3) },
       uRipples: { value: Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector3(0, 0, -100)) },
     },
   });
