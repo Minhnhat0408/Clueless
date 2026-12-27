@@ -9,6 +9,7 @@ import { lastWeekday } from "../../src/core/streak";
 import app from "../../src/worker/index";
 import { submitReview } from "../../src/worker/services/review";
 import { getToday, loadStreak, setBusy } from "../../src/worker/services/today";
+import { joinSeedCourses } from "./join";
 
 const BUNDLE: ContentBundle = {
   tracks: [{ id: "tech", name: "Tech", order: 0 }],
@@ -39,6 +40,7 @@ beforeEach(async () => {
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.batch(toSeedSql(BUNDLE, 1).map((s) => env.DB.prepare(s)));
   await p("INSERT INTO users (id, email, created_at) VALUES (1, 'a@x', '2026-12-01T00:00:00.000Z')").run();
+  await joinSeedCourses(1);
   await env.DB.batch(["2026-12-14", "2026-12-15", "2026-12-16"].map((d) => log(d)));
 });
 

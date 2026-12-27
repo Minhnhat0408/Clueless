@@ -5,6 +5,7 @@ import type { ContentBundle, Topic } from "../../src/content/schema";
 import { toSeedSql } from "../../src/content/sql";
 import type { DomainSetting } from "../../src/core/types";
 import app from "../../src/worker/index";
+import { joinSeedCourses } from "./join";
 
 const topicOf = (id: string, domain: string, order: number): Topic => ({
   id,
@@ -44,15 +45,16 @@ beforeEach(async () => {
     "DELETE FROM user_domains; DELETE FROM topic_progress; DELETE FROM card_state; DELETE FROM review_log; DELETE FROM users; DELETE FROM cards; DELETE FROM topics; DELETE FROM domains; DELETE FROM tracks; DELETE FROM questions",
   );
   await env.DB.batch(toSeedSql(BUNDLE, 1).map((s) => env.DB.prepare(s)));
+  await joinSeedCourses("a@x", "b@x");
 });
 
 describe("GET /api/settings/domains", () => {
   it("lists live domains by track then domain, with content defaults", async () => {
     expect(await get()).toEqual({
       domains: [
-        { id: "be", name: "Backend", trackId: "tech", trackName: "Tech", enabled: true, lessonsPerDay: 1, defaultLessonsPerDay: 1 },
-        { id: "sd", name: "System Design", trackId: "tech", trackName: "Tech", enabled: true, lessonsPerDay: 2, defaultLessonsPerDay: 2 },
-        { id: "saa", name: "SAA-C03", trackId: "aws", trackName: "AWS", enabled: true, lessonsPerDay: 3, defaultLessonsPerDay: 3 },
+        { id: "be", name: "Backend", trackId: "tech", trackName: "Tech", enabled: true, lessonsPerDay: 1, defaultLessonsPerDay: 1, canLeave: true, slug: null },
+        { id: "sd", name: "System Design", trackId: "tech", trackName: "Tech", enabled: true, lessonsPerDay: 2, defaultLessonsPerDay: 2, canLeave: true, slug: null },
+        { id: "saa", name: "SAA-C03", trackId: "aws", trackName: "AWS", enabled: true, lessonsPerDay: 3, defaultLessonsPerDay: 3, canLeave: true, slug: null },
       ],
     });
   });
@@ -77,10 +79,11 @@ describe("PUT /api/settings/domains", () => {
 
   it("stores NULL when the number equals the domain default, so a later default change still reaches the user", async () => {
     await put({ domains: [{ id: "saa", enabled: true, lessonsPerDay: 3 }, { id: "be", enabled: false, lessonsPerDay: 1 }] });
-    const rows = await env.DB.prepare("SELECT domain_id AS id, enabled, lessons_per_day AS n FROM user_domains ORDER BY domain_id").all<{ id: string; enabled: number; n: number | null }>();
+    const rows = await env.DB.prepare("SELECT domain_id AS id, enabled, lessons_per_day AS n FROM user_domains WHERE user_id = (SELECT id FROM users WHERE email = 'a@x') ORDER BY domain_id").all<{ id: string; enabled: number; n: number | null }>();
     expect(rows.results).toEqual([
       { id: "be", enabled: 0, n: null },
       { id: "saa", enabled: 1, n: null },
+      { id: "sd", enabled: 1, n: null }, // joined, never changed
     ]);
     await env.DB.prepare("UPDATE domains SET lessons_per_day = 4 WHERE id = 'saa'").run();
     const saa = (await get()).domains.find((d) => d.id === "saa");
@@ -90,16 +93,16 @@ describe("PUT /api/settings/domains", () => {
     expect((await get()).domains.find((d) => d.id === "saa")).toMatchObject({ lessonsPerDay: 2, defaultLessonsPerDay: 4 });
     // changing back to the (new) default clears the override
     await put({ domains: [{ id: "saa", enabled: true, lessonsPerDay: 4 }] });
-    const row = await env.DB.prepare("SELECT lessons_per_day AS n FROM user_domains WHERE domain_id = 'saa'").first<{ n: number | null }>();
+    const row = await env.DB.prepare("SELECT lessons_per_day AS n FROM user_domains WHERE domain_id = 'saa' AND user_id = (SELECT id FROM users WHERE email = 'a@x')").first<{ n: number | null }>();
     expect(row!.n).toBeNull();
   });
 
   it("a later PUT overwrites the row", async () => {
     await put({ domains: [{ id: "be", enabled: true, lessonsPerDay: 2 }] });
-    const row = await env.DB.prepare("SELECT enabled, lessons_per_day AS n FROM user_domains WHERE domain_id = 'be'").first<{ enabled: number; n: number }>();
+    const row = await env.DB.prepare("SELECT enabled, lessons_per_day AS n FROM user_domains WHERE domain_id = 'be' AND user_id = (SELECT id FROM users WHERE email = 'a@x')").first<{ enabled: number; n: number }>();
     expect(row).toEqual({ enabled: 1, n: 2 });
     await put({ domains: [{ id: "be", enabled: false, lessonsPerDay: 4 }] });
-    const rows = await env.DB.prepare("SELECT enabled, lessons_per_day AS n FROM user_domains WHERE domain_id = 'be'").all<{ enabled: number; n: number }>();
+    const rows = await env.DB.prepare("SELECT enabled, lessons_per_day AS n FROM user_domains WHERE domain_id = 'be' AND user_id = (SELECT id FROM users WHERE email = 'a@x')").all<{ enabled: number; n: number }>();
     expect(rows.results).toEqual([{ enabled: 0, n: 4 }]);
   });
 
@@ -114,8 +117,9 @@ describe("PUT /api/settings/domains", () => {
       const res = await put({ domains: [{ id: "be", enabled: false, lessonsPerDay: 1 }, { id, enabled: true, lessonsPerDay: 1 }] });
       expect(res.status).toBe(400);
     }
-    const n = await env.DB.prepare("SELECT count(*) AS n FROM user_domains").first<{ n: number }>();
-    expect(n!.n).toBe(0);
+    // every membership is as it was
+    const changed = await env.DB.prepare("SELECT count(*) AS n FROM user_domains WHERE enabled <> 1 OR lessons_per_day IS NOT NULL").first<{ n: number }>();
+    expect(changed!.n).toBe(0);
   });
 
   it("rejects lessonsPerDay outside 0..10 or non-integer, and malformed bodies", async () => {

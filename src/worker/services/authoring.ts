@@ -12,15 +12,23 @@ import {
   type PublishRequest,
   type WeakCard,
 } from "../../core/authoring";
-import { hasGlossMarkup } from "../../core/gloss";
+import { COURSE_INFO_LIMITS, type CourseInfo, type CourseSettings } from "../../core/catalog";
 import { extractWikilinks } from "../../core/wikilinks";
+import { cleanLine, cleanText } from "./account";
 import { badRequest, notFound } from "./errors";
 
-/** Every function is scoped to rows whose author_id is `userId`: another user's or a seed row is a 404. */
+/**
+ * Every function is scoped to rows whose author_id is `userId`: another user's or a seed row is a 404. A course the
+ * author removed (its rows may live on for the people who joined it) or the app owner took down is not theirs to
+ * read or change either.
+ */
 
 const MAX_PUBLISH = 20;
-/** C0 controls (tab and newlines included) and DEL: a course name is one line of plain text. */
-const NAME_CONTROL = /[\u0000-\u001F\u007F]/;
+/** SQL: the author may still work on the course row `d`. */
+const editable = (d: string) => `${d}.removed_at IS NULL AND ${d}.taken_down_at IS NULL`;
+/** SQL: the row's domain_id is a course the author may still work on. */
+const inEditable = (domainId: string) =>
+  `EXISTS (SELECT 1 FROM domains ed WHERE ed.id = ${domainId} AND ${editable("ed")})`;
 
 const randomId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 const rows = <T>(r: D1Result): T[] => r.results as T[];
@@ -29,7 +37,8 @@ const rows = <T>(r: D1Result): T[] => r.results as T[];
  * Live lessons plus never-published drafts of user ?1: what the lesson quota counts. An edit-draft of a live
  * lesson is the same lesson, not a second one.
  */
-const LESSON_COUNT = `(SELECT COUNT(*) FROM topics WHERE author_id = ?1 AND retired = 0)
+const LESSON_COUNT = `(SELECT COUNT(*) FROM topics ct WHERE ct.author_id = ?1 AND ct.retired = 0
+    AND NOT EXISTS (SELECT 1 FROM domains cd WHERE cd.id = ct.domain_id AND cd.removed_at IS NOT NULL))
   + (SELECT COUNT(*) FROM lesson_drafts ld WHERE ld.user_id = ?1
      AND NOT EXISTS (SELECT 1 FROM topics lt WHERE lt.id = ld.topic_id AND lt.retired = 0))`;
 
@@ -41,7 +50,12 @@ type DraftRow = LiveRow & { updatedAt: string };
 export async function getAuthoring(db: D1Database, userId: number): Promise<AuthoringOverview> {
   const [courseQ, liveQ, draftQ] = await db.batch([
     db
-      .prepare("SELECT id, name FROM domains WHERE author_id = ?1 AND removed_at IS NULL ORDER BY order_index, id")
+      .prepare(
+        `SELECT d.id AS id, d.name AS name, d.summary AS summary, d.description AS description, d.language AS language,
+           d.visibility AS visibility, d.share_slug AS slug,
+           (SELECT COUNT(*) FROM user_domains ud WHERE ud.domain_id = d.id AND ud.joined = 1 AND ud.user_id <> ?1) AS learners
+         FROM domains d WHERE d.author_id = ?1 AND ${editable("d")} ORDER BY d.order_index, d.id`,
+      )
       .bind(userId),
     db
       .prepare(
@@ -63,7 +77,7 @@ export async function getAuthoring(db: D1Database, userId: number): Promise<Auth
 
   const live = new Map(rows<LiveRow>(liveQ!).map((r) => [r.id, r]));
   const drafts = new Map(rows<DraftRow>(draftQ!).map((r) => [r.id, r]));
-  const courses = rows<{ id: string; name: string }>(courseQ!).map((c): AuthoredCourse => ({ ...c, lessons: [] }));
+  const courses = rows<Omit<AuthoredCourse, "lessons">>(courseQ!).map((c): AuthoredCourse => ({ ...c, lessons: [] }));
   const byId = new Map(courses.map((c) => [c.id, c]));
   for (const id of new Set([...live.keys(), ...drafts.keys()])) {
     const draft = drafts.get(id);
@@ -89,13 +103,13 @@ type FoundLesson = {
   courseId: string;
 };
 
-/** The user's own lesson (live, draft or both) in a course they have not removed, or 404. */
+/** The user's own lesson (live, draft or both) in a course they may still work on, or 404. */
 async function findLesson(db: D1Database, userId: number, lessonId: string): Promise<FoundLesson> {
   const [liveQ, draftQ] = await db.batch([
     db
       .prepare(
         `SELECT t.domain_id AS courseId, t.order_index AS "order" FROM topics t
-         JOIN domains d ON d.id = t.domain_id AND d.author_id = ?2 AND d.removed_at IS NULL
+         JOIN domains d ON d.id = t.domain_id AND d.author_id = ?2 AND ${editable("d")}
          WHERE t.id = ?1 AND t.author_id = ?2 AND t.retired = 0`,
       )
       .bind(lessonId, userId),
@@ -103,7 +117,7 @@ async function findLesson(db: D1Database, userId: number, lessonId: string): Pro
       .prepare(
         `SELECT l.domain_id AS courseId, l.order_index AS "order", l.payload_json AS payloadJson, l.updated_at AS updatedAt
          FROM lesson_drafts l
-         JOIN domains d ON d.id = l.domain_id AND d.author_id = ?2 AND d.removed_at IS NULL
+         JOIN domains d ON d.id = l.domain_id AND d.author_id = ?2 AND ${editable("d")}
          WHERE l.topic_id = ?1 AND l.user_id = ?2`,
       )
       .bind(lessonId, userId),
@@ -206,12 +220,7 @@ export async function getAuthoredLesson(db: D1Database, userId: number, lessonId
 
 /** Creates a hidden course (retired = 1) that appears in the app once its first lesson is published. */
 export async function createCourse(db: D1Database, userId: number, name: string): Promise<{ id: string; name: string }> {
-  const clean = name.trim();
-  if (clean === "" || clean.length > AUTHORING_LIMITS.courseName) {
-    throw badRequest(`course name must be 1 to ${AUTHORING_LIMITS.courseName} characters`);
-  }
-  if (NAME_CONTROL.test(clean)) throw badRequest("course name must not contain line breaks or control characters");
-  if (hasGlossMarkup(clean)) throw badRequest("course name must be plain text, without {word|reading|meaning} glosses");
+  const clean = cleanLine("course name", name, AUTHORING_LIMITS.courseName, { required: true });
 
   // One batch (one transaction), so neither the name check nor the quota can be raced past.
   const [, found] = await db.batch([
@@ -219,12 +228,12 @@ export async function createCourse(db: D1Database, userId: number, name: string)
       .prepare(
         `INSERT INTO domains (id, track_id, name, order_index, lessons_per_day, author_id, retired)
          SELECT ?2, ?3, ?4, (SELECT COALESCE(MAX(order_index), 0) + 1 FROM domains WHERE author_id = ?1), 1, ?1, 1
-         WHERE NOT EXISTS (SELECT 1 FROM domains WHERE author_id = ?1 AND removed_at IS NULL AND name = ?4)
+         WHERE NOT EXISTS (SELECT 1 FROM domains n WHERE n.author_id = ?1 AND ${editable("n")} AND n.name = ?4)
            AND (SELECT COUNT(*) FROM domains WHERE author_id = ?1 AND removed_at IS NULL) < ?5`,
       )
       .bind(userId, `u${userId}-d-${randomId()}`, AUTHORED_TRACK_ID, clean, AUTHORING_LIMITS.courses),
     db
-      .prepare("SELECT id, name FROM domains WHERE author_id = ?1 AND removed_at IS NULL AND name = ?2")
+      .prepare(`SELECT id, name FROM domains d WHERE d.author_id = ?1 AND ${editable("d")} AND d.name = ?2`)
       .bind(userId, clean),
   ]);
   const course = rows<{ id: string; name: string }>(found!)[0];
@@ -267,7 +276,7 @@ const linkProblem = (target: string) =>
 export async function saveDraft(db: D1Database, userId: number, input: SaveDraftInput, now: Date): Promise<SaveDraftResult> {
   const { courseId, lessonId } = input;
   const course = await db
-    .prepare("SELECT id FROM domains WHERE id = ?1 AND author_id = ?2 AND removed_at IS NULL")
+    .prepare(`SELECT id FROM domains d WHERE d.id = ?1 AND d.author_id = ?2 AND ${editable("d")}`)
     .bind(courseId, userId)
     .first();
   if (!course) throw notFound("course");
@@ -286,8 +295,10 @@ export async function saveDraft(db: D1Database, userId: number, input: SaveDraft
   const [linkQ, cardQ, questionQ] = await db.batch([
     db
       .prepare(
-        `SELECT id FROM topics WHERE author_id = ?1 AND retired = 0 AND id IN (SELECT value FROM json_each(?2))
-         UNION SELECT topic_id FROM lesson_drafts WHERE user_id = ?1 AND topic_id IN (SELECT value FROM json_each(?2))`,
+        `SELECT id FROM topics t WHERE t.author_id = ?1 AND t.retired = 0 AND t.id IN (SELECT value FROM json_each(?2))
+           AND ${inEditable("t.domain_id")}
+         UNION SELECT topic_id FROM lesson_drafts l WHERE l.user_id = ?1 AND l.topic_id IN (SELECT value FROM json_each(?2))
+           AND ${inEditable("l.domain_id")}`,
       )
       .bind(userId, JSON.stringify(links)),
     db.prepare("SELECT id, kind, retired FROM cards WHERE topic_id = ?1 AND author_id = ?2").bind(lessonId ?? "", userId),
@@ -313,7 +324,7 @@ export async function saveDraft(db: D1Database, userId: number, input: SaveDraft
        SELECT ?2, ?1, ?3, COALESCE(?4, 1 + MAX(
            COALESCE((SELECT MAX(order_index) FROM topics WHERE domain_id = ?3 AND author_id = ?1 AND retired = 0), 0),
            COALESCE((SELECT MAX(order_index) FROM lesson_drafts WHERE domain_id = ?3 AND user_id = ?1), 0))), ?5, ?6, ?6
-       WHERE EXISTS (SELECT 1 FROM domains WHERE id = ?3 AND author_id = ?1 AND removed_at IS NULL) AND ${guard}
+       WHERE EXISTS (SELECT 1 FROM domains d WHERE d.id = ?3 AND d.author_id = ?1 AND ${editable("d")}) AND ${guard}
        ON CONFLICT(topic_id) DO UPDATE SET order_index = excluded.order_index, payload_json = excluded.payload_json,
          -- Strictly later than the draft it replaces, even for two saves in one millisecond: publishDrafts tells
          -- versions apart by updated_at.
@@ -341,7 +352,7 @@ export type PublishResult = { ok: true; published: string[] } | { ok: false; pro
  * that still exists. The drafts are only deleted by the last statement, so the guard holds for all or for none.
  */
 const UNCHANGED = `NOT EXISTS (SELECT 1 FROM json_each(?1) g WHERE NOT EXISTS (
-    SELECT 1 FROM lesson_drafts gd JOIN domains gc ON gc.id = gd.domain_id AND gc.author_id = ?2 AND gc.removed_at IS NULL
+    SELECT 1 FROM lesson_drafts gd JOIN domains gc ON gc.id = gd.domain_id AND gc.author_id = ?2 AND ${editable("gc")}
     WHERE gd.topic_id = json_extract(g.value, '$.id') AND gd.user_id = ?2 AND gd.updated_at = json_extract(g.value, '$.u')))`;
 
 const DRAFTS = `json_each(?1) e JOIN lesson_drafts d ON d.topic_id = json_extract(e.value, '$.id') AND d.user_id = ?2`;
@@ -356,7 +367,7 @@ const retireMissing = (table: "cards" | "questions") =>
      AND id NOT IN (${keptIds(`$.${table}`)}) AND ${UNCHANGED}`;
 
 const PUBLISH_SQL = [
-  `UPDATE domains SET retired = 0 WHERE author_id = ?2 AND removed_at IS NULL
+  `UPDATE domains SET retired = 0 WHERE author_id = ?2 AND ${editable("domains")}
      AND id IN (SELECT d.domain_id FROM ${DRAFTS}) AND ${UNCHANGED}`,
   `INSERT INTO topics (id, domain_id, title, order_index, lesson_md, pre_questions_json, sources_json, links_json,
        planned, section, author_id, retired)
@@ -407,20 +418,22 @@ export async function publishDrafts(db: D1Database, userId: number, lessons: Pub
     db
       .prepare(
         `SELECT l.topic_id AS id, l.payload_json AS payloadJson, l.updated_at AS updatedAt
-         FROM lesson_drafts l JOIN domains d ON d.id = l.domain_id AND d.author_id = ?1 AND d.removed_at IS NULL
+         FROM lesson_drafts l JOIN domains d ON d.id = l.domain_id AND d.author_id = ?1 AND ${editable("d")}
          WHERE l.user_id = ?1 AND l.topic_id ${inIds}`,
       )
       .bind(userId, idsJson),
-    db.prepare("SELECT id, retired FROM topics WHERE author_id = ?1").bind(userId),
+    db
+      .prepare(`SELECT id, retired, ${inEditable("t.domain_id")} AS open FROM topics t WHERE t.author_id = ?1`)
+      .bind(userId),
     db.prepare(`SELECT id, kind, retired, topic_id AS topicId FROM cards WHERE author_id = ?1 AND topic_id ${inIds}`).bind(userId, idsJson),
     db.prepare(`SELECT id, kind, retired, topic_id AS topicId FROM questions WHERE author_id = ?1 AND topic_id ${inIds}`).bind(userId, idsJson),
   ]);
   const drafts = new Map(rows<{ id: string; payloadJson: string; updatedAt: string }>(draftQ!).map((d) => [d.id, d]));
   if (ids.some((id) => !drafts.has(id))) throw notFound("lesson");
 
-  const topicRows = rows<{ id: string; retired: number }>(topicQ!);
+  const topicRows = rows<{ id: string; retired: number; open: number }>(topicQ!);
   const removed = new Set(topicRows.filter((t) => t.retired).map((t) => t.id));
-  const linkable = new Set([...topicRows.filter((t) => !t.retired).map((t) => t.id), ...ids]);
+  const linkable = new Set([...topicRows.filter((t) => !t.retired && t.open).map((t) => t.id), ...ids]);
   type Item = Kinds[number] & { topicId: string };
   const cards = rows<Item>(cardQ!);
   const questions = rows<Item>(questionQ!);
@@ -462,7 +475,10 @@ export async function publishDrafts(db: D1Database, userId: number, lessons: Pub
 
 /** Browser only. */
 export async function discardDraft(db: D1Database, userId: number, lessonId: string): Promise<void> {
-  const res = await db.prepare("DELETE FROM lesson_drafts WHERE topic_id = ?1 AND user_id = ?2").bind(lessonId, userId).run();
+  const res = await db
+    .prepare(`DELETE FROM lesson_drafts WHERE topic_id = ?1 AND user_id = ?2 AND ${inEditable("lesson_drafts.domain_id")}`)
+    .bind(lessonId, userId)
+    .run();
   if (res.meta.changes === 0) throw notFound("draft");
 }
 
@@ -479,22 +495,126 @@ export async function removeLesson(db: D1Database, userId: number, lessonId: str
   );
 }
 
-/** Browser only: the same for a whole course (sets removed_at). */
+/**
+ * Browser only: the author's removal of a whole course (sets removed_at). Nobody new can find or join it. When other
+ * people study it, its rows stay live and they keep the last published version; otherwise they are retired.
+ */
 export async function removeCourse(db: D1Database, userId: number, courseId: string, now: Date): Promise<void> {
+  const removedNow = "EXISTS (SELECT 1 FROM domains WHERE id = ?1 AND author_id = ?2 AND removed_at = ?3";
+  const retire = `${removedNow} AND retired = 1)`;
   const inCourse = "topic_id IN (SELECT id FROM topics WHERE domain_id = ?1 AND author_id = ?2)";
-  const [course] = await db.batch([
-    db
-      .prepare("UPDATE domains SET retired = 1, removed_at = ?3 WHERE id = ?1 AND author_id = ?2 AND removed_at IS NULL")
-      .bind(courseId, userId, now.toISOString()),
-    // Scoped to the user's own rows: harmless when the course is not theirs (nothing matches).
-    ...[
-      `UPDATE cards SET retired = 1 WHERE author_id = ?2 AND ${inCourse}`,
-      `UPDATE questions SET retired = 1 WHERE author_id = ?2 AND ${inCourse}`,
-      "UPDATE topics SET retired = 1 WHERE domain_id = ?1 AND author_id = ?2",
-      "DELETE FROM lesson_drafts WHERE domain_id = ?1 AND user_id = ?2",
-    ].map((s) => db.prepare(s).bind(courseId, userId)),
-  ]);
+  const at = now.toISOString();
+  const [course] = await db.batch(
+    [
+      `UPDATE domains SET removed_at = ?3, visibility = 'private',
+         retired = CASE WHEN EXISTS (SELECT 1 FROM user_domains ud WHERE ud.domain_id = ?1 AND ud.joined = 1 AND ud.user_id <> ?2)
+           THEN retired ELSE 1 END
+       WHERE id = ?1 AND author_id = ?2 AND ${editable("domains")}`,
+      // The rest only acts on a course the statement above removed (the user's own).
+      `UPDATE cards SET retired = 1 WHERE author_id = ?2 AND ${inCourse} AND ${retire}`,
+      `UPDATE questions SET retired = 1 WHERE author_id = ?2 AND ${inCourse} AND ${retire}`,
+      `UPDATE topics SET retired = 1 WHERE domain_id = ?1 AND author_id = ?2 AND ${retire}`,
+      `DELETE FROM lesson_drafts WHERE domain_id = ?1 AND user_id = ?2 AND ${removedNow})`,
+    ].map((s) => db.prepare(s).bind(courseId, userId, at)),
+  );
   if (course!.meta.changes === 0) throw notFound("course");
+}
+
+// ---- course info and sharing -----------------------------------------------
+
+function cleanInfo(info: CourseInfo): CourseInfo {
+  return {
+    name: cleanLine("course name", info.name, AUTHORING_LIMITS.courseName, { required: true }),
+    summary: cleanLine("summary", info.summary, COURSE_INFO_LIMITS.summary),
+    description: cleanText("description", info.description, COURSE_INFO_LIMITS.description),
+    language: cleanLine("language", info.language, COURSE_INFO_LIMITS.language),
+  };
+}
+
+/** SQL: ?3 is not the name of another of user ?2's courses. */
+const NAME_FREE = `NOT EXISTS (SELECT 1 FROM domains n WHERE n.author_id = ?2 AND ${editable("n")} AND n.id <> ?1 AND n.name = ?3)`;
+const NAME_TAKEN = "you already have a course with that name";
+
+/** 128 bits of crypto randomness: the link of a course that is not listed is its only key. */
+const newSlug = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/**
+ * Browser only: the course's info and who can find it. Sharing needs a display name, a complete description of the
+ * course and a lesson to study. The slug is made on first sharing and never changes.
+ */
+export async function updateCourseSettings(
+  db: D1Database,
+  userId: number,
+  courseId: string,
+  settings: CourseSettings,
+): Promise<{ slug: string | null }> {
+  const { name, summary, description, language } = cleanInfo(settings);
+  const { visibility } = settings;
+  const shared = visibility !== "private";
+  if (shared) {
+    const missing = Object.entries({ summary, description, language }).filter(([, v]) => v === "").map(([k]) => k);
+    if (missing.length > 0) throw badRequest(`to share this course, fill in its ${missing.join(", ")}`);
+  }
+  const hasName = "EXISTS (SELECT 1 FROM users WHERE id = ?2 AND COALESCE(display_name, '') <> '')";
+  const hasLesson = "EXISTS (SELECT 1 FROM topics WHERE domain_id = ?1 AND author_id = ?2 AND retired = 0 AND planned = 0)";
+
+  // The requirements sit in the statement: a lesson removed or a course taken down meanwhile is not shared.
+  const [updated, found] = await db.batch([
+    db
+      .prepare(
+        `UPDATE domains SET name = ?3, summary = ?4, description = ?5, language = ?6, visibility = ?7,
+           share_slug = COALESCE(share_slug, ?8)
+         WHERE id = ?1 AND author_id = ?2 AND ${editable("domains")} AND ${NAME_FREE}
+           AND (?8 IS NULL OR (${hasName} AND ${hasLesson}))`,
+      )
+      .bind(courseId, userId, name, summary, description, language, visibility, shared ? newSlug() : null),
+    db
+      .prepare(
+        `SELECT share_slug AS slug, taken_down_at AS takenDownAt, ${NAME_FREE} AS nameFree, ${hasName} AS hasName
+         FROM domains WHERE id = ?1 AND author_id = ?2 AND removed_at IS NULL`,
+      )
+      .bind(courseId, userId, name),
+  ]);
+  const course = rows<{ slug: string | null; takenDownAt: string | null; nameFree: number; hasName: number }>(found!)[0];
+  if (!course) throw notFound("course");
+  if (updated!.meta.changes > 0) return { slug: course.slug };
+  if (course.takenDownAt !== null) throw badRequest("this course was taken down: it can no longer be changed or shared");
+  if (!course.nameFree) throw badRequest(NAME_TAKEN);
+  if (!course.hasName) throw badRequest("to share this course, set your display name first");
+  throw badRequest("to share this course, publish at least one lesson first");
+}
+
+/**
+ * For the user's AI: the info of a PRIVATE course only, so it never changes what other people can find. A shared
+ * course is edited by the user in the app. `name` is kept when omitted.
+ */
+export async function updateCourseInfo(
+  db: D1Database,
+  userId: number,
+  courseId: string,
+  info: Omit<CourseInfo, "name"> & { name?: string },
+): Promise<void> {
+  const clean = cleanInfo({ ...info, name: info.name ?? "-" });
+  const name = info.name === undefined ? null : clean.name;
+  const [updated, found] = await db.batch([
+    db
+      .prepare(
+        `UPDATE domains SET name = COALESCE(?3, name), summary = ?4, description = ?5, language = ?6
+         WHERE id = ?1 AND author_id = ?2 AND visibility = 'private' AND ${editable("domains")}
+           AND (?3 IS NULL OR ${NAME_FREE})`,
+      )
+      .bind(courseId, userId, name, clean.summary, clean.description, clean.language),
+    db
+      .prepare(`SELECT visibility FROM domains d WHERE d.id = ?1 AND d.author_id = ?2 AND ${editable("d")}`)
+      .bind(courseId, userId),
+  ]);
+  if (updated!.meta.changes > 0) return;
+  const course = rows<{ visibility: string }>(found!)[0];
+  if (!course) throw notFound("course");
+  if (course.visibility !== "private") {
+    throw badRequest("this course is shared: the user edits its name and description in the app (Settings > Your courses)");
+  }
+  throw badRequest(NAME_TAKEN);
 }
 
 /** The user's most-forgotten cards in their own courses, worst first. */
@@ -506,7 +626,7 @@ export async function getWeakCards(db: D1Database, userId: number, limit: number
        FROM card_state s
        JOIN cards c ON c.id = s.card_id AND c.author_id = ?1 AND c.retired = 0
        JOIN topics t ON t.id = c.topic_id AND t.author_id = ?1 AND t.retired = 0
-       JOIN domains d ON d.id = t.domain_id AND d.author_id = ?1 AND d.retired = 0
+       JOIN domains d ON d.id = t.domain_id AND d.author_id = ?1 AND d.retired = 0 AND ${editable("d")}
        WHERE s.user_id = ?1
        ORDER BY c.id`,
     )

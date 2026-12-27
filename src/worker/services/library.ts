@@ -61,7 +61,7 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
       })
       .from(domains)
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      // Owner-only domains and other users' courses are left out.
+      // Only what the user may study (domain-filter): own courses, joined ones, and the owner's private domains.
       .where(and(eq(domains.retired, 0), domainRowVisible(userId)))
       .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
     orm

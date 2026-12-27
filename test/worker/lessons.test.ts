@@ -8,6 +8,7 @@ import type { CompleteResult, Settings, TodayPlan, TopicDetail } from "../../src
 import app from "../../src/worker/index";
 import { completeTopic, introduceNewCards, startTopic } from "../../src/worker/services/lessons";
 import { getToday, setBusy } from "../../src/worker/services/today";
+import { joinSeedCourses } from "./join";
 
 // ---------------------------------------------------------------------------
 // Fixture content
@@ -117,9 +118,11 @@ beforeEach(async () => {
     "review_log",
     "settings",
     "day_flags",
+    "user_domains",
   ];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await seed();
+  await joinSeedCourses(A, B);
 });
 
 // ---------------------------------------------------------------------------

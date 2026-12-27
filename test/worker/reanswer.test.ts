@@ -6,6 +6,7 @@ import type { ContentBundle } from "../../src/content/schema";
 import { toSeedSql } from "../../src/content/sql";
 import type { TopicDetail } from "../../src/core/types";
 import app from "../../src/worker/index";
+import { joinSeedCourses } from "./join";
 
 const BUNDLE: ContentBundle = {
   tracks: [{ id: "tech", name: "Tech", order: 0 }],
@@ -26,8 +27,9 @@ const call = (path: string, method: string, body?: unknown, email = "a@x") =>
 const reanswer = (answers: unknown, email?: string) => call("/api/topics/ta/reanswer", "PUT", { answers }, email);
 
 beforeEach(async () => {
-  await env.DB.exec("DELETE FROM topic_progress; DELETE FROM users; DELETE FROM topics; DELETE FROM domains; DELETE FROM tracks");
+  await env.DB.exec("DELETE FROM user_domains; DELETE FROM topic_progress; DELETE FROM users; DELETE FROM topics; DELETE FROM domains; DELETE FROM tracks");
   await env.DB.batch(toSeedSql(BUNDLE, 1).map((s) => env.DB.prepare(s)));
+  await joinSeedCourses("a@x", "b@x");
 });
 
 describe("PUT /api/topics/:id/reanswer", () => {

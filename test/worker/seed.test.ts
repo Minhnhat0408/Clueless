@@ -183,4 +183,22 @@ describe("seed", () => {
     expect(await retiredIds("domains")).toEqual([]);
     expect(await retiredIds("questions")).toEqual([]);
   });
+
+  it("writes the course page columns, follows a change in domains.yaml and keeps a takedown", async () => {
+    const shared = bundleWith([card("c1")]);
+    Object.assign(shared.domains[0]!, { visibility: "public", summary: "S", description: "D", language: "English" });
+    const course = () =>
+      env.DB.prepare("SELECT visibility, share_slug, summary, description, language, taken_down_at FROM domains WHERE id = 'be'").first();
+
+    await seed(shared, 1);
+    expect(await course()).toEqual({
+      visibility: "public", share_slug: "be", summary: "S", description: "D", language: "English", taken_down_at: null,
+    });
+
+    await env.DB.prepare("UPDATE domains SET taken_down_at = '2026-12-01T00:00:00.000Z' WHERE id = 'be'").run();
+    await seed(bundleWith([card("c1")]), 2);
+    expect(await course()).toEqual({
+      visibility: "private", share_slug: null, summary: "", description: "", language: "", taken_down_at: "2026-12-01T00:00:00.000Z",
+    });
+  });
 });

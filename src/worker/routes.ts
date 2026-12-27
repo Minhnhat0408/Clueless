@@ -10,9 +10,20 @@ import {
   publishDrafts,
   removeCourse,
   removeLesson,
+  updateCourseSettings,
 } from "./services/authoring";
+import { getMe, setDisplayName } from "./services/account";
+import {
+  getCatalogCourse,
+  joinCourse,
+  leaveCourse,
+  listReports,
+  reportCourse,
+  resolveReport,
+  searchCatalog,
+} from "./services/catalog";
 import { type AppEnv, isConfigured } from "./env";
-import { ApiError, badRequest } from "./services/errors";
+import { ApiError, badRequest, notFound } from "./services/errors";
 import { getLibrary, getLibraryTopic, searchLibrary } from "./services/library";
 import { completeTopic, getTopic, saveReanswers, startTopic } from "./services/lessons";
 import { getHeatmap, getMastery, getProgress } from "./services/progress";
@@ -31,7 +42,7 @@ const api = new Hono<AppEnv>();
 api.use("*", csrf());
 api.use("*", accessAuth());
 
-api.get("/me", (c) => c.json({ userId: c.var.userId, email: c.var.email }));
+api.get("/me", async (c) => c.json(await getMe(c.env.DB, c.var.userId, c.var.email)));
 
 const upTo = (max: number) => z.int().min(0).max(max);
 /** User-written text may not carry C0 control characters other than tab, newline and carriage return. */
@@ -91,6 +102,18 @@ const PublishBody = z.strictObject({
   lessons: z.array(z.strictObject({ id: z.string().min(1).max(100), version: z.string().min(1).max(40) })).min(1).max(20),
 });
 
+// Course info and sharing. Lengths and characters are checked by the services; these caps only bound the input.
+const ProfileBody = z.strictObject({ displayName: z.string().max(200) });
+const CourseSettingsBody = z.strictObject({
+  name: z.string().max(500),
+  summary: z.string().max(1000),
+  description: z.string().max(10_000),
+  language: z.string().max(200),
+  visibility: z.enum(["private", "link", "public"]),
+});
+const ReportBody = z.strictObject({ reason: z.string().max(2000) });
+const ResolveBody = z.strictObject({ action: z.enum(["dismiss", "takedown"]) });
+
 async function parseBody<T extends z.ZodType>(c: Context<AppEnv>, schema: T): Promise<z.infer<T>> {
   let raw: unknown;
   try {
@@ -102,6 +125,40 @@ async function parseBody<T extends z.ZodType>(c: Context<AppEnv>, schema: T): Pr
   if (!parsed.success) throw badRequest(`invalid body: ${z.prettifyError(parsed.error)}`);
   return parsed.data;
 }
+
+api.put("/me", async (c) => {
+  const { displayName } = await parseBody(c, ProfileBody);
+  await setDisplayName(c.env.DB, c.var.userId, displayName);
+  return c.json(await getMe(c.env.DB, c.var.userId, c.var.email));
+});
+
+// The course catalog. Joining, leaving and reporting are the user's own browser actions (never MCP tools).
+api.get("/catalog", async (c) => c.json(await searchCatalog(c.env.DB, c.var.userId, c.req.query("q") ?? "")));
+
+api.get("/catalog/:slug", async (c) => c.json(await getCatalogCourse(c.env.DB, c.var.userId, c.req.param("slug"))));
+
+api.post("/catalog/:slug/join", async (c) => c.json(await joinCourse(c.env.DB, c.var.userId, c.req.param("slug"), new Date())));
+
+api.post("/catalog/:slug/report", async (c) => {
+  const { reason } = await parseBody(c, ReportBody);
+  await reportCourse(c.env.DB, c.var.userId, c.req.param("slug"), reason, new Date());
+  return c.json({ ok: true });
+});
+
+api.post("/courses/:domainId/leave", async (c) => {
+  await leaveCourse(c.env.DB, c.var.userId, c.req.param("domainId"));
+  return c.json({ ok: true });
+});
+
+api.get("/reports", async (c) => c.json(await listReports(c.env.DB, c.var.userId)));
+
+api.post("/reports/:id", async (c) => {
+  const { action } = await parseBody(c, ResolveBody);
+  const id = Number(c.req.param("id"));
+  if (!Number.isSafeInteger(id) || id < 1) throw notFound("report");
+  await resolveReport(c.env.DB, c.var.userId, id, action, new Date());
+  return c.json({ ok: true });
+});
 
 api.get("/settings", async (c) => c.json(await getSettings(c.env.DB, c.var.userId)));
 
@@ -240,6 +297,11 @@ api.post("/authoring/publish", async (c) => {
   const { lessons } = await parseBody(c, PublishBody);
   const result = await publishDrafts(c.env.DB, c.var.userId, lessons);
   return c.json(result, result.ok ? 200 : 422);
+});
+
+api.put("/authoring/courses/:id", async (c) => {
+  const body = await parseBody(c, CourseSettingsBody);
+  return c.json({ ok: true, ...(await updateCourseSettings(c.env.DB, c.var.userId, c.req.param("id"), body)) });
 });
 
 api.delete("/authoring/drafts/:id", async (c) => {

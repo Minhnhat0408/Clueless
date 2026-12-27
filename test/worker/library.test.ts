@@ -4,6 +4,7 @@ import type { Card, ContentBundle, Topic } from "../../src/content/schema";
 import { toSeedSql } from "../../src/content/sql";
 import type { LibraryResponse, LibraryTopicDetail, SearchHit, TodayPlan, TopicDetail } from "../../src/core/types";
 import app from "../../src/worker/index";
+import { joinSeedCourses } from "./join";
 
 // ta (domain be) links to tb (domain dbs); tc (be) links to tb too but is retired by a second seed.
 const topicOf = (id: string, domain: string, order: number, lessonMd: string, links: string[] = []): Topic => ({
@@ -72,6 +73,7 @@ beforeEach(async () => {
   );
   await seed(fixture(true), 1);
   await seed(fixture(false), 2); // tc is retired by the second seed
+  await joinSeedCourses(A);
 });
 
 describe("GET /api/library", () => {
@@ -110,6 +112,7 @@ describe("GET /api/library", () => {
     bundle.tracks.push({ id: "jp", name: "Tiếng Nhật", order: 1 });
     bundle.domains.push({ id: "jp-biz", track: "jp", name: "JP Business", order: 1, lessonsPerDay: 1 });
     await seed(bundle, 3);
+    await joinSeedCourses(A); // the two new ones
     let lib = await getJson<LibraryResponse>("/api/library");
     expect(lib.tracks.map((t) => [t.id, t.domains.map((d) => [d.id, d.topics.length])])).toEqual([
       ["tech", [["dbs", 1], ["be", 1], ["sd", 0]]],
@@ -124,7 +127,7 @@ describe("GET /api/library", () => {
 
   it("marks a domain the user turned off as enabled: false, still listing its topics", async () => {
     const me = await getJson<{ userId: number }>("/api/me");
-    await env.DB.prepare("INSERT INTO user_domains (user_id, domain_id, enabled, lessons_per_day) VALUES (?, 'be', 0, 1)").bind(me.userId).run();
+    await env.DB.prepare("INSERT INTO user_domains (user_id, domain_id, enabled, lessons_per_day) VALUES (?, 'be', 0, 1) ON CONFLICT (user_id, domain_id) DO UPDATE SET enabled = 0, lessons_per_day = 1").bind(me.userId).run();
     const lib = await getJson<LibraryResponse>("/api/library");
     const byId = new Map(lib.tracks.flatMap((t) => t.domains).map((d) => [d.id, d]));
     expect(byId.get("be")).toMatchObject({ enabled: false });

@@ -125,3 +125,145 @@
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Finding, joining and sharing courses (pages/Explore.tsx, pages/Course.tsx, components/ShareCourse.tsx).
+ * ------------------------------------------------------------------------------------------------------ */
+.lily-leaf {
+  fill: var(--done);
+  stroke: var(--done-text);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.lily-vein {
+  fill: none;
+  stroke: var(--done-ink);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+/* A course in the catalog: a wide stone read top to bottom. */
+.stone.lib-stone.course-entry {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0.9rem 1.1rem 1rem;
+}
+
+/* The way to more courses: the frog's amber eye marks the next move. */
+.stone.lib-stone.course-find {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Joining: the pad drops onto the water and a ring spreads from it, once. */
+.course-landing {
+  position: relative;
+  display: inline-flex;
+}
+.course-landing[data-land] {
+  animation: course-settle 620ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.course-landing[data-land]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+  border: 1.5px solid var(--done-text);
+  opacity: 0;
+  animation: course-land-ring 900ms ease-out 260ms;
+}
+@keyframes course-land-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+.course-section summary {
+  list-style: none;
+}
+.course-section summary::-webkit-details-marker {
+  display: none;
+}
+.course-section-mark {
+  transition: transform 150ms ease;
+}
+.course-section[open] .course-section-mark {
+  transform: rotate(90deg);
+}
+
+.course-choice {
+  border-radius: 14px 16px 14px 12px;
+}
+.course-choice:has(:checked) {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-landing[data-land],
+  .course-landing[data-land]::after,
+  .course-section-mark {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Settings index (pages/Settings.tsx): slim stones, each with a pebble for its sign. */
+.stone.lib-stone.setting-stone {
+  min-height: 56px;
+  padding: 0.35rem 0.85rem 0.45rem 0.6rem;
+}
+.setting-pebble {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  background: var(--surface-2);
+  color: var(--done-text);
+}
+
+/* New lessons a day: fewer, the number, more. */
+.course-stepper {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 14px 16px 15px 13px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.course-stepper button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.course-stepper button:active:not(:disabled) {
+  transform: scale(0.9);
+}
+.course-stepper input {
+  width: 2.25rem;
+  height: 2.75rem;
+  background: transparent;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.course-stepper input:focus-visible {
+  border-radius: 10px;
+  outline-offset: -4px;
+}
+.course-stepper input[aria-invalid="true"] {
+  color: var(--danger);
+}

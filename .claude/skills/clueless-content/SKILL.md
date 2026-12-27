@@ -42,7 +42,8 @@ content/<domain>/assets/**                optional images (SVG/PNG)
 **(1) Read what exists.** Read `content/domains.yaml`, then list `content/<domain>/` for the target domain(s) and read 1–2 existing topics. Note the max `order` per track and the ids already in use: `grep -rhoE "id: [a-z0-9-]+" content | sort`.
 
 **(2) New domain or track** (e.g. "thêm domain cờ vua"):
-- Add the domain to `domains.yaml`: `- { id: chess, track: <track>, name: "Cờ vua", order: <next> }`.
+- Add the domain to `domains.yaml`: `- { id: chess, track: <track>, name: "Cờ vua", order: <next>, lessonsPerDay: 1, ownerOnly: true }`.
+- Who sees it (ask the user): The app owner always sees and studies every domain here. `ownerOnly: true` = nobody else. `visibility: public` = listed in the catalog, anyone in the app may join; `visibility: link` = anyone with `/c/<domain-id>`. Both need `summary` (≤160 characters), `description` (≤2000, plain text, `|-` block, blank line = paragraph; only claims the written lessons back up) and `language` (≤40), and cannot be `ownerOnly`. A domain with neither is private: besides the owner only people who joined it earlier see it.
 - If it fits no existing track, add a track first: `- id: games` / `name: "Cờ vua"` / `lessonsPerDay: 1`. Track order in the app = list order.
 - Create `content/chess/`. Images go in `content/chess/assets/` and are referenced in markdown as `![alt](/content-assets/chess/board-01.svg)`. Use the absolute `/content-assets/<domain>/…` path; other image URLs are not allowed.
 - Agree the topic skeleton (list + order) with the user before writing more than one topic.

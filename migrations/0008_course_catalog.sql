@@ -24,4 +24,6 @@ UPDATE `domains` SET `owner_only` = 1 WHERE `author_id` IS NULL AND `id` <> 'be'
 INSERT INTO `user_domains` (`user_id`, `domain_id`, `enabled`, `joined`, `joined_at`)
   SELECT u.`id`, d.`id`, 1, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM `users` u JOIN `domains` d
   WHERE d.`author_id` IS NULL AND d.`owner_only` = 0
-  ON CONFLICT(`user_id`, `domain_id`) DO UPDATE SET `joined` = 1, `joined_at` = excluded.`joined_at`;
+  ON CONFLICT(`user_id`, `domain_id`) DO UPDATE SET `joined` = 1, `joined_at` = excluded.`joined_at`;--> statement-breakpoint
+-- The seed courses are the app owner's work: they show under this name.
+UPDATE `users` SET `display_name` = 'MinhMatMong' WHERE `is_owner` = 1 AND `display_name` IS NULL;

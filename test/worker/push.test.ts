@@ -13,6 +13,7 @@ import {
   runReminders,
   type StoredSubscription,
 } from "../../src/worker/services/push";
+import { joinSeedCourses } from "./join";
 
 // ---------------------------------------------------------------------------
 // Fixture: one track with one topic, so Today always has a lesson to mention.
@@ -105,9 +106,11 @@ beforeEach(async () => {
     "day_flags",
     "push_subscriptions",
     "notification_log",
+    "user_domains",
   ];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.batch(toSeedSql(BUNDLE, 1).map((s) => env.DB.prepare(s)));
+  await joinSeedCourses(A, B);
 });
 
 afterEach(() => {

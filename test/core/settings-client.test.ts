@@ -31,7 +31,7 @@ const dom = (id: string, trackId: string, over: Partial<DomainSetting> = {}): Do
   trackName: trackId === "tech" ? "Tech" : "AWS",
   enabled: true,
   lessonsPerDay: 1,
-  defaultLessonsPerDay: 1,
+  canLeave: false, slug: null, defaultLessonsPerDay: 1,
   ...over,
 });
 

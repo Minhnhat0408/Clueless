@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ContentBundle } from "../../src/content/schema";
 import { toSeedSql } from "../../src/content/sql";
 import app from "../../src/worker/index";
+import { joinSeedCourses } from "./join";
 
 const BUNDLE: ContentBundle = {
   tracks: [{ id: "tech", name: "Tech", order: 0 }],
@@ -34,9 +35,10 @@ async function busyRows(): Promise<number> {
 }
 
 beforeEach(async () => {
-  const tables = ["tracks", "domains", "topics", "cards", "questions", "users", "topic_progress", "card_flags", "day_flags", "settings", "test_attempts"];
+  const tables = ["tracks", "domains", "topics", "cards", "questions", "users", "topic_progress", "card_flags", "day_flags", "settings", "test_attempts", "user_domains"];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.batch(toSeedSql(BUNDLE, 1).map((s) => env.DB.prepare(s)));
+  await joinSeedCourses("a@x");
 });
 
 describe("CSRF (origin check on state-changing /api requests)", () => {

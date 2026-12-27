@@ -7,6 +7,7 @@ import { reviveCard, serializeCard } from "../../src/core/fsrs";
 import type { FsrsCard, TodayPlan } from "../../src/core/types";
 import app from "../../src/worker/index";
 import { getReviewQueue, type ReviewCard, submitReview } from "../../src/worker/services/review";
+import { joinSeedCourses } from "./join";
 
 // ---------------------------------------------------------------------------
 // Fixture content: topic "ta" has 20 cards (> default newCardsPerDay 15), "tb" 3.
@@ -132,9 +133,11 @@ beforeEach(async () => {
     "settings",
     "day_flags",
     "card_flags",
+    "user_domains",
   ];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await seed();
+  await joinSeedCourses(A, B);
 });
 
 // ---------------------------------------------------------------------------

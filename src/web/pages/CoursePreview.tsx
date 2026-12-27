@@ -113,7 +113,8 @@ function Sheet({ detail, reload }: { detail: AuthoredLessonDetail; reload: () =>
       notifyError(e);
     }
   }
-  const leave = () => navigate("/courses", { replace: true });
+  const course = overview.data?.courses.find((c) => c.id === detail.courseId);
+  const leave = () => navigate(`/courses/c/${encodeURIComponent(detail.courseId)}`, { replace: true });
 
   const askDiscard = () =>
     setConfirm({
@@ -129,7 +130,7 @@ function Sheet({ detail, reload }: { detail: AuthoredLessonDetail; reload: () =>
   const askRemove = () =>
     setConfirm({
       title: `Remove "${lesson.title}"?`,
-      text: `Its cards leave your review schedule; your review history is kept.${state === "edited" ? " The unpublished changes are deleted too." : ""}`,
+      text: `Its cards leave your review schedule; your review history is kept.${course && course.learners > 0 ? " It goes for everyone studying this course too." : ""}${state === "edited" ? " The unpublished changes are deleted too." : ""}`,
       action: "Remove lesson",
       run: () => remove(`/api/authoring/lessons/${encodeURIComponent(id)}`, "Lesson removed", leave),
     });

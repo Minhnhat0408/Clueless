@@ -12,9 +12,24 @@ tracks:
     name: "My courses"
 
 domains:
-  - { id: be, track: tech, name: "Backend", order: 1, lessonsPerDay: 1 }
-  - { id: sd, track: tech, name: "System Design", order: 2, lessonsPerDay: 1 }
-  - { id: aws, track: aws, name: "AWS SAA-C03", order: 1, lessonsPerDay: 2 }
-  # ownerOnly: built from the owner's own mail/chat phrasing; never shown to any other user.
+  # visibility: public lists the course in the catalog for every user to join; it needs summary, description
+  # (blank line = paragraph) and language. Keep its claims true to the written lessons.
+  - id: be
+    track: tech
+    name: "Backend"
+    order: 1
+    lessonsPerDay: 1
+    visibility: public
+    language: "English"
+    summary: "Backend from first principles, following the roadmap.sh roadmap: the web, Git, databases, APIs and sign-in, with spaced review so it stays."
+    description: |-
+      Written lessons start with how the Internet works, HTTP, hosting, DNS and browsers, move on to picking a language and Git, then relational databases, migrations, the N+1 query problem, APIs (REST, gRPC, GraphQL, OpenAPI), authentication, and database indexes. The outline also lists the rest of the backend roadmap, such as caching, web security, testing, architecture and scaling, as planned lessons that are not written yet.
+
+      For developers who can read code and want to understand what happens behind a request, not only which library to call: new backend developers, frontend developers moving to the server side, and anyone who wants to explain these topics clearly.
+
+      Each lesson first asks what you already think, then explains with examples and lists its sources. After you finish it, its cards come back on a spaced repetition schedule (FSRS), and multiple choice and written questions check later that you still remember.
+  - { id: sd, track: tech, name: "System Design", order: 2, lessonsPerDay: 1, ownerOnly: true }
+  - { id: aws, track: aws, name: "AWS SAA-C03", order: 1, lessonsPerDay: 2, ownerOnly: true }
+  # ownerOnly: never shown to any other user (the jp domains are built from the owner's own mail/chat phrasing).
   - { id: jp-biz, track: jp, name: "JP Business", order: 1, lessonsPerDay: 1, ownerOnly: true }
   - { id: jp-daily, track: jp, name: "JP Daily", order: 2, lessonsPerDay: 1, ownerOnly: true }

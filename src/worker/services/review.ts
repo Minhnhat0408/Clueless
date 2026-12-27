@@ -27,8 +27,7 @@ export interface ReviewResult {
 }
 
 /**
- * Live = card and its topic are not retired and its domain is visible to the user (owner-only domains are not,
- * for anyone but the owner). The queue also drops domains the user disabled (`enabledOnly`); submit/flag do not,
+ * Live = card and its topic are not retired and its domain is visible to the user (domain-filter). The queue also drops domains the user disabled (`enabledOnly`); submit/flag do not,
  * so a card already served (or queued offline) before a domain was turned off can still be answered or flagged.
  */
 const liveCard = (userId: number, enabledOnly = false) =>

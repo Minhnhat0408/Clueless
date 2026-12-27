@@ -4,6 +4,7 @@ import type { ContentBundle, Question, Topic } from "../../src/content/schema";
 import { toSeedSql } from "../../src/content/sql";
 import app from "../../src/worker/index";
 import { getHeatmap, getMastery, getProgress } from "../../src/worker/services/progress";
+import { joinSeedCourses } from "./join";
 
 // Fixed clock: 12:00 JST, study day 2026-12-11. Day-dependent assertions call services directly.
 const NOW = new Date("2026-12-11T03:00:00.000Z");
@@ -121,10 +122,12 @@ beforeEach(async () => {
     "test_attempts",
     "settings",
     "day_flags",
+    "user_domains",
   ];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.batch(toSeedSql(fixture(), 1).map((s) => env.DB.prepare(s)));
   await env.DB.prepare("UPDATE topics SET retired = 1 WHERE id = 't3'").run();
+  await joinSeedCourses(A, B);
 });
 
 describe("GET /api/progress", () => {

@@ -159,7 +159,11 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
   const domainsRaw = await readText(domainsPath);
   const df = check(domainsPath, DomainsFile, parseYamlText(domainsPath, domainsRaw));
   for (const t of df.tracks) checkNoGlosses(domainsPath, domainsRaw, t.name, `track "${t.id}" name`);
-  for (const d of df.domains) checkNoGlosses(domainsPath, domainsRaw, d.name, `domain "${d.id}" name`);
+  for (const d of df.domains) {
+    for (const key of ["name", "summary", "description", "language"] as const) {
+      checkNoGlosses(domainsPath, domainsRaw, d[key], `domain "${d.id}" ${key}`);
+    }
+  }
 
   // Ids are one namespace per bundle (topics, cards, questions, plus tracks/domains among themselves).
   const seen = new Map<string, string>();

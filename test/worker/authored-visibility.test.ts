@@ -12,6 +12,7 @@ import { flagCard, getReviewQueue, submitReview } from "../../src/worker/service
 import { getDomainSettings, updateDomainSettings } from "../../src/worker/services/settings";
 import { getTestToday, gradeAttempt, submitAnswer } from "../../src/worker/services/tests";
 import { countDue, getReminderPlan, getToday } from "../../src/worker/services/today";
+import { joinSeedCourses } from "./join";
 
 const BUNDLE: ContentBundle = {
   tracks: [
@@ -115,6 +116,7 @@ beforeEach(async () => {
     p("INSERT INTO users (id, email, created_at) VALUES (?, 'author@x', ?)", AUTHOR, PAST),
     p("INSERT INTO users (id, email, created_at) VALUES (?, 'guest@x', ?)", GUEST, PAST),
   ]);
+  await joinSeedCourses(OWNER, AUTHOR, GUEST);
 });
 
 const notFound = expect.objectContaining({ status: 404 });

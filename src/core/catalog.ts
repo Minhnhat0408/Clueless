@@ -15,7 +15,7 @@ export type CatalogCourse = {
   name: string;
   summary: string;
   language: string;
-  /** Display name of the author; "Clueless" for seed courses. Never an email. */
+  /** Display name of the author; seed courses are the app owner's. Never an email. */
   author: string;
   /** Live, written lessons. */
   lessons: number;

@@ -8,6 +8,7 @@ import { studyDay } from "../../src/core/day";
 import type { TodayPlan } from "../../src/core/types";
 import app from "../../src/worker/index";
 import { clearBusy, getReminderPlan, getToday, setBusy } from "../../src/worker/services/today";
+import { joinSeedCourses } from "./join";
 
 const topicOf = (id: string, order: number): Topic => ({
   id,
@@ -74,6 +75,7 @@ beforeEach(async () => {
     p("INSERT INTO users (id, email, created_at) VALUES (?, 'a@x', '2026-12-01T00:00:00.000Z')", UID),
     p("INSERT INTO users (id, email, created_at) VALUES (?, 'b@x', '2026-12-01T00:00:00.000Z')", OTHER),
   ]);
+  await joinSeedCourses(UID, OTHER);
 });
 
 describe("DELETE /api/today/busy", () => {

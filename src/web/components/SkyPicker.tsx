@@ -56,7 +56,7 @@ export function SkyPicker() {
   const now = weatherLine(live);
   return (
     <section aria-labelledby="sky-title" className="slab grain px-4 py-5 sm:px-6">
-      <h2 id="sky-title" className="relative text-lg font-bold">
+      <h2 id="sky-title" className="sr-only">
         Sky
       </h2>
       <p className="relative mt-1 text-xs text-muted">

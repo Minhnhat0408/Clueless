@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type MouseEvent, type SVGProps } from "react";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { CardsIcon, LibraryIcon, ProgressIcon, SettingsIcon, TestIcon, TodayIcon } from "./icons";
 import { studyDay } from "../../core/day";
+import { navTab } from "../lib/settingsIndex";
 import { prefersReducedMotion } from "../ambient";
 import { setCalm, startClimbDay, startScene } from "../scene";
 
@@ -143,7 +144,8 @@ function hopIcon(e: MouseEvent<HTMLAnchorElement>) {
 
 /** Mobile: bottom tab bar (above the home indicator). ≥ md: a top bar over the sky, nav and content share one width. */
 export function Layout() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  const tab = navTab(pathname, state);
   // Today spreads over two columns on wide screens; reading pages keep a comfortable measure.
   const wide = pathname === "/";
 
@@ -172,19 +174,17 @@ export function Layout() {
             <ul className="flex items-center gap-1">
               {NAV.map(({ to, label, Icon }) => (
                 <li key={to}>
-                  <NavLink
+                  <Link
                     to={to}
-                    end={to === "/"}
+                    aria-current={tab === to ? "page" : undefined}
                     onClick={hopIcon}
-                    className={({ isActive }) =>
-                      `topnav-link relative flex h-10 items-center gap-2 rounded-full px-3.5 text-[14.5px] transition-colors ${
-                        isActive ? "font-semibold text-ink" : "font-medium text-muted hover:text-ink"
-                      }`
-                    }
+                    className={`topnav-link relative flex h-10 items-center gap-2 rounded-full px-3.5 text-[14.5px] transition-colors ${
+                      tab === to ? "font-semibold text-ink" : "font-medium text-muted hover:text-ink"
+                    }`}
                   >
                     <Icon width={18} height={18} />
                     {label}
-                  </NavLink>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -207,19 +207,17 @@ export function Layout() {
         <ul className="mx-auto flex h-[var(--tabbar-h)] max-w-lg pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
           {NAV.map(({ to, label, Icon }) => (
             <li key={to} className="flex-1">
-              <NavLink
+              <Link
                 to={to}
-                end={to === "/"}
+                aria-current={tab === to ? "page" : undefined}
                 onClick={hopIcon}
-                className={({ isActive }) =>
-                  `relative flex h-full flex-col items-center justify-center gap-0.5 text-[11.5px] ${
-                    isActive ? "font-semibold text-ink" : "font-medium text-muted"
-                  }`
-                }
+                className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11.5px] ${
+                  tab === to ? "font-semibold text-ink" : "font-medium text-muted"
+                }`}
               >
                 <Icon width={22} height={22} />
                 <span className="whitespace-nowrap">{label}</span>
-              </NavLink>
+              </Link>
             </li>
           ))}
         </ul>

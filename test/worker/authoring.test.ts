@@ -15,7 +15,11 @@ import {
   removeCourse,
   removeLesson,
   saveDraft,
+  updateCourseInfo,
+  updateCourseSettings,
 } from "../../src/worker/services/authoring";
+import { setDisplayName } from "../../src/worker/services/account";
+import type { CourseSettings } from "../../src/core/catalog";
 import { completeTopic, getTopic, startTopic } from "../../src/worker/services/lessons";
 import { getLibrary, getLibraryTopic } from "../../src/worker/services/library";
 import { getReviewQueue } from "../../src/worker/services/review";
@@ -116,7 +120,9 @@ describe("courses", () => {
     expect(await all("SELECT track_id, retired, removed_at, lessons_per_day, author_id FROM domains WHERE id = ?", course.id)).toEqual([
       { track_id: AUTHORED_TRACK_ID, retired: 1, removed_at: null, lessons_per_day: 1, author_id: USER },
     ]);
-    expect((await getAuthoring(db, USER)).courses).toEqual([{ ...course, lessons: [] }]);
+    expect((await getAuthoring(db, USER)).courses).toEqual([
+      { ...course, summary: "", description: "", language: "", visibility: "private", slug: null, learners: 0, lessons: [] },
+    ]);
     const id = await save(course.id);
     await publishDrafts(db, USER, await seen([id]));
     expect(await all("SELECT retired FROM domains WHERE id = ?", course.id)).toEqual([{ retired: 0 }]);
@@ -423,6 +429,152 @@ describe("ownership", () => {
     await expect(removeCourse(db, USER, "be", NOW)).rejects.toEqual(status(404));
     expect(JSON.stringify(await getAuthoring(db, USER))).toBe(before);
     expect(await all("SELECT retired FROM topics WHERE id IN ('seed-1', ?) ", id)).toEqual([{ retired: 0 }, { retired: 0 }]);
+  });
+});
+
+describe("sharing", () => {
+  const settings = (over: Partial<CourseSettings> = {}): CourseSettings => ({
+    name: "Databases",
+    summary: "Know why a query is slow",
+    description: "For developers.\r\n\r\nIndexes and plans.",
+    language: "English",
+    visibility: "link",
+    ...over,
+  });
+  const share = (id: string, over: Partial<CourseSettings> = {}) => updateCourseSettings(db, USER, id, settings(over));
+  const mine = async () => (await getAuthoring(db, USER)).courses[0]!;
+  const join = (courseId: string, uid = OTHER) =>
+    p("INSERT INTO user_domains (user_id, domain_id, joined) VALUES (?, ?, 1)", uid, courseId).run();
+  const takeDown = (id: string) => p("UPDATE domains SET taken_down_at = 'x' WHERE id = ?", id).run();
+
+  it("needs a display name, complete info and a lesson", async () => {
+    const course = await createCourse(db, USER, "Databases");
+    await expect(share(course.id)).rejects.toThrow(/display name/);
+    await setDisplayName(db, USER, "Ann");
+    await expect(share(course.id)).rejects.toThrow(/at least one lesson/);
+    const id = await save(course.id);
+    await expect(share(course.id)).rejects.toThrow(/at least one lesson/);
+    await publishDrafts(db, USER, await seen([id]));
+    for (const field of ["summary", "description", "language"] as const) {
+      await expect(share(course.id, { [field]: "  " })).rejects.toThrow(new RegExp(field));
+    }
+    expect(await mine()).toMatchObject({ visibility: "private", slug: null, summary: "" });
+    const { slug } = await share(course.id);
+    expect(slug).toMatch(/^[0-9a-f]{32}$/);
+    expect(await mine()).toMatchObject({ visibility: "link", slug, description: "For developers.\n\nIndexes and plans.", learners: 0 });
+  });
+
+  it("keeps the slug, and saves incomplete info on a private course", async () => {
+    await setDisplayName(db, USER, "Ann");
+    const { course } = await published();
+    const { slug } = await share(course.id);
+    expect(await share(course.id, { visibility: "private", summary: "" })).toEqual({ slug });
+    expect(await share(course.id, { visibility: "public" })).toEqual({ slug });
+    const other = await createCourse(db, USER, "Second");
+    await publishDrafts(db, USER, await seen([await save(other.id)]));
+    expect(await share(other.id, { name: "Second" })).not.toEqual({ slug });
+  });
+
+  it.each<[keyof CourseSettings, string]>([
+    ["name", ""],
+    ["name", "x".repeat(81)],
+    ["name", "a\nb"],
+    ["summary", "x".repeat(161)],
+    ["summary", "two\nlines"],
+    ["summary", "abc\u202Edef"],
+    ["language", "x".repeat(41)],
+    ["language", "Eng\u200Blish"],
+    ["description", "x".repeat(2001)],
+    ["description", "bell\u0007"],
+    ["description", "a\u2066b"],
+    ["description", "{漢字|かんじ|kanji}"],
+  ])("refuses %s %j", async (field, value) => {
+    const course = await createCourse(db, USER, "Databases");
+    await expect(share(course.id, { visibility: "private", [field]: value })).rejects.toEqual(status(400));
+  });
+
+  it("is the author's only, and names stay unique among their courses", async () => {
+    const a = await createCourse(db, USER, "A");
+    await createCourse(db, USER, "B");
+    await expect(updateCourseSettings(db, OTHER, a.id, settings({ visibility: "private" }))).rejects.toEqual(status(404));
+    await expect(share("be", { visibility: "private" })).rejects.toEqual(status(404));
+    await expect(share(a.id, { name: "B", visibility: "private" })).rejects.toEqual(status(400));
+    await expect(updateCourseInfo(db, USER, a.id, { name: "B", summary: "", description: "", language: "" })).rejects.toEqual(status(400));
+  });
+
+  it("removing a course with members keeps their version and hides it from the author", async () => {
+    await setDisplayName(db, USER, "Ann");
+    const { course, id } = await published();
+    await share(course.id, { visibility: "public" });
+    await join(course.id);
+    expect((await mine()).learners).toBe(1);
+    await save(course.id, { title: "Unpublished" }, id);
+    await removeCourse(db, USER, course.id, LATER);
+
+    expect((await getAuthoring(db, USER)).courses).toEqual([]);
+    expect(await all("SELECT retired, visibility, removed_at FROM domains WHERE id = ?", course.id)).toEqual([
+      { retired: 0, visibility: "private", removed_at: LATER.toISOString() },
+    ]);
+    expect(await all("SELECT DISTINCT retired FROM topics WHERE domain_id = ? UNION SELECT DISTINCT retired FROM cards WHERE topic_id = ?", course.id, id)).toEqual([{ retired: 0 }]);
+    expect(await all("SELECT * FROM lesson_drafts")).toEqual([]);
+    await expect(getAuthoredLesson(db, USER, id)).rejects.toEqual(status(404));
+    await expect(removeLesson(db, USER, id)).rejects.toEqual(status(404));
+    await expect(removeCourse(db, USER, course.id, LATER)).rejects.toEqual(status(404));
+    await expect(saveDraft(db, USER, { courseId: course.id, lessonId: id, lesson: lesson() }, LATER)).rejects.toEqual(status(404));
+    await expect(share(course.id)).rejects.toEqual(status(404));
+    // Its lessons can no longer be linked to from another course.
+    const next = await createCourse(db, USER, "Next");
+    expect(await problemsOf(next.id, lesson({ body: `See [[${id}]].` }))).toContain(id);
+  });
+
+  it("removing a course nobody else joined retires it", async () => {
+    const { course, id } = await published();
+    await join(course.id, USER);
+    await removeCourse(db, USER, course.id, LATER);
+    expect(await all("SELECT retired FROM domains WHERE id = ?", course.id)).toEqual([{ retired: 1 }]);
+    expect(await all("SELECT retired FROM topics WHERE id = ?", id)).toEqual([{ retired: 1 }]);
+    expect(await all("SELECT DISTINCT retired FROM cards WHERE topic_id = ?", id)).toEqual([{ retired: 1 }]);
+  });
+
+  it("a taken-down course is out of the author's hands", async () => {
+    await setDisplayName(db, USER, "Ann");
+    const { course, id } = await published();
+    await share(course.id);
+    await save(course.id, { title: "Newer" }, id);
+    const versions = await seen([id]);
+    await study(id);
+    await p("UPDATE card_state SET fsrs_json = '{\"lapses\":2}'").run();
+    await takeDown(course.id);
+
+    expect((await getAuthoring(db, USER)).courses).toEqual([]);
+    expect(await getWeakCards(db, USER, 10)).toEqual([]);
+    await expect(getAuthoredLesson(db, USER, id)).rejects.toEqual(status(404));
+    await expect(saveDraft(db, USER, { courseId: course.id, lesson: lesson() }, LATER)).rejects.toEqual(status(404));
+    await expect(publishDrafts(db, USER, versions)).rejects.toEqual(status(404));
+    await expect(discardDraft(db, USER, id)).rejects.toEqual(status(404));
+    await expect(removeLesson(db, USER, id)).rejects.toEqual(status(404));
+    await expect(removeCourse(db, USER, course.id, LATER)).rejects.toEqual(status(404));
+    await expect(share(course.id)).rejects.toThrow(/taken down/);
+    await expect(share(course.id, { visibility: "private" })).rejects.toEqual(status(400));
+    await expect(updateCourseInfo(db, USER, course.id, { summary: "", description: "", language: "" })).rejects.toEqual(status(404));
+    expect(await all("SELECT COUNT(*) AS n FROM lesson_drafts")).toEqual([{ n: 1 }]);
+    // Its name is free again, and a new course does not come back as the hidden one.
+    expect((await createCourse(db, USER, "Databases")).id).not.toBe(course.id);
+  });
+
+  it("quotas do not count removed courses that live on for members", async () => {
+    const { course } = await published();
+    await join(course.id);
+    await removeCourse(db, USER, course.id, LATER);
+    const next = await createCourse(db, USER, "Next");
+    await db.batch(
+      Array.from({ length: AUTHORING_LIMITS.lessons - 1 }, (_, i) =>
+        p("INSERT INTO topics (id, domain_id, title, order_index, lesson_md, pre_questions_json, sources_json, author_id) VALUES (?, ?, 't', 1, 'b', '[]', '[]', ?)", `u1-l-q${i}`, next.id, USER),
+      ),
+    );
+    // 299 lessons count, so one more fits: the removed course's lesson does not take a place.
+    await save(next.id);
+    expect(await saveDraft(db, USER, { courseId: next.id, lesson: lesson() }, NOW)).toMatchObject({ ok: false });
   });
 });
 

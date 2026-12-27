@@ -61,6 +61,7 @@ export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {
     out.push(upsert("tracks", { id: t.id, name: t.name, lessons_per_day: lessonsPerDay, order_index: t.order }, seedRev));
   }
   for (const d of bundle.domains) {
+    const visibility = d.visibility ?? "private";
     out.push(
       upsert(
         "domains",
@@ -71,6 +72,13 @@ export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {
           order_index: d.order,
           lessons_per_day: d.lessonsPerDay,
           owner_only: d.ownerOnly ? 1 : 0,
+          // Always written, so dropping a field from domains.yaml resets it. taken_down_at is never touched: a
+          // reseed must not undo a takedown.
+          visibility,
+          share_slug: visibility === "private" ? null : d.id,
+          summary: d.summary ?? "",
+          description: d.description ?? "",
+          language: d.language ?? "",
         },
         seedRev,
       ),

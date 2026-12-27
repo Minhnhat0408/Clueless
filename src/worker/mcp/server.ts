@@ -9,7 +9,9 @@ import {
   getAuthoring,
   getWeakCards,
   saveDraft,
+  updateCourseInfo,
 } from "../services/authoring";
+import { COURSE_INFO_LIMITS as INFO } from "../../core/catalog";
 import { ApiError } from "../services/errors";
 import { AUTHORING_GUIDE } from "./guide";
 
@@ -17,7 +19,7 @@ const INSTRUCTIONS = [
   "Clueless is a spaced-repetition study app. You write lessons for the signed-in user; they are saved as private drafts.",
   "Call get_authoring_guide before writing anything.",
   "Agree the lesson list with the user before writing many lessons.",
-  "You cannot publish or delete. The user reads each draft in the app and publishes it there.",
+  "You cannot publish, delete or share. The user reads each draft in the app and publishes it there.",
 ].join(" ");
 
 const WEAK_DEFAULT = 20;
@@ -113,7 +115,7 @@ export function buildMcpServer(db: D1Database, userId: number): McpServer {
     {
       title: "List my courses",
       description:
-        "The user's own courses and their lessons with ids, order, card and question counts and state: draft (never published), live, or edited (live with a newer unpublished draft).",
+        "The user's own courses (with summary, description, language and visibility) and their lessons with ids, order, card and question counts and state: draft (never published), live, or edited (live with a newer unpublished draft).",
       annotations: READ,
     },
     () => guard("list_courses", async () => json(await getAuthoring(db, userId))),
@@ -129,6 +131,31 @@ export function buildMcpServer(db: D1Database, userId: number): McpServer {
       annotations: WRITE,
     },
     ({ name }) => guard("create_course", async () => json(await createCourse(db, userId, name))),
+  );
+
+  server.registerTool(
+    "update_course_info",
+    {
+      title: "Describe a course",
+      description:
+        "Set the summary, description and language of one of the user's PRIVATE courses (and rename it, if asked). The three fields are replaced together: list_courses shows the current ones. A shared course is edited by the user in the app. You cannot share a course.",
+      inputSchema: z.strictObject({
+        courseId: z.string().min(1).max(200).describe("Course id from list_courses or create_course."),
+        summary: z.string().max(INFO.summary).describe(`One line for lists, at most ${INFO.summary} characters.`),
+        description: z
+          .string()
+          .max(INFO.description)
+          .describe(`Plain text, blank line between paragraphs, at most ${INFO.description} characters.`),
+        language: z.string().max(INFO.language).describe('Language the lessons are written in, such as "English".'),
+        name: z.string().trim().min(1).max(L.courseName).optional().describe("Only to rename the course."),
+      }),
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
+    },
+    ({ courseId, ...info }) =>
+      guard("update_course_info", async () => {
+        await updateCourseInfo(db, userId, courseId, info);
+        return text("Course info saved. Tell the user to check it in Clueless > Settings > Your courses.");
+      }),
   );
 
   server.registerTool(

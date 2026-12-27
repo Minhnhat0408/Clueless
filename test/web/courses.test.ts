@@ -23,10 +23,11 @@ const lesson = (id: string, state: "draft" | "live" | "edited", order = 1) => ({
   questions: 1,
   draftUpdatedAt: state === "live" ? null : "2026-12-27T00:00:00.000Z",
 });
+const info = { summary: "", description: "", language: "", visibility: "private" as const, slug: null, learners: 0 };
 const overview: AuthoringOverview = {
   courses: [
-    { id: "c1", name: "A", lessons: [lesson("l1", "live"), lesson("l2", "draft"), lesson("l3", "edited")] },
-    { id: "c2", name: "B", lessons: [] },
+    { ...info, id: "c1", name: "A", lessons: [lesson("l1", "live"), lesson("l2", "draft"), lesson("l3", "edited")] },
+    { ...info, id: "c2", name: "B", lessons: [] },
   ],
 };
 

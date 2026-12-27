@@ -4,6 +4,8 @@ export interface Confirm {
   title: string;
   text: string;
   action: string;
+  /** Label of the way out; "Keep it" by default. */
+  cancel?: string;
   run: () => Promise<void>;
 }
 
@@ -47,7 +49,7 @@ export function ConfirmSheet({ confirm, onClose }: { confirm: Confirm | null; on
         <p className="mt-1.5 text-sm leading-relaxed text-muted">{confirm?.text}</p>
         <div className="mt-4 flex gap-2">
           <button type="button" autoFocus onClick={onClose} className="btn-quiet flex-1">
-            Keep it
+            {confirm?.cancel ?? "Keep it"}
           </button>
           <button type="button" disabled={pending} onClick={() => void run()} className="btn-quiet flex-1 text-danger!">
             {pending ? "Working…" : confirm?.action}

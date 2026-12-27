@@ -7,6 +7,7 @@ import { toSeedSql } from "../../src/content/sql";
 import type { TodayPlan } from "../../src/core/types";
 import { type PushSender, runReminders } from "../../src/worker/services/push";
 import { getReminderPlan, getToday } from "../../src/worker/services/today";
+import { joinSeedCourses } from "./join";
 
 const topicOf = (id: string, domain: string, order: number): Topic => ({
   id,
@@ -80,6 +81,7 @@ beforeEach(async () => {
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.batch(toSeedSql(BUNDLE, 1).map((s) => env.DB.prepare(s)));
   await p("INSERT INTO users (id, email, created_at) VALUES (?, 'a@x', '2026-12-01T00:00:00.000Z')", UID).run();
+  await joinSeedCourses(UID);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -133,7 +135,7 @@ describe("getReminderPlan", () => {
       complete("ta", "2026-12-14"),
       complete("ja", "2026-12-15"),
       setting("newCardsPerDay", 30),
-      p("INSERT INTO user_domains (user_id, domain_id, enabled, lessons_per_day) VALUES (?, 'biz', 0, NULL)", UID),
+      p("INSERT INTO user_domains (user_id, domain_id, enabled, lessons_per_day) VALUES (?, 'biz', 0, NULL) ON CONFLICT (user_id, domain_id) DO UPDATE SET enabled = 0", UID),
     ]);
     const calls = countD1Calls();
     await getReminderPlan(env.DB, UID, NOW);

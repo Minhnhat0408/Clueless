@@ -8,6 +8,7 @@ import app from "../../src/worker/index";
 import { updateSettings } from "../../src/worker/services/settings";
 import { countTestRemaining, getTestToday, gradeAttempt, submitAnswer } from "../../src/worker/services/tests";
 import { getToday, setBusy } from "../../src/worker/services/today";
+import { joinSeedCourses } from "./join";
 
 // ---------------------------------------------------------------------------
 // Fixture content. Completed days are far in the past so HTTP tests (real clock) see them as
@@ -180,9 +181,11 @@ beforeEach(async () => {
     "test_attempts",
     "settings",
     "day_flags",
+    "user_domains",
   ];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await seed();
+  await joinSeedCourses(A, B);
 });
 
 // ---------------------------------------------------------------------------

@@ -183,9 +183,9 @@ export function PushToggle() {
   const canToggle = status === "on" || status === "off";
 
   return (
-    <div className="slab grain flex items-center gap-3 px-4 py-4 sm:px-6">
-      <div className="relative min-w-0 flex-1">
-        <h2 className="text-lg font-bold">Reminders</h2>
+    <div className="slab grain flex flex-col items-start gap-3 px-4 py-4 sm:px-6">
+      <div className="relative min-w-0">
+        <h2 className="sr-only">Reminders</h2>
         <p role="status" className="mt-0.5 text-sm text-muted">
           {text[status]}
         </p>

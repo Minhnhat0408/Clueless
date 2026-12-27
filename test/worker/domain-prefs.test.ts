@@ -8,6 +8,7 @@ import { newState, serializeCard } from "../../src/core/fsrs";
 import { getReviewQueue } from "../../src/worker/services/review";
 import { getTestToday } from "../../src/worker/services/tests";
 import { countDue, getToday } from "../../src/worker/services/today";
+import { joinSeedCourses } from "./join";
 
 const topicOf = (id: string, domain: string, order: number): Topic => ({
   id,
@@ -68,7 +69,7 @@ const complete = (topic: string, day: string, uid = UID) =>
     day,
   );
 const pref = (domainId: string, enabled: number, lessonsPerDay: number | null = null, uid = UID) =>
-  p("INSERT OR REPLACE INTO user_domains (user_id, domain_id, enabled, lessons_per_day) VALUES (?, ?, ?, ?)", uid, domainId, enabled, lessonsPerDay);
+  p("INSERT INTO user_domains (user_id, domain_id, enabled, lessons_per_day) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, domain_id) DO UPDATE SET enabled = excluded.enabled, lessons_per_day = excluded.lessons_per_day", uid, domainId, enabled, lessonsPerDay);
 
 /** Card states due long ago for b1's and a1's cards (both topics completed long ago). */
 async function dueCards() {
@@ -102,11 +103,12 @@ beforeEach(async () => {
     complete("b1", "2000-01-01"),
     complete("a1", "2000-01-02"),
   ]);
+  await joinSeedCourses(UID, OTHER);
   await dueCards();
 });
 
 describe("domain prefs", () => {
-  it("baseline: with no user_domains rows both domains count everywhere", async () => {
+  it("baseline: with both domains joined and on, both count everywhere", async () => {
     expect(await queueIds()).toEqual(["a1-c01", "a1-c02", "b1-c01", "b1-c02"]);
     expect(await countDue(env.DB, UID, NOW)).toBe(4);
     expect(await testIds()).toEqual(["a1-m1", "b1-m1"]);

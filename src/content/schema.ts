@@ -2,6 +2,7 @@
 // Node-free on purpose: imported by the workerd seed test via ./sql.
 import { z } from "zod";
 import { AUTHORED_ID } from "../core/authoring";
+import { COURSE_INFO_LIMITS } from "../core/catalog";
 import { findGlossesInLinkLabels, findMalformedGlosses } from "../core/gloss";
 
 /** Slug ids: lowercase ascii, digits, dashes. Used as DB primary keys and FSRS card ids. */
@@ -63,6 +64,23 @@ export const DomainInput = z.strictObject({
    * assets/ (static files are served without the worker, so they could not be hidden).
    */
   ownerOnly: z.boolean().optional(),
+  /**
+   * Who can find and join it (core/catalog.ts); absent = private. `link` and `public` need the course page's info
+   * below, and an owner-only domain can be neither.
+   */
+  visibility: z.enum(["private", "link", "public"]).optional(),
+  summary: Text.max(COURSE_INFO_LIMITS.summary).optional(),
+  /** Plain text, blank line = paragraph. */
+  description: Text.max(COURSE_INFO_LIMITS.description).optional(),
+  language: Text.max(COURSE_INFO_LIMITS.language).optional(),
+}).superRefine((d, ctx) => {
+  if (d.visibility === undefined || d.visibility === "private") return;
+  if (d.ownerOnly) {
+    ctx.addIssue({ code: "custom", path: ["visibility"], message: "an ownerOnly domain is always private" });
+  }
+  for (const key of ["summary", "description", "language"] as const) {
+    if (d[key] === undefined) ctx.addIssue({ code: "custom", path: [key], message: `${key} is required for a ${d.visibility} domain` });
+  }
 });
 
 export const DomainsFile = z.strictObject({

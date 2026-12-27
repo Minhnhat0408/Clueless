@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { AUTHORED_TRACK_ID } from "../../core/authoring";
 import { domainCounts, groupBySection } from "../../core/library-sections";
 import type { LibraryDomain, LibraryResponse, LibraryTopic, SearchHit } from "../../core/types";
+import { NoCourses } from "../components/NoCourses";
 import { StatusChip } from "../components/StatusChip";
 import { useApiQuery } from "../useApi";
 
@@ -121,9 +122,14 @@ function ListView() {
   return (
     <>
       <div className="mb-7">
-        <label htmlFor="library-search" className="mb-1.5 block text-[13px] font-semibold text-muted">
-          Search the library
-        </label>
+        <div className="mb-1.5 flex items-end justify-between gap-3">
+          <label htmlFor="library-search" className="text-[13px] font-semibold text-muted">
+            Search the library
+          </label>
+          <Link to="/explore" state={{ tab: "/library" }} className="-my-3 flex min-h-11 items-center px-1 text-[13px] font-semibold text-muted underline underline-offset-[0.25em] hover:text-ink">
+            Find a course
+          </Link>
+        </div>
         <input
           id="library-search"
           type="search"
@@ -175,12 +181,15 @@ function SearchResults({ q }: { q: string }) {
   );
 }
 
+const hasNoCourses = (lib: LibraryResponse) => lib.tracks.every((t) => t.domains.length === 0);
+
 function TopicList() {
   const { data, error, loading, reload } = useApiQuery<LibraryResponse>("/api/library");
   if (!data) {
     if (error && !loading) return <LoadError text="Couldn't load the library." onRetry={reload} />;
     return <ListSkeleton rows={5} />;
   }
+  if (hasNoCourses(data)) return <NoCourses text="The Library holds the lessons of the courses you study. Join one to fill it." />;
   return (
     <div className="flex flex-col gap-10">
       {data.tracks.filter((t) => t.domains.length > 0).map((track) => (
@@ -231,7 +240,7 @@ function DomainBlock({ domain, authored }: { domain: LibraryDomain; authored: bo
       </div>
       {domain.topics.length === 0 ? (
         <p className="slab-recess px-4 py-3 text-sm text-muted">
-          {authored ? "No lessons here. Ask your AI to write one." : "No lessons yet. Ask Claude to write the next batch."}
+          {authored ? "No lessons here. Ask your AI to write one." : "No lessons yet."}
         </p>
       ) : !sectioned ? (
         <TopicRows topics={domain.topics} />
@@ -297,6 +306,7 @@ function GraphView() {
     if (error && !loading) return <LoadError text="Couldn't load the library." onRetry={reload} />;
     return <GraphSkeleton />;
   }
+  if (hasNoCourses(data)) return <NoCourses text="The graph links the lessons of the courses you study. Join one to fill it." />;
   if (!data.tracks.some((t) => t.domains.some((d) => d.topics.length > 0))) {
     return <p className="slab-recess px-4 py-10 text-center text-sm text-muted">No lessons to link yet.</p>;
   }

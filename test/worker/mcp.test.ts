@@ -9,7 +9,7 @@ import app from "../../src/worker/index";
 import { AUTHORING_GUIDE, GUIDE_EXAMPLE } from "../../src/worker/mcp/guide";
 import { publishDrafts } from "../../src/worker/services/authoring";
 
-const TOOLS = ["create_course", "get_authoring_guide", "get_lesson", "list_courses", "list_weak_cards", "save_lesson_draft"];
+const TOOLS = ["create_course", "get_authoring_guide", "get_lesson", "list_courses", "list_weak_cards", "save_lesson_draft", "update_course_info"];
 const MODERN = "2026-07-28";
 
 const bypass = (email: string): typeof env => ({ ...env, DEV_BYPASS_AUTH: "1", DEV_USER_EMAIL: email });
@@ -85,7 +85,7 @@ const userId = async (email: string) =>
   (await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first<{ id: number }>())!.id;
 
 beforeEach(async () => {
-  const tables = ["tracks", "domains", "topics", "cards", "questions", "users", "card_state", "lesson_drafts"];
+  const tables = ["tracks", "domains", "topics", "cards", "questions", "users", "card_state", "lesson_drafts", "user_domains"];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   await env.DB.batch(
     toSeedSql(
@@ -124,7 +124,7 @@ describe("protocol", () => {
     expect(res.status).toBe(202);
   });
 
-  it("lists exactly the six tools: nothing publishes or deletes", async () => {
+  it("lists exactly these tools: nothing publishes, deletes, shares or joins", async () => {
     for (const { result } of [await rpc("tools/list"), await modern("tools/list")]) {
       expect(result.tools.map((t: { name: string }) => t.name).sort()).toEqual(TOOLS);
       for (const t of result.tools) expect(typeof t.annotations.readOnlyHint).toBe("boolean");
@@ -245,6 +245,52 @@ describe("tools", () => {
       .run();
     expect(await ok("list_weak_cards", { limit: 5 })).toEqual([expect.objectContaining({ lessonId: id, ref: "c02", lapses: 3 })]);
     expect(await ok("list_weak_cards", {}, BOB)).toEqual([]);
+  });
+
+  it("update_course_info describes a private course, and only a private one of the caller", async () => {
+    const course = await ok("create_course", { name: "Databases" });
+    const info = { courseId: course.id, summary: "Know why a query is slow", description: "For developers.", language: "English" };
+    expect((await call("update_course_info", info)).isError).toBe(false);
+    expect((await ok("list_courses")).courses[0]).toMatchObject({ name: "Databases", summary: info.summary, visibility: "private" });
+    expect((await call("update_course_info", { ...info, name: "SQL" })).isError).toBe(false);
+    expect((await ok("list_courses")).courses[0].name).toBe("SQL");
+    expect(await call("update_course_info", info, BOB)).toEqual({ text: "course not found", isError: true });
+    expect((await call("update_course_info", { ...info, courseId: "secret" })).text).toBe("course not found");
+    expect((await call("update_course_info", { ...info, visibility: "public" })).isError).toBe(true);
+    expect((await call("update_course_info", { ...info, description: "bad\u202E" })).isError).toBe(true);
+
+    for (const visibility of ["link", "public"]) {
+      await env.DB.prepare("UPDATE domains SET visibility = ? WHERE id = ?").bind(visibility, course.id).run();
+      const shared = await call("update_course_info", { ...info, summary: "changed" });
+      expect(shared.isError).toBe(true);
+      expect(shared.text).toMatch(/shared.*in the app/);
+    }
+    expect((await ok("list_courses")).courses[0]).toMatchObject({ summary: info.summary, visibility: "public" });
+  });
+
+  it("a joined course stays out of every tool", async () => {
+    const course = await ok("create_course", { name: "Alice course" });
+    const id = await save(course.id);
+    const alice = await userId("alice@x");
+    const { draftUpdatedAt } = await ok("get_lesson", { lessonId: id });
+    await publishDrafts(env.DB, alice, [{ id, version: draftUpdatedAt }]);
+    await ok("list_courses", {}, BOB);
+    const bob = await userId("bob@x");
+    await env.DB.batch([
+      env.DB.prepare("UPDATE domains SET visibility = 'public' WHERE id = ?").bind(course.id),
+      env.DB.prepare("INSERT OR REPLACE INTO user_domains (user_id, domain_id, joined) VALUES (?, ?, 1)").bind(bob, course.id),
+      env.DB.prepare(
+        "INSERT INTO card_state (user_id, card_id, fsrs_json, due_at, introduced_day) VALUES (?, ?, '{\"lapses\":3}', '2000-01-01T00:00:00.000Z', '2000-01-01')",
+      ).bind(bob, `${id}-c02`),
+    ]);
+    expect(await ok("list_courses", {}, BOB)).toEqual({ courses: [] });
+    expect(await ok("list_weak_cards", {}, BOB)).toEqual([]);
+    expect((await call("get_lesson", { lessonId: id }, BOB)).text).toBe("lesson not found");
+    expect((await call("save_lesson_draft", { courseId: course.id, lesson: lesson() }, BOB)).isError).toBe(true);
+    const info = { courseId: course.id, summary: "s", description: "d", language: "l" };
+    expect((await call("update_course_info", info, BOB)).text).toBe("course not found");
+    const own = await ok("create_course", { name: "Bob" }, BOB);
+    expect((await call("save_lesson_draft", { courseId: own.id, lesson: lesson({ body: `[[${id}]]` }) }, BOB)).isError).toBe(true);
   });
 
   it("another user sees and changes nothing", async () => {

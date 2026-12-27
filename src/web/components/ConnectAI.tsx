@@ -1,49 +1,27 @@
-import { useEffect, useRef } from "react";
-import { Link, useLocation } from "react-router";
-import type { AuthoringOverview } from "../../core/authoring";
-import { claudeCodeCommand, draftsWaiting, starterPrompt } from "../lib/courses";
+import { Link } from "react-router";
+import { claudeCodeCommand, starterPrompt } from "../lib/courses";
 import "../styles/courses.css";
-import { useApiQuery } from "../useApi";
 import { CopyButton } from "./CopyButton";
-import { ChevronIcon } from "./icons";
 
 const SNIPPET = "course-snippet slab-recess block px-3 py-2.5 text-[13px] leading-relaxed";
 
-/** Settings → "Your courses": how to plug an AI in, and the way to the drafts it has written. */
+/** Settings → "Connect your AI": how to plug an AI in. */
 export function ConnectAI() {
   const address = `${window.location.origin}/mcp`;
   const command = claudeCodeCommand(address);
-  const { data } = useApiQuery<AuthoringOverview>("/api/authoring");
-  const waiting = data ? draftsWaiting(data) : 0;
-  const ref = useRef<HTMLElement>(null);
-  const { hash } = useLocation();
-  // The courses page links straight here; the sections above may still be loading, so settle twice.
-  useEffect(() => {
-    if (hash !== "#courses") return;
-    const go = () => ref.current?.scrollIntoView({ block: "start" });
-    const t = window.setTimeout(go, 350);
-    go();
-    return () => window.clearTimeout(t);
-  }, [hash]);
-
   return (
-    <section ref={ref} aria-labelledby="courses-title" className="slab grain scroll-mt-24 px-4 py-5 sm:px-6">
-      <h2 id="courses-title" className="relative text-lg font-bold">
-        Your courses
+    <section aria-labelledby="ai-title" className="slab grain px-4 py-5 sm:px-6">
+      <h2 id="ai-title" className="sr-only">
+        Connect your AI
       </h2>
 
-      <Link to="/courses" className="stone lib-stone relative mt-3">
-        <span className="min-w-0 flex-1 leading-snug">
-          <span className="block text-[15.5px] font-semibold">Read and publish</span>
-          <span className={`block text-[13px] ${waiting ? "font-semibold text-accent-text" : "text-muted"}`}>
-            {!data ? "Lessons your AI wrote" : waiting ? `${waiting} ${waiting === 1 ? "draft" : "drafts"} waiting` : "No drafts waiting"}
-          </span>
-        </span>
-        <ChevronIcon className="shrink-0 text-muted" />
-      </Link>
-
-      <h3 className="relative mt-5 text-[15px] font-semibold">Connect your AI</h3>
-      <p className="relative mt-1 text-sm text-muted">Your own AI writes the lessons as drafts; you read them here before they count.</p>
+      <p className="relative text-sm text-muted">
+        Your own AI writes the lessons as drafts. You read them in{" "}
+        <Link to="/courses" className="font-semibold text-ink underline underline-offset-[0.25em]">
+          Your courses
+        </Link>{" "}
+        before they count.
+      </p>
       <div className="relative mt-3 flex flex-wrap items-stretch gap-2">
         <code className={`${SNIPPET} min-w-0 flex-1 basis-56 self-center`}>{address}</code>
         <CopyButton text={address} label="Copy address" />

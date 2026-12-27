@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ContentError, loadContent, toSeedSql } from "../../src/content/compile";
 import type { ContentBundle } from "../../src/content/schema";
+import { COURSE_INFO_LIMITS } from "../../src/core/catalog";
 
 const REPO_CONTENT = resolve(__dirname, "../../content");
 
@@ -417,6 +418,65 @@ describe("loadContent", () => {
       "be/01-a/lesson.md": lesson("a").replace("It's a lesson body.", "Xem [[j]]."),
     });
     await expectContentError(root, join("be", "01-a", "lesson.md"), /a: links to an owner-only topic: j/);
+  });
+});
+
+describe("loadContent: who can find and join a domain", () => {
+  const INFO = 'summary: "One line", description: "Para one.\\n\\nPara two.", language: English';
+  const withFields = (fields: string) => ({ "domains.yaml": DOMAINS_YAML.replace("lessonsPerDay: 1 }", `lessonsPerDay: 1, ${fields} }`) });
+
+  it("accepts a public or link domain with its course info, and a private one without", async () => {
+    for (const visibility of ["public", "link"]) {
+      const b = await loadContent(await tree(withFields(`visibility: ${visibility}, ${INFO}`)));
+      expect(b.domains[0]).toMatchObject({ visibility, summary: "One line", description: "Para one.\n\nPara two.", language: "English" });
+    }
+    await expect(loadContent(await tree(withFields("visibility: private")))).resolves.toBeDefined();
+  });
+
+  it.each(["summary", "description", "language"])("requires %s on a shared domain", async (key) => {
+    const info = INFO.split(/, (?=summary|description|language)/).filter((f) => !f.startsWith(key)).join(", ");
+    const root = await tree(withFields(`visibility: public, ${info}`));
+    await expectContentError(root, "domains.yaml", new RegExp(`${key} is required for a public domain`));
+  });
+
+  it("rejects an owner-only domain that is shared", async () => {
+    const root = await tree(withFields(`ownerOnly: true, visibility: public, ${INFO}`));
+    await expectContentError(root, "domains.yaml", /an ownerOnly domain is always private/);
+  });
+
+  it.each([
+    ["summary", COURSE_INFO_LIMITS.summary],
+    ["description", COURSE_INFO_LIMITS.description],
+    ["language", COURSE_INFO_LIMITS.language],
+  ])("limits %s to %i characters", async (key, max) => {
+    await expect(loadContent(await tree(withFields(`${key}: ${"x".repeat(max)}`)))).resolves.toBeDefined();
+    await expectContentError(await tree(withFields(`${key}: ${"x".repeat(max + 1)}`)), "domains.yaml", new RegExp(key));
+  });
+
+  it("seeds Backend as the only public course and every other domain as the app owner's", async () => {
+    const b = await loadContent(REPO_CONTENT);
+    expect(b.domains.filter((d) => d.visibility === "public").map((d) => d.id)).toEqual(["be"]);
+    expect(b.domains.filter((d) => !d.ownerOnly).map((d) => d.id)).toEqual(["be"]);
+  });
+});
+
+describe("toSeedSql: course columns", () => {
+  const row = async (fields: string) => {
+    const yaml = DOMAINS_YAML.replace("lessonsPerDay: 1 }", `lessonsPerDay: 1${fields} }`);
+    const stmts = toSeedSql(await loadContent(await tree({ "domains.yaml": yaml })), 7);
+    return stmts.find((s) => s.startsWith("INSERT INTO domains"))!;
+  };
+
+  it("writes visibility, the domain id as share_slug and the course info", async () => {
+    const sql = await row(", visibility: link, summary: S, description: D, language: L");
+    expect(sql).toContain("'link', 'be', 'S', 'D', 'L'");
+    expect(sql).toContain("share_slug = excluded.share_slug");
+  });
+
+  it("resets them for a private domain and never touches a takedown", async () => {
+    const sql = await row("");
+    expect(sql).toContain("'private', NULL, '', '', ''");
+    expect(sql).not.toContain("taken_down_at");
   });
 });
 

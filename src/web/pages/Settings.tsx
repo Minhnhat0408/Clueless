@@ -1,167 +1,126 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useNavigationType } from "react-router";
 import { toast } from "sonner";
+import type { AuthoringOverview } from "../../core/authoring";
+import { COURSE_INFO_LIMITS, type CourseReport } from "../../core/catalog";
 import type { DomainSetting, Me, Settings as SettingsData } from "../../core/types";
 import { api } from "../api";
-import { ConnectAI } from "../components/ConnectAI";
-import { PushToggle } from "../components/PushToggle";
-import { SkyPicker } from "../components/SkyPicker";
+import { skyChoiceStore } from "../ambient";
+import { ChevronIcon, LibraryIcon } from "../components/icons";
 import { notifyError } from "../errors";
-import {
-  DOMAIN_LESSONS_MAX,
-  domainsDirty,
-  fieldError,
-  groupByTrack,
-  parseDomainsDraft,
-  parseDraft,
-  SETTING_FIELDS,
-  toDomainsDraft,
-  toDraft,
-  type DomainsDraft,
-  type SettingsDraft,
-} from "../lib/settings";
+import { plural } from "../lib/catalog";
+import { coursesValue, limitsValue, skyValue, studyValue } from "../lib/settingsIndex";
+import "../styles/courses.css";
 import { useApiQuery } from "../useApi";
 
+/** Where the index was scrolled to and how tall it was then, for coming back to it. */
+let scrolledTo = 0;
+let tall = 0;
+
+/** /settings: an index that says what is set now; each row opens its own page. */
 export function Settings() {
+  const { hash } = useLocation();
+  // Old links to sections of the one long page.
+  if (hash === "#courses") return <Navigate to="/settings/ai" replace />;
+  if (hash === "#study") return <Navigate to="/settings/study" replace />;
+  return <Index />;
+}
+
+function Index() {
   const settings = useApiQuery<SettingsData>("/api/settings");
   const domains = useApiQuery<{ domains: DomainSetting[] }>("/api/settings/domains");
+  const authoring = useApiQuery<AuthoringOverview>("/api/authoring");
   const me = useApiQuery<Me>("/api/me");
+  const sky = useSyncExternalStore(skyChoiceStore.subscribe, skyChoiceStore.get);
+  const reminders = useRemindersValue();
+
+  const back = useNavigationType() === "POP";
+  const page = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    window.scrollTo({ top: back ? scrolledTo : 0 });
+    const keep = () => {
+      scrolledTo = window.scrollY;
+      tall = page.current?.offsetHeight ?? 0;
+    };
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
+  }, [back]);
+
+  /** "…" while loading, so no row changes height when its value lands. */
+  const value = <T,>(q: { data: T | undefined; loading: boolean }, say: (d: T) => string) => (q.data ? say(q.data) : q.loading ? "…" : "Couldn't load");
 
   return (
-    <section className="flex flex-col gap-5">
-      <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Settings</h1>
-
-      {settings.data ? (
-        // key: a reload after saving resets the draft to the stored values
-        <SettingsForm key={JSON.stringify(settings.data)} initial={settings.data} />
-      ) : settings.loading ? (
-        <div className="slab h-80 animate-pulse" aria-busy="true" aria-label="Loading" />
-      ) : (
-        <div className="slab px-4 py-6 text-center">
-          <p className="text-sm text-muted">Couldn't load your settings.</p>
-          <button type="button" onClick={() => void settings.reload()} className="btn-primary mt-3">
-            Try again
-          </button>
-        </div>
-      )}
-
-      {domains.data ? (
-        <DomainsForm key={JSON.stringify(domains.data)} initial={domains.data.domains} />
-      ) : domains.loading ? (
-        <div className="slab h-60 animate-pulse" aria-busy="true" aria-label="Loading" />
-      ) : (
-        <div className="slab px-4 py-6 text-center">
-          <p className="text-sm text-muted">Couldn't load your study domains.</p>
-          <button type="button" onClick={() => void domains.reload()} className="btn-primary mt-3">
-            Try again
-          </button>
-        </div>
-      )}
-
-      <ConnectAI />
-
-      <SkyPicker />
-
-      <PushToggle />
-
-      <div className="px-1 text-sm text-muted">
-        <p>
-          Signed in as <span className="break-all font-medium text-ink">{me.data?.email ?? "…"}</span>
-        </p>
-        <p className="mt-1 text-xs">Clueless{import.meta.env.DEV ? " (dev)" : ""}</p>
+    // coming back, the page is as tall as it was before its values have loaded, so the scroll position holds
+    <section ref={page} style={back ? { minHeight: tall } : undefined}>
+      <h1 className="mb-3 text-[28px] font-extrabold leading-tight tracking-[-0.02em] md:text-[32px]">Settings</h1>
+      <div className="grid grid-cols-1 gap-x-5 gap-y-3 md:grid-cols-2 md:gap-y-6">
+        <Group title="Studying">
+          <Row to="/settings/study" icon={<PadIcon />} title="What to study" value={value(domains, (d) => studyValue(d.domains))} />
+          <Row to="/settings/limits" icon={<WaterIcon />} title="Daily limits" value={value(settings, limitsValue)} />
+        </Group>
+        <Group title="Writing">
+          <Row to="/courses" icon={<LibraryIcon width={20} height={20} />} title="Your courses" value={value(authoring, coursesValue)} />
+          <Row to="/settings/ai" icon={<PlugIcon />} title="Connect your AI" value="Have your AI write lessons" />
+        </Group>
+        <Group title="App">
+          <Row to="/settings/sky" icon={<MoonIcon />} title="Sky" value={skyValue(sky)} />
+          <Row to="/settings/reminders" icon={<BellIcon />} title="Reminders" value={reminders} />
+        </Group>
+        <Group title="Account">
+          <Account me={me.data} reload={me.reload} />
+          {me.data?.isOwner && <ReportsRow />}
+        </Group>
       </div>
+      <p className="mt-4 px-1 text-xs text-muted">Clueless{import.meta.env.DEV ? " (dev)" : ""}</p>
     </section>
   );
 }
 
-function SettingsForm({ initial }: { initial: SettingsData }) {
-  const [saved, setSaved] = useState(initial);
-  const [draft, setDraft] = useState<SettingsDraft>(() => toDraft(initial));
-  const [saving, setSaving] = useState(false);
-  const parsed = parseDraft(draft);
-  const dirty = parsed === null || SETTING_FIELDS.some((f) => parsed[f.key] !== saved[f.key]);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!parsed || saving) return;
-    setSaving(true);
-    try {
-      const next = await api<SettingsData>("/api/settings", { method: "PUT", json: parsed });
-      setSaved(next);
-      setDraft(toDraft(next));
-      toast.success("Settings saved");
-    } catch (err) {
-      notifyError(err);
-    } finally {
-      setSaving(false);
-    }
-  }
-
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="slab grain px-4 py-5 sm:px-6" noValidate>
-      <h2 className="relative text-lg font-bold">Daily limits</h2>
-      <div className="relative mt-3 flex flex-col gap-4">
-        {SETTING_FIELDS.map((f) => {
-          const error = fieldError(draft[f.key], f.max);
-          const id = `setting-${f.key}`;
-          return (
-            <div key={f.key}>
-              <div className="flex items-center justify-between gap-3">
-                <label htmlFor={id} className="min-w-0 text-[15px] font-medium leading-snug">
-                  {f.label}
-                </label>
-                <input
-                  id={id}
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={f.max}
-                  step={1}
-                  value={draft[f.key]}
-                  aria-invalid={error !== null}
-                  aria-describedby={`${id}-help`}
-                  onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
-                  className="field min-h-11 w-24 shrink-0 px-3 text-right font-display text-lg font-bold tabular-nums"
-                />
-              </div>
-              <p id={`${id}-help`} className={`mt-1 text-xs ${error ? "text-danger" : "text-muted"}`}>
-                {error ?? `${f.help} (0–${f.max})`}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-      <button
-        type="submit"
-        disabled={!parsed || !dirty || saving}
-        className="btn-primary relative mt-5 w-full"
-      >
-        {saving ? "Saving…" : "Save"}
-      </button>
-    </form>
+    <section aria-label={title}>
+      <h2 className="mb-1.5 px-1 text-[13px] font-semibold text-muted">{title}</h2>
+      <div className="lib-stones flex flex-col gap-2">{children}</div>
+    </section>
   );
 }
 
-/**
- * "What to study": per-domain on/off and new lessons per day. Saving needs no cache invalidation: Today and
- * Review fetch /api/today when they mount (there is no client cache, and the service worker never caches /api),
- * so the next visit to either already reflects the change.
- */
-function DomainsForm({ initial }: { initial: DomainSetting[] }) {
-  const [saved, setSaved] = useState(initial);
-  const [draft, setDraft] = useState<DomainsDraft>(() => toDomainsDraft(initial));
-  const [saving, setSaving] = useState(false);
-  const parsed = parseDomainsDraft(draft, saved);
-  const dirty = domainsDirty(draft, saved);
+function Row({ to, icon, title, value }: { to: string; icon: ReactNode; title: string; value: string }) {
+  return (
+    <Link to={to} className="stone lib-stone setting-stone">
+      <span className="setting-pebble" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="block text-[15.5px] font-semibold">{title}</span>
+        <span className="line-clamp-2 text-[13px] text-muted">{value}</span>
+      </span>
+      <ChevronIcon className="shrink-0 text-muted" />
+    </Link>
+  );
+}
 
-  async function onSubmit(e: FormEvent) {
+function ReportsRow() {
+  const { data, loading } = useApiQuery<{ reports: CourseReport[] }>("/api/reports");
+  const value = !data ? (loading ? "…" : "Couldn't load") : data.reports.length === 0 ? "None open" : `${plural(data.reports.length, "report")} open`;
+  return <Row to="/reports" icon={<FlagIcon />} title="Reports" value={value} />;
+}
+
+/** The name shown on shared courses, editable in place, above the signed-in email. */
+function Account({ me, reload }: { me: Me | undefined; reload: () => Promise<void> }) {
+  const [name, setName] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const editing = name !== null;
+
+  async function save(e: FormEvent) {
     e.preventDefault();
-    if (!parsed || saving) return;
+    if (!name?.trim() || saving) return;
     setSaving(true);
     try {
-      const next = await api<{ domains: DomainSetting[] }>("/api/settings/domains", { method: "PUT", json: { domains: parsed } });
-      setSaved(next.domains);
-      setDraft(toDomainsDraft(next.domains));
-      toast.success("Saved");
+      await api("/api/me", { method: "PUT", json: { displayName: name.trim() } });
+      await reload();
+      setName(null);
+      toast.success("Name saved");
     } catch (err) {
       notifyError(err);
     } finally {
@@ -169,83 +128,105 @@ function DomainsForm({ initial }: { initial: DomainSetting[] }) {
     }
   }
 
-  const patch = (id: string, change: Partial<DomainsDraft[string]>) =>
-    setDraft((d) => ({ ...d, [id]: { ...d[id]!, ...change } }));
-
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="slab grain px-4 py-5 sm:px-6" noValidate>
-      <h2 className="relative text-lg font-bold">What to study</h2>
-      <p className="relative mt-1 text-xs text-muted">
-        Turn a domain off to leave it out of Today, reviews and tests. Its lessons stay readable in the Library.
-      </p>
-      <div className="relative mt-4 flex flex-col gap-6">
-        {groupByTrack(saved).map((g) => (
-          <div key={g.trackId} role="group" aria-labelledby={`dom-track-${g.trackId}`}>
-            <h3 id={`dom-track-${g.trackId}`} className="text-[13px] font-semibold uppercase tracking-wide text-muted">
-              {g.trackName}
-            </h3>
-            <ul className="mt-2 flex flex-col gap-4">
-              {g.domains.map((dom) => {
-                const row = draft[dom.id]!;
-                const error = row.enabled && fieldError(row.lessonsPerDay, DOMAIN_LESSONS_MAX) !== null ? `Whole number, 0–${DOMAIN_LESSONS_MAX}` : null;
-                const nameId = `dom-${dom.id}-name`;
-                const numId = `dom-${dom.id}-n`;
-                return (
-                  <li key={dom.id}>
-                    <div className="flex items-center justify-between gap-3">
-                      <span id={nameId} className="min-w-0 text-[15px] font-medium leading-snug [overflow-wrap:anywhere]">
-                        {dom.name}
-                      </span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={row.enabled}
-                        aria-labelledby={nameId}
-                        onClick={() => patch(dom.id, { enabled: !row.enabled })}
-                        className="relative inline-flex h-11 w-[72px] shrink-0 items-center justify-center rounded-full"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`relative block h-7 w-12 rounded-full shadow-[inset_0_0_0_1.5px_var(--line)] motion-safe:transition-colors ${row.enabled ? "bg-[var(--accent)]" : "bg-[var(--surface-2)]"}`}
-                        >
-                          <span
-                            className={`absolute top-1 left-1 block h-5 w-5 rounded-full motion-safe:transition-transform ${row.enabled ? "translate-x-5 bg-[var(--accent-ink)]" : "bg-[var(--muted)]"}`}
-                          />
-                        </span>
-                      </button>
-                    </div>
-                    <div className="mt-1 flex items-center justify-between gap-3">
-                      <label htmlFor={numId} className={`min-w-0 text-sm ${row.enabled ? "" : "text-muted"}`}>
-                        New lessons per day
-                      </label>
-                      <input
-                        id={numId}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={DOMAIN_LESSONS_MAX}
-                        step={1}
-                        value={row.lessonsPerDay}
-                        disabled={!row.enabled}
-                        aria-invalid={error !== null}
-                        aria-describedby={`${numId}-help`}
-                        onChange={(e) => patch(dom.id, { lessonsPerDay: e.target.value })}
-                        className="field min-h-11 w-24 shrink-0 px-3 text-right font-display text-lg font-bold tabular-nums disabled:opacity-50"
-                      />
-                    </div>
-                    <p id={`${numId}-help`} className={`mt-1 text-xs ${error ? "text-danger" : "text-muted"}`}>
-                      {error ?? `0 = review only (default ${dom.defaultLessonsPerDay})`}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
+    <div className="slab px-4 py-3">
+      {editing ? (
+        <form onSubmit={(e) => void save(e)}>
+          <label htmlFor="display-name" className="block text-sm font-semibold">
+            Your public name
+          </label>
+          <input
+            id="display-name"
+            value={name}
+            autoFocus
+            maxLength={COURSE_INFO_LIMITS.displayName}
+            autoComplete="nickname"
+            onChange={(e) => setName(e.target.value)}
+            className="field mt-1 min-h-11 px-3.5 text-base"
+          />
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={() => setName(null)} className="btn-quiet flex-1">
+              Cancel
+            </button>
+            <button type="submit" disabled={!name.trim() || saving} className="btn-primary flex-1">
+              {saving ? "Saving…" : "Save name"}
+            </button>
           </div>
-        ))}
-      </div>
-      <button type="submit" disabled={!parsed || !dirty || saving} className="btn-primary relative mt-5 w-full">
-        {saving ? "Saving…" : "Save"}
-      </button>
-    </form>
+        </form>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 leading-snug">
+            <span className="block truncate text-[15.5px] font-semibold">{me ? (me.displayName ?? "No public name yet") : "…"}</span>
+            <span className="block text-[13px] text-muted">Shown on courses you share</span>
+          </p>
+          <button type="button" disabled={!me} onClick={() => setName(me?.displayName ?? "")} className="btn-quiet shrink-0">
+            {me && !me.displayName ? "Add" : "Edit"}
+          </button>
+        </div>
+      )}
+      <p className="mt-2 border-t border-line/70 pt-2 text-[13px] text-muted [overflow-wrap:anywhere]">Signed in as {me?.email ?? "…"}</p>
+    </div>
   );
 }
+
+/** Whether this device gets reminders, in two or three words; the Reminders page explains. */
+function useRemindersValue(): string {
+  const [value, setValue] = useState("…");
+  useEffect(() => {
+    let stale = false;
+    const say = (v: string) => {
+      if (!stale) setValue(v);
+    };
+    void (async () => {
+      if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) return say("Not available in this browser");
+      try {
+        const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+        say(sub && Notification.permission === "granted" ? "On for this device" : "Off for this device");
+      } catch {
+        say("Off for this device");
+      }
+    })();
+    return () => {
+      stale = true;
+    };
+  }, []);
+  return value;
+}
+
+function Glyph({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+const PadIcon = () => (
+  <Glyph>
+    <path d="M12 12 16 6.500C14.800 5.900 13.500 5.600 12 5.600 6.500 5.600 2.500 8.600 2.500 12S6.500 18.400 12 18.400 21.500 15.400 21.500 12C21.500 10.600 20.700 9.300 19.500 8.200Z" />
+  </Glyph>
+);
+const WaterIcon = () => (
+  <Glyph>
+    <path d="M3 9c3-2.400 6 2.400 9 0s6 2.400 9 0M3 15c3-2.400 6 2.400 9 0s6 2.400 9 0" />
+  </Glyph>
+);
+const PlugIcon = () => (
+  <Glyph>
+    <path d="M9 3v5M15 3v5M6.500 8h11v3a5.500 5.500 0 0 1-11 0ZM12 16.500V21" />
+  </Glyph>
+);
+const MoonIcon = () => (
+  <Glyph>
+    <path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500Z" />
+  </Glyph>
+);
+const BellIcon = () => (
+  <Glyph>
+    <path d="M6 17v-6a6 6 0 0 1 12 0v6l1.500 1.500h-15ZM10 21h4" />
+  </Glyph>
+);
+const FlagIcon = () => (
+  <Glyph>
+    <path d="M5 21V4M5 4h13l-2.500 4.500L18 13H5" />
+  </Glyph>
+);

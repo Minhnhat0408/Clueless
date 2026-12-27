@@ -1,4 +1,3 @@
-import DOMPurify from "dompurify";
 import {
   useContext,
   useEffect,
@@ -12,61 +11,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
-import { inlineMarkdownToHtml, isAllowedImageSrc, isExternalHref, lessonToHtml } from "../lesson";
+import { inlineMarkdownToHtml, lessonToHtml } from "../lesson";
 import { LessonLinkContext, libraryTopicId } from "../lessonLinks";
-
-// Lesson markdown is authored content from git, but it is still sanitised (defence in depth).
-// A private DOMPurify instance: the hook below must not leak into the global singleton that mermaid uses.
-let instance: ReturnType<typeof DOMPurify> | null = null;
-function purifier(): ReturnType<typeof DOMPurify> {
-  if (instance) return instance;
-  const p = DOMPurify(window);
-  p.addHook("afterSanitizeAttributes", (node) => {
-    if (node.tagName === "A") {
-      const href = node.getAttribute("href");
-      if (href && isExternalHref(href, window.location.origin)) {
-        node.setAttribute("target", "_blank");
-        node.setAttribute("rel", "noopener noreferrer");
-      } else {
-        node.removeAttribute("target");
-      }
-    } else if (node.tagName === "IMG") {
-      const src = node.getAttribute("src") ?? "";
-      if (!isAllowedImageSrc(src)) {
-        node.remove();
-        return;
-      }
-      // srcset could name hosts the src check never saw.
-      node.removeAttribute("srcset");
-      node.removeAttribute("sizes");
-      node.setAttribute("loading", "lazy");
-      node.setAttribute("decoding", "async");
-      // A remote (AWS-hosted) image must not learn which lesson, or which app, the reader is on.
-      if (!src.startsWith("/")) node.setAttribute("referrerpolicy", "no-referrer");
-    } else if (node.tagName === "BUTTON") {
-      // Only the gloss buttons lesson.ts emits survive; any other (authored) button is unwrapped to its content.
-      const gloss = node.getAttribute("class") === "gloss" && node.getAttribute("type") === "button" && node.hasAttribute("data-meaning");
-      if (!gloss) node.replaceWith(...Array.from(node.childNodes));
-    }
-  });
-  instance = p;
-  return p;
-}
-
-const FORBID_TAGS = ["style", "form", "input", "audio", "video", "source", "iframe"];
-
-/**
- * `extraForbid`: more tags to drop; a dropped element keeps its text (DOMPurify KEEP_CONTENT), so `a` unwraps.
- * `button` is allowed only as a gloss (see the hook above).
- */
-function sanitize(html: string, extraForbid: string[] = []): string {
-  return purifier().sanitize(html, {
-    USE_PROFILES: { html: true },
-    ADD_ATTR: ["target"],
-    FORBID_ATTR: ["style"],
-    FORBID_TAGS: [...FORBID_TAGS, ...extraForbid],
-  });
-}
+import { prepareMermaidSource } from "../lib/renderPolicy";
+import { sanitizeHtml, sanitizeSvg } from "../lib/sanitize";
 
 /** Diagrams follow the sky's tone (<html data-tone>, set by ambient.ts), not the OS colour scheme. */
 function useDarkMode(): boolean {
@@ -99,13 +47,21 @@ async function renderMermaid(root: HTMLElement, dark: boolean, cancelled: () => 
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
+    // Diagram text can change no setting (its directives are also stripped before rendering).
+    secure: [...Object.keys(mermaid.mermaidAPI.defaultConfig), "secure", "themeCSS", "themeVariables", "dompurifyConfig", "altFontFamily"],
     theme: dark ? "dark" : "default",
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Hiragino Sans', 'Noto Sans JP', sans-serif",
   });
   for (const block of blocks) {
     const pre = block.querySelector("pre");
-    const source = pre?.textContent ?? "";
-    if (!pre || !source.trim()) continue;
+    const text = pre?.textContent ?? "";
+    if (!pre || !text.trim()) continue;
+    // Also covers a .mermaid-block an author wrote as raw HTML: whatever sits in it goes through the same check.
+    const source = prepareMermaidSource(text);
+    if (source === null) {
+      block.dataset.state = "error";
+      continue;
+    }
     const id = `mmd-${++renderSeq}`;
     try {
       const { svg } = await mermaid.render(id, source);
@@ -116,9 +72,11 @@ async function renderMermaid(root: HTMLElement, dark: boolean, cancelled: () => 
         out.className = "mermaid-svg";
         out.setAttribute("role", "img");
         out.setAttribute("aria-label", "Diagram");
+        // Nothing a diagram styles (position: fixed included) may paint outside its box.
+        out.style.contain = "paint";
         block.append(out);
       }
-      out.innerHTML = svg;
+      out.innerHTML = sanitizeSvg(svg, id);
       pre.hidden = true;
       block.dataset.state = "ok";
     } catch {
@@ -140,7 +98,7 @@ interface MarkdownProps {
 
 /** Sanitised lesson markdown with mermaid diagrams, scrollable code blocks/tables, external links in new tabs, gloss popovers. */
 export function Markdown({ source, className = "", render = lessonToHtml, lang }: MarkdownProps) {
-  const html = useMemo(() => sanitize(render(source)), [source, render]);
+  const html = useMemo(() => sanitizeHtml(render(source)), [source, render]);
   const ref = useRef<HTMLDivElement>(null);
   const dark = useDarkMode();
   const navigate = useNavigate();
@@ -335,6 +293,6 @@ function useGlossPopover(html: string) {
  * unwrapped to their text and images dropped (no nested interactive content, no stray loads).
  */
 export function InlineMarkdown({ source, className = "", lang }: { source: string; className?: string; lang?: string }) {
-  const html = useMemo(() => sanitize(inlineMarkdownToHtml(source), ["a", "img", "button"]), [source]);
+  const html = useMemo(() => sanitizeHtml(inlineMarkdownToHtml(source), ["a", "img", "button"]), [source]);
   return <span lang={lang} className={`inline-md ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }

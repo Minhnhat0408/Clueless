@@ -2,10 +2,12 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSy
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { studyDay } from "../../core/day";
-import { BUSY_REVIEW_CAP, type HeatmapDay, type PauseReason, type StreakRevival, type TodayPlan } from "../../core/types";
+import { BUSY_REVIEW_CAP, type HeatmapDay, type PauseReason, type StreakRevival, type DomainSetting, type TodayPlan } from "../../core/types";
 import { prefersReducedMotion, weatherStore } from "../ambient";
 import { api } from "../api";
 import { CheckIcon, ChevronIcon, Frog, OrbWeather } from "../components/icons";
+import { EmptyWater } from "../components/CourseBits";
+import { NoCourses } from "../components/NoCourses";
 import { EscapeShow, StreakShow } from "../components/StreakShow";
 import { notifyError } from "../errors";
 import { escapeSummary, wayOut, type WayOut } from "../lib/escape";
@@ -46,7 +48,11 @@ export function Today() {
   return (
     <section>
       {data ? (
-        <TodayBody plan={data} reload={reload} touched={touched} />
+        data.lessons.length === 0 ? (
+          <NoLessons plan={data} reload={reload} touched={touched} />
+        ) : (
+          <TodayBody plan={data} reload={reload} touched={touched} />
+        )
       ) : loading ? (
         <Skeleton />
       ) : error ? (
@@ -78,6 +84,38 @@ function useTouched(): RefObject<boolean> {
     };
   }, []);
   return touched;
+}
+
+/** No lesson row at all: either there is no course yet (the invitation), or every course is switched off. */
+function NoLessons(props: { plan: TodayPlan; reload: () => Promise<void>; touched: RefObject<boolean> }) {
+  const { reviews, test, revival } = props.plan;
+  const { data, loading } = useApiQuery<{ domains: DomainSetting[] }>("/api/settings/domains");
+  if (!data && loading) return <Skeleton />;
+  if (data?.domains.length === 0) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <h1 className="mb-4 text-[28px] font-bold leading-tight tracking-tight">Today</h1>
+        <NoCourses text="Join a course someone has shared. Its lessons, reviews and tests show up here." />
+      </div>
+    );
+  }
+  // Nothing to climb at all: say why and how to change it, instead of a stair of empty steps.
+  if (data && reviews.due === 0 && test.remaining === 0 && !revival) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <h1 className="mb-4 text-[28px] font-bold leading-tight tracking-tight">Today</h1>
+        <div className="slab grain px-4 py-6 text-center">
+          <EmptyWater />
+          <h2 className="relative mt-3 text-lg font-bold">Every course is switched off</h2>
+          <p className="relative mt-1.5 text-sm text-muted">Switch one on and its lessons come back here.</p>
+          <Link to="/settings/study" className="btn-primary relative mt-4">
+            Choose what to study
+          </Link>
+        </div>
+      </div>
+    );
+  }
+  return <TodayBody {...props} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -150,7 +188,7 @@ function buildSteps(plan: TodayPlan): Step[] {
         title: plan.pausedNewLessons
           ? `New lessons paused${plan.pauseReason ? `: ${PAUSE_REASON[plan.pauseReason]}` : ""}`
           : "No lessons left",
-        sub: plan.pausedNewLessons ? undefined : "Ask Claude to write the next batch",
+        sub: plan.pausedNewLessons ? undefined : "Find another course, or write more with your AI",
       });
       // Nothing to do today in this domain: the frog climbs past it.
       states.push("blocked");
@@ -335,10 +373,18 @@ function TodayBody({ plan, reload, touched }: { plan: TodayPlan; reload: () => P
               {plan.lowRunway.map((r) => (
                 <p key={r.domainId}>
                   <span className="font-semibold text-warn">{domainName(r.domainId)} is running low</span>:{" "}
-                  {r.remainingTopics} left. Ask Claude to write the next batch.
+                  {r.remainingTopics} left. Find another course, or write more with your AI.
                 </p>
               ))}
             </div>
+          )}
+          {plan.lessons.length === 0 && (
+            <p className="slab mb-4 px-4 py-3 text-sm">
+              No course is switched on.{" "}
+              <Link to="/settings/study" className="font-semibold underline underline-offset-[0.25em]">
+                Turn one on in Settings
+              </Link>
+            </p>
           )}
           {plan.busy && <BusyBanner reload={reload} />}
         </>
@@ -570,7 +616,11 @@ function Well(props: {
       </p>
       {restDay && (
         <p className="mt-4 text-center text-sm font-medium text-muted lg:text-left">
-          Nothing to do today. Rest, or ask Claude to write new lessons.
+          Nothing to do today. Rest, or{" "}
+          <Link to="/explore" state={{ tab: "/" }} className="underline underline-offset-[0.25em]">
+            find another course
+          </Link>
+          .
         </p>
       )}
       {!out && !restDay && !revival && (

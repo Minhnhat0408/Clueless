@@ -13,6 +13,7 @@ import { flagCard, getReviewQueue, submitReview } from "../../src/worker/service
 import { getDomainSettings, updateDomainSettings } from "../../src/worker/services/settings";
 import { getTestToday, submitAnswer } from "../../src/worker/services/tests";
 import { countDue, getToday } from "../../src/worker/services/today";
+import { joinSeedCourses } from "./join";
 
 const topicOf = (id: string, domain: string, links: string[] = []): Topic => ({
   id,
@@ -93,6 +94,9 @@ beforeEach(async () => {
     p("INSERT INTO users (id, email, created_at, is_owner) VALUES (?, 'owner@x', '2026-12-01T00:00:00.000Z', 1)", OWNER),
     p("INSERT INTO users (id, email, created_at) VALUES (?, 'guest@x', '2026-12-02T00:00:00.000Z')", GUEST),
   ]);
+  await joinSeedCourses(OWNER, GUEST);
+  // A membership of an owner-only domain (joined before it became one) gives nothing: owner-only wins.
+  await p("INSERT INTO user_domains (user_id, domain_id, joined) VALUES (?, 'jp-biz', 1)", GUEST).run();
   await studied(OWNER, ["b1", "j1"]);
   await studied(GUEST, ["b1", "j1"]);
 });

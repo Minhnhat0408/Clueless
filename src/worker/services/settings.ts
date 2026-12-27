@@ -67,10 +67,14 @@ export async function getDomainSettings(db: D1Database, userId: number): Promise
         // Aliased: D1 batch rows are keyed by column name, so tracks.name would collide with domains.name.
         trackName: sql<string>`${tracks.name}`.as("track_name"),
         lessonsPerDay: domains.lessonsPerDay,
+        // Aliased: a bare expression has no column name for D1 to key it by.
+        appOwner: sql<number>`EXISTS (SELECT 1 FROM users ou WHERE ou.id = ${userId} AND ou.is_owner = 1)`.as("app_owner"),
+        authorId: domains.authorId,
+        slug: domains.shareSlug,
       })
       .from(domains)
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      // An owner-only domain is absent for anyone else: not listed, and updating it is a 400 "unknown domain".
+      // A domain the user may not see (domain-filter) is not listed, and updating it is a 400 "unknown domain".
       .where(and(eq(domains.retired, 0), domainRowVisible(userId)))
       .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
     orm
@@ -90,6 +94,10 @@ export async function getDomainSettings(db: D1Database, userId: number): Promise
         enabled: pref.enabled,
         lessonsPerDay: pref.lessonsPerDay,
         defaultLessonsPerDay: d.lessonsPerDay,
+        // Own courses, and seed domains for the app owner, are theirs; anything else is listed because it was joined
+        // (domain-filter), so there is a membership to leave.
+        canLeave: d.authorId !== userId && !(d.authorId === null && d.appOwner === 1),
+        slug: d.slug,
       };
     }),
   };
@@ -97,7 +105,8 @@ export async function getDomainSettings(db: D1Database, userId: number): Promise
 
 /**
  * Upserts one user_domains row per given domain in one batch (lessons_per_day is NULL when the number equals the
- * domain's current default, so the default stays live). An unknown or retired id is a 400 and nothing is written. Returns the GET shape.
+ * domain's current default, so the default stays live). An unknown or retired id is a 400 and nothing is written. Never
+ * changes `joined`: only services/catalog.ts joins and leaves. Returns the GET shape.
  */
 export async function updateDomainSettings(
   db: D1Database,
