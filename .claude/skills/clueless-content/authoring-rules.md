@@ -40,6 +40,7 @@ The goal is understanding that survives months of FSRS review, not coverage. Whe
 - roadmap.sh is the **skeleton only**: the topic list, the order and the curated links. Take them from github.com/kamranahmedse/developer-roadmap at `roadmaps/backend/content/*.md` and `roadmaps/system-design/content/*.md` (303 nodes in total). Read the node `.md` and follow its links as research input.
 - The main lesson is **your own, deeper writing**. Never paste or paraphrase-copy roadmap text into the body.
 - Set `roadmap:` in the frontmatter to the roadmap page URL.
+- **Never in a shared domain** (`visibility: public` or `link`, today `be`): no `## Roadmap.sh` section and no `roadmapSummary`; validate rejects both. Only in an `ownerOnly` domain (`sd`):
 - The body may end with a final `## Roadmap.sh` section: the node's summary quoted as a `>` blockquote, plus its links. This is the ONLY place roadmap text may appear. It is allowed under the personal-use license because the repo stays private and the site stays behind Access. Never publish the content.
 - Never use roadmap.sh's paid video lessons (Pro).
 

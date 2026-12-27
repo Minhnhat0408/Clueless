@@ -542,6 +542,19 @@ describe("loadContent: planned topics and section", () => {
     await expectContentError(root, join("be", "01-a", "lesson.md"), /preQuestions/);
   });
 
+  it("rejects roadmap.sh text in a shared domain, on planned and written topics", async () => {
+    const shared = BASE["domains.yaml"]!.replace(
+      /\{ id: be,([^}]*)\}/,
+      '{ id: be,$1, visibility: public, summary: "S", description: "D", language: "English" }',
+    );
+    expect(shared).not.toBe(BASE["domains.yaml"]);
+    await loadContent(await tree({ "domains.yaml": shared }));
+    const planned = await tree({ "domains.yaml": shared, "be/03-p/lesson.md": plannedLesson("p", 3, 'roadmapSummary: "x"\n') });
+    await expectContentError(planned, join("be", "03-p", "lesson.md"), /shared/);
+    const written = await tree({ "domains.yaml": shared, "be/01-a/lesson.md": `${lesson("a")}\n## Roadmap.sh\n\n> quote\n` });
+    await expectContentError(written, join("be", "01-a", "lesson.md"), /shared/);
+  });
+
   it("rejects roadmapSummary on a real topic (roadmap.sh text only on planned pages)", async () => {
     const root = await tree({ "be/01-a/lesson.md": lesson("a").replace("order: 1\n", 'order: 1\nroadmapSummary: "x"\n') });
     await expectContentError(root, join("be", "01-a", "lesson.md"), /roadmapSummary/);

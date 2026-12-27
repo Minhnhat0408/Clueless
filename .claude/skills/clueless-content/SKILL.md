@@ -24,7 +24,7 @@ content/<domain>/assets/**                optional images (SVG/PNG)
   - no body (nothing after the closing `---`);
   - NO `items.yaml` file at all (not even an empty one): a planned topic has no cards or questions;
   - `preQuestions` optional;
-  - `roadmapSummary` (optional string) holds the quoted, attributed roadmap.sh description shown on its summary page. It is allowed ONLY on a planned topic; a written lesson quotes roadmap.sh in its final `## Roadmap.sh` section instead.
+  - `roadmapSummary` (ownerOnly domains only, never in a shared one such as `be`; optional string) holds the quoted, attributed roadmap.sh description shown on its summary page. It is allowed ONLY on a planned topic; a written lesson quotes roadmap.sh in its final `## Roadmap.sh` section instead.
   - Planned topics are listed in the library ("Sắp có") but never picked as the next lesson and never counted in the runway. `[[id]]` wikilinks to a planned topic are valid.
   - **Writing it** = keep the `id` (and folder), delete `planned: true` and `roadmapSummary`, add `preQuestions`, the body and `items.yaml`. The seed flips it to a real lesson and any user progress on that id is kept. Merging or dropping a planned topic = delete its folder; validate then rejects any `[[id]]` still pointing at it.
 - **cards**: `id`, `kind: qa | cloze | produce`, `front`, `back`, optional `extra`. A cloze `front` must contain `{{c1::…}}`. Faces are markdown.

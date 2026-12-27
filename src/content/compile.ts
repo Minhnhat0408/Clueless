@@ -185,6 +185,8 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
     domainIds.add(d.id);
   }
 
+  // Shared with other users, so roadmap.sh text (personal-use licence) may not appear there.
+  const sharedIds = new Set(df.domains.filter((d) => d.visibility === "public" || d.visibility === "link").map((d) => d.id));
   const ownerOnlyIds = new Set(df.domains.filter((d) => d.ownerOnly).map((d) => d.id));
 
   const topics: Topic[] = [];
@@ -217,6 +219,9 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
       }
       checkNoGlosses(lessonPath, lessonRaw, fm.title, "title");
       checkNoGlosses(lessonPath, lessonRaw, fm.section, "section");
+      if (sharedIds.has(fm.domain) && (fm.roadmapSummary !== undefined || /^## Roadmap\.sh\s*$/im.test(body))) {
+        throw new ContentError(lessonPath, `"${fm.domain}" is shared: no roadmapSummary and no "## Roadmap.sh" section`);
+      }
       if (fm.planned) {
         // Planned: frontmatter only. Turning it into a lesson = drop `planned`, write the body, add items.yaml.
         if (body.trim() !== "") throw new ContentError(lessonPath, "planned topic must not have a lesson body");
