@@ -176,7 +176,7 @@ export async function getTestToday(db: D1Database, userId: number, now: Date): P
           })
           .from(questions)
           .innerJoin(topics, eq(topics.id, questions.topicId))
-          .where(inArray(questions.id, part)),
+          .where(and(inArray(questions.id, part), domainVisible(userId))),
       ),
     )
   ).flat();
@@ -269,9 +269,10 @@ function toResult(q: QuestionRow, a: AttemptRow): AnswerResult {
   };
 }
 
-async function replay(orm: Db, a: AttemptRow): Promise<AnswerResult> {
-  // Any state of the question (even retired since): the replay must return the original answer.
-  const [q] = await selectQuestion(orm).where(eq(questions.id, a.questionId));
+async function replay(orm: Db, userId: number, a: AttemptRow): Promise<AnswerResult> {
+  // Any state of the question (even retired since): the replay must return the original answer. Still only one
+  // the user may see: an attempt row alone never unlocks an answer.
+  const [q] = await selectQuestion(orm).where(and(eq(questions.id, a.questionId), domainVisible(userId)));
   if (!q) throw notFound("question");
   return toResult(q, a);
 }
@@ -336,7 +337,7 @@ function relatedDueNow(orm: Db, userId: number, relatedJson: string | null, now:
 export async function submitAnswer(db: D1Database, userId: number, input: AnswerInput, now: Date): Promise<AnswerResult> {
   const orm = drizzle(db);
   const prior = await findOwnAttempt(orm, userId, input.clientAttemptId);
-  if (prior) return replay(orm, prior);
+  if (prior) return replay(orm, userId, prior);
 
   const q = await loadAnswerable(orm, userId, input.questionId);
   const today = studyDay(now);
@@ -388,7 +389,7 @@ export async function submitAnswer(db: D1Database, userId: number, input: Answer
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
     const raced = await findOwnAttempt(orm, userId, input.clientAttemptId);
-    if (raced) return replay(orm, raced);
+    if (raced) return replay(orm, userId, raced);
     throw conflict("conflict");
   }
   const stored = await findOwnAttempt(orm, userId, input.clientAttemptId);
@@ -417,7 +418,8 @@ export async function gradeAttempt(db: D1Database, userId: number, input: GradeI
     })
     .from(testAttempts)
     .innerJoin(questions, eq(questions.id, testAttempts.questionId))
-    .where(and(eq(testAttempts.id, input.attemptId), eq(testAttempts.userId, userId)));
+    .innerJoin(topics, eq(topics.id, questions.topicId))
+    .where(and(eq(testAttempts.id, input.attemptId), eq(testAttempts.userId, userId), domainVisible(userId)));
   if (!row || row.kind !== "free") throw notFound("attempt");
   if (row.score !== null) throw conflict("already_graded");
 

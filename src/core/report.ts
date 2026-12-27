@@ -104,7 +104,7 @@ export function lapsesFromFsrsJson(json: string): number {
   }
 }
 
-/** Mirrors getProgress (src/worker/services/progress.ts): reviews30d = all logs; retention over Review-state logs. */
+/** Computed like getProgress (src/worker/services/progress.ts): reviews30d = all given logs; retention over Review-state logs. */
 export function reviewStats(logs: { rating: number; revlogJson: string | null }[]): {
   reviews30d: number;
   retention30d: number | null;

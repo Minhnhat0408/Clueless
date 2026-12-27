@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { scheduled } from "./cron";
 import type { AppEnv } from "./env";
+import mcp from "./mcp";
 import api from "./routes";
 
 const app = new Hono<AppEnv>();
@@ -13,6 +14,9 @@ app.get("/api/login", (c) => c.redirect("/", 302));
 // Every other /api route lives on the `api` sub-app, which installs accessAuth() itself,
 // so auth does not depend on registration order. Add protected routes in routes.ts only.
 app.route("/api", api);
+
+// The MCP endpoint for the user's own AI. A sibling of /api with its own csrf() and accessAuth() (mcp/index.ts).
+app.route("/mcp", mcp);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 

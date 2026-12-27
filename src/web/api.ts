@@ -39,10 +39,13 @@ function isAccessHost(url: string): boolean {
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** The parsed JSON body of an error response, for callers that need more than the message. */
+  readonly body: unknown;
+  constructor(status: number, message: string, body?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -99,7 +102,10 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
     for (const l of authListeners) l();
     throw new AuthExpiredError();
   }
-  if (kind === "error") throw new ApiError(res.status, await errorMessage(res));
+  if (kind === "error") {
+    const data: unknown = await res.json().catch(() => undefined);
+    throw new ApiError(res.status, errorMessage(res.status, data), data);
+  }
   if (res.status === 204) return undefined as T;
   let text: string;
   try {
@@ -119,12 +125,7 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
 export const INVALID_RESPONSE = "The server sent an invalid response";
 export const NETWORK_ERROR = "Can't reach the server. Check your connection and try again";
 
-async function errorMessage(res: Response): Promise<string> {
-  try {
-    const data = (await res.json()) as { error?: unknown };
-    if (typeof data.error === "string" && data.error) return data.error;
-  } catch {
-    // fall through
-  }
-  return `Server error (${res.status})`;
+function errorMessage(status: number, data: unknown): string {
+  const error = (data as { error?: unknown } | null | undefined)?.error;
+  return typeof error === "string" && error ? error : `Server error (${status})`;
 }

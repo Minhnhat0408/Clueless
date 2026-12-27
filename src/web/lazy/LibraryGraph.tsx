@@ -46,6 +46,7 @@ const DOMAIN_COLOURS = [
   "--graph-clay",
   "--warn",
   "--mastery-2",
+  "--graph-iris",
 ];
 const STATUS_LABEL: Record<TopicStatus, string> = {
   done: "done",

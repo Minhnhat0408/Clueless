@@ -1,16 +1,47 @@
 // Zod schemas for the authored content files + the compiled ContentBundle types.
 // Node-free on purpose: imported by the workerd seed test via ./sql.
 import { z } from "zod";
+import { AUTHORED_ID } from "../core/authoring";
+import { findGlossesInLinkLabels, findMalformedGlosses } from "../core/gloss";
 
 /** Slug ids: lowercase ascii, digits, dashes. Used as DB primary keys and FSRS card ids. */
-export const Id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "id must be a lowercase slug (a-z, 0-9, -)");
+export const Id = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]*$/, "id must be a lowercase slug (a-z, 0-9, -)")
+  .refine((id) => !AUTHORED_ID.test(id), { message: "ids starting with u<number>- are reserved for authored lessons" });
+// Rules below are shared with lesson-check.ts (lessons written over MCP).
+
+export const CONTROL_CHAR_MESSAGE = "contains a control character (only \\n, \\r, \\t allowed)";
+export const CLOZE_MISSING_MESSAGE = "cloze card front must contain {{c1::...}}";
+export const CLOZE_IN_ATTRIBUTE_MESSAGE = "cloze must be in plain text, not in image alt text, a link URL/title or an HTML attribute";
+export const ANSWER_RANGE_MESSAGE = "answerIndex is out of range of choices";
+
+export function hasCloze(text: string): boolean {
+  return /\{\{c\d+::(.+?)\}\}/s.test(text);
+}
+
+export function answerIndexInRange(answerIndex: number, choices: number): boolean {
+  return answerIndex >= 0 && answerIndex < choices;
+}
+
+const GLOSS_HINT = "expected {surface|reading|meaning} or {surface||meaning}, no nesting";
+const LINK_GLOSS = "glosses are not allowed in link labels (a link cannot hold a tappable term)";
+
+/** Every malformed gloss of `text`, then every gloss in a link label. `clip` shortens the text quoted in a message. */
+export function glossProblems(text: string, clip = (s: string) => s): { index: number; snippet: string; message: string }[] {
+  return [
+    ...findMalformedGlosses(text).map((g) => ({ ...g, message: `malformed gloss "${clip(g.snippet)}" (${GLOSS_HINT})` })),
+    ...findGlossesInLinkLabels(text).map((g) => ({ ...g, message: `${LINK_GLOSS}: "${clip(g.snippet)}"` })),
+  ];
+}
+
 /** C0 controls (except \t \n \r) and DEL: invisible in review, usually a copy/paste accident. */
 export const CONTROL_CHAR = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const Text = z
   .string()
   .trim()
   .min(1)
-  .refine((s) => !CONTROL_CHAR.test(s), { message: "contains a control character (only \\n, \\r, \\t allowed)" });
+  .refine((s) => !CONTROL_CHAR.test(s), { message: CONTROL_CHAR_MESSAGE });
 
 // ---- content/domains.yaml --------------------------------------------------
 
@@ -94,12 +125,12 @@ export const CardInput = z
     back: Text,
     extra: Text.optional(),
   })
-  .refine((c) => c.kind !== "cloze" || /\{\{c\d+::(.+?)\}\}/s.test(c.front), {
-    message: "cloze card front must contain {{c1::...}}",
+  .refine((c) => c.kind !== "cloze" || hasCloze(c.front), {
+    message: CLOZE_MISSING_MESSAGE,
     path: ["front"],
   })
   .refine((c) => c.kind !== "cloze" || !clozeInAttribute(c.front), {
-    message: "cloze must be in plain text, not in image alt text, a link URL/title or an HTML attribute",
+    message: CLOZE_IN_ATTRIBUTE_MESSAGE,
     path: ["front"],
   });
 
@@ -114,8 +145,8 @@ export const McqInput = z
     /** Cards made due now when the learner answers wrong (same rule as free questions scoring ≤ 1). */
     relatedCards: z.array(Id).optional(),
   })
-  .refine((q) => q.answerIndex < q.choices.length, {
-    message: "answerIndex is out of range of choices",
+  .refine((q) => answerIndexInRange(q.answerIndex, q.choices.length), {
+    message: ANSWER_RANGE_MESSAGE,
     path: ["answerIndex"],
   });
 

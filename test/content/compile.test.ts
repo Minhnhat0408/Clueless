@@ -538,9 +538,9 @@ describe("toSeedSql", () => {
     const b = await bundle();
     const stmts = toSeedSql(b, N);
     const upsertRe = new RegExp(
-      `^INSERT INTO (\\w+) \\([^)]*\\) VALUES \\([\\s\\S]*\\) ON CONFLICT\\(id\\) DO UPDATE SET [\\s\\S]*, retired = 0, seed_rev = ${N}$`,
+      `^INSERT INTO (\\w+) \\([^)]*\\) VALUES \\([\\s\\S]*\\) ON CONFLICT\\(id\\) DO UPDATE SET [\\s\\S]*, retired = 0, seed_rev = ${N}(?: WHERE (?:domains|topics|cards|questions)\\.author_id IS NULL)?$`,
     );
-    const retireRe = new RegExp(`^UPDATE (\\w+) SET retired = 1 WHERE seed_rev IS NOT ${N}$`);
+    const retireRe = new RegExp(`^UPDATE (\\w+) SET retired = 1 WHERE seed_rev IS NOT ${N}(?: AND author_id IS NULL)?$`);
 
     const upserts = stmts.filter((s) => upsertRe.test(s));
     const retires = stmts.filter((s) => retireRe.test(s));

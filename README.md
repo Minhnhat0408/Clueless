@@ -45,6 +45,10 @@ Run in this order (the API fails closed with `500 auth_config` / `push_config` u
    - Session duration: 1 month.
    - Cookie settings: SameSite = Lax (the installed PWA and notification taps open top-level navigations).
    - Copy the application's AUD tag → `npx wrangler secret put ACCESS_AUD` (step 6).
+9. **Lessons over MCP** (`/mcp`, lets a user's own AI write drafts for them): in the same Access application →
+   Advanced settings → turn on **Managed OAuth**. Allowed redirect URIs: `https://claude.ai/api/mcp/auth_callback`;
+   allow localhost and loopback clients (Claude Code). Access then does the sign-in and the Worker still checks the
+   usual `Cf-Access-Jwt-Assertion`. The Worker itself implements no OAuth.
 
 ### Verify
 
@@ -61,6 +65,11 @@ Run in this order (the API fails closed with `500 auth_config` / `push_config` u
 - **Content batch:** ask Claude (e.g. "soạn đợt tiếp"); the `clueless-content` skill writes, validates and
   shows the batch, then after your OK commits and runs `npm run content:build && npm run seed:remote`.
   New or changed images under `content/*/assets/` also need `npm run deploy`.
+- **Add a person:** Zero Trust → Access controls → Policies → `clueless-learners` → Include → Emails → add their
+  address. They need no Cloudflare account: they sign in with that email and a one-time code, and their app user is
+  created on the first visit. To remove someone, delete the address and revoke their Access session.
+- **User-written lessons** have `author_id` set in D1 and are private to that user. The seed never touches them, but
+  only with a `seed.sql` built after migration 0007: always run a fresh `npm run content:build` before seeding.
 - **Code or `wrangler.jsonc` changes:** `npm run deploy`. Run `npm run db:migrate:remote` first when a
   change adds a migration.
 - **Weakness report:** `npm run report -- --remote` (production) or `npm run report -- --local` (dev DB)

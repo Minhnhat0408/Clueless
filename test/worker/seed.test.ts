@@ -140,6 +140,37 @@ describe("seed", () => {
     expect(await env.DB.prepare("SELECT count(*) AS n FROM cards WHERE retired = 0").first("n")).toBe(120);
   });
 
+  it("a reseed never touches users' own rows, not even on an id clash", async () => {
+    await seed(bundleWith([card("c1")]), 1);
+    await env.DB.batch(
+      [
+        "INSERT INTO domains (id, track_id, name, order_index, author_id) VALUES ('u2-d-x', 'mine', 'Own course', 1, 2)",
+        "INSERT INTO topics (id, domain_id, title, order_index, lesson_md, pre_questions_json, sources_json, author_id) VALUES ('u2-l-x', 'u2-d-x', 'Own', 1, 'body', '[]', '[]', 2)",
+        "INSERT INTO cards (id, topic_id, kind, front, back, author_id) VALUES ('u2-l-x-c01', 'u2-l-x', 'qa', 'f', 'b', 2)",
+        "INSERT INTO questions (id, topic_id, kind, prompt, author_id) VALUES ('u2-l-x-q01', 'u2-l-x', 'free', 'p', 2)",
+      ].map((s) => env.DB.prepare(s)),
+    );
+    const own = async () =>
+      Promise.all(
+        ["domains", "topics", "cards", "questions"].map(
+          async (t) => (await env.DB.prepare(`SELECT * FROM ${t} WHERE author_id IS NOT NULL`).all()).results,
+        ),
+      );
+    const before = await own();
+    expect(before.flat()).toHaveLength(4);
+
+    await seed(bundleWith([card("c1")]), 2);
+    expect(await own()).toEqual(before);
+
+    // The validator rejects such ids; the SQL must hold on its own.
+    const clash = bundleWith([{ ...card("u2-l-x-c01"), topic: "t1" }]);
+    clash.domains.push({ id: "u2-d-x", track: "tech", name: "Seed", order: 9, lessonsPerDay: 3 });
+    clash.topics.push({ ...clash.topics[0]!, id: "u2-l-x" });
+    clash.questions.push({ ...clash.questions[0]!, id: "u2-l-x-q01" });
+    await seed(clash, 3);
+    expect(await own()).toEqual(before);
+  });
+
   it("retires rows whose seed_rev is NULL (e.g. inserted by hand)", async () => {
     await env.DB.prepare("INSERT INTO cards (id, topic_id, kind, front, back) VALUES ('manual', 't1', 'qa', 'f', 'b')").run();
     await env.DB.prepare("INSERT INTO topics (id, domain_id, title, order_index, lesson_md, pre_questions_json, sources_json) VALUES ('orphan', 'be', 'x', 9, '', '[]', '[]')").run();

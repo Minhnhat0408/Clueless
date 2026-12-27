@@ -4,6 +4,7 @@
 // statement per content table retires every row not touched by this run.
 // `seed_rev IS NOT N` is SQLite's null-safe `<>`: rows with a NULL seed_rev
 // (never seeded) retire as well. Progress tables are never mentioned.
+// Rows a user wrote (author_id not NULL) are never retired, and never overwritten even on an id clash.
 import type { ContentBundle } from "./schema";
 
 /** D1 rejects statements > 100 KB; keep a margin. */
@@ -35,6 +36,9 @@ export function assertStatementSize(sql: string, what: string, hint = "split the
   return sql;
 }
 
+/** Content tables that also hold users' own rows (author_id); tracks are seed-only. */
+const hasAuthor = (table: string): boolean => table !== "tracks";
+
 function upsert(table: string, row: Record<string, SqlValue>, seedRev: number): string {
   const cols = Object.keys(row);
   const values = cols.map((c) => sqlLiteral(row[c]));
@@ -42,7 +46,8 @@ function upsert(table: string, row: Record<string, SqlValue>, seedRev: number): 
   const sql =
     `INSERT INTO ${table} (${[...cols, "retired", "seed_rev"].join(", ")}) ` +
     `VALUES (${[...values, "0", String(seedRev)].join(", ")}) ` +
-    `ON CONFLICT(id) DO UPDATE SET ${updates.join(", ")}, retired = 0, seed_rev = ${seedRev}`;
+    `ON CONFLICT(id) DO UPDATE SET ${updates.join(", ")}, retired = 0, seed_rev = ${seedRev}` +
+    (hasAuthor(table) ? ` WHERE ${table}.author_id IS NULL` : "");
   return assertStatementSize(sql, `seed ${table} "${String(row.id)}"`);
 }
 
@@ -123,7 +128,8 @@ export function toSeedSql(bundle: ContentBundle, seedRev: number): string[] {
   }
 
   for (const table of ["tracks", "domains", "topics", "cards", "questions"]) {
-    out.push(`UPDATE ${table} SET retired = 1 WHERE seed_rev IS NOT ${seedRev}`);
+    const seedOnly = hasAuthor(table) ? " AND author_id IS NULL" : "";
+    out.push(`UPDATE ${table} SET retired = 1 WHERE seed_rev IS NOT ${seedRev}${seedOnly}`);
   }
   return out;
 }

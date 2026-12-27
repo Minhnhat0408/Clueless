@@ -3,6 +3,14 @@ import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { accessAuth } from "./auth";
+import {
+  discardDraft,
+  getAuthoredLesson,
+  getAuthoring,
+  publishDrafts,
+  removeCourse,
+  removeLesson,
+} from "./services/authoring";
 import { type AppEnv, isConfigured } from "./env";
 import { ApiError, badRequest } from "./services/errors";
 import { getLibrary, getLibraryTopic, searchLibrary } from "./services/library";
@@ -79,6 +87,9 @@ const SubscribeBody = z.object({
   keys: z.object({ p256dh: Base64Url, auth: Base64Url }),
 });
 const UnsubscribeBody = z.object({ endpoint: z.string().min(1).max(1000) });
+const PublishBody = z.strictObject({
+  lessons: z.array(z.strictObject({ id: z.string().min(1).max(100), version: z.string().min(1).max(40) })).min(1).max(50),
+});
 
 async function parseBody<T extends z.ZodType>(c: Context<AppEnv>, schema: T): Promise<z.infer<T>> {
   let raw: unknown;
@@ -217,6 +228,32 @@ api.post("/push/subscribe", async (c) => {
 api.delete("/push/subscribe", async (c) => {
   const { endpoint } = await parseBody(c, UnsubscribeBody);
   await deletePushSubscription(c.env.DB, c.var.userId, endpoint);
+  return c.json({ ok: true });
+});
+
+// Lessons written over MCP: reading them, and the actions only the user may take (never MCP tools).
+api.get("/authoring", async (c) => c.json(await getAuthoring(c.env.DB, c.var.userId)));
+
+api.get("/authoring/lessons/:id", async (c) => c.json(await getAuthoredLesson(c.env.DB, c.var.userId, c.req.param("id"))));
+
+api.post("/authoring/publish", async (c) => {
+  const { lessons } = await parseBody(c, PublishBody);
+  const result = await publishDrafts(c.env.DB, c.var.userId, lessons);
+  return c.json(result, result.ok ? 200 : 422);
+});
+
+api.delete("/authoring/drafts/:id", async (c) => {
+  await discardDraft(c.env.DB, c.var.userId, c.req.param("id"));
+  return c.json({ ok: true });
+});
+
+api.delete("/authoring/lessons/:id", async (c) => {
+  await removeLesson(c.env.DB, c.var.userId, c.req.param("id"));
+  return c.json({ ok: true });
+});
+
+api.delete("/authoring/courses/:id", async (c) => {
+  await removeCourse(c.env.DB, c.var.userId, c.req.param("id"), new Date());
   return c.json({ ok: true });
 });
 

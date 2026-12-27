@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import type { DomainSetting, Me, Settings as SettingsData } from "../../core/types";
 import { api } from "../api";
+import { ConnectAI } from "../components/ConnectAI";
 import { PushToggle } from "../components/PushToggle";
 import { SkyPicker } from "../components/SkyPicker";
 import { notifyError } from "../errors";
@@ -55,6 +56,8 @@ export function Settings() {
           </button>
         </div>
       )}
+
+      <ConnectAI />
 
       <SkyPicker />
 

@@ -10,7 +10,7 @@ import type {
 } from "../../core/types";
 import { stripGlosses } from "../../core/gloss";
 import { cards, domains, topicProgress, topics, tracks, userDomains } from "../db/schema";
-import { domainRowVisible } from "./domain-filter";
+import { domainRowVisible, domainVisible } from "./domain-filter";
 import { badRequest, notFound } from "./errors";
 
 type Db = ReturnType<typeof drizzle>;
@@ -61,7 +61,7 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
       })
       .from(domains)
       .innerJoin(tracks, and(eq(tracks.id, domains.trackId), eq(tracks.retired, 0)))
-      // Owner-only domains are left out for other users, so their topics drop out below too.
+      // Owner-only domains and other users' courses are left out.
       .where(and(eq(domains.retired, 0), domainRowVisible(userId)))
       .orderBy(asc(tracks.orderIndex), asc(tracks.id), asc(domains.orderIndex), asc(domains.id)),
     orm
@@ -75,7 +75,7 @@ export async function getLibrary(db: D1Database, userId: number): Promise<Librar
         section: topics.section,
       })
       .from(topics)
-      .where(eq(topics.retired, 0))
+      .where(and(eq(topics.retired, 0), domainVisible(userId)))
       .orderBy(asc(topics.orderIndex), asc(topics.id)),
     orm
       .select({ topicId: topicProgress.topicId, startedAt: topicProgress.startedAt, completedAt: topicProgress.completedAt })
@@ -237,7 +237,8 @@ export async function getLibraryTopic(db: D1Database, userId: number, topicId: s
     orm
       .select({ id: cards.id, kind: cards.kind, front: cards.front, back: cards.back, extra: cards.extra })
       .from(cards)
-      .where(and(eq(cards.topicId, topicId), eq(cards.retired, 0)))
+      .innerJoin(topics, eq(topics.id, cards.topicId))
+      .where(and(eq(cards.topicId, topicId), eq(cards.retired, 0), domainVisible(userId)))
       .orderBy(asc(cards.id)),
     backlinksQuery(orm, userId, topicId),
   ]);

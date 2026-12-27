@@ -45,6 +45,7 @@
   --info-soft: #223a55;
   /* Library graph only: a warm domain hue, apart from --info (teal), --warn (gold) and --accent (the amber ring). */
   --graph-clay: #ef7a5a;
+  --graph-iris: #b9a2f2;
   --mark: #5c4c1c;
   --focus: #e9a23b;
   --code-bg: #161b3a;
@@ -80,6 +81,7 @@
   --info: #1f6662;
   --info-soft: #d5eae7;
   --graph-clay: #b0481f;
+  --graph-iris: #6a4bb0;
   --mark: #f7e3a3;
   --focus: #1f5c5a;
   --code-bg: #e9f0ef;

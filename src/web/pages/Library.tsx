@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import { AUTHORED_TRACK_ID } from "../../core/authoring";
 import { domainCounts, groupBySection } from "../../core/library-sections";
 import type { LibraryDomain, LibraryResponse, LibraryTopic, SearchHit } from "../../core/types";
 import { StatusChip } from "../components/StatusChip";
@@ -182,14 +183,21 @@ function TopicList() {
   }
   return (
     <div className="flex flex-col gap-10">
-      {data.tracks.map((track) => (
+      {data.tracks.filter((t) => t.domains.length > 0).map((track) => (
         <section key={track.id} aria-labelledby={`track-${track.id}`}>
-          <h2 id={`track-${track.id}`} className="text-xl font-bold tracking-[-0.01em]">
-            {track.name}
-          </h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id={`track-${track.id}`} className="text-xl font-bold tracking-[-0.01em]">
+              {track.name}
+            </h2>
+            {track.id === AUTHORED_TRACK_ID && (
+              <Link to="/courses" className="flex min-h-11 items-center px-1 text-sm font-semibold text-muted underline underline-offset-[0.25em] hover:text-ink">
+                Drafts
+              </Link>
+            )}
+          </div>
           <div className="mt-4 flex flex-col gap-7">
             {track.domains.map((d) => (
-              <DomainBlock key={d.id} domain={d} />
+              <DomainBlock key={d.id} domain={d} authored={track.id === AUTHORED_TRACK_ID} />
             ))}
           </div>
         </section>
@@ -198,7 +206,7 @@ function TopicList() {
   );
 }
 
-function DomainBlock({ domain }: { domain: LibraryDomain }) {
+function DomainBlock({ domain, authored }: { domain: LibraryDomain; authored: boolean }) {
   const { done, written, planned } = domainCounts(domain.topics);
   const groups = groupBySection(domain.topics);
   const sectioned = groups.some((g) => g.section !== null);
@@ -222,7 +230,9 @@ function DomainBlock({ domain }: { domain: LibraryDomain }) {
         )}
       </div>
       {domain.topics.length === 0 ? (
-        <p className="slab-recess px-4 py-3 text-sm text-muted">No lessons yet. Ask Claude to write the next batch.</p>
+        <p className="slab-recess px-4 py-3 text-sm text-muted">
+          {authored ? "No lessons here. Ask your AI to write one." : "No lessons yet. Ask Claude to write the next batch."}
+        </p>
       ) : !sectioned ? (
         <TopicRows topics={domain.topics} />
       ) : (

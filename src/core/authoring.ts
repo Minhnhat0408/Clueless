@@ -65,7 +65,12 @@ export type AuthoredLessonDetail = {
   courseName: string;
   order: number;
   state: AuthoredLessonState;
+  /** The draft's version, to send back when publishing it; null when live. */
+  draftUpdatedAt: string | null;
   lesson: LessonPayload;
 };
+
+/** POST /api/authoring/publish: `version` = the draftUpdatedAt the user saw, so a draft re-saved since then is refused. */
+export type PublishRequest = { lessons: { id: string; version: string }[] };
 
 export type WeakCard = { lessonId: string; lessonTitle: string; ref: string; front: string; back: string; lapses: number; suspended: boolean };

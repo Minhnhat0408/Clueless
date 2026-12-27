@@ -14,13 +14,15 @@ import {
   type ContentBundle,
   CONTROL_CHAR,
   ContentError,
+  CONTROL_CHAR_MESSAGE,
   DomainsFile,
+  glossProblems,
   ItemsFile,
   LessonFrontmatter,
   type Question,
   type Topic,
 } from "./schema";
-import { findGlossesInLinkLabels, findMalformedGlosses, hasGlossMarkup } from "../core/gloss";
+import { hasGlossMarkup } from "../core/gloss";
 import { extractWikilinks } from "../core/wikilinks";
 import { ALLOWED_IMAGE_HOSTS } from "../core/image-hosts";
 import { isAllowedImageSrc } from "../web/lesson";
@@ -66,17 +68,10 @@ function lineAt(text: string, index: number): number {
   return text.slice(0, Math.max(0, index)).split("\n").length;
 }
 
-const GLOSS_HINT = "expected {surface|reading|meaning} or {surface||meaning}, no nesting";
-
-const LINK_GLOSS = "glosses are not allowed in link labels (a link cannot hold a tappable term)";
-
 /** Malformed gloss markup, or a gloss in a link label, in the lesson body → error at its line in lesson.md (`raw` = the whole file). */
 function checkLessonGlosses(file: string, raw: string, body: string): void {
-  const at = (index: number) => lineAt(raw, raw.length - body.length + index);
-  const bad = findMalformedGlosses(body)[0];
-  if (bad) throw new ContentError(file, `malformed gloss "${bad.snippet}" (${GLOSS_HINT})`, at(bad.index));
-  const link = findGlossesInLinkLabels(body)[0];
-  if (link) throw new ContentError(file, `${LINK_GLOSS}: "${link.snippet}"`, at(link.index));
+  const problem = glossProblems(body)[0];
+  if (problem) throw new ContentError(file, problem.message, lineAt(raw, raw.length - body.length + problem.index));
 }
 
 /** Every image in a lesson body must be an own /content-assets/ file or an official AWS diagram → error at its line in lesson.md. */
@@ -130,14 +125,11 @@ function checkYamlGlosses(file: string, raw: string, value: unknown, where: stri
   };
   walk(value);
   for (const text of strings) {
-    const bad = findMalformedGlosses(text)[0];
-    const link = bad ? undefined : findGlossesInLinkLabels(text)[0];
-    if (!bad && !link) continue;
-    const snippet = bad ? bad.snippet : link!.snippet;
-    let at = raw.indexOf(snippet);
+    const problem = glossProblems(text)[0];
+    if (!problem) continue;
+    let at = raw.indexOf(problem.snippet);
     if (at < 0 && anchor) at = anchor.exec(raw)?.index ?? -1;
-    const msg = bad ? `malformed gloss "${snippet}" (${GLOSS_HINT})` : `${LINK_GLOSS}: "${snippet}"`;
-    throw new ContentError(file, `${where}: ${msg}`, at < 0 ? undefined : lineAt(raw, at));
+    throw new ContentError(file, `${where}: ${problem.message}`, at < 0 ? undefined : lineAt(raw, at));
   }
 }
 
@@ -231,7 +223,7 @@ export async function loadContent(rootDir: string): Promise<ContentBundle> {
         continue;
       }
       if (body.trim() === "") throw new ContentError(lessonPath, "lesson body is empty");
-      if (CONTROL_CHAR.test(body)) throw new ContentError(lessonPath, "lesson body contains a control character (only \\n, \\r, \\t allowed)");
+      if (CONTROL_CHAR.test(body)) throw new ContentError(lessonPath, `lesson body ${CONTROL_CHAR_MESSAGE}`);
       checkLessonGlosses(lessonPath, lessonRaw, body);
       checkLessonImages(lessonPath, lessonRaw, body);
       checkYamlGlosses(lessonPath, lessonRaw, fm.preQuestions, "preQuestions", null);

@@ -3,6 +3,8 @@ import { RouterProvider } from "react-router/dom";
 import { Toaster } from "sonner";
 import { Layout } from "./components/Layout";
 import { ReloginBanner } from "./components/ReloginBanner";
+import { CoursePreview } from "./pages/CoursePreview";
+import { Courses } from "./pages/Courses";
 import { Lesson } from "./pages/Lesson";
 import { Library } from "./pages/Library";
 import { LibraryTopic } from "./pages/LibraryTopic";
@@ -26,6 +28,8 @@ const router = createBrowserRouter([
       { path: "library/:id", element: <LibraryTopic /> },
       { path: "progress", element: <Progress /> },
       { path: "settings", element: <Settings /> },
+      { path: "courses", element: <Courses /> },
+      { path: "courses/:lessonId", element: <CoursePreview /> },
       { path: "*", element: <NotFound /> },
     ],
   },

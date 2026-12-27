@@ -1,4 +1,4 @@
-// Markdown image sources, for the content validator and scripts/check-images.ts (Node only).
+// Markdown image sources, for the content validator, the authored-lesson check and scripts/check-images.ts. Node-free.
 import { Lexer, type Token, type Tokens } from "marked";
 
 export interface ImageRef {
@@ -32,7 +32,8 @@ export function findImages(markdown: string): ImageRef[] {
   return out;
 }
 
-function walk(t: Token, fn: (t: Token) => void): void {
+/** `fn` on `t` and every token nested in it (lists and tables included). */
+export function walk(t: Token, fn: (t: Token) => void): void {
   fn(t);
   const any = t as Token & { tokens?: Token[]; items?: Token[]; header?: { tokens: Token[] }[]; rows?: { tokens: Token[] }[][] };
   for (const c of any.tokens ?? []) walk(c, fn);
